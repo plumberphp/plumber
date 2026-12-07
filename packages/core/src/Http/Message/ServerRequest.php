@@ -38,7 +38,7 @@ final readonly class ServerRequest extends AbstractRequest implements ServerRequ
     private array $attributes;
 
     /**
-     * @param array<array-key, string|list<string>> $headers
+     * @param Headers|array<array-key, string|list<string>> $headers
      * @param array<array-key, mixed> $serverParams
      *
      * @throws InvalidArgumentException for an invalid method, URI, header or protocol version
@@ -47,14 +47,14 @@ final readonly class ServerRequest extends AbstractRequest implements ServerRequ
         string $method,
         UriInterface|string $uri = '',
         array $serverParams = [],
-        array $headers = [],
+        Headers|array $headers = [],
         ?StreamInterface $body = null,
         string $protocolVersion = '1.1',
     ) {
         parent::__construct(
             $method,
             $uri instanceof UriInterface ? $uri : new Uri($uri),
-            Headers::from($headers),
+            $headers instanceof Headers ? $headers : Headers::from($headers),
             $body,
             $protocolVersion,
         );

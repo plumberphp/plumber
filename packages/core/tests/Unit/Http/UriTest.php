@@ -240,3 +240,24 @@ describe('Uri __toString', function (): void {
         expect($u->getAuthority())->toBe('')->and((string) $u)->toBe('');
     });
 });
+
+describe('Uri::fromValidParts()', function (): void {
+    it('builds the same URI as the withers would', function (): void {
+        $parts = Uri::fromValidParts('https', 'api.example.com', 8443, '/a b/ü', '?q=1 2');
+        $withers = new Uri()
+            ->withScheme('https')
+            ->withHost('api.example.com')
+            ->withPort(8443)
+            ->withPath('/a b/ü')
+            ->withQuery('?q=1 2');
+
+        expect((string) $parts)->toBe((string) $withers)
+            ->and((string) $parts)->toBe('https://api.example.com:8443/a%20b/%C3%BC?q=1%202');
+    });
+
+    it('hides the default port of the scheme', function (): void {
+        $uri = Uri::fromValidParts('http', 'localhost', 80, '/', '');
+
+        expect($uri->getPort())->toBeNull()->and((string) $uri)->toBe('http://localhost/');
+    });
+});

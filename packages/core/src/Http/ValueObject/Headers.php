@@ -7,14 +7,15 @@ namespace NandorDudas\Plumber\Http\ValueObject;
 use InvalidArgumentException;
 
 use function array_key_exists;
-use function array_map;
 use function array_values;
 use function implode;
 use function is_array;
 use function is_int;
 use function is_string;
-use function preg_match;
 use function sprintf;
+use function strcspn;
+use function strlen;
+use function strspn;
 use function strtolower;
 use function trim;
 
@@ -23,9 +24,13 @@ use function trim;
  */
 final readonly class Headers
 {
-    private const string NAME_PATTERN = "/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/D";
+    /** RFC 9110 tchar: a header name is one or more of these. strspn() and strcspn() beat a regex per header. */
+    private const string TCHAR = "!#$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
-    private const string VALUE_PATTERN = '/^[\x09\x20-\x7E\x80-\xFF]*$/D';
+    /** Control characters other than tab, which no header value may contain. */
+    private const string CONTROL =
+        "\x00\x01\x02\x03\x04\x05\x06\x07\x08\x0A\x0B\x0C\x0D\x0E\x0F"
+            . "\x10\x11\x12\x13\x14\x15\x16\x17\x18\x19\x1A\x1B\x1C\x1D\x1E\x1F\x7F";
 
     /**
      * @param array<string, array{0: string, 1: list<string>}> $entries lowercase name => [original name, values]
@@ -46,18 +51,38 @@ final readonly class Headers
      */
     public static function from(array $headers): self
     {
-        $result = new self();
+        $entries = [];
 
         foreach ($headers as $name => $value) {
-            $result = $result->withAdded((string) $name, $value);
+            self::add($entries, (string) $name, self::values((string) $name, $value));
         }
 
-        return $result;
+        return new self($entries);
+    }
+
+    /**
+     * Keeps the headers that are valid HTTP and drops the rest: for client input, which must not make anything throw.
+     *
+     * @param array<array-key, mixed> $headers
+     */
+    public static function valid(array $headers): self
+    {
+        $entries = [];
+
+        foreach ($headers as $name => $value) {
+            try {
+                self::add($entries, (string) $name, self::values((string) $name, $value));
+            } catch (InvalidArgumentException) {
+                continue;
+            }
+        }
+
+        return new self($entries);
     }
 
     public static function isToken(string $name): bool
     {
-        return preg_match(self::NAME_PATTERN, $name) === 1;
+        return $name !== '' && strspn($name, self::TCHAR) === strlen($name);
     }
 
     /**
@@ -78,13 +103,8 @@ final readonly class Headers
     #[\NoDiscard]
     public function withAdded(string $name, mixed $value): self
     {
-        $values = self::values($name, $value);
-        $key = strtolower($name);
         $entries = $this->entries;
-
-        $entries[$key] = array_key_exists($key, $entries)
-            ? [$entries[$key][0], [...$entries[$key][1], ...$values]]
-            : [$name, $values];
+        self::add($entries, $name, self::values($name, $value));
 
         return new self($entries);
     }
@@ -161,18 +181,35 @@ final readonly class Headers
             throw new InvalidArgumentException(sprintf('Header "%s" needs at least one value.', $name));
         }
 
-        return array_map(static function (mixed $item) use ($name): string {
+        $values = [];
+        foreach ($items as $item) {
             if (!is_string($item) && !is_int($item)) {
                 throw new InvalidArgumentException(sprintf('Header "%s" values must be strings.', $name));
             }
 
             $item = trim((string) $item, characters: " \t");
 
-            if (preg_match(self::VALUE_PATTERN, $item) !== 1) {
+            if (strcspn($item, self::CONTROL) !== strlen($item)) {
                 throw new InvalidArgumentException(sprintf('Header "%s" contains invalid characters.', $name));
             }
 
-            return $item;
-        }, $items);
+            $values[] = $item;
+        }
+
+        return $values;
+    }
+
+    /**
+     * Adds in place: a by-value array would be copied on every header.
+     *
+     * @param array<string, array{0: string, 1: list<string>}> $entries
+     * @param non-empty-list<string> $values
+     */
+    private static function add(array &$entries, string $name, array $values): void
+    {
+        $key = strtolower($name);
+        $entries[$key] = array_key_exists($key, $entries)
+            ? [$entries[$key][0], [...$entries[$key][1], ...$values]]
+            : [$name, $values];
     }
 }

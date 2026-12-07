@@ -7,8 +7,12 @@ namespace NandorDudas\Plumber\Http\Internal;
 use Closure;
 use RuntimeException;
 
+use function fopen;
+use function fwrite;
 use function restore_error_handler;
+use function rewind;
 use function set_error_handler;
+use function strlen;
 
 /**
  * @internal
@@ -39,5 +43,22 @@ final class StreamIo
         }
 
         return $result === false ? throw new RuntimeException($message) : $result;
+    }
+
+    /**
+     * Opens a php://temp stream holding $content, positioned at its start.
+     *
+     * @return resource
+     *
+     * @throws RuntimeException
+     */
+    public static function temp(string $content = '')
+    {
+        $resource = fopen(filename: 'php://temp', mode: 'r+');
+        if ($resource === false || fwrite($resource, $content) !== strlen($content) || !rewind($resource)) {
+            throw new RuntimeException('Cannot open a temporary stream.');
+        }
+
+        return $resource;
     }
 }

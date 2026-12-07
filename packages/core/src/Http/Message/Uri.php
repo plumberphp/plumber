@@ -23,6 +23,16 @@ final readonly class Uri implements UriInterface
 {
     private const array DEFAULT_PORTS = ['http' => 80, 'https' => 443, 'ftp' => 21, 'ws' => 80, 'wss' => 443];
 
+    private const array EMPTY = [
+        'scheme' => '',
+        'userInfo' => '',
+        'host' => '',
+        'port' => null,
+        'path' => '',
+        'query' => '',
+        'fragment' => '',
+    ];
+
     private string $scheme;
 
     private string $userInfo;
@@ -42,7 +52,7 @@ final readonly class Uri implements UriInterface
      */
     public function __construct(string $uri = '')
     {
-        $parts = UriSyntax::components($uri);
+        $parts = $uri === '' ? self::EMPTY : UriSyntax::components($uri);
 
         $this->scheme = $parts['scheme'];
         $this->userInfo = $parts['userInfo'];
@@ -51,6 +61,24 @@ final readonly class Uri implements UriInterface
         $this->path = $parts['path'];
         $this->query = $parts['query'];
         $this->fragment = $parts['fragment'];
+    }
+
+    /**
+     * Builds a URI from parts already known to be valid: scheme and host lowercase, the host one
+     * {@see UriSyntax::isHost()} accepts, the port in range. Path and query are encoded as withPath() and
+     * withQuery() would.
+     *
+     * @internal for {@see \NandorDudas\Plumber\Http\Internal\ServerUri}, which validates the parts on the way in
+     */
+    public static function fromValidParts(string $scheme, string $host, ?int $port, string $path, string $query): self
+    {
+        return clone(new self(), [
+            'scheme' => $scheme,
+            'host' => $host,
+            'port' => $port,
+            'path' => UriSyntax::encode($path, UriSyntax::PATH),
+            'query' => UriSyntax::encode(ltrim($query, characters: '?'), UriSyntax::QUERY),
+        ]);
     }
 
     #[\Override]

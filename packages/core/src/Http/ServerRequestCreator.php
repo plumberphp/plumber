@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace NandorDudas\Plumber\Http;
 
-use InvalidArgumentException;
 use NandorDudas\Plumber\Http\Factory\HttpFactory;
 use NandorDudas\Plumber\Http\Internal\ServerHeaders;
 use NandorDudas\Plumber\Http\Internal\ServerUri;
@@ -35,22 +34,17 @@ final readonly class ServerRequestCreator
         $method = $server['REQUEST_METHOD'] ?? 'GET';
         $method = is_string($method) && Headers::isToken($method) ? $method : 'UNKNOWN';
 
-        $request = $this->factory
-            ->createServerRequest($method, new ServerUri($this->factory)->from($server), $server)
-            ->withProtocolVersion($this->protocol($server))
-            ->withBody($this->body())
+        $request = new ServerRequest(
+            $method,
+            new ServerUri($this->factory)->from($server),
+            $server,
+            Headers::valid(ServerHeaders::from($server)), // invalid header bytes are dropped, never thrown
+            $this->body(),
+            $this->protocol($server),
+        )
             ->withCookieParams($_COOKIE)
             ->withQueryParams($_GET)
             ->withUploadedFiles(UploadedFiles::normalize($_FILES));
-
-        foreach (ServerHeaders::from($server) as $name => $value) {
-            try {
-                // A numeric name ("123: x") is an int array key by now.
-                $request = $request->withHeader((string) $name, $value);
-            } catch (InvalidArgumentException) {
-                continue; // Header values that are not valid HTTP are dropped.
-            }
-        }
 
         $isForm =
             preg_match(

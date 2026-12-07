@@ -9,6 +9,7 @@ use NandorDudas\Plumber\Http\Message\ServerRequest;
 use NandorDudas\Plumber\Http\Message\Stream;
 use NandorDudas\Plumber\Http\Message\UploadedFile;
 use NandorDudas\Plumber\Http\Message\Uri;
+use NandorDudas\Plumber\Http\ValueObject\Headers;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -393,5 +394,13 @@ describe('ServerRequest', function (): void {
 
     it('rejects an invalid method', function (): void {
         expect(fn() => new ServerRequest('BA D', '/'))->toThrow(InvalidArgumentException::class);
+    });
+});
+
+describe('ServerRequest headers', function (): void {
+    it('takes a Headers object as is, with Host still first', function (): void {
+        $request = new ServerRequest('GET', 'https://api.example.com/x', headers: Headers::from(['Accept' => 'a']));
+
+        expect($request->getHeaders())->toBe(['Host' => ['api.example.com'], 'Accept' => ['a']]);
     });
 });

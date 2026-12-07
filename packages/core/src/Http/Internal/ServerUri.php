@@ -6,8 +6,8 @@ namespace NandorDudas\Plumber\Http\Internal;
 
 use InvalidArgumentException;
 use NandorDudas\Plumber\Http\Factory\HttpFactory;
+use NandorDudas\Plumber\Http\Message\Uri;
 use Psr\Http\Message\UriInterface;
-use Throwable;
 
 use function is_string;
 use function preg_match;
@@ -36,17 +36,8 @@ final readonly class ServerUri
         [$host, $port] = ServerHost::from($server);
         [$path, $query] = $this->target($server);
 
-        try {
-            return $this->factory
-                ->createUri()
-                ->withScheme($secure ? 'https' : 'http')
-                ->withHost($host)
-                ->withPort($port)
-                ->withPath($path)
-                ->withQuery($query);
-        } catch (Throwable) {
-            return $this->factory->createUri()->withScheme('http')->withHost('localhost')->withPath('/');
-        }
+        // ServerHost has validated host and port, so only path and query still need encoding.
+        return Uri::fromValidParts($secure ? 'https' : 'http', strtolower($host), $port, $path, $query);
     }
 
     /**

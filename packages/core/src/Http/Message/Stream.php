@@ -7,6 +7,7 @@ namespace NandorDudas\Plumber\Http\Message;
 use InvalidArgumentException;
 use NandorDudas\Plumber\Http\Internal\StreamIo;
 use Psr\Http\Message\StreamInterface;
+use ReflectionClass;
 use RuntimeException;
 use Throwable;
 
@@ -20,13 +21,16 @@ use function ftell;
 use function fwrite;
 use function get_resource_type;
 use function is_resource;
-use function preg_match;
 use function sprintf;
 use function stream_get_contents;
 use function stream_get_meta_data;
+use function strpbrk;
 
 /**
  * A PSR-7 stream over a PHP stream resource. Mutable by nature; detach() and close() leave it unusable.
+ *
+ * An empty fromString() stream opens its php://temp only once something is written, sought or detached: the
+ * default body of every message is such a stream, and most of them are replaced without being touched.
  */
 final class Stream implements StreamInterface
 {
@@ -38,6 +42,11 @@ final class Stream implements StreamInterface
     private bool $readable = false;
 
     private bool $writable = false;
+
+    /** An empty php://temp stream that is not opened yet. */
+    private bool $pending = false;
+
+    private static ?self $empty = null;
 
     /**
      * @param resource $resource
@@ -55,21 +64,19 @@ final class Stream implements StreamInterface
 
         $this->resource = $resource;
         $this->seekable = $meta['seekable'];
-        $this->readable = preg_match('/[r+]/', $mode) === 1;
-        $this->writable = preg_match('/[waxc+]/', $mode) === 1;
+        $this->readable = strpbrk($mode, characters: 'r+') !== false;
+        $this->writable = strpbrk($mode, characters: 'waxc+') !== false;
     }
 
+    /**
+     * @throws RuntimeException when the temporary stream cannot be opened or written
+     */
     public static function fromString(string $content = ''): self
     {
-        $resource = StreamIo::attempt(static fn(): mixed => fopen(
-            filename: 'php://temp',
-            mode: 'r+',
-        ), 'Cannot open a temporary stream.');
-        $stream = new self($resource);
+        $stream = clone self::$empty ??= self::pending();
 
         if ($content !== '') {
-            $stream->write($content);
-            $stream->rewind();
+            $stream->materialize($content);
         }
 
         return $stream;
@@ -115,9 +122,9 @@ final class Stream implements StreamInterface
     #[\Override]
     public function close(): void
     {
-        if ($this->resource !== null) {
-            $resource = $this->resource;
-            $this->detach();
+        $this->pending = false; // nothing was opened, so nothing to close
+        $resource = $this->detach();
+        if ($resource !== null) {
             fclose($resource);
         }
     }
@@ -125,7 +132,7 @@ final class Stream implements StreamInterface
     #[\Override]
     public function detach()
     {
-        $resource = $this->resource;
+        $resource = $this->pending ? $this->materialize() : $this->resource;
 
         $this->resource = null;
         $this->seekable = false;
@@ -138,6 +145,10 @@ final class Stream implements StreamInterface
     #[\Override]
     public function getSize(): ?int
     {
+        if ($this->pending) {
+            return 0;
+        }
+
         if ($this->resource === null) {
             return null;
         }
@@ -240,6 +251,10 @@ final class Stream implements StreamInterface
     #[\Override]
     public function getMetadata(?string $key = null)
     {
+        if ($this->pending) {
+            $this->materialize();
+        }
+
         if ($this->resource === null) {
             return $key === null ? [] : null;
         }
@@ -268,6 +283,35 @@ final class Stream implements StreamInterface
      */
     private function open()
     {
-        return $this->resource ?? throw new RuntimeException('Stream is detached.');
+        return (
+            $this->resource
+            ?? ($this->pending ? $this->materialize() : throw new RuntimeException('Stream is detached.'))
+        );
+    }
+
+    /**
+     * @return resource
+     *
+     * @throws RuntimeException when php://temp cannot be opened or written
+     */
+    private function materialize(string $content = '')
+    {
+        $this->pending = false;
+
+        return $this->resource = StreamIo::temp($content);
+    }
+
+    /**
+     * The empty stream fromString() clones: readable, writable and seekable, with nothing opened yet.
+     */
+    private static function pending(): self
+    {
+        $stream = new ReflectionClass(self::class)->newInstanceWithoutConstructor();
+        $stream->pending = true;
+        $stream->seekable = true;
+        $stream->readable = true;
+        $stream->writable = true;
+
+        return $stream;
     }
 }

@@ -57,7 +57,7 @@ describe('Stream construction', function (): void {
     it('creates an empty stream', function (): void {
         $s = Stream::fromString();
 
-        expect($s->getSize())->toBe(0)->and($s->eof())->toBeFalse()->and((string) $s)->toBe('');
+        expect($s->getSize())->toBe(0)->and($s->eof())->toBeTrue()->and((string) $s)->toBe('');
     });
 
     it('opens files and validates the mode', function (): void {
@@ -259,5 +259,64 @@ describe('Stream detach and close', function (): void {
         unset($again);
 
         expect(is_resource($r))->toBeFalse();
+    });
+});
+
+describe('An empty stream before its first use', function (): void {
+    it('is independent of every other empty stream', function (): void {
+        $a = Stream::fromString();
+        $b = Stream::fromString();
+        $a->write('only a');
+
+        expect((string) $a)->toBe('only a')
+            ->and((string) $b)->toBe('')
+            ->and($b->getSize())->toBe(0);
+    });
+
+    it('is readable, writable and seekable, and opens php://temp on first write', function (): void {
+        $s = Stream::fromString();
+
+        expect($s->isReadable())->toBeTrue()
+            ->and($s->isWritable())->toBeTrue()
+            ->and($s->isSeekable())->toBeTrue()
+            ->and($s->tell())->toBe(0)
+            ->and($s->read(10))->toBe('')
+            ->and($s->getContents())->toBe('')
+            ->and($s->write('abc'))->toBe(3)
+            ->and($s->getSize())->toBe(3);
+
+        $s->rewind();
+
+        expect($s->getContents())->toBe('abc');
+    });
+
+    it('reports php://temp metadata', function (): void {
+        expect(Stream::fromString()->getMetadata('uri'))->toBe('php://temp');
+    });
+
+    it('hands out an open resource when detached', function (): void {
+        $s = Stream::fromString();
+        $resource = $s->detach();
+
+        expect(is_resource($resource))->toBeTrue()
+            ->and($s->isReadable())->toBeFalse()
+            ->and(fn() => $s->write('x'))->toThrow(RuntimeException::class, 'detached');
+
+        fclose($resource);
+    });
+
+    it('is unusable once closed', function (): void {
+        $s = Stream::fromString();
+        $s->close();
+
+        expect($s->isReadable())->toBeFalse()
+            ->and($s->isWritable())->toBeFalse()
+            ->and($s->getSize())->toBeNull()
+            ->and($s->detach())->toBeNull()
+            ->and(fn() => $s->write('x'))->toThrow(RuntimeException::class, 'detached');
+    });
+
+    it('rejects a negative read like any other stream', function (): void {
+        expect(fn() => Stream::fromString()->read(-1))->toThrow(RuntimeException::class, 'negative');
     });
 });

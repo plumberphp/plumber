@@ -142,3 +142,56 @@ describe('Headers', function (): void {
         ['a(b)', false],
     ]);
 });
+
+describe('Headers::valid()', function (): void {
+    it('keeps the valid headers and drops the rest without throwing', function (): void {
+        $headers = Headers::valid([
+            'Accept' => 'application/json',
+            'Bad Name' => 'x',
+            '' => 'empty name',
+            'X-Newline' => "a\r\nInjected: 1",
+            'X-Nul' => "a\0b",
+            'X-Empty-List' => [],
+            'X-Object' => new stdClass(),
+            'X-Tab' => "a\tb",
+            'X-High' => "caf\xC3\xA9",
+            123 => 'numeric name',
+        ]);
+
+        expect($headers->all())->toBe([
+            'Accept' => ['application/json'],
+            'X-Tab' => ["a\tb"],
+            'X-High' => ["caf\xC3\xA9"],
+            '123' => ['numeric name'],
+        ]);
+    });
+
+    it('trims and merges like from()', function (): void {
+        $valid = Headers::valid(['Accept' => ' a ', 'accept' => ['b', 'c']]);
+
+        expect($valid->all())->toBe(Headers::from(['Accept' => ' a ', 'accept' => ['b', 'c']])->all())
+            ->and($valid->get('ACCEPT'))->toBe(['a', 'b', 'c']);
+    });
+});
+
+describe('Header name and value checks', function (): void {
+    it('accepts exactly the RFC 9110 token characters in a name', function (): void {
+        $token = "!#$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+        foreach (range(0, 255) as $byte) {
+            expect(Headers::isToken(chr($byte)))->toBe(str_contains($token, chr($byte)));
+        }
+
+        expect(Headers::isToken(''))->toBeFalse();
+    });
+
+    it('accepts a value byte unless it is a control character other than tab', function (): void {
+        foreach (range(0, 255) as $byte) {
+            $allowed = $byte === 0x09 || $byte >= 0x20 && $byte !== 0x7F;
+            $set = static fn(): Headers => Headers::from(['X' => 'a' . chr($byte) . 'b']);
+
+            $allowed
+                ? expect($set()->line('X'))->toBe('a' . chr($byte) . 'b')
+                : expect($set)->toThrow(InvalidArgumentException::class, 'invalid characters');
+        }
+    });
+});
