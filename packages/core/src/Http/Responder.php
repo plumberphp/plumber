@@ -101,7 +101,7 @@ final readonly class Responder
             ->withBody($this->streams->createStream($body));
 
         foreach ($headers as $name => $value) {
-            $response = $response->withHeader($name, $value);
+            $response = $response->withHeader((string) $name, $value);
         }
 
         return $response;

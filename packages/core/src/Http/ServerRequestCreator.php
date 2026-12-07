@@ -45,7 +45,8 @@ final readonly class ServerRequestCreator
 
         foreach (ServerHeaders::from($server) as $name => $value) {
             try {
-                $request = $request->withHeader($name, $value);
+                // A numeric name ("123: x") is an int array key by now.
+                $request = $request->withHeader((string) $name, $value);
             } catch (InvalidArgumentException) {
                 continue; // Header values that are not valid HTTP are dropped.
             }

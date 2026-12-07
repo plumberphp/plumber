@@ -130,7 +130,8 @@ final readonly class Headers
     }
 
     /**
-     * @return array<string, list<string>> original name => values
+     * @return array<array-key, list<string>> original name => values; PHP turns a numeric name ("123") into an int
+     *                                        key, so cast a key before passing it on as a string
      */
     public function all(): array
     {

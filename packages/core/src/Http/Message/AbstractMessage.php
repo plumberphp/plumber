@@ -45,7 +45,7 @@ abstract readonly class AbstractMessage implements MessageInterface
     }
 
     /**
-     * @return array<string, list<string>>
+     * @return array<array-key, list<string>> a numeric header name is an int key
      */
     #[\Override]
     public function getHeaders(): array

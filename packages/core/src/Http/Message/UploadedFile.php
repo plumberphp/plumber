@@ -66,8 +66,16 @@ final class UploadedFile implements UploadedFileInterface
     public function getStream(): StreamInterface
     {
         $this->assertMovable();
+        if (!is_string($this->source)) {
+            return $this->source;
+        }
 
-        return is_string($this->source) ? Stream::fromFile($this->source) : $this->source;
+        // Like moveTo(): a SAPI upload must be a file PHP received for this request, not any path.
+        if ($this->fromSapi && !is_uploaded_file($this->source)) {
+            throw new RuntimeException(sprintf('"%s" is not an uploaded file.', $this->source));
+        }
+
+        return Stream::fromFile($this->source);
     }
 
     #[\Override]

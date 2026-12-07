@@ -8,6 +8,7 @@ use Closure;
 use NandorDudas\Plumber\Container\Container;
 use NandorDudas\Plumber\Http\Enum\Method;
 use NandorDudas\Plumber\Http\Factory\HttpFactory;
+use NandorDudas\Plumber\Http\Message\Stream;
 use NandorDudas\Plumber\Http\Responder;
 use NandorDudas\Plumber\Log\ErrorLogger;
 use NandorDudas\Plumber\Middleware\ErrorMiddleware;
@@ -80,11 +81,24 @@ final class App implements RequestHandlerInterface
     /**
      * ErrorMiddleware turns every failure inside the pipeline into a response; this throws only when the pipeline
      * itself can't be built (a misconfigured container), which the runtimes answer with a bare 500.
+     *
+     * A HEAD request is routed like a GET, and its response loses the body (RFC 9110 §9.3.2) but keeps the size
+     * the GET would have sent.
      */
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        return ($this->pipeline ??= $this->pipeline())->handle($request);
+        $response = ($this->pipeline ??= $this->pipeline())->handle($request);
+        if ($request->getMethod() !== Method::Head->value) {
+            return $response;
+        }
+
+        $size = $response->getBody()->getSize();
+        if ($size !== null && $size > 0 && !$response->hasHeader('Content-Length')) {
+            $response = $response->withHeader('Content-Length', (string) $size);
+        }
+
+        return $response->withBody(Stream::fromString());
     }
 
     /**
