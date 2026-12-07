@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace NandorDudas\Plumber\Runtime;
+
+use NandorDudas\Plumber\Runtime\Contract\EmitterInterface;
+use Override;
+use Psr\Http\Message\ResponseInterface;
+use RuntimeException;
+
+/**
+ * Sends a response through PHP's header() and output.
+ */
+final readonly class SapiEmitter implements EmitterInterface
+{
+    private const int CHUNK_SIZE = 8192;
+
+    public function __construct(
+        private int $chunkSize = self::CHUNK_SIZE,
+    ) {}
+
+    #[Override]
+    public function emit(ResponseInterface $response): void
+    {
+        $file = '';
+        $line = 0;
+
+        if (headers_sent($file, $line)) {
+            throw new RuntimeException(sprintf('Headers were already sent in %s:%d.', $file, $line));
+        }
+
+        foreach ($response->getHeaders() as $name => $values) {
+            // Set-Cookie must never be folded, so every value is its own header line.
+            $replace = strcasecmp((string) $name, 'Set-Cookie') !== 0;
+
+            foreach ($values as $value) {
+                header("{$name}: {$value}", $replace);
+                $replace = false;
+            }
+        }
+
+        $status = $response->getStatusCode();
+        $reason = $response->getReasonPhrase();
+
+        // Headers first, then the status line with its reason phrase.
+        header(
+            trim(sprintf('HTTP/%s %d %s', $response->getProtocolVersion(), $status, $reason)),
+            replace: true,
+            response_code: $status,
+        );
+
+        if ($status < 200 || $status === 204 || $status === 205 || $status === 304) {
+            return;
+        }
+
+        $body = $response->getBody();
+
+        if ($body->isSeekable()) {
+            $body->rewind();
+        }
+
+        while (!$body->eof()) {
+            $chunk = $body->read($this->chunkSize);
+
+            if ($chunk === '') {
+                break;
+            }
+
+            echo $chunk;
+        }
+    }
+}
