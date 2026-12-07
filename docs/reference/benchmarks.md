@@ -109,24 +109,31 @@ classic 404 pays for building the route table of every method.
 
 ## HTTP
 
-Not measured by the deploy: these need Docker and were run by hand on an Apple M5 (Docker Desktop VM with
-6 CPUs and 8 GB) on 2026-12-07. The production image (FrankenPHP worker mode, opcache, authoritative
-classmap, read-only container) under [oha](https://github.com/hatoo/oha), run from inside the Compose network so host port forwarding
-isn't measured: 32 connections for 15 seconds.
+Not measured by the deploy: these need Docker and were run by hand on an Apple M5 (macOS, Low Power Mode
+off), in a [Kiri](https://runkiri.com) 0.3.0 VM with Docker Engine 27.5.1, 6 CPUs and 8 GB, on 2026-12-08, commit
+`c8d33b8`. The production image (FrankenPHP 1.14.1 with PHP 8.5.13 in worker mode, opcache, authoritative
+classmap, read-only container) with MariaDB 11.8, under [oha](https://github.com/hatoo/oha) 1.17.0, run from
+inside the Compose network so host port forwarding isn't measured: 32 connections for 15 seconds. Each
+endpoint ran three times, taking turns; the table shows the middle run by requests/s.
 
 ```sh
-docker compose -f compose.yaml -f compose.production.yaml up -d --build --wait
-docker compose -f compose.yaml -f compose.production.yaml run --rm oha -z 15s -c 32 --no-tui http://app:8080/hello
+export API_KEY=$(openssl rand -hex 32) DB_PASSWORD=$(openssl rand -hex 16)
+docker compose -p plumber-bench -f compose.yaml -f compose.production.yaml up -d --build --wait
+# /users/5 needs five users: POST /users five times, with Authorization: Bearer $API_KEY
+docker compose -p plumber-bench -f compose.yaml -f compose.production.yaml run --rm oha -z 15s -c 32 --no-tui http://app:8080/hello
 ```
+
+A separate project name (`-p plumber-bench`) gives the benchmark its own database volume, so it neither
+reads nor changes your development data.
 
 | Endpoint | Requests/s | p50 | p99 | p99.9 | Success |
 |---|---:|---:|---:|---:|---:|
-| `/hello`: closure, JSON | 24,921 | 1.11 ms | 4.29 ms | 8.58 ms | 100% |
-| `/users/5`: controller, container, MariaDB query | 12,694 | 2.22 ms | 7.76 ms | 18.35 ms | 100% |
-| `/nope`: 404 | 25,293 | 1.11 ms | 4.01 ms | 8.42 ms | 100% |
+| `/hello`: closure, JSON | 29,312 | 0.95 ms | 3.61 ms | 7.53 ms | 100% |
+| `/users/5`: controller, container, MariaDB query | 16,792 | 1.76 ms | 4.93 ms | 7.65 ms | 100% |
+| `/nope`: 404 | 30,366 | 0.95 ms | 3.14 ms | 4.89 ms | 100% |
 
-Earlier runs the same day reached 30,000 to 31,000 req/s on `/hello` and 16,000 to 18,000 on
-`/users/5`. The load generator shares the VM's CPUs with the server and the database, so treat these
+The three runs spanned 28,253 to 30,311 req/s on `/hello`, 16,665 to 17,812 on `/users/5` and 29,147 to
+30,478 on `/nope`. The load generator shares the VM's CPUs with the server and the database, so treat these
 as a lower bound for the framework, and the in-process numbers above as its actual cost.
 
 ## Profiling
