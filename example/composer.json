@@ -1,0 +1,32 @@
+{
+    "name": "nandordudas/plumber-example",
+    "description": "Example application for nandordudas/plumber-php",
+    "license": "MIT",
+    "type": "project",
+    "require": {
+        "php": "^8.5",
+        "nandordudas/plumber-php": "*@dev"
+    },
+    "repositories": [
+        {
+            "type": "path",
+            "url": "..",
+            "options": {
+                "symlink": true,
+                "versions": {
+                    "nandordudas/plumber-php": "0.1.x-dev"
+                }
+            }
+        }
+    ],
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "autoload": {
+        "psr-4": {
+            "App\\": "src/"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
