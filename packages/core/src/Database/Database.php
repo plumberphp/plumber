@@ -30,6 +30,9 @@ final class Database implements DatabaseInterface
         PDO::ATTR_STRINGIFY_FETCHES => false,
     ];
 
+    // MySQL/MariaDB "server has gone away": raised before the statement reached the server (idle timeout, restart).
+    private const int GONE_AWAY = 2006;
+
     private ?PDO $pdo = null;
 
     #[\Override]
@@ -118,7 +121,8 @@ final class Database implements DatabaseInterface
             throw new LogicException('Transactions cannot be nested.');
         }
 
-        $pdo->beginTransaction();
+        $this->reconnecting(fn(): bool => $this->pdo()->beginTransaction());
+        $pdo = $this->pdo();
         $committed = false;
         try {
             $result = $work($this);
@@ -131,7 +135,13 @@ final class Database implements DatabaseInterface
         } finally {
             // The work may have ended the transaction itself (MySQL commits implicitly on DDL).
             if (!$committed && $this->pdo?->inTransaction() === true) {
-                $pdo->rollBack();
+                try {
+                    $pdo->rollBack();
+                } catch (PDOException) {
+                    // The connection died with the transaction: nothing left to roll back, and the exception the
+                    // work threw (if any) is the one worth seeing. Reconnect on the next query.
+                    $this->pdo = null;
+                }
             }
         }
     }
@@ -148,13 +158,42 @@ final class Database implements DatabaseInterface
      */
     private function run(string $sql, array $params): PDOStatement
     {
-        $statement = $this->pdo()->prepare($sql);
-        if ($statement === false) {
-            throw new LogicException("Can't prepare: {$sql}"); // only without ERRMODE_EXCEPTION
+        return $this->reconnecting(function () use ($sql, $params): PDOStatement {
+            $statement = $this->pdo()->prepare($sql);
+            if ($statement === false) {
+                throw new LogicException("Can't prepare: {$sql}"); // only without ERRMODE_EXCEPTION
+            }
+
+            $statement->execute($params);
+
+            return $statement;
+        });
+    }
+
+    /**
+     * Runs $work, and once more on a fresh connection if the server had dropped the old one. A long-lived process
+     * (a worker) otherwise fails every query after the server's idle timeout or a restart. Never inside a
+     * transaction: its earlier statements died with the connection.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $work
+     *
+     * @return T
+     */
+    private function reconnecting(\Closure $work): mixed
+    {
+        try {
+            return $work();
+        } catch (PDOException $e) {
+            $code = $e->errorInfo[1] ?? null;
+            if ($code !== self::GONE_AWAY || $this->pdo === null || $this->pdo->inTransaction()) {
+                throw $e;
+            }
+
+            $this->pdo = null;
+
+            return $work();
         }
-
-        $statement->execute($params);
-
-        return $statement;
     }
 }
