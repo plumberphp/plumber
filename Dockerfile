@@ -25,17 +25,17 @@ FROM base AS development
 
 ARG USER_ID=1000
 ARG GROUP_ID=1000
+# SPX profiler (dev only; ZTS support is beta upstream). Build with --build-arg WITH_SPX=false to skip.
+ARG WITH_SPX=true
 
 USER root
 COPY --chmod=755 docker/entrypoint.d/ /etc/entrypoint.d/
+RUN if [ "${WITH_SPX}" = "true" ]; then install-php-extensions spx; fi
+COPY docker/php/spx.ini /usr/local/etc/php/conf.d/zz-spx.ini
 RUN docker-php-serversideup-set-id www-data ${USER_ID}:${GROUP_ID} \
-# SPX profiler (dev only; ZTS support is beta upstream). Build with --build-arg WITH_SPX=false to skip.
-ARG WITH_SPX=true
     && docker-php-serversideup-set-file-permissions --owner ${USER_ID}:${GROUP_ID} --service frankenphp
 USER www-data
 
-RUN if [ "${WITH_SPX}" = "true" ]; then install-php-extensions spx; fi
-COPY docker/php/spx.ini /usr/local/etc/php/conf.d/zz-spx.ini
 ENV APP_DEBUG=true \
     PHP_OPCACHE_ENABLE=0 \
     PHP_DISPLAY_ERRORS=On \
@@ -50,16 +50,23 @@ FROM base AS production
 ENV APP_DEBUG=false \
     CADDY_PHP_SERVER_OPTIONS="import /etc/frankenphp/plumber/worker.caddyfile"
 
-COPY --chown=www-data:www-data docker/caddy/worker.caddyfile /etc/frankenphp/plumber/worker.caddyfile
+# Code and dependencies are root-owned: the runtime user (www-data) can read them but not rewrite them.
+USER root
+COPY docker/caddy/worker.caddyfile /etc/frankenphp/plumber/worker.caddyfile
 
 # Dependency layer first: it only rebuilds when the manifests change.
-COPY --chown=www-data:www-data composer.json ./
-COPY --chown=www-data:www-data src ./src
-COPY --chown=www-data:www-data example/composer.json example/composer.lock ./example/
-RUN --mount=type=cache,target=/tmp/composer-cache,uid=33,gid=33 \
+COPY composer.json ./
+COPY src ./src
+COPY example/composer.json example/composer.lock ./example/
+RUN --mount=type=cache,target=/tmp/composer-cache \
     COMPOSER_CACHE_DIR=/tmp/composer-cache composer install \
         --working-dir=example \
         --no-dev --no-interaction --no-progress --no-scripts --no-autoloader --prefer-dist
 
-COPY --chown=www-data:www-data example ./example
-RUN composer dump-autoload --working-dir=example --no-dev --classmap-authoritative --no-interaction
+COPY example ./example
+# Composer has no use at runtime, so it leaves the image. The FrankenPHP binary loses its file capability (binding
+# ports below 1024, unused on :8080): a copy drops it, so the container runs with no capabilities and no-new-privileges.
+RUN composer dump-autoload --working-dir=example --no-dev --classmap-authoritative --no-interaction \
+    && rm -f "$(command -v composer)" \
+    && bin="$(command -v frankenphp)" && cp "$bin" /tmp/frankenphp && mv /tmp/frankenphp "$bin"
+USER www-data

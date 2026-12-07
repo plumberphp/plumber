@@ -9,6 +9,14 @@ services:
     environment:
       API_KEY: ${API_KEY:?set API_KEY to a long random secret}
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+    # The code is baked in and root-owned; only Caddy's state and temp files need to be writable.
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /config
+      - /data
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
 
   db:
     environment:

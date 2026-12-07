@@ -11,10 +11,11 @@
         "normalised",
         "Normalises",
         "opcache",
-        "rwaxc",
         "PCRE",
         "PCRE's",
+        "rwaxc",
         "serversideup",
+        "tmpfs",
         "waxc"
     ],
     "ignoreWords": [],
