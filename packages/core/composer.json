@@ -71,6 +71,6 @@
             "@test"
         ],
         "test": "pest",
-        "coverage": "pest --coverage"
+        "coverage": "pest --coverage --min=98"
     }
 }

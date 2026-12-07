@@ -151,5 +151,5 @@ MariaDB applies `example/database/*.sql` on the first start of an empty volume.
 composer install
 composer check     # validate, mago format --check, lint, analyze, tests
 composer test      # the Pest suite: tests/Unit, tests/Feature
-composer coverage  # per-file coverage report; needs pcov or Xdebug
+composer coverage  # fails under 98% line coverage; needs pcov or Xdebug
 ```
