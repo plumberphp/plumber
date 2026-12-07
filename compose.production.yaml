@@ -1,4 +1,4 @@
-# Run the production image locally:
+# Run the production image locally (API_KEY and DB_PASSWORD are required, e.g. from .env):
 #   docker compose -f compose.yaml -f compose.production.yaml up --build
 services:
   app:
@@ -6,3 +6,10 @@ services:
       target: production
     volumes: !reset []
     restart: unless-stopped
+    environment:
+      API_KEY: ${API_KEY:?set API_KEY to a long random secret}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+
+  db:
+    environment:
+      MARIADB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
