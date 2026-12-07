@@ -40,7 +40,7 @@ function bench_wants_json(): bool
 }
 
 /**
- * @return array{php: string, cpu: string, os: string, opcache: bool, jit: bool, measuredAt: string}
+ * @return array{php: string, cpu: string, os: string, commit: string, opcache: bool, jit: bool, measuredAt: string}
  */
 function bench_environment(): array
 {
@@ -54,10 +54,13 @@ function bench_environment(): array
     $opcache = function_exists('opcache_get_status') && (opcache_get_status(false)['opcache_enabled'] ?? false);
     $jit = $opcache && (opcache_get_status(false)['jit']['on'] ?? false);
 
+    $commit = trim((string) shell_exec('git rev-parse --short HEAD 2>/dev/null'));
+
     return [
         'php' => PHP_VERSION,
         'cpu' => $cpu !== '' ? $cpu : 'unknown CPU',
         'os' => PHP_OS_FAMILY,
+        'commit' => $commit,
         'opcache' => $opcache,
         'jit' => $jit,
         'measuredAt' => gmdate('Y-m-d'),

@@ -82,10 +82,11 @@ case answered with a 404. Then what happens after a write: the use case announce
 ## At a glance
 
 <script setup>
-import { data as bench } from './.vitepress/theme/bench.data'
+import { data as machines } from './.vitepress/theme/bench.data'
 import { computed } from 'vue'
 
 const glance = computed(() => {
+  const bench = machines.deploy
   if (!bench) return null
   const hello = bench.dispatch.rows.find(r => r.mode === 'worker' && r.path === '/hello')
   const us = bench.router.rows.map(r => r.us)
@@ -98,7 +99,7 @@ const glance = computed(() => {
     routeMax: Math.max(...us).toFixed(2),
     routesMin: Math.min(...routes).toLocaleString('en-US'),
     routesMax: Math.max(...routes).toLocaleString('en-US'),
-    machine: `${env.cpu}, PHP ${env.php}, ${env.measuredAt}`,
+    machine: `${machines.labels.deploy}, ${env.measuredAt}`,
   }
 })
 </script>
@@ -111,7 +112,7 @@ const glance = computed(() => {
   </tbody>
 </table>
 
-<p v-if="glance">Measured on {{ glance.machine }} by <code>pnpm bench</code>, which the docs deploy runs before every build.</p>
+<p v-if="glance">Measured on {{ glance.machine }} by <code>pnpm bench</code>, which the docs deploy runs before every build. GitHub's runners change CPU between deploys; the <a href="./reference/benchmarks">benchmarks</a> also show a fixed reference machine.</p>
 <p v-else>No benchmark results in this build: run <code>pnpm bench</code> in <code>docs/</code>.</p>
 
 See [Benchmarks](/reference/benchmarks) for how these were measured and how to reproduce them.

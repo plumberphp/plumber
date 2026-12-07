@@ -5,11 +5,18 @@ FrankenPHP in Docker. The first two are scripts in [`bench/`](https://github.com
 run them yourself, numbers move with hardware and machine load.
 
 <script setup>
-import { data as bench } from '../.vitepress/theme/bench.data'
+import { data as machines } from '../.vitepress/theme/bench.data'
 import { computed } from 'vue'
 
+const bench = machines.deploy
 const env = computed(() => bench?.dispatch.environment)
-const counts = computed(() => (bench ? [...new Set(bench.router.rows.map(r => r.routes))] : []))
+const refEnv = computed(() => machines.reference?.dispatch.environment)
+// One table per machine: the deploy's runner, then the reference machine.
+const sets = [
+  { title: 'Deploy', bench: machines.deploy, label: machines.labels.deploy },
+  { title: 'Reference machine', bench: machines.reference, label: machines.labels.reference },
+].filter(set => set.bench)
+const counts = b => [...new Set(b.router.rows.map(r => r.routes))]
 const cases = [
   ['static', 'static path, registered last'],
   ['param-first', 'parameter route, registered first'],
@@ -17,20 +24,20 @@ const cases = [
   ['deep-last', 'deep route (/api/v1/res{n}/{id}/items/{item}), last'],
   ['no-match', 'no match (404)'],
 ]
-const routeUs = (c, n) => bench.router.rows.find(r => r.case === c && r.routes === n)?.us.toFixed(2)
+const routeUs = (b, c, n) => b.router.rows.find(r => r.case === c && r.routes === n)?.us.toFixed(2)
 const paths = [['/hello', 'closure, JSON'], ['/users/42', 'int parameter'], ['/static/19', ''], ['/nope', '404']]
-const dispatch = (mode, path) => bench.dispatch.rows.find(r => r.mode === mode && r.path === path)
-const cell = (mode, path) => {
-  const row = dispatch(mode, path)
+const dispatch = (b, mode, path) => b.dispatch.rows.find(r => r.mode === mode && r.path === path)
+const cell = (b, mode, path) => {
+  const row = dispatch(b, mode, path)
   return `${row.us.toFixed(2)} µs · ${row.rps.toLocaleString('en-US')} req/s`
 }
-const speedup = computed(() => (bench ? (dispatch('classic', '/hello').us / dispatch('worker', '/hello').us).toFixed(1) : ''))
+const speedup = computed(() => (bench ? (dispatch(bench, 'classic', '/hello').us / dispatch(bench, 'worker', '/hello').us).toFixed(1) : ''))
 </script>
 
 **Routing and whole-request numbers are measured on every docs deploy**, by the same workflow that builds
 this page, so they always describe the published code. Each row is the median of five rounds.
 
-<p v-if="env"><strong>Machine:</strong> {{ env.cpu }} ({{ env.os }}), PHP {{ env.php }} CLI, opcache {{ env.opcache ? 'on' : 'off' }}, JIT {{ env.jit ? 'on' : 'off' }}; measured {{ env.measuredAt }}.</p>
+<p v-if="env"><strong>Deploy:</strong> {{ env.cpu }} ({{ env.os }}), PHP {{ env.php }} CLI, opcache {{ env.opcache ? 'on' : 'off' }}, JIT {{ env.jit ? 'on' : 'off' }}; measured {{ env.measuredAt }}.</p>
 <p v-else>No benchmark results in this build: run <code>pnpm bench</code> in <code>docs/</code>.</p>
 
 GitHub's hosted runners change CPU from one deploy to the next, and the numbers move with them (an
@@ -38,6 +45,12 @@ AMD EPYC 7763 runs these about 1.7× slower than an Intel Xeon 6975P-C). Compare
 To check whether a commit made requests faster, run the
 [Bench compare](https://github.com/nandordudas/plumber-php/actions/workflows/bench-compare.yml) workflow: it
 benchmarks two refs on one runner, alternating them, and reports the change per row.
+
+**The reference machine stays the same**, so its numbers compare from one release to the next. They are
+measured by hand with `pnpm bench:local`, which refuses to run in macOS Low Power Mode or with uncommitted
+changes in `src/` or `bench/`, and they describe the commit named here, not necessarily the published code.
+
+<p v-if="refEnv"><strong>Reference machine:</strong> {{ refEnv.cpu }} ({{ refEnv.os === 'Darwin' ? 'macOS' : refEnv.os }}), PHP {{ refEnv.php }} CLI, opcache {{ refEnv.opcache ? 'on' : 'off' }}, JIT {{ refEnv.jit ? 'on' : 'off' }}; measured {{ refEnv.measuredAt }} on commit <code>{{ refEnv.commit }}</code>.<strong v-if="machines.referenceStale"> The source has changed since that commit, so these may not describe the current code.</strong></p>
 
 ## Routing
 
@@ -48,12 +61,15 @@ and a deep route, so 1,050 routes means 350 of each.
 php -d opcache.enable_cli=1 bench/router.php
 ```
 
-<table v-if="bench">
-  <thead><tr><th>Lookup</th><th v-for="n in counts" :key="n" style="text-align: right">{{ n.toLocaleString('en-US') }} routes</th></tr></thead>
+<template v-for="set in sets" :key="set.title">
+<p><strong>{{ set.title }}</strong> ({{ set.label }})</p>
+<table>
+  <thead><tr><th>Lookup</th><th v-for="n in counts(set.bench)" :key="n" style="text-align: right">{{ n.toLocaleString('en-US') }} routes</th></tr></thead>
   <tbody>
-    <tr v-for="[key, label] in cases" :key="key"><td>{{ label }}</td><td v-for="n in counts" :key="n" style="text-align: right">{{ routeUs(key, n) }} µs</td></tr>
+    <tr v-for="[key, label] in cases" :key="key"><td>{{ label }}</td><td v-for="n in counts(set.bench)" :key="n" style="text-align: right">{{ routeUs(set.bench, key, n) }} µs</td></tr>
   </tbody>
 </table>
+</template>
 
 Flat in the route count. Before routes were grouped by literal prefix, the same table at 1,050 routes
 cost 5.1 µs for the last static path, 6.2 µs for the last parameter route and 8.6 µs for the last deep
@@ -74,12 +90,19 @@ routing → handler → JSON → emitter (output buffered), 50,000 requests per 
 php -d opcache.enable_cli=1 bench/dispatch.php
 ```
 
-<table v-if="bench">
+<template v-for="set in sets" :key="set.title">
+<p><strong>{{ set.title }}</strong> ({{ set.label }})</p>
+<table>
   <thead><tr><th>Path</th><th style="text-align: right">worker</th><th style="text-align: right">classic</th></tr></thead>
   <tbody>
-    <tr v-for="[path, note] in paths" :key="path"><td><code>{{ path }}</code>{{ note ? ` (${note})` : '' }}</td><td style="text-align: right">{{ cell('worker', path) }}</td><td style="text-align: right">{{ cell('classic', path) }}</td></tr>
+    <tr v-for="[path, note] in paths" :key="path"><td><code>{{ path }}</code>{{ note ? ` (${note})` : '' }}</td><td style="text-align: right">{{ cell(set.bench, 'worker', path) }}</td><td style="text-align: right">{{ cell(set.bench, 'classic', path) }}</td></tr>
   </tbody>
 </table>
+</template>
+
+The req/s figures are one core running requests back to back, in-process: one second divided by the time.
+They are not HTTP throughput, which also pays for the server and the network and spreads over every core;
+see [HTTP](#http) for that.
 
 <span v-if="bench">On <code>/hello</code>, worker mode is {{ speedup }}× faster</span><span v-else>Worker mode is faster</span>: the boot (container, routes, compiled tables) happens once. A
 classic 404 pays for building the route table of every method.

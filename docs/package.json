@@ -8,6 +8,7 @@
     "dev": "vitepress dev",
     "build": "vitepress build",
     "preview": "vitepress preview",
+    "bench:local": "../bench/reference.sh",
     "bench": "cd .. && mkdir -p docs/.vitepress/bench && php -d opcache.enable_cli=1 bench/dispatch.php --json > docs/.vitepress/bench/dispatch.json && php -d opcache.enable_cli=1 bench/router.php --json > docs/.vitepress/bench/router.json"
   },
   "devDependencies": {

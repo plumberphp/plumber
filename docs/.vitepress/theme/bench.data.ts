@@ -1,10 +1,10 @@
-import type { Bench } from '../bench'
-import { benchFiles, readBench } from '../bench'
+import type { Machines } from '../bench'
+import { benchFiles, readMachines } from '../bench'
 
-declare const data: Bench | null
+declare const data: Machines
 export { data }
 
 export default {
   watch: benchFiles,
-  load: (): Bench | null => readBench(),
+  load: (): Machines => readMachines(),
 }
