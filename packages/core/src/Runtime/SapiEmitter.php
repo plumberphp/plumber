@@ -30,9 +30,22 @@ final readonly class SapiEmitter implements EmitterInterface
             throw new RuntimeException(sprintf('Headers were already sent in %s:%d.', $file, $line));
         }
 
+        $status = $response->getStatusCode();
+        $bodiless = $status < 200 || $status === 204 || $status === 205 || $status === 304;
+
         foreach ($response->getHeaders() as $name => $values) {
+            $name = (string) $name;
+            // The server does the message framing: Transfer-Encoding is its call, and a response that has no body
+            // (RFC 9110 §8.6) must not announce one; a 304 may keep the Content-Length of what it stands for.
+            if (
+                strcasecmp($name, 'Transfer-Encoding') === 0
+                || $bodiless && $status !== 304 && strcasecmp($name, 'Content-Length') === 0
+            ) {
+                continue;
+            }
+
             // Set-Cookie must never be folded, so every value is its own header line.
-            $replace = strcasecmp((string) $name, 'Set-Cookie') !== 0;
+            $replace = strcasecmp($name, 'Set-Cookie') !== 0;
 
             foreach ($values as $value) {
                 header("{$name}: {$value}", $replace);
@@ -40,7 +53,6 @@ final readonly class SapiEmitter implements EmitterInterface
             }
         }
 
-        $status = $response->getStatusCode();
         $reason = $response->getReasonPhrase();
 
         // Headers first, then the status line with its reason phrase.
@@ -50,7 +62,7 @@ final readonly class SapiEmitter implements EmitterInterface
             response_code: $status,
         );
 
-        if ($status < 200 || $status === 204 || $status === 205 || $status === 304) {
+        if ($bodiless) {
             return;
         }
 
