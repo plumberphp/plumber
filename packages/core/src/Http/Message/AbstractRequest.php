@@ -62,14 +62,14 @@ abstract readonly class AbstractRequest extends AbstractMessage implements Reque
     }
 
     /**
-     * @throws InvalidArgumentException when the target contains whitespace
+     * @throws InvalidArgumentException when the target contains whitespace or a control character
      */
     #[\Override]
     #[\NoDiscard]
     public function withRequestTarget(string $requestTarget): static
     {
-        if (preg_match('/\s/', $requestTarget) === 1) {
-            throw new InvalidArgumentException('A request target cannot contain whitespace.');
+        if (preg_match('/[\x00-\x20\x7f]/', $requestTarget) === 1) {
+            throw new InvalidArgumentException('A request target cannot contain whitespace or control characters.');
         }
 
         return clone($this, ['requestTarget' => $requestTarget]);
