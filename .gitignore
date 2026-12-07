@@ -1,0 +1,5 @@
+/vendor/
+/composer.lock
+/example/vendor/
+.env
+.DS_Store
