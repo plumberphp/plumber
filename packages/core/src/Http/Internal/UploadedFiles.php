@@ -102,9 +102,10 @@ final class UploadedFiles
                 is_int($error) ? $error : UPLOAD_ERR_NO_FILE,
                 is_string($name) ? $name : null,
                 is_string($type) ? $type : null,
+                fromSapi: true,
             );
         } catch (InvalidArgumentException) {
-            return new UploadedFile($tmpName, error: UPLOAD_ERR_NO_FILE);
+            return new UploadedFile($tmpName, error: UPLOAD_ERR_NO_FILE, fromSapi: true);
         }
     }
 

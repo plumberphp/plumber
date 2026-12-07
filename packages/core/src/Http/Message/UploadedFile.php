@@ -29,7 +29,7 @@ use const UPLOAD_ERR_OK;
 use const UPLOAD_ERR_PARTIAL;
 
 /**
- * A file received with the request: either a path (SAPI temp file) or any readable stream.
+ * A file received with the request: either a path (SAPI temp file, `$fromSapi`) or any readable stream.
  */
 final class UploadedFile implements UploadedFileInterface
 {
@@ -55,6 +55,7 @@ final class UploadedFile implements UploadedFileInterface
         private readonly int $error = UPLOAD_ERR_OK,
         private readonly ?string $clientFilename = null,
         private readonly ?string $clientMediaType = null,
+        private readonly bool $fromSapi = false,
     ) {
         if (!in_array($error, self::ERRORS, strict: true)) {
             throw new InvalidArgumentException(sprintf('Invalid upload error code %d.', $error));
@@ -128,11 +129,16 @@ final class UploadedFile implements UploadedFileInterface
     }
 
     /**
-     * SAPI uploads must go through move_uploaded_file(); anything else is a plain rename.
+     * A SAPI upload must be one PHP received for this request and goes through move_uploaded_file(), so a forged
+     * path can't move an arbitrary file; any other path is a plain rename.
      */
     private function moveFile(string $from, string $to): void
     {
-        $moved = is_uploaded_file($from) ? move_uploaded_file($from, $to) : rename($from, $to);
+        $moved = match (true) {
+            is_uploaded_file($from) => move_uploaded_file($from, $to),
+            $this->fromSapi => throw new RuntimeException(sprintf('"%s" is not an uploaded file.', $from)),
+            default => rename($from, $to),
+        };
 
         if (!$moved) {
             throw new RuntimeException(sprintf('Cannot move the uploaded file to "%s".', $to));
