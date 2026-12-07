@@ -25,9 +25,13 @@ ARG GROUP_ID=1000
 USER root
 COPY --chmod=755 docker/entrypoint.d/ /etc/entrypoint.d/
 RUN docker-php-serversideup-set-id www-data ${USER_ID}:${GROUP_ID} \
+# SPX profiler (dev only; ZTS support is beta upstream). Build with --build-arg WITH_SPX=false to skip.
+ARG WITH_SPX=true
     && docker-php-serversideup-set-file-permissions --owner ${USER_ID}:${GROUP_ID} --service frankenphp
 USER www-data
 
+RUN if [ "${WITH_SPX}" = "true" ]; then install-php-extensions spx; fi
+COPY docker/php/spx.ini /usr/local/etc/php/conf.d/zz-spx.ini
 ENV APP_DEBUG=true \
     PHP_OPCACHE_ENABLE=0 \
     PHP_DISPLAY_ERRORS=On \
