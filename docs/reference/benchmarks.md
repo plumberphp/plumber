@@ -4,8 +4,34 @@ Three layers, from the inside out: route matching alone, a whole request in-proc
 FrankenPHP in Docker. The first two are scripts in [`bench/`](https://github.com/nandordudas/plumber-php/tree/main/bench);
 run them yourself, numbers move with hardware and machine load.
 
-**Machine:** Apple M5, PHP 8.5.13 CLI with opcache enabled and JIT off; Docker Desktop VM with 6 CPUs
-and 8 GB for the HTTP runs. Measured on 2026-12-07.
+<script setup>
+import { data as bench } from '../.vitepress/theme/bench.data'
+import { computed } from 'vue'
+
+const env = computed(() => bench?.dispatch.environment)
+const counts = computed(() => (bench ? [...new Set(bench.router.rows.map(r => r.routes))] : []))
+const cases = [
+  ['static', 'static path, registered last'],
+  ['param-first', 'parameter route, registered first'],
+  ['param-last', 'parameter route, registered last'],
+  ['deep-last', 'deep route (/api/v1/res{n}/{id}/items/{item}), last'],
+  ['no-match', 'no match (404)'],
+]
+const routeUs = (c, n) => bench.router.rows.find(r => r.case === c && r.routes === n)?.us.toFixed(2)
+const paths = [['/hello', 'closure, JSON'], ['/users/42', 'int parameter'], ['/static/19', ''], ['/nope', '404']]
+const dispatch = (mode, path) => bench.dispatch.rows.find(r => r.mode === mode && r.path === path)
+const cell = (mode, path) => {
+  const row = dispatch(mode, path)
+  return `${row.us.toFixed(2)} µs · ${row.rps.toLocaleString('en-US')} req/s`
+}
+const speedup = computed(() => (bench ? (dispatch('classic', '/hello').us / dispatch('worker', '/hello').us).toFixed(1) : ''))
+</script>
+
+**Routing and whole-request numbers are measured on every docs deploy**, by the same workflow that builds
+this page, so they always describe the published code. Each row is the median of five rounds.
+
+<p v-if="env"><strong>Machine:</strong> {{ env.cpu }} ({{ env.os }}), PHP {{ env.php }} CLI, opcache {{ env.opcache ? 'on' : 'off' }}, JIT {{ env.jit ? 'on' : 'off' }}; measured {{ env.measuredAt }}.</p>
+<p v-else>No benchmark results in this build: run <code>pnpm bench</code> in <code>docs/</code>.</p>
 
 ## Routing
 
@@ -16,17 +42,16 @@ and a deep route, so 1,050 routes means 350 of each.
 php -d opcache.enable_cli=1 bench/router.php
 ```
 
-| Lookup | 21 routes | 210 routes | 1,050 routes |
-|---|---:|---:|---:|
-| static path, registered last | 0.35 µs | 0.36 µs | 0.35 µs |
-| parameter route, registered first | 0.64 µs | 0.66 µs | 0.67 µs |
-| parameter route, registered last | 0.66 µs | 0.64 µs | 0.65 µs |
-| deep route (`/api/v1/res{n}/{id}/items/{item}`), last | 0.94 µs | 0.96 µs | 0.98 µs |
-| no match (404) | 1.11 µs | 1.19 µs | 1.25 µs |
+<table v-if="bench">
+  <thead><tr><th>Lookup</th><th v-for="n in counts" :key="n" style="text-align: right">{{ n.toLocaleString('en-US') }} routes</th></tr></thead>
+  <tbody>
+    <tr v-for="[key, label] in cases" :key="key"><td>{{ label }}</td><td v-for="n in counts" :key="n" style="text-align: right">{{ routeUs(key, n) }} µs</td></tr>
+  </tbody>
+</table>
 
 Flat in the route count. Before routes were grouped by literal prefix, the same table at 1,050 routes
 cost 5.1 µs for the last static path, 6.2 µs for the last parameter route and 8.6 µs for the last deep
-route, because every lookup walked every combined regex.
+route on an Apple M5, because every lookup walked every combined regex.
 
 A 404 costs the most because the router must also look under every other method to choose between 404
 and 405 with an `Allow` header.
@@ -43,20 +68,21 @@ routing → handler → JSON → emitter (output buffered), 50,000 requests per 
 php -d opcache.enable_cli=1 bench/dispatch.php
 ```
 
-| Path | worker | classic |
-|---|---:|---:|
-| `/hello` (closure, JSON) | 12.97 µs · 77,071 req/s | 37.95 µs · 26,349 req/s |
-| `/users/42` (int parameter) | 13.71 µs · 72,957 req/s | 38.75 µs · 25,808 req/s |
-| `/static/19` | 13.15 µs · 76,063 req/s | 38.23 µs · 26,158 req/s |
-| `/nope` (404) | 14.70 µs · 68,037 req/s | 59.88 µs · 16,701 req/s |
+<table v-if="bench">
+  <thead><tr><th>Path</th><th style="text-align: right">worker</th><th style="text-align: right">classic</th></tr></thead>
+  <tbody>
+    <tr v-for="[path, note] in paths" :key="path"><td><code>{{ path }}</code>{{ note ? ` (${note})` : '' }}</td><td style="text-align: right">{{ cell('worker', path) }}</td><td style="text-align: right">{{ cell('classic', path) }}</td></tr>
+  </tbody>
+</table>
 
-Worker mode is about three times faster: the boot (container, routes, compiled tables) happens once. A
+<span v-if="bench">On <code>/hello</code>, worker mode is {{ speedup }}× faster</span><span v-else>Worker mode is faster</span>: the boot (container, routes, compiled tables) happens once. A
 classic 404 pays for building the route table of every method.
 
 ## HTTP
 
-The production image (FrankenPHP worker mode, opcache, authoritative classmap, read-only container)
-under [oha](https://github.com/hatoo/oha), run from inside the Compose network so host port forwarding
+Not measured by the deploy: these need Docker and were run by hand on an Apple M5 (Docker Desktop VM with
+6 CPUs and 8 GB) on 2026-12-07. The production image (FrankenPHP worker mode, opcache, authoritative
+classmap, read-only container) under [oha](https://github.com/hatoo/oha), run from inside the Compose network so host port forwarding
 isn't measured: 32 connections for 15 seconds.
 
 ```sh

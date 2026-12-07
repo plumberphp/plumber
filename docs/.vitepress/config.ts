@@ -1,5 +1,7 @@
 import { defineConfig } from 'vitepress'
 
+import { readBench, workerUs } from './bench'
+
 const repo = 'https://github.com/nandordudas/plumber-php'
 const base = '/plumber-php/' // GitHub Pages project site: https://nandordudas.github.io/plumber-php/
 
@@ -18,6 +20,18 @@ export default defineConfig({
     ['meta', { property: 'og:description', content: 'A small, strictly typed PHP 8.5 micro-framework for JSON APIs' }],
     ['meta', { property: 'og:image', content: `https://nandordudas.github.io${base}logo.png` }],
   ],
+  // The hero quotes the measured cost (see bench.ts); without a measurement the claim is left out.
+  transformPageData(page) {
+    const tagline = page.frontmatter.hero?.tagline
+    if (typeof tagline !== 'string' || !tagline.includes('{workerUs}')) {
+      return
+    }
+
+    const bench = readBench()
+    page.frontmatter.hero.tagline = bench
+      ? tagline.replace('{workerUs}', String(Math.round(workerUs(bench))))
+      : tagline.replace(/, about \{workerUs\} µs of framework per request/, '')
+  },
   markdown: {
     theme: { light: 'github-light', dark: 'github-dark' },
     lineNumbers: true,

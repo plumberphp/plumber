@@ -4,7 +4,7 @@ layout: home
 hero:
   name: plumber-php
   text: Fits the pipes, then gets out of the way.
-  tagline: A small, strictly typed PHP 8.5 micro-framework for JSON APIs. PSR all the way down, compiled routing, FrankenPHP worker mode, about 13 µs of framework per request.
+  tagline: A small, strictly typed PHP 8.5 micro-framework for JSON APIs. PSR all the way down, compiled routing, FrankenPHP worker mode, about {workerUs} µs of framework per request.
   image:
     src: /logo.png
     alt: plumber-php mascot, a plumber holding a wrench and a pipe
@@ -81,11 +81,37 @@ case answered with a 404.
 
 ## At a glance
 
-| | |
-|---|---|
-| Framework cost per request (worker mode, in-process) | **≈ 13 µs**, about 77,000 requests/s on one core |
-| Route match, 21 to 1,050 routes | **0.35 to 1.25 µs**, flat in the route count |
-| HTTP through FrankenPHP in Docker, 32 connections | **25,000 to 31,000 requests/s**, p99 ≈ 4 ms |
-| Runtime dependencies | PHP 8.5 with `ext-uri` and `ext-pdo`, the PSR interfaces, `nandordudas/result-php` |
+<script setup>
+import { data as bench } from './.vitepress/theme/bench.data'
+import { computed } from 'vue'
+
+const glance = computed(() => {
+  if (!bench) return null
+  const hello = bench.dispatch.rows.find(r => r.mode === 'worker' && r.path === '/hello')
+  const us = bench.router.rows.map(r => r.us)
+  const routes = bench.router.rows.map(r => r.routes)
+  const env = bench.dispatch.environment
+  return {
+    worker: hello.us.toFixed(1),
+    rps: (Math.round(hello.rps / 1000) * 1000).toLocaleString('en-US'),
+    routeMin: Math.min(...us).toFixed(2),
+    routeMax: Math.max(...us).toFixed(2),
+    routesMin: Math.min(...routes).toLocaleString('en-US'),
+    routesMax: Math.max(...routes).toLocaleString('en-US'),
+    machine: `${env.cpu}, PHP ${env.php}, ${env.measuredAt}`,
+  }
+})
+</script>
+
+<table v-if="glance">
+  <tbody>
+    <tr><td>Framework cost per request (worker mode, in-process)</td><td><strong>≈ {{ glance.worker }} µs</strong>, about {{ glance.rps }} requests/s on one core</td></tr>
+    <tr><td>Route match, {{ glance.routesMin }} to {{ glance.routesMax }} routes</td><td><strong>{{ glance.routeMin }} to {{ glance.routeMax }} µs</strong>, flat in the route count</td></tr>
+    <tr><td>Runtime dependencies</td><td>PHP 8.5 with <code>ext-uri</code> and <code>ext-pdo</code>, the PSR interfaces, <code>nandordudas/result-php</code></td></tr>
+  </tbody>
+</table>
+
+<p v-if="glance">Measured on {{ glance.machine }} by <code>pnpm bench</code>, which the docs deploy runs before every build.</p>
+<p v-else>No benchmark results in this build: run <code>pnpm bench</code> in <code>docs/</code>.</p>
 
 See [Benchmarks](/reference/benchmarks) for how these were measured and how to reproduce them.

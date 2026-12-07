@@ -1,11 +1,16 @@
 name: Docs
 
 # Builds the VitePress site in docs/ and deploys it to GitHub Pages: https://nandordudas.github.io/plumber-php/
+# The benchmark numbers on the site are measured here, on the deployed code, before every build; code changes
+# redeploy so they never go stale.
 on:
   push:
     branches: [main]
     paths:
       - docs/**
+      - src/**
+      - bench/**
+      - composer.json
       - .github/workflows/docs.yml
   workflow_dispatch:
 
@@ -37,7 +42,15 @@ jobs:
           node-version: 24
           package-manager-cache: false # the artifact is published; do not restore shared caches
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          coverage: none
+          tools: composer
+      - run: composer install --no-dev --no-interaction --no-progress --prefer-dist
+        working-directory: .
       - run: pnpm install --frozen-lockfile
+      - run: pnpm run bench
       - run: pnpm run build
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
