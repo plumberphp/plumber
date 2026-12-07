@@ -35,7 +35,7 @@ use Psr\Log\LoggerInterface;
  * The application: a PSR-15 handler running error handling → global middleware → routing → route middleware →
  * route handler. The entry script picks the runtime that feeds it requests (see Runtime\*).
  *
- * The constructor registers defaults in the container unless the id is already registered: RouterInterface,
+ * The constructor binds RouterInterface to its router, and registers defaults unless the id is already registered:
  * LoggerInterface (ErrorLogger) and the six PSR-17 factory interfaces (one shared HttpFactory). Responder is
  * autowired from those, so override any of them with `$container->set()` before the first request.
  *
@@ -56,10 +56,11 @@ final class App implements RequestHandlerInterface
     ) {
         $container->instance(self::class, $this);
         $container->instance(Router::class, $router);
+        // Always this router: routes are registered on it, so matching through another one would miss them.
+        $container->instance(RouterInterface::class, $router);
 
         $factory = new HttpFactory();
         foreach ([
-            RouterInterface::class => $router,
             LoggerInterface::class => new ErrorLogger(),
             RequestFactoryInterface::class => $factory,
             ResponseFactoryInterface::class => $factory,
@@ -177,7 +178,7 @@ final class App implements RequestHandlerInterface
                     $this->debug,
                 ),
                 ...$this->middleware,
-                new RoutingMiddleware($container->make(RouterInterface::class)),
+                new RoutingMiddleware($this->router),
             ],
             $routeHandler->handle(...),
         );
