@@ -16,7 +16,7 @@ use Throwable;
 
 /**
  * Outermost middleware: turns every Throwable into a JSON `{"error": "..."}` response. An HttpException keeps its
- * status and headers; anything else is a 500. Server errors are logged; debug mode adds exception details.
+ * status and headers; anything else is a 500. Unexpected failures are logged; debug mode adds exception details.
  */
 final readonly class ErrorMiddleware implements MiddlewareInterface
 {
@@ -32,7 +32,17 @@ final readonly class ErrorMiddleware implements MiddlewareInterface
         try {
             return $handler->handle($request);
         } catch (Throwable $e) {
-            return $this->render($e, $request);
+            try {
+                return $this->render($e, $request);
+            } catch (Throwable $renderFailure) {
+                // The logger or the responder failed too: a bare 500 is all that is left.
+                error_log(
+                    '[plumber] rendering an error failed: '
+                        . addcslashes($renderFailure->getMessage(), characters: "\0..\37\177"),
+                );
+
+                return $this->responder->text('Internal Server Error', 500);
+            }
         }
     }
 
@@ -41,7 +51,8 @@ final readonly class ErrorMiddleware implements MiddlewareInterface
         $http = $e instanceof HttpException ? $e : null;
         $status = $http->status ?? 500;
 
-        if ($status >= 500) {
+        // An HttpException is a deliberate answer (a 501 for an unknown method, a 503); log only real failures.
+        if ($status >= 500 && ($http === null || $http->getPrevious() !== null)) {
             $this->logger->error('{method} {path} failed: {message}', [
                 'method' => $request->getMethod(),
                 'path' => $request->getUri()->getPath(),
