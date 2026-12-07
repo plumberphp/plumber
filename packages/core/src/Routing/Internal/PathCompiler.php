@@ -23,16 +23,31 @@ final class PathCompiler
     // The default constraint: one path segment. Known valid and group-free, so never probed.
     private const string SEGMENT = '[^/]+';
 
-    private const string PLACEHOLDER = '~(?<slash>/?)\{(?<name>\w+)(?<optional>\?)?(?::(?<pattern>(?:[^{}]++|\{[^{}]*\})+))?\}~';
+    private const string PLACEHOLDER = '~(?<slash>/?)\{(?<name>\w+)(?<optional>\?)?(?::(?<pattern>(?:[^{}]++|\{[^{}]*+\})++))?\}~';
+
+    private string $regex = '';
+
+    private string $pattern = '';
+
+    private bool $combinable = true;
+
+    // The open path segment: everything since the last "/".
+    private string $segmentRegex = '';
+
+    private string $segmentPattern = '';
+
+    private int $variables = 0;
+
+    private bool $atomic = true;
+
+    private function __construct() {}
 
     /**
      * @throws InvalidArgumentException on a duplicate parameter or an invalid constraint.
      */
     public static function compile(string $path): CompiledPath
     {
-        $regex = '';
-        $pattern = '';
-        $combinable = true;
+        $out = new self();
         $offset = 0;
         $names = [];
         foreach (self::placeholders($path) as $placeholder) {
@@ -42,21 +57,21 @@ final class PathCompiler
             }
 
             $names[] = $name;
-            $literal = preg_quote(substr($path, $offset, $placeholder['start'] - $offset), self::DELIMITER);
+            $out->literal(substr($path, $offset, $placeholder['start'] - $offset));
             $offset = $placeholder['start'] + $placeholder['length'];
-            $slash = $placeholder['slash'] === '' ? '' : '/';
             $constraint = $placeholder['pattern'] ?? self::SEGMENT;
-            $combinable = $combinable && ($constraint === self::SEGMENT || self::groupCount($constraint, $path) === 0);
-            $regex .= $literal . self::optional("{$slash}(?P<{$name}>{$constraint})", $placeholder['optional']);
-            $pattern .= $literal . self::optional("{$slash}({$constraint})", $placeholder['optional']);
+            $out->combinable =
+                $out->combinable && ($constraint === self::SEGMENT || self::groupCount($constraint, $path) === 0);
+            $out->placeholder($placeholder, $constraint);
         }
 
-        $tail = preg_quote(substr($path, $offset), self::DELIMITER);
+        $out->literal(substr($path, $offset));
+        $out->flush();
 
         // D: a trailing "\n" must not satisfy "$".
         return new CompiledPath(
-            self::DELIMITER . '^' . $regex . $tail . '$' . self::DELIMITER . 'D',
-            $combinable ? $pattern . $tail : null,
+            self::DELIMITER . '^' . $out->regex . '$' . self::DELIMITER . 'D',
+            $out->combinable ? $out->pattern : null,
             $names,
         );
     }
@@ -67,12 +82,16 @@ final class PathCompiler
     public static function placeholders(string $path): array
     {
         $matches = [];
-        preg_match_all(
+        $result = preg_match_all(
             self::PLACEHOLDER,
             $path,
             $matches,
             PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL,
         );
+        if ($result === false) {
+            // Not "no placeholders": the path would silently compile to a literal.
+            throw new InvalidArgumentException("Invalid route pattern {$path}: " . preg_last_error_msg());
+        }
 
         return array_map(
             /**
@@ -109,6 +128,62 @@ final class PathCompiler
         return $result === false
             ? throw new RuntimeException('Route matching failed: ' . preg_last_error_msg())
             : $result === 1;
+    }
+
+    /**
+     * Appends literal text: every "/" in it closes the current segment.
+     */
+    private function literal(string $text): void
+    {
+        foreach (explode('/', $text) as $i => $piece) {
+            if ($i > 0) {
+                $this->flush();
+                $this->regex .= '/';
+                $this->pattern .= '/';
+            }
+
+            $quoted = preg_quote($piece, self::DELIMITER);
+            $this->segmentRegex .= $quoted;
+            $this->segmentPattern .= $quoted;
+        }
+    }
+
+    /**
+     * @param Placeholder $placeholder
+     */
+    private function placeholder(array $placeholder, string $constraint): void
+    {
+        ['name' => $name, 'optional' => $optional] = $placeholder;
+        $slash = $placeholder['slash'] !== '';
+        if ($slash) {
+            // Skipped, an optional one leaves the segment open to whatever follows it.
+            $this->flush(closed: !$optional);
+        }
+
+        $prefix = $slash ? '/' : '';
+        $this->segmentRegex .= self::optional("{$prefix}(?P<{$name}>{$constraint})", $optional);
+        $this->segmentPattern .= self::optional("{$prefix}({$constraint})", $optional);
+        $this->variables++;
+        $this->atomic = $this->atomic && !$optional && $constraint === self::SEGMENT;
+    }
+
+    /**
+     * Closes the current segment. Two or more default placeholders in one segment ("/{name}.{ext}",
+     * "/{a}-{b}") backtrack polynomially once the rest of the path fails: "/" + 4 KiB of "-" + "/" hits the
+     * backtrack limit. When every placeholder in the segment is a required "[^/]+", any match of it ends at
+     * the same "/" (or the end), so an atomic group changes no result, only stops the retries.
+     *
+     * @param bool $closed whether a "/" or the end of the path is certain to follow
+     */
+    private function flush(bool $closed = true): void
+    {
+        $wrap = $closed && $this->atomic && $this->variables > 1;
+        $this->regex .= $wrap ? "(?>{$this->segmentRegex})" : $this->segmentRegex;
+        $this->pattern .= $wrap ? "(?>{$this->segmentPattern})" : $this->segmentPattern;
+        $this->segmentRegex = '';
+        $this->segmentPattern = '';
+        $this->variables = 0;
+        $this->atomic = true;
     }
 
     private static function optional(string $group, bool $optional): string
