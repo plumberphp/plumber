@@ -24,72 +24,101 @@ final class Plain {}
 
 final class NeedsPlain
 {
-    public function __construct(public readonly Plain $plain) {}
+    public function __construct(
+        public readonly Plain $plain,
+    ) {}
 }
 
 final class NeedsNeedsPlain
 {
-    public function __construct(public readonly NeedsPlain $inner, public readonly Plain $plain) {}
+    public function __construct(
+        public readonly NeedsPlain $inner,
+        public readonly Plain $plain,
+    ) {}
 }
 
 final class CycleA
 {
-    public function __construct(public readonly CycleB $b) {}
+    public function __construct(
+        public readonly CycleB $b,
+    ) {}
 }
 
 final class CycleB
 {
-    public function __construct(public readonly CycleC $c) {}
+    public function __construct(
+        public readonly CycleC $c,
+    ) {}
 }
 
 final class CycleC
 {
-    public function __construct(public readonly CycleA $a) {}
+    public function __construct(
+        public readonly CycleA $a,
+    ) {}
 }
 
 final class NullableClassNoDefault
 {
-    public function __construct(public readonly ?Contract $x) {}
+    public function __construct(
+        public readonly ?Contract $x,
+    ) {}
 }
 
 final class NullableClassDefaultNull
 {
-    public function __construct(public readonly ?Contract $x = null) {}
+    public function __construct(
+        public readonly ?Contract $x = null,
+    ) {}
 }
 
 final class NullableBuiltinNoDefault
 {
-    public function __construct(public readonly ?string $s) {}
+    public function __construct(
+        public readonly ?string $s,
+    ) {}
 }
 
 final class NullableUnionNoDefault
 {
-    public function __construct(public readonly int|string|null $s) {}
+    public function __construct(
+        public readonly int|string|null $s,
+    ) {}
 }
 
 final class BuiltinDefault
 {
-    public function __construct(public readonly int $n = 5) {}
+    public function __construct(
+        public readonly int $n = 5,
+    ) {}
 }
 
 final class BuiltinNoDefault
 {
-    public function __construct(public readonly string $s) {}
+    public function __construct(
+        public readonly string $s,
+    ) {}
 }
 
 final class UntypedNoDefault
 {
-    public function __construct(public $x) {}
+    public function __construct(
+        public $x,
+    ) {}
 }
 
 final class UnionNoDefault
 {
-    public function __construct(public readonly int|string $x) {}
+    public function __construct(
+        public readonly int|string $x,
+    ) {}
 }
 
 final class InterfaceDependency
 {
-    public function __construct(public readonly Contract $dependency) {}
+    public function __construct(
+        public readonly Contract $dependency,
+    ) {}
 }
 
 final class Variadic
@@ -97,8 +126,10 @@ final class Variadic
     /** @var list<Plain> */
     public array $plains;
 
-    public function __construct(public readonly Plain $first, Plain ...$rest)
-    {
+    public function __construct(
+        public readonly Plain $first,
+        Plain ...$rest,
+    ) {
         $this->plains = $rest;
     }
 }
@@ -110,13 +141,25 @@ final class PrivateConstructor
 
 final class ContractImpl implements Contract {}
 
+final class ObjectDefaultThenDependency
+{
+    public function __construct(
+        public readonly Contract $contract = new ContractImpl(),
+        public readonly int $n = 7,
+        public readonly ?Plain $plain = null,
+    ) {}
+}
+
 describe('registration', function (): void {
     it('resolves itself and the PSR interface', function (): void {
         $container = new Container();
 
-        expect($container->get(Container::class))->toBe($container)
-            ->and($container->get(ContainerInterface::class))->toBe($container)
-            ->and($container->has(Container::class))->toBeTrue();
+        expect($container->get(Container::class))
+            ->toBe($container)
+            ->and($container->get(ContainerInterface::class))
+            ->toBe($container)
+            ->and($container->has(Container::class))
+            ->toBeTrue();
     });
 
     it('shares set() services and runs the factory once', function (): void {
@@ -151,9 +194,12 @@ describe('registration', function (): void {
         $container->instance('x', $plain);
         $container->instance('null', null);
 
-        expect($container->get('x'))->toBe($plain)
-            ->and($container->has('null'))->toBeTrue()
-            ->and($container->get('null'))->toBeNull();
+        expect($container->get('x'))
+            ->toBe($plain)
+            ->and($container->has('null'))
+            ->toBeTrue()
+            ->and($container->get('null'))
+            ->toBeNull();
     });
 
     it('lets the latest registration win, whatever its kind', function (): void {
@@ -187,10 +233,14 @@ describe('has()', function (): void {
         $container->factory('b', static fn(): int => 2);
         $container->instance('c', 3);
 
-        expect($container->has('a'))->toBeTrue()
-            ->and($container->has('b'))->toBeTrue()
-            ->and($container->has('c'))->toBeTrue()
-            ->and($container->has(Plain::class))->toBeTrue();
+        expect($container->has('a'))
+            ->toBeTrue()
+            ->and($container->has('b'))
+            ->toBeTrue()
+            ->and($container->has('c'))
+            ->toBeTrue()
+            ->and($container->has(Plain::class))
+            ->toBeTrue();
     });
 
     it('is false for unknown ids and non-instantiable classes', function (string $id): void {
@@ -223,8 +273,10 @@ describe('get()', function (): void {
     it('autowires nested dependencies', function (): void {
         $object = new Container()->get(NeedsNeedsPlain::class);
 
-        expect($object)->toBeInstanceOf(NeedsNeedsPlain::class)
-            ->and($object->inner->plain)->toBeInstanceOf(Plain::class);
+        expect($object)
+            ->toBeInstanceOf(NeedsNeedsPlain::class)
+            ->and($object->inner->plain)
+            ->toBeInstanceOf(Plain::class);
     });
 
     it('builds a fresh instance of an autowired class on every get', function (): void {
@@ -267,10 +319,14 @@ describe('get()', function (): void {
     it('names the chain of a circular dependency', function (): void {
         $container = new Container();
 
-        expect(static fn() => $container->get(CycleA::class))->toThrow(
-            ContainerException::class,
-            sprintf('Circular dependency: %s -> %s -> %s -> %s.', CycleA::class, CycleB::class, CycleC::class, CycleA::class),
-        );
+        expect(static fn() => $container->get(CycleA::class))
+            ->toThrow(ContainerException::class, sprintf(
+                'Circular dependency: %s -> %s -> %s -> %s.',
+                CycleA::class,
+                CycleB::class,
+                CycleC::class,
+                CycleA::class,
+            ));
     });
 
     it('detects a cycle between factories and forgets the chain afterwards', function (): void {
@@ -278,9 +334,11 @@ describe('get()', function (): void {
         $container->set('x', static fn(Container $c): mixed => $c->get('y'));
         $container->set('y', static fn(Container $c): mixed => $c->get('x'));
 
-        expect(static fn() => $container->get('x'))->toThrow(ContainerException::class, 'Circular dependency: x -> y -> x.');
+        expect(static fn() => $container->get('x'))
+            ->toThrow(ContainerException::class, 'Circular dependency: x -> y -> x.');
         // The chain is cleared, so the same error (not a stale one) comes again.
-        expect(static fn() => $container->get('x'))->toThrow(ContainerException::class, 'Circular dependency: x -> y -> x.');
+        expect(static fn() => $container->get('x'))
+            ->toThrow(ContainerException::class, 'Circular dependency: x -> y -> x.');
     });
 
     it('forgets an id after its factory threw', function (): void {
@@ -304,10 +362,15 @@ describe('parameter resolution', function (): void {
     it('throws for a nullable class type without default and without binding', function (): void {
         $container = new Container();
 
-        expect(static fn() => $container->get(NullableClassNoDefault::class))->toThrow(
-            ContainerException::class,
-            'Cannot autowire ' . NullableClassNoDefault::class . '::__construct(): parameter $x (?' . Contract::class . ') has no binding and is not instantiable.',
-        );
+        expect(static fn() => $container->get(NullableClassNoDefault::class))
+            ->toThrow(
+                ContainerException::class,
+                'Cannot autowire '
+                . NullableClassNoDefault::class
+                . '::__construct(): parameter $x (?'
+                . Contract::class
+                . ') has no binding and is not instantiable.',
+            );
     });
 
     it('injects the binding of a nullable class type', function (): void {
@@ -343,10 +406,8 @@ describe('parameter resolution', function (): void {
     it('throws for a builtin without default', function (): void {
         $container = new Container();
 
-        expect(static fn() => $container->get(BuiltinNoDefault::class))->toThrow(
-            ContainerException::class,
-            'parameter $s (string) is not a class and has no default value',
-        );
+        expect(static fn() => $container->get(BuiltinNoDefault::class))
+            ->toThrow(ContainerException::class, 'parameter $s (string) is not a class and has no default value');
     });
 
     it('throws for an untyped or union-typed parameter without default', function (string $class, string $type): void {
@@ -361,10 +422,8 @@ describe('parameter resolution', function (): void {
     it('throws for an unbound interface dependency', function (): void {
         $container = new Container();
 
-        expect(static fn() => $container->get(InterfaceDependency::class))->toThrow(
-            ContainerException::class,
-            'has no binding and is not instantiable',
-        );
+        expect(static fn() => $container->get(InterfaceDependency::class))
+            ->toThrow(ContainerException::class, 'has no binding and is not instantiable');
     });
 });
 
@@ -392,5 +451,56 @@ describe('make()', function (): void {
         $container = new Container();
 
         expect(static fn() => $container->make('Nope\\Missing'))->toThrow(NotFoundException::class);
+    });
+});
+
+describe('constructor plans', function (): void {
+    it('reads bindings on every build, not when the plan was made', function (): void {
+        $container = new Container();
+
+        expect($container->get(NullableClassDefaultNull::class)->x)->toBeNull();
+
+        $container->instance(Contract::class, $impl = new ContractImpl());
+
+        expect($container->get(NullableClassDefaultNull::class)->x)->toBe($impl);
+    });
+
+    it('builds a class whose dependency was missing at first once it is bound', function (): void {
+        $container = new Container();
+
+        expect(static fn() => $container->get(InterfaceDependency::class))->toThrow(ContainerException::class);
+
+        $container->set(Contract::class, static fn(): Contract => new ContractImpl());
+
+        expect($container->get(InterfaceDependency::class)->dependency)->toBeInstanceOf(ContractImpl::class);
+    });
+
+    it('evaluates an object default afresh for every build, around resolved parameters', function (): void {
+        $container = new Container();
+        $first = $container->get(ObjectDefaultThenDependency::class);
+        $second = $container->get(ObjectDefaultThenDependency::class);
+
+        expect($first->contract)
+            ->toBeInstanceOf(ContractImpl::class)
+            ->and($first->contract)
+            ->not
+            ->toBe($second->contract)
+            ->and($first->n)
+            ->toBe(7)
+            ->and($first->plain)
+            ->toBeInstanceOf(Plain::class);
+    });
+
+    it('keeps failing for a class that cannot be autowired', function (): void {
+        $container = new Container();
+
+        expect(static fn() => $container->get(PrivateConstructor::class))
+            ->toThrow(ContainerException::class)
+            ->and(static fn() => $container->get(PrivateConstructor::class))
+            ->toThrow(ContainerException::class)
+            ->and($container->has(PrivateConstructor::class))
+            ->toBeFalse()
+            ->and($container->has(PrivateConstructor::class))
+            ->toBeFalse();
     });
 });

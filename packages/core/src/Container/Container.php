@@ -11,7 +11,6 @@ use Override;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
 use ReflectionNamedType;
-use ReflectionParameter;
 
 /**
  * A small PSR-11 container with constructor autowiring.
@@ -29,6 +28,16 @@ final class Container implements ContainerInterface
 
     /** @var array<string, true> ids being built right now, in order */
     private array $resolving = [];
+
+    /** @var array<string, bool> id => an instantiable class; keys are type names from code, so the map is bounded */
+    private array $instantiable = [];
+
+    /**
+     * Constructor plans, read once per class by reflection: name, class dependency, has a default, takes null, type.
+     *
+     * @var array<string, list<array{string, ?string, bool, bool, string}>>
+     */
+    private array $plans = [];
 
     public function __construct()
     {
@@ -72,9 +81,10 @@ final class Container implements ContainerInterface
     public function has(string $id): bool
     {
         return (
-            array_key_exists($id, $this->instances)
-            || array_key_exists($id, $this->definitions)
-            || class_exists($id) && new ReflectionClass($id)->isInstantiable()
+            array_key_exists($id, $this->instances) || array_key_exists(
+                $id,
+                $this->definitions,
+            ) || ($this->instantiable[$id] ??= class_exists($id) && new ReflectionClass($id)->isInstantiable())
         );
     }
 
@@ -138,7 +148,49 @@ final class Container implements ContainerInterface
             : throw new ContainerException(sprintf('Service "%s" resolved to %s.', $id, get_debug_type($value)));
     }
 
+    /**
+     * A class-typed parameter comes from the container, then its default value. Null only for a builtin nullable
+     * type: a missing binding for `?LoggerInterface $logger` is a configuration error, not a null dependency (write
+     * `= null` to make it optional).
+     */
     private function autowire(string $class): object
+    {
+        $arguments = [];
+        foreach ($this->plans[$class] ??= self::plan($class) as [$name, $dependency, $optional, $nullable, $type]) {
+            if ($dependency !== null && $this->has($dependency)) {
+                $arguments[$name] = $this->get($dependency);
+                continue;
+            }
+
+            if ($optional) {
+                continue; // left out, so PHP fills in the default: `= new Clock()` is a fresh object every time
+            }
+
+            $arguments[$name] = $nullable
+                ? null
+                : throw new ContainerException(sprintf(
+                    'Cannot autowire %s::__construct(): parameter $%s (%s) %s.',
+                    $class,
+                    $name,
+                    $type,
+                    $dependency !== null
+                        ? 'has no binding and is not instantiable'
+                        : 'is not a class and has no default value',
+                ));
+        }
+
+        // plan() has checked that $class is an instantiable class.
+        // @mago-expect analysis:unknown-class-instantiation
+        return new $class(...$arguments);
+    }
+
+    /**
+     * @return list<array{string, ?string, bool, bool, string}>
+     *
+     * @throws NotFoundException
+     * @throws ContainerException
+     */
+    private static function plan(string $class): array
     {
         if (!class_exists($class)) {
             throw NotFoundException::for($class);
@@ -150,55 +202,23 @@ final class Container implements ContainerInterface
             throw new ContainerException(sprintf('%s is not instantiable; register a binding for it.', $class));
         }
 
-        $arguments = array_map(
-            fn(ReflectionParameter $parameter): mixed => $this->resolveParameter($class, $parameter),
-            array_filter(
-                $reflection->getConstructor()?->getParameters() ?? [],
-                static fn(ReflectionParameter $parameter): bool => !$parameter->isVariadic(),
-            ),
-        );
-
-        return (
-            $reflection->newInstanceArgs(array_values($arguments)) ?? throw new ContainerException(sprintf(
-                'Could not instantiate %s.',
-                $class,
-            ))
-        );
-    }
-
-    /**
-     * A class-typed parameter comes from the container, then its default value. Null only for a builtin nullable
-     * type: a missing binding for `?LoggerInterface $logger` is a configuration error, not a null dependency (write
-     * `= null` to make it optional).
-     */
-    private function resolveParameter(string $class, ReflectionParameter $parameter): mixed
-    {
-        $type = $parameter->getType();
-
-        if ($type instanceof ReflectionNamedType && !$type->isBuiltin()) {
-            $dependency = $type->getName();
-
-            if ($this->has($dependency)) {
-                return $this->get($dependency);
+        $plan = [];
+        foreach ($reflection->getConstructor()?->getParameters() ?? [] as $parameter) {
+            if ($parameter->isVariadic()) {
+                continue;
             }
+
+            $type = $parameter->getType();
+            $dependency = $type instanceof ReflectionNamedType && !$type->isBuiltin() ? $type->getName() : null;
+            $plan[] = [
+                $parameter->getName(),
+                $dependency,
+                $parameter->isDefaultValueAvailable(),
+                $dependency === null && $type?->allowsNull() === true,
+                $type === null ? 'no type' : (string) $type,
+            ];
         }
 
-        if ($parameter->isDefaultValueAvailable()) {
-            return $parameter->getDefaultValue();
-        }
-
-        if ($type?->allowsNull() === true && !($type instanceof ReflectionNamedType && !$type->isBuiltin())) {
-            return null;
-        }
-
-        throw new ContainerException(sprintf(
-            'Cannot autowire %s::__construct(): parameter $%s (%s) %s.',
-            $class,
-            $parameter->getName(),
-            $type === null ? 'no type' : (string) $type,
-            $type instanceof ReflectionNamedType && !$type->isBuiltin()
-                ? 'has no binding and is not instantiable'
-                : 'is not a class and has no default value',
-        ));
+        return $plan;
     }
 }
