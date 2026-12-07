@@ -64,7 +64,21 @@ Handler arguments are resolved by name from route parameters (cast to `int`/`flo
 enum or the first fitting member of a union, canonical spellings only: `42` but not `042`, `+42` or
 `-0`; 404 when the value doesn't fit), the `ServerRequestInterface` by type, and anything else from
 the container. Return a PSR-7 response, an array or `JsonSerializable` (JSON), a string (text) or
-`null` (204).
+`null` (204). Parameters arrive percent-decoded, so `..` and `/` (in catch-alls) are possible:
+validate them before touching the filesystem.
+
+### Failure handling
+
+- `ErrorMiddleware` answers every failure with JSON; unexpected ones (not an `HttpException`) are
+  logged. The runtimes add a last guard for what escapes the pipeline (a misconfigured container).
+- A route regex that hits a PCRE limit (a catastrophic constraint) is a logged 500, never a silent
+  404 or another route's match.
+- `ErrorLogger` escapes control characters in context values and exception messages: request data
+  can't forge log lines.
+- `JsonBodyParser` caps the body (1 MiB → 413) and the nesting (64 → 400), and keeps integers beyond
+  `PHP_INT_MAX` as strings.
+- `Database` reconnects once when MySQL/MariaDB reports "server has gone away" (idle timeout,
+  restart) outside a transaction, so a long-lived worker survives it.
 
 ## Example app (`example/`)
 
@@ -88,9 +102,16 @@ cp .env.example .env                  # optional; API_KEY, USER_STORAGE, DB_*, U
 docker compose up -d --wait           # development: bind mount, classic mode, debug, installs vendor on first start
 curl localhost:8080/users
 
-# production image: opcache, worker mode, no dev dependencies, no bind mount
-docker compose -f compose.yaml -f compose.production.yaml up -d --build --wait
+# production image: opcache, worker mode, no dev dependencies, no bind mount; needs API_KEY and DB_PASSWORD
+API_KEY=$(openssl rand -hex 32) DB_PASSWORD=… docker compose -f compose.yaml -f compose.production.yaml up -d --build --wait
 ```
+
+Development publishes the port on `127.0.0.1` only (`APP_BIND`), as its error responses carry stack
+traces. The production image keeps code and vendor root-owned and drops Composer;
+`compose.production.yaml` runs it read-only (tmpfs for `/tmp`, `/config`, `/data`), with no
+capabilities and `no-new-privileges`. `TRUSTED_PROXY=off` takes the client address from the TCP peer;
+behind a real proxy, set it to that proxy's preset. TLS, request-size limits at the edge and rate
+limiting belong to the proxy in front.
 
 Worker mode is wired in Caddy, not detected in PHP: the production stage sets
 `CADDY_PHP_SERVER_OPTIONS="import /etc/frankenphp/plumber/worker.caddyfile"`, whose
