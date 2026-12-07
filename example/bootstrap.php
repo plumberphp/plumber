@@ -9,6 +9,8 @@ use App\Http\Middleware\RequireApiKey;
 use App\Shared\Contract\ClockInterface;
 use App\Shared\SystemClock;
 use App\User\Contract\UserRepositoryInterface;
+use App\User\Event\UserRegistered;
+use App\User\Listener\LogRegistration;
 use App\User\Repository\InMemoryUserRepository;
 use App\User\Repository\PdoUserRepository;
 use NandorDudas\Plumber\App;
@@ -52,6 +54,9 @@ $app->middleware(RequestId::class, JsonBodyParser::class);
 
 // Attribute routes.
 $app->controllers(HomeController::class, UserController::class);
+
+// Side effects of a use case listen to its events; a class listener is built only when its event happens.
+$app->listen(UserRegistered::class, LogRegistration::class);
 
 // Closure route.
 $app->get('/up', static fn(): array => ['status' => 'ok']);
