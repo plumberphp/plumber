@@ -4,7 +4,9 @@
  * A whole request in-process: globals → ServerRequest → middleware → routing → handler → JSON → emitter.
  * "worker" reuses one booted app (FrankenPHP worker mode); "classic" boots the app for every request (php-fpm).
  *
- *   php -d opcache.enable_cli=1 bench/dispatch.php
+ *   php -d opcache.enable_cli=1 bench/dispatch.php [--json]
+ *
+ * Each row is the median of five rounds. --json prints the rows for the docs site (see .github/workflows/docs.yml).
  */
 
 declare(strict_types=1);
@@ -13,6 +15,7 @@ use NandorDudas\Plumber\App;
 use NandorDudas\Plumber\Runtime\SapiRuntime;
 
 require __DIR__ . '/../vendor/autoload.php';
+require __DIR__ . '/support.php';
 
 $boot = static function (): App {
     $app = new App();
@@ -30,7 +33,7 @@ $runtime = new SapiRuntime();
 $iterations = 50_000;
 
 // Nothing may reach stdout before the emitter runs (headers_sent() would refuse), so rows print at the end.
-$rows = [sprintf("%-8s %-12s %10s %9s", 'mode', 'path', 'req/s', 'µs/req')];
+$rows = [];
 foreach (['worker', 'classic'] as $mode) {
     foreach (['/hello', '/users/42', '/static/19', '/nope'] as $path) {
         $_SERVER = [
@@ -41,24 +44,21 @@ foreach (['worker', 'classic'] as $mode) {
             'HTTP_ACCEPT' => 'application/json',
         ];
         $app = $boot();
-        $run = static function () use ($mode, $app, $boot, $runtime): void {
+        $ns = bench_ns(static function () use ($mode, $app, $boot, $runtime): void {
             ob_start();
             $runtime->run($mode === 'worker' ? $app : $boot());
             ob_end_clean();
-        };
-
-        for ($i = 0; $i < 500; $i++) {
-            $run();
-        }
-
-        $start = hrtime(true);
-        for ($i = 0; $i < $iterations; $i++) {
-            $run();
-        }
-
-        $ns = (hrtime(true) - $start) / $iterations;
-        $rows[] = sprintf("%-8s %-12s %10.0f %9.2f", $mode, $path, 1e9 / $ns, $ns / 1e3);
+        }, $iterations);
+        $rows[] = ['mode' => $mode, 'path' => $path, 'us' => round($ns / 1e3, 2), 'rps' => (int) round(1e9 / $ns)];
     }
 }
 
-echo implode("\n", $rows), "\n";
+if (bench_wants_json()) {
+    bench_print_json($rows);
+    exit;
+}
+
+printf("%-8s %-12s %10s %9s\n", 'mode', 'path', 'req/s', 'µs/req');
+foreach ($rows as $row) {
+    printf("%-8s %-12s %10d %9.2f\n", $row['mode'], $row['path'], $row['rps'], $row['us']);
+}

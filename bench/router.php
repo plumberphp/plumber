@@ -3,7 +3,9 @@
 /**
  * Router::match() alone, on growing route tables (one static, one parameter and one deep route per step).
  *
- *   php -d opcache.enable_cli=1 bench/router.php [steps ...]
+ *   php -d opcache.enable_cli=1 bench/router.php [--json] [steps ...]
+ *
+ * Each row is the median of five rounds. --json prints the rows for the docs site (see .github/workflows/docs.yml).
  */
 
 declare(strict_types=1);
@@ -12,11 +14,12 @@ use NandorDudas\Plumber\Http\Enum\Method;
 use NandorDudas\Plumber\Routing\Router;
 
 require __DIR__ . '/../vendor/autoload.php';
+require __DIR__ . '/support.php';
 
-$steps = array_map(intval(...), array_slice($argv, 1)) ?: [7, 70, 350];
+$steps = array_map(intval(...), array_values(array_filter(array_slice($argv, 1), is_numeric(...)))) ?: [7, 70, 350];
 $iterations = 200_000;
 
-printf("%-7s %-22s %10s\n", 'routes', 'lookup', 'µs/match');
+$rows = [];
 foreach ($steps as $n) {
     $router = new Router();
     for ($i = 0; $i < $n; $i++) {
@@ -27,23 +30,26 @@ foreach ($steps as $n) {
 
     $last = $n - 1;
     $cases = [
-        'static, registered last' => "/static/{$last}",
-        'param, registered first' => '/gen0/42',
-        'param, registered last' => "/gen{$last}/42",
-        'deep, registered last' => "/api/v1/res{$last}/7/items/abc",
-        'no match (404)' => '/nope/x',
+        'static' => "/static/{$last}",
+        'param-first' => '/gen0/42',
+        'param-last' => "/gen{$last}/42",
+        'deep-last' => "/api/v1/res{$last}/7/items/abc",
+        'no-match' => '/nope/x',
     ];
-
-    foreach ($cases as $label => $path) {
-        for ($i = 0; $i < 2_000; $i++) {
+    foreach ($cases as $case => $path) {
+        $ns = bench_ns(static function () use ($router, $path): void {
             (void) $router->match(Method::Get, $path);
-        }
-
-        $start = hrtime(true);
-        for ($i = 0; $i < $iterations; $i++) {
-            (void) $router->match(Method::Get, $path);
-        }
-
-        printf("%-7d %-22s %10.2f\n", count($router->routes), $label, (hrtime(true) - $start) / $iterations / 1e3);
+        }, $iterations, warmup: 2_000);
+        $rows[] = ['routes' => count($router->routes), 'case' => $case, 'us' => round($ns / 1e3, 2)];
     }
+}
+
+if (bench_wants_json()) {
+    bench_print_json($rows);
+    exit;
+}
+
+printf("%-7s %-12s %10s\n", 'routes', 'lookup', 'µs/match');
+foreach ($rows as $row) {
+    printf("%-7d %-12s %10.2f\n", $row['routes'], $row['case'], $row['us']);
 }
