@@ -1,0 +1,17 @@
+# Kept out of the Composer dist archive: only src/, composer.json and the README ship.
+/.dockerignore      export-ignore
+/.env.example       export-ignore
+/.gitattributes     export-ignore
+/.github            export-ignore
+/.gitignore         export-ignore
+/bench              export-ignore
+/compose.production.yaml export-ignore
+/compose.yaml       export-ignore
+/cspell.json        export-ignore
+/docker             export-ignore
+/Dockerfile         export-ignore
+/docs               export-ignore
+/example            export-ignore
+/mago.toml          export-ignore
+/packages           export-ignore
+/stubs              export-ignore
