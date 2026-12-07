@@ -28,9 +28,13 @@ final class InMemoryUserRepository implements UserRepositoryInterface
     private int $nextId = 1;
 
     #[\Override]
-    public function all(): array
+    public function page(int $afterId, int $limit): array
     {
-        return array_values($this->users);
+        return array_slice(
+            array_values(array_filter($this->users, static fn(User $user): bool => $user->id > $afterId)),
+            offset: 0,
+            length: $limit,
+        );
     }
 
     #[\Override]

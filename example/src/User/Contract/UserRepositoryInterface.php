@@ -18,9 +18,13 @@ use NandorDudas\Result\Result;
 interface UserRepositoryInterface
 {
     /**
+     * Keyset pagination: users with an id above $afterId, in id order.
+     *
+     * @param positive-int $limit
+     *
      * @return list<User>
      */
-    public function all(): array;
+    public function page(int $afterId, int $limit): array;
 
     /**
      * @return Result<User, UserNotFound>

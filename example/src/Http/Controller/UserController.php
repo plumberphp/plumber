@@ -24,6 +24,8 @@ use Psr\Http\Message\ServerRequestInterface;
  */
 final readonly class UserController
 {
+    private const int PAGE_SIZE = 50;
+
     public function __construct(
         private UserRepositoryInterface $users,
         private Responder $respond,
@@ -31,12 +33,27 @@ final readonly class UserController
     ) {}
 
     /**
-     * @return list<User> JsonSerializable entities, encoded by the framework
+     * Keyset pagination: `?after=<last id seen>`. Pages are bounded, so the list can't grow a response (or the
+     * worker's memory) without limit.
+     *
+     * @return array{data: list<User>, next: ?string} JsonSerializable entities, encoded by the framework
      */
     #[Route(Method::Get, '/users', name: 'users.index')]
-    public function index(): array
+    public function index(ServerRequestInterface $request): array
     {
-        return $this->users->all();
+        $after = $request->getQueryParams()['after'] ?? '0';
+        $after = is_string($after) ? filter_var($after, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) : false;
+        if ($after === false) {
+            throw new HttpException(400, 'The after parameter must be a non-negative integer.');
+        }
+
+        $users = $this->users->page($after, self::PAGE_SIZE);
+        $last = count($users) === self::PAGE_SIZE ? $users[self::PAGE_SIZE - 1] : null;
+
+        return [
+            'data' => $users,
+            'next' => $last === null ? null : $this->router->url('users.index', ['after' => $last->id]),
+        ];
     }
 
     #[Route(Method::Get, '/users/{id:\d+}', name: 'users.show')]

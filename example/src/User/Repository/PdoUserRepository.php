@@ -28,11 +28,15 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
     ) {}
 
     #[\Override]
-    public function all(): array
+    public function page(int $afterId, int $limit): array
     {
+        // $limit is an int, so inlining it is safe; LIMIT placeholders are driver-dependent.
         return array_map(
             self::hydrate(...),
-            $this->db->fetchAll('SELECT ' . self::COLUMNS . ' FROM users ORDER BY id'),
+            $this->db->fetchAll(
+                'SELECT ' . self::COLUMNS . " FROM users WHERE id > ? ORDER BY id LIMIT {$limit}",
+                [$afterId],
+            ),
         );
     }
 
