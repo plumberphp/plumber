@@ -1,0 +1,117 @@
+# plumber-php
+
+A small, strictly typed PHP 8.5 micro-framework for JSON APIs, built on PSR standards: its own
+PSR-7/PSR-17 implementation, PSR-15 middleware, a PSR-11 container, PSR-3 logging, a Result-based
+PDO layer and FrankenPHP worker mode chosen by the entry script.
+
+```php
+$app = new App(new Container(), debug: true);
+
+$app->middleware(JsonBodyParser::class);
+$app->get('/hello/{name?}', static fn(string $name = 'world'): array => ['message' => "Hello, {$name}!"]);
+$app->controllers(UserController::class);
+
+new SapiRuntime()->run($app);              // public/index.php: one request per script
+new FrankenPhpWorkerRuntime()->run($app);  // worker.php: boot once, serve many
+```
+
+## Architecture
+
+| Namespace | Contents |
+|---|---|
+| `Http\Message` | PSR-7: `AbstractMessage`, `AbstractRequest`, `Request`, `ServerRequest`, `Response`, `Stream`, `Uri`, `UploadedFile` |
+| `Http\Factory` | `HttpFactory`: all six PSR-17 factories |
+| `Http` | `ServerRequestCreator` (lenient, never throws on client input), `Responder` (JSON/text/204/redirect) |
+| `Http\Enum` · `Http\ValueObject` · `Http\Exception` | `Method`, `Status` · `Headers` · `HttpException` |
+| `Routing` | `Router`, `Route` (path compiler), `HandlerInvoker`, `Attribute\Route` |
+| `Routing\Contract` · `Routing\Error` · `Routing\ValueObject` | `RouterInterface` · `RouteNotFound`, `MethodNotAllowed` · `RouteMatch` |
+| `Middleware` | PSR-15: `Pipeline`, `ErrorMiddleware`, `RoutingMiddleware`, `RouteHandler`, `JsonBodyParser`, `CallableMiddleware`, `LazyMiddleware` |
+| `Container` · `Container\Exception` | PSR-11 `Container` (`set`, `factory`, `instance`, typed `make`, autowiring) · `ContainerException`, `NotFoundException` |
+| `Runtime` · `Runtime\Contract` | `SapiRuntime`, `FrankenPhpWorkerRuntime`, `SapiEmitter` · `RuntimeInterface`, `EmitterInterface` |
+| `Database` · `Contract` · `Error` · `ValueObject` | the [result-php database recipe](https://nandordudas.github.io/result-php/recipes/database): `Database`, `Rows` · `DatabaseInterface`, `ConnectionInterface`, `RowsInterface` · `ConstraintViolation`, `MissingSetting`, `RowNotFound` · `DatabaseConfig`, `Row` |
+| `Log` | `ErrorLogger`, a PSR-3 logger writing to `error_log` (stderr in Docker) |
+
+### Conventions
+
+One type per file. Inside each module, types are grouped by role:
+
+| Sub-namespace | Holds |
+|---|---|
+| `Contract\` | interfaces (`…Interface`) |
+| `Enum\` | enums |
+| `ValueObject\` | immutable values compared by content (`Headers`, `RouteMatch`, `Row`) |
+| `Dto\` | validated input carried between layers (`NewUser`) |
+| `Entity\` | objects with identity (`User`) |
+| `Error\` | expected failures returned in `Result::err()`, never thrown |
+| `Exception\` | thrown types: defects, infrastructure, HTTP errors |
+| `Internal\` | `@internal` helpers, not part of the public API |
+| `Repository\`, `UseCase\` | (example app) persistence implementations, application actions |
+
+Abstract base classes start with `Abstract`.
+
+`App` implements `RequestHandlerInterface`; its pipeline is
+`ErrorMiddleware → your global middleware → RoutingMiddleware → route middleware → handler`.
+Every default it registers in the container (logger, router, PSR-17 factories) can be overridden
+by binding the interface before the first request.
+
+### Routes
+
+`/users/{id}`, constraints `{id:\d+}`, optional `{slug?}` or `{year?:\d{4}}`, catch-all
+`{path:.+}`; groups with a prefix and middleware; named routes with `RouterInterface::url()`;
+automatic `HEAD`; 404, 405 with `Allow`, 501 for unknown methods.
+
+Handler arguments are resolved by name from route parameters (cast to `int`/`float`/`bool`/backed
+enum, 404 when the value doesn't fit), the `ServerRequestInterface` by type, and anything else from
+the container. Return a PSR-7 response, an array or `JsonSerializable` (JSON), a string (text) or
+`null` (204).
+
+## Example app (`example/`)
+
+`bootstrap.php` is the composition root: it binds interfaces to implementations and nothing else
+knows concrete classes.
+
+- `User\Contract\UserRepositoryInterface` → `User\Repository\PdoUserRepository` or `InMemoryUserRepository` (`USER_STORAGE=memory`)
+- `Shared\Contract\ClockInterface` → `SystemClock`; `DatabaseInterface` → `Database`
+- `User\UseCase\RegisterUser` (validates into `User\Dto\NewUser`, stores a `User\Entity\User`, fails with `User\Error\*`) injected into a controller method
+- `RequestId` global middleware, `RequireApiKey` group middleware built by an explicit factory
+  (configuration can't be autowired)
+- attribute routes, a closure route, an `/admin` group, an enum route parameter (`/time/{format}`)
+
+## Docker
+
+Built on [`serversideup/php:8.5-frankenphp`](https://serversideup.net/open-source/docker-php/):
+unprivileged `www-data` on port 8080, Caddy, health check on `/up`.
+
+```sh
+cp .env.example .env                  # optional; API_KEY, USER_STORAGE, DB_*, USER_ID/GROUP_ID
+docker compose up -d --wait           # development: bind mount, classic mode, debug, installs vendor on first start
+curl localhost:8080/users
+
+# production image: opcache, worker mode, no dev dependencies, no bind mount
+docker compose -f compose.yaml -f compose.production.yaml up -d --build --wait
+```
+
+Worker mode is wired in Caddy, not detected in PHP: the production stage sets
+`CADDY_PHP_SERVER_OPTIONS="import /etc/frankenphp/plumber/worker.caddyfile"`, whose
+`worker { file …/example/worker.php  match * }` sends every request to the worker entry.
+Shared container services live across requests there: keep per-request state on the request
+(attributes), never in shared services.
+
+MariaDB applies `example/database/*.sql` on the first start of an empty volume.
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `src/` | the framework (`NandorDudas\Plumber`) |
+| `example/` | runnable API using it through a Composer path repository |
+| `packages/view/` | parked template renderer, not wired in (API/CLI scope for now) |
+| `docker/` | dev entrypoint script, Caddy worker snippet |
+| `stubs/` | FrankenPHP function signatures for static analysis |
+
+## Quality
+
+```sh
+composer install
+composer check   # validate, mago format --check, lint, analyze
+```
