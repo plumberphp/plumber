@@ -9,6 +9,9 @@ use PDOException;
 /**
  * An integrity constraint failed (SQLSTATE class 23: unique, foreign key, not null, check).
  * Portable across MySQL, PostgreSQL and SQLite, unlike driver error codes.
+ *
+ * $message is the driver's, for logs: it quotes the offending value and the key ("Duplicate entry 'a@b.c' for key
+ * 'users.email'"), so map the violation to an error of your own before it reaches a client.
  */
 final readonly class ConstraintViolation
 {

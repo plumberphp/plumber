@@ -76,7 +76,10 @@ hide the exception your work threw.
 ## Long-lived workers
 
 A FrankenPHP worker keeps its connection across requests. When MySQL/MariaDB drops it (`wait_timeout`,
-a restart), the next statement fails with "server has gone away" (error 2006). `Database` then
-reconnects **once** and retries, but **never inside a transaction**, where the earlier statements died
-with the connection. Error 2006 is raised before the statement reaches the server, so the retry can't
-run a write twice.
+a restart), the next statement fails with "server has gone away". On any lost connection (MySQL errors
+2006, 2013 and 4031, or SQLSTATE class `08`) `Database` drops it, so the next query reconnects instead of
+failing until the worker restarts. It retries **only the prepare**, once: with server-side prepares (the
+default) that is the first round trip on a dead connection, and a statement that never prepared never
+ran. A statement that fails while executing may have run before the connection died, so it is never
+sent again, and **nothing is retried inside a transaction**, whose earlier statements died with the
+connection.

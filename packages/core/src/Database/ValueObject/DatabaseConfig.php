@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace NandorDudas\Plumber\Database\ValueObject;
 
+use InvalidArgumentException;
 use NandorDudas\Plumber\Database\Error\MissingSetting;
 use NandorDudas\Result\Result;
 use PDO;
@@ -30,6 +31,9 @@ final readonly class DatabaseConfig
      * @param array<string, string>|null $env defaults to getenv()
      *
      * @return Result<self, MissingSetting>
+     *
+     * @throws InvalidArgumentException when DB_HOST, DB_DATABASE or DB_CHARSET holds a ";", which would add a DSN
+     *                                  parameter of its own
      */
     public static function mysqlFromEnvironment(?array $env = null): Result
     {
@@ -37,6 +41,12 @@ final readonly class DatabaseConfig
         foreach (['DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD'] as $name) {
             if (!array_key_exists($name, $env)) {
                 return err(new MissingSetting($name));
+            }
+        }
+
+        foreach (['DB_HOST', 'DB_DATABASE', 'DB_CHARSET'] as $name) {
+            if (str_contains($env[$name] ?? '', ';')) {
+                throw new InvalidArgumentException("{$name} must not contain \";\".");
             }
         }
 
