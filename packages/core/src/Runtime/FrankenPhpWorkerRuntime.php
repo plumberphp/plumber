@@ -7,9 +7,9 @@ namespace NandorDudas\Plumber\Runtime;
 use NandorDudas\Plumber\Http\ServerRequestCreator;
 use NandorDudas\Plumber\Runtime\Contract\EmitterInterface;
 use NandorDudas\Plumber\Runtime\Contract\RuntimeInterface;
+use NandorDudas\Plumber\Runtime\Internal\LastResort;
 use Override;
 use Psr\Http\Server\RequestHandlerInterface;
-use Throwable;
 
 /**
  * Serves requests in a loop from a FrankenPHP worker script; the app is booted once and reused.
@@ -31,23 +31,11 @@ final readonly class FrankenPhpWorkerRuntime implements RuntimeInterface
     #[Override]
     public function run(RequestHandlerInterface $handler): void
     {
+        // One bad request must not take the worker down.
         $serve = function () use ($handler): void {
-            try {
+            LastResort::serve(function () use ($handler): void {
                 $this->emitter->emit($handler->handle($this->requests->fromGlobals()));
-            } catch (Throwable $throwable) {
-                // One bad request must not take the worker down.
-                error_log(sprintf(
-                    '[plumber] %s: %s in %s:%d',
-                    $throwable::class,
-                    $throwable->getMessage(),
-                    $throwable->getFile(),
-                    $throwable->getLine(),
-                ));
-
-                if (!headers_sent()) {
-                    http_response_code(500);
-                }
-            }
+            });
         };
 
         $handled = 0;

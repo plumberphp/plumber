@@ -78,7 +78,8 @@ final class App implements RequestHandlerInterface
     }
 
     /**
-     * Never throws: ErrorMiddleware turns every failure into a response.
+     * ErrorMiddleware turns every failure inside the pipeline into a response; this throws only when the pipeline
+     * itself can't be built (a misconfigured container), which the runtimes answer with a bare 500.
      */
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface

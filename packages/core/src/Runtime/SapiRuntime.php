@@ -7,6 +7,7 @@ namespace NandorDudas\Plumber\Runtime;
 use NandorDudas\Plumber\Http\ServerRequestCreator;
 use NandorDudas\Plumber\Runtime\Contract\EmitterInterface;
 use NandorDudas\Plumber\Runtime\Contract\RuntimeInterface;
+use NandorDudas\Plumber\Runtime\Internal\LastResort;
 use Override;
 use Psr\Http\Server\RequestHandlerInterface;
 
@@ -23,6 +24,8 @@ final readonly class SapiRuntime implements RuntimeInterface
     #[Override]
     public function run(RequestHandlerInterface $handler): void
     {
-        $this->emitter->emit($handler->handle($this->requests->fromGlobals()));
+        LastResort::serve(function () use ($handler): void {
+            $this->emitter->emit($handler->handle($this->requests->fromGlobals()));
+        });
     }
 }
