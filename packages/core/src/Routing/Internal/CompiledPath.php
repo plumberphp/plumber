@@ -26,6 +26,17 @@ final readonly class CompiledPath
         public array $captures = [],
     ) {}
 
+    /**
+     * A path without placeholders, compiled without parsing: static routes are looked up by their text, and in
+     * classic mode every request compiles every route again.
+     */
+    public static function literal(string $path): self
+    {
+        $quoted = preg_quote($path, PathCompiler::DELIMITER);
+
+        return new self(PathCompiler::DELIMITER . '^' . $quoted . '$' . PathCompiler::DELIMITER . 'D', $quoted, []);
+    }
+
     public function isStatic(): bool
     {
         return $this->parameters === [];

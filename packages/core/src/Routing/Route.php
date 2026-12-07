@@ -41,7 +41,7 @@ final class Route
         array $middleware = [],
     ) {
         $this->middleware = $middleware;
-        $this->compiled = PathCompiler::compile($path);
+        $this->compiled = str_contains($path, '{') ? PathCompiler::compile($path) : CompiledPath::literal($path);
     }
 
     public function name(string $name): static
