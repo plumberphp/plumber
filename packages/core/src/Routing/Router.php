@@ -143,10 +143,12 @@ final class Router implements RouterInterface
             return ok($found);
         }
 
-        $allowed = array_values(array_filter(
-            Method::cases(),
-            static fn(Method $other): bool => $other !== $method && $matcher->find($other, $path) !== null,
-        ));
+        $allowed = $matcher->any($path)
+            ? array_values(array_filter(
+                Method::cases(),
+                static fn(Method $other): bool => $other !== $method && $matcher->find($other, $path) !== null,
+            ))
+            : [];
 
         return err(
             $allowed === [] ? new RouteNotFound($method, $path) : new MethodNotAllowed($method, $path, $allowed),

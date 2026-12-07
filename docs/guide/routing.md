@@ -103,5 +103,11 @@ A lookup tries only the groups for the request path's own prefixes, and keeps th
 index, so the result is what a naive "try every route in order" loop would return. In worker mode the
 tables are built once per worker. See the [benchmarks](/reference/benchmarks#routing).
 
+A segment with two or more default placeholders (`/{name}.{ext}`, `/{slug}-{id}`, `/{a}-{b}.json`) is
+matched in linear time, and cut the way greedy groups would: every placeholder as long as the rest still
+fits (`archive.tar.gz` → `name` = `archive.tar`, `ext` = `gz`). A segment that mixes several
+placeholders with a constraint, or with an optional `/{x?}`, stays a plain regex: keep such constraints
+from matching the text around them (`{id:\d+}` after `-` is fine, `{a:[a-z-]+}-{b}` backtracks).
+
 A constraint that makes PCRE hit its backtracking or JIT stack limit is an error (a logged 500), never
 a silent "no match".

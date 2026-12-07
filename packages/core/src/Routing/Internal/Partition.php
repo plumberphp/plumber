@@ -90,15 +90,7 @@ final readonly class Partition
                 return null;
             }
 
-            $params = [];
-            foreach ($route->compiled->parameters as $position => $name) {
-                $value = $groups[$position + 1] ?? null;
-                if ($value !== null) {
-                    $params[$name] = rawurldecode($value);
-                }
-            }
-
-            return [$index, new RouteMatch($route, $params)];
+            return [$index, new RouteMatch($route, $route->compiled->positionalValues($groups))];
         }
 
         return null;

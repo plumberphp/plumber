@@ -34,4 +34,15 @@ final class CompiledMatcher
 
         return $this->tables[$method->value]->find($path);
     }
+
+    /**
+     * Whether a route of any method matches: one lookup that rules out a 405 for most unmatched paths, instead of
+     * one per method.
+     */
+    public function any(string $path): bool
+    {
+        $this->tables['*'] ??= MethodTable::of($this->routes);
+
+        return $this->tables['*']->find($path) !== null;
+    }
 }

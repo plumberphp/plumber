@@ -36,9 +36,20 @@ final class PathCompiler
 
     private string $segmentPattern = '';
 
-    private int $variables = 0;
+    /** @var list<string|array{name: string, optional: bool}> the open segment's text and placeholders */
+    private array $tokens = [];
 
-    private bool $atomic = true;
+    // Whether the open segment can be a SplitSegment: default placeholders only, none behind an optional "/".
+    private bool $splittable = true;
+
+    /** @var list<array{string, ?SplitSegment}> group name and, for a split segment, how to cut it */
+    private array $captures = [];
+
+    /** @var list<array{string, null}> */
+    private array $segmentCaptures = [];
+
+    /** @var list<string> every parameter name, which a split segment's group name must not reuse */
+    private array $names = [];
 
     private function __construct() {}
 
@@ -50,7 +61,9 @@ final class PathCompiler
         $out = new self();
         $offset = 0;
         $names = [];
-        foreach (self::placeholders($path) as $placeholder) {
+        $placeholders = self::placeholders($path);
+        $out->names = array_column($placeholders, 'name');
+        foreach ($placeholders as $placeholder) {
             $name = $placeholder['name'];
             if (in_array($name, $names, strict: true)) {
                 throw new InvalidArgumentException("Invalid route pattern {$path}: duplicate parameter {$name}.");
@@ -60,8 +73,14 @@ final class PathCompiler
             $out->literal(substr($path, $offset, $placeholder['start'] - $offset));
             $offset = $placeholder['start'] + $placeholder['length'];
             $constraint = $placeholder['pattern'] ?? self::SEGMENT;
+            // A backtracking control verb such as (*ACCEPT) would also skip the (*MARK) that tags a combined route.
             $out->combinable =
-                $out->combinable && ($constraint === self::SEGMENT || self::groupCount($constraint, $path) === 0);
+                $out->combinable
+                && (
+                    $constraint === self::SEGMENT
+                    || !str_contains($constraint, '(*')
+                    && self::groupCount($constraint, $path) === 0
+                );
             $out->placeholder($placeholder, $constraint);
         }
 
@@ -73,6 +92,7 @@ final class PathCompiler
             self::DELIMITER . '^' . $out->regex . '$' . self::DELIMITER . 'D',
             $out->combinable ? $out->pattern : null,
             $names,
+            $out->captures,
         );
     }
 
@@ -145,6 +165,7 @@ final class PathCompiler
             $quoted = preg_quote($piece, self::DELIMITER);
             $this->segmentRegex .= $quoted;
             $this->segmentPattern .= $quoted;
+            $this->tokens[] = $piece;
         }
     }
 
@@ -163,27 +184,36 @@ final class PathCompiler
         $prefix = $slash ? '/' : '';
         $this->segmentRegex .= self::optional("{$prefix}(?P<{$name}>{$constraint})", $optional);
         $this->segmentPattern .= self::optional("{$prefix}({$constraint})", $optional);
-        $this->variables++;
-        $this->atomic = $this->atomic && !$optional && $constraint === self::SEGMENT;
+        $this->segmentCaptures[] = [$name, null];
+        $this->splittable = $this->splittable && $constraint === self::SEGMENT && !($slash && $optional);
+        array_push($this->tokens, ...$slash ? ['/'] : [], ...[['name' => $name, 'optional' => $optional]]);
     }
 
     /**
-     * Closes the current segment. Two or more default placeholders in one segment ("/{name}.{ext}",
-     * "/{a}-{b}") backtrack polynomially once the rest of the path fails: "/" + 4 KiB of "-" + "/" hits the
-     * backtrack limit. When every placeholder in the segment is a required "[^/]+", any match of it ends at
-     * the same "/" (or the end), so an atomic group changes no result, only stops the retries.
+     * Closes the current segment. One that holds two or more default placeholders and is followed by a "/" or the
+     * end of the path is matched as a SplitSegment, in linear time; a regex per placeholder there ("/{a}-{b}",
+     * "/{name}.{ext}") retries every split once the rest of the path fails, so a few KiB of "-" hit the
+     * backtrack limit.
      *
      * @param bool $closed whether a "/" or the end of the path is certain to follow
      */
     private function flush(bool $closed = true): void
     {
-        $wrap = $closed && $this->atomic && $this->variables > 1;
-        $this->regex .= $wrap ? "(?>{$this->segmentRegex})" : $this->segmentRegex;
-        $this->pattern .= $wrap ? "(?>{$this->segmentPattern})" : $this->segmentPattern;
+        $split = $closed && $this->splittable ? SplitSegment::of($this->tokens) : null;
+        [$regex, $pattern, $captures] = $split?->compile(count($this->captures), $this->names) ?? [
+            $this->segmentRegex,
+            $this->segmentPattern,
+            $this->segmentCaptures,
+        ];
+        $this->regex .= $regex;
+        $this->pattern .= $pattern;
+        array_push($this->captures, ...$captures);
+
         $this->segmentRegex = '';
         $this->segmentPattern = '';
-        $this->variables = 0;
-        $this->atomic = true;
+        $this->segmentCaptures = [];
+        $this->tokens = [];
+        $this->splittable = true;
     }
 
     private static function optional(string $group, bool $optional): string

@@ -80,20 +80,7 @@ final class Route
         $found =
             PathCompiler::match($this->compiled->regex, $path, $matches)
             || $path === '/' && PathCompiler::match($this->compiled->regex, '', $matches);
-        if (!$found) {
-            return null;
-        }
-
-        $params = [];
-        foreach ($matches as $key => $value) {
-            if (!is_string($key) || $value === null) {
-                continue;
-            }
-
-            $params[$key] = rawurldecode($value);
-        }
-
-        return $params;
+        return $found ? $this->compiled->namedValues($matches) : null;
     }
 
     /**
