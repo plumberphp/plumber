@@ -7,10 +7,14 @@ ARG PHP_VERSION=8.5
 ############################################
 FROM serversideup/php:${PHP_VERSION}-frankenphp AS base
 
+# TRUSTED_PROXY=off: client addresses come from the TCP peer, never X-Forwarded-For. The image default trusts
+# Cloudflare plus every private range, so any container beside it could spoof its address. Behind a real proxy,
+# set it to that proxy (see /etc/frankenphp/trusted-proxy/).
 ENV APP_BASE_DIR=/var/www/html \
     CADDY_SERVER_ROOT=/var/www/html/example/public \
     HEALTHCHECK_PATH=/up \
-    PHP_OPCACHE_ENABLE=1
+    PHP_OPCACHE_ENABLE=1 \
+    TRUSTED_PROXY=off
 
 WORKDIR /var/www/html
 
