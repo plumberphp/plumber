@@ -41,3 +41,69 @@
 .VPNavBarTitle .logo {
   border-radius: 50%;
 }
+
+/* View transitions (view-transitions.ts sets html[data-transition] for their duration). */
+
+/* Page navigation: the nav and an unchanged sidebar stay put, the rest fades out and rises back in. Their
+   names exist only during a page transition, so a theme switch reveals the whole page as one. */
+html[data-transition='page'] .VPNav {
+  view-transition-name: vp-nav;
+}
+
+html[data-transition='page'] .VPSidebar {
+  view-transition-name: vp-sidebar;
+}
+
+html[data-transition='page']::view-transition-old(root) {
+  animation: 90ms ease-in both vt-fade-out;
+}
+
+html[data-transition='page']::view-transition-new(root) {
+  animation: 180ms ease-out 30ms both vt-rise-in;
+}
+
+html[data-transition='page']::view-transition-old(vp-nav),
+html[data-transition='page']::view-transition-new(vp-nav),
+html[data-transition='page']::view-transition-old(vp-sidebar):not(:only-child),
+html[data-transition='page']::view-transition-new(vp-sidebar):not(:only-child) {
+  animation: none;
+}
+
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Appearance switch: the new theme grows as a circle from the click (--vt-x, --vt-y, --vt-r from Layout.vue). */
+html[data-transition='theme']::view-transition-old(root),
+html[data-transition='theme']::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-transition='theme']::view-transition-new(root) {
+  animation: 400ms ease-in vt-reveal;
+}
+
+/* The switch's knob would slide again after the reveal; it is already where it belongs. */
+html[data-transition='theme'] .VPSwitchAppearance .check {
+  transition: none !important;
+}
+
+@keyframes vt-reveal {
+  from {
+    clip-path: circle(0 at var(--vt-x) var(--vt-y));
+  }
+
+  to {
+    clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y));
+  }
+}
