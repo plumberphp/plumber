@@ -18,6 +18,9 @@ hero:
     - theme: alt
       text: GitHub
       link: https://github.com/nandordudas/plumber-php
+    - theme: alt
+      text: Packagist
+      link: https://packagist.org/packages/nandordudas/plumber-php
 
 features:
   - icon: 🔩
@@ -41,6 +44,10 @@ features:
 ---
 
 ## Thirty seconds of code
+
+```sh
+composer require nandordudas/plumber-php
+```
 
 ```php
 use NandorDudas\Plumber\App;

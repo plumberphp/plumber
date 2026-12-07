@@ -6,7 +6,12 @@
 
 **Docs:** [nandordudas.github.io/plumber-php](https://nandordudas.github.io/plumber-php/) ·
 [Benchmarks](https://nandordudas.github.io/plumber-php/reference/benchmarks) ·
-[Security](https://nandordudas.github.io/plumber-php/reference/security)
+[Security](https://nandordudas.github.io/plumber-php/reference/security) ·
+[Packagist](https://packagist.org/packages/nandordudas/plumber-php)
+
+```sh
+composer require nandordudas/plumber-php
+```
 
 A small, strictly typed PHP 8.5 micro-framework for JSON APIs, built on PSR standards: its own
 PSR-7/PSR-17 implementation, PSR-15 middleware, a PSR-11 container, PSR-3 logging, a Result-based

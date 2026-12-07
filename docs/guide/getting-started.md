@@ -5,11 +5,10 @@ plumber-php is a framework for JSON APIs and CLI-adjacent services: no views, no
 
 ## Install
 
-The package is not on Packagist yet. Require it from GitHub:
+Install it from [Packagist](https://packagist.org/packages/nandordudas/plumber-php):
 
 ```sh
-composer config repositories.plumber vcs https://github.com/nandordudas/plumber-php
-composer require nandordudas/plumber-php:dev-main
+composer require nandordudas/plumber-php
 ```
 
 Or clone the repository and run the bundled example with Docker, see [Docker](./docker).

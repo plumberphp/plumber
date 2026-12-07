@@ -28,6 +28,7 @@ export default defineConfig({
       { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/' },
       { text: 'Benchmarks', link: '/reference/benchmarks', activeMatch: '/reference/benchmarks' },
       { text: 'Security', link: '/reference/security', activeMatch: '/reference/security' },
+      { text: 'Packagist', link: 'https://packagist.org/packages/nandordudas/plumber-php' },
       { text: 'result-php', link: 'https://nandordudas.github.io/result-php/' },
     ],
     sidebar: [
