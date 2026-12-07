@@ -33,6 +33,18 @@ export function readBench(): Bench | null {
   return { dispatch, router }
 }
 
+/**
+ * The CPU the numbers were measured on, without trademark and core-count noise ("Intel Xeon 6975P-C"). Hosted CI
+ * runners change CPU between deploys, so a number means little without it.
+ */
+export function cpuName(environment: Environment): string {
+  return environment.cpu
+    .replace(/\((?:R|TM)\)/gi, '')
+    .replace(/\s+(?:\d+-Core Processor|CPU @ .*)$/i, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 /** Worker-mode cost of a whole request, in µs: the /hello row. */
 export function workerUs(bench: Bench): number {
   return bench.dispatch.rows.find(row => row.mode === 'worker' && row.path === '/hello')?.us ?? Number.NaN

@@ -1,6 +1,6 @@
 import { defineConfig } from 'vitepress'
 
-import { readBench, workerUs } from './bench'
+import { cpuName, readBench, workerUs } from './bench'
 
 const repo = 'https://github.com/nandordudas/plumber-php'
 const base = '/plumber-php/' // GitHub Pages project site: https://nandordudas.github.io/plumber-php/
@@ -20,7 +20,8 @@ export default defineConfig({
     ['meta', { property: 'og:description', content: 'A small, strictly typed PHP 8.5 micro-framework for JSON APIs' }],
     ['meta', { property: 'og:image', content: `https://nandordudas.github.io${base}logo.png` }],
   ],
-  // The hero quotes the measured cost (see bench.ts); without a measurement the claim is left out.
+  // The hero quotes the measured cost and the CPU it was measured on (see bench.ts); without a measurement the
+  // claim is left out.
   transformPageData(page) {
     const tagline = page.frontmatter.hero?.tagline
     if (typeof tagline !== 'string' || !tagline.includes('{workerUs}')) {
@@ -28,9 +29,12 @@ export default defineConfig({
     }
 
     const bench = readBench()
+    const cpu = bench ? cpuName(bench.dispatch.environment) : ''
     page.frontmatter.hero.tagline = bench
-      ? tagline.replace('{workerUs}', String(Math.round(workerUs(bench))))
-      : tagline.replace(/, about \{workerUs\} µs of framework per request/, '')
+      ? tagline
+          .replace('{workerUs}', String(Math.round(workerUs(bench))))
+          .replace('{onCpu}', cpu === '' ? '' : ` on ${cpu}`)
+      : tagline.replace(/, about \{workerUs\} µs of framework per request\{onCpu\}/, '')
   },
   markdown: {
     theme: { light: 'github-light', dark: 'github-dark' },

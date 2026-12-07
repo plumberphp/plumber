@@ -33,6 +33,12 @@ this page, so they always describe the published code. Each row is the median of
 <p v-if="env"><strong>Machine:</strong> {{ env.cpu }} ({{ env.os }}), PHP {{ env.php }} CLI, opcache {{ env.opcache ? 'on' : 'off' }}, JIT {{ env.jit ? 'on' : 'off' }}; measured {{ env.measuredAt }}.</p>
 <p v-else>No benchmark results in this build: run <code>pnpm bench</code> in <code>docs/</code>.</p>
 
+GitHub's hosted runners change CPU from one deploy to the next, and the numbers move with them (an
+AMD EPYC 7763 runs these about 1.7× slower than an Intel Xeon 6975P-C). Compare deploys only on the same CPU.
+To check whether a commit made requests faster, run the
+[Bench compare](https://github.com/nandordudas/plumber-php/actions/workflows/bench-compare.yml) workflow: it
+benchmarks two refs on one runner, alternating them, and reports the change per row.
+
 ## Routing
 
 `Router::match()` alone, 200,000 lookups per row. Each step registers a static route, a parameter route
