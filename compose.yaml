@@ -10,7 +10,8 @@ services:
         GROUP_ID: ${GROUP_ID:-1000}
         WITH_SPX: ${WITH_SPX:-true}
     ports:
-      - "${APP_PORT:-8080}:8080"
+      # Loopback only by default: the development target answers with stack traces.
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
     environment:
       DB_HOST: db
       DB_DATABASE: ${DB_DATABASE:-plumber}
@@ -18,14 +19,13 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-plumber}
       API_KEY: ${API_KEY:-change-me}
       USER_STORAGE: ${USER_STORAGE:-pdo}
-    volumes:
       SPX_KEY: ${SPX_KEY:-dev}
+    volumes:
       - .:/var/www/html
     depends_on:
       db:
         condition: service_healthy
 
-  db:
   # HTTP load generator inside the compose network (no host port-forwarding noise):
   #   docker compose run --rm oha -z 10s -c 32 http://app:8080/hello
   oha:
@@ -33,6 +33,7 @@ services:
     profiles: [tools]
     depends_on: [app]
 
+  db:
     image: mariadb:11.8
     environment:
       MARIADB_DATABASE: ${DB_DATABASE:-plumber}
