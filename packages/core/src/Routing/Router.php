@@ -10,7 +10,7 @@ use NandorDudas\Plumber\Http\Enum\Method;
 use NandorDudas\Plumber\Routing\Contract\RouterInterface;
 use NandorDudas\Plumber\Routing\Error\MethodNotAllowed;
 use NandorDudas\Plumber\Routing\Error\RouteNotFound;
-use NandorDudas\Plumber\Routing\ValueObject\RouteMatch;
+use NandorDudas\Plumber\Routing\Internal\CompiledMatcher;
 use NandorDudas\Result\Result;
 use Override;
 use ReflectionClass;
@@ -19,7 +19,8 @@ use function NandorDudas\Result\err;
 use function NandorDudas\Result\ok;
 
 /**
- * Routes are matched in registration order; the first match wins.
+ * The first registered route matching the method and path wins; lookups go through a compiled
+ * matcher (rebuilt after registering a route), so their cost barely grows with the route count.
  *
  * @phpstan-import-type Handler from Route
  * @phpstan-import-type MiddlewareSpec from Route
@@ -28,6 +29,8 @@ final class Router implements RouterInterface
 {
     /** @var list<Route> */
     public private(set) array $routes = [];
+
+    private ?CompiledMatcher $matcher = null;
 
     private string $prefix = '';
 
@@ -43,6 +46,7 @@ final class Router implements RouterInterface
         $path = '/' . trim($this->prefix . '/' . trim($path, characters: '/'), characters: '/');
         $route = new Route(is_array($methods) ? $methods : [$methods], $path, $handler, $this->groupMiddleware);
         $this->routes[] = $route;
+        $this->matcher = null;
 
         return $route;
     }
@@ -132,26 +136,20 @@ final class Router implements RouterInterface
     #[Override]
     public function match(Method $method, string $path): Result
     {
-        $allowed = [];
-        foreach ($this->routes as $route) {
-            $params = $route->matches($path);
-            if ($params === null) {
-                continue;
-            }
-
-            if ($route->allows($method)) {
-                return ok(new RouteMatch($route, $params));
-            }
-
-            foreach ($route->methods as $routeMethod) {
-                $allowed[$routeMethod->value] = $routeMethod;
-            }
+        $this->matcher ??= new CompiledMatcher($this->routes);
+        $matcher = $this->matcher;
+        $found = $matcher->find($method, $path);
+        if ($found !== null) {
+            return ok($found);
         }
 
+        $allowed = array_values(array_filter(
+            Method::cases(),
+            static fn(Method $other): bool => $other !== $method && $matcher->find($other, $path) !== null,
+        ));
+
         return err(
-            $allowed === []
-                ? new RouteNotFound($method, $path)
-                : new MethodNotAllowed($method, $path, array_values($allowed)),
+            $allowed === [] ? new RouteNotFound($method, $path) : new MethodNotAllowed($method, $path, $allowed),
         );
     }
 

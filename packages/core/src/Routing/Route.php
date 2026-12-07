@@ -7,6 +7,8 @@ namespace NandorDudas\Plumber\Routing;
 use Closure;
 use InvalidArgumentException;
 use NandorDudas\Plumber\Http\Enum\Method;
+use NandorDudas\Plumber\Routing\Internal\CompiledPath;
+use NandorDudas\Plumber\Routing\Internal\PathCompiler;
 use Psr\Http\Server\MiddlewareInterface;
 
 /**
@@ -18,17 +20,12 @@ use Psr\Http\Server\MiddlewareInterface;
  */
 final class Route
 {
-    private const string PLACEHOLDER = '~(?<slash>/?)\{(?<name>\w+)(?<optional>\?)?(?::(?<pattern>(?:[^{}]++|\{[^{}]*\})+))?\}~';
-
-    // A delimiter that cannot occur in a user's constraint.
-    private const string DELIMITER = "\x01";
-
     public private(set) ?string $name = null;
 
     /** @var list<MiddlewareSpec> */
     public private(set) array $middleware;
 
-    public readonly string $regex;
+    public readonly CompiledPath $compiled;
 
     /**
      * @param non-empty-list<Method> $methods
@@ -44,7 +41,7 @@ final class Route
         array $middleware = [],
     ) {
         $this->middleware = $middleware;
-        $this->regex = self::compile($path);
+        $this->compiled = PathCompiler::compile($path);
     }
 
     public function name(string $name): static
@@ -81,9 +78,8 @@ final class Route
         $matches = [];
         // "/" also reaches a route whose segments are all optional ("/{page?}"), which compiles to an empty path.
         $found =
-            preg_match($this->regex, $path, $matches, PREG_UNMATCHED_AS_NULL) === 1
-            || $path === '/'
-            && preg_match($this->regex, subject: '', matches: $matches, flags: PREG_UNMATCHED_AS_NULL) === 1;
+            PathCompiler::match($this->compiled->regex, $path, $matches)
+            || $path === '/' && PathCompiler::match($this->compiled->regex, '', $matches);
         if (!$found) {
             return null;
         }
@@ -109,7 +105,7 @@ final class Route
     {
         $url = '';
         $offset = 0;
-        foreach (self::placeholders($this->path) as $placeholder) {
+        foreach (PathCompiler::placeholders($this->path) as $placeholder) {
             $url .= substr($this->path, $offset, $placeholder['start'] - $offset);
             $offset = $placeholder['start'] + $placeholder['length'];
             $name = $placeholder['name'];
@@ -142,79 +138,5 @@ final class Route
         }
 
         return $params === [] ? $url : $url . '?' . http_build_query($params, encoding_type: PHP_QUERY_RFC3986);
-    }
-
-    private static function compile(string $path): string
-    {
-        $regex = '';
-        $offset = 0;
-        $names = [];
-        foreach (self::placeholders($path) as $placeholder) {
-            if (in_array($placeholder['name'], $names, strict: true)) {
-                throw new InvalidArgumentException(
-                    "Invalid route pattern {$path}: duplicate parameter {$placeholder['name']}.",
-                );
-            }
-
-            $names[] = $placeholder['name'];
-            $regex .= preg_quote(substr($path, $offset, $placeholder['start'] - $offset), self::DELIMITER);
-            $offset = $placeholder['start'] + $placeholder['length'];
-            $group = sprintf(
-                '%s(?P<%s>%s)',
-                $placeholder['slash'] === '' ? '' : '/',
-                $placeholder['name'],
-                $placeholder['pattern'] ?? '[^/]+',
-            );
-            $regex .= $placeholder['optional'] ? "(?:{$group})?" : $group;
-        }
-
-        // D: a trailing "\n" must not satisfy "$".
-        $regex =
-            self::DELIMITER
-            . '^'
-            . $regex
-            . preg_quote(substr($path, $offset), self::DELIMITER)
-            . '$'
-            . self::DELIMITER
-            . 'D';
-
-        // Compile once now, so a broken pattern fails at registration, not on a request.
-        // @mago-expect lint:no-error-control-operator
-        if (@preg_match($regex, subject: '') === false) {
-            throw new InvalidArgumentException("Invalid route pattern {$path}: " . preg_last_error_msg());
-        }
-
-        return $regex;
-    }
-
-    /**
-     * @return list<array{start: int, length: int, slash: string, name: string, pattern: ?string, optional: bool}>
-     */
-    private static function placeholders(string $path): array
-    {
-        $matches = [];
-        preg_match_all(
-            self::PLACEHOLDER,
-            $path,
-            $matches,
-            PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL,
-        );
-
-        return array_map(
-            /**
-             * @param array<array-key, array{0: ?string, 1: int}> $match
-             *
-             * @return array{start: int, length: int, slash: string, name: string, pattern: ?string, optional: bool}
-             */
-            static fn(array $match): array => [
-                'start' => (int) $match[0][1],
-                'length' => strlen((string) $match[0][0]),
-                'slash' => (string) $match['slash'][0],
-                'name' => (string) $match['name'][0],
-                'pattern' => $match['pattern'][0] ?? null,
-                'optional' => ($match['optional'][0] ?? null) !== null,
-            ],
-            $matches,
-        );
     }
 }

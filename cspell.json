@@ -11,6 +11,8 @@
         "Normalises",
         "opcache",
         "rwaxc",
+        "PCRE",
+        "PCRE's",
         "serversideup",
         "waxc"
     ],
