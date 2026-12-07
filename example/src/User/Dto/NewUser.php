@@ -29,7 +29,11 @@ final readonly class NewUser
         $email = is_string($input['email'] ?? null) ? filter_var(trim($input['email']), FILTER_VALIDATE_EMAIL) : false;
 
         $errors = array_filter([
-            'name' => $name === '' || mb_strlen($name) > 100 ? 'Required, at most 100 characters.' : null,
+            // \p{C}: control, format (bidi overrides, zero-width) and unassigned characters; false is invalid UTF-8.
+            'name' =>
+                $name === '' || mb_strlen($name) > 100 || preg_match('/\p{C}/u', $name) !== 0
+                    ? 'Required, at most 100 characters, no control or formatting characters.'
+                    : null,
             'email' => $email === false ? 'A valid email address is required.' : null,
         ]);
 
