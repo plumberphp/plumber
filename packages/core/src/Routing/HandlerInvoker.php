@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace NandorDudas\Plumber\Routing;
 
-use BackedEnum;
 use Closure;
 use LogicException;
 use NandorDudas\Plumber\Http\Exception\HttpException;
 use NandorDudas\Plumber\Http\Responder;
+use NandorDudas\Plumber\Routing\Internal\ParameterCaster;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
-use ReflectionEnum;
 use ReflectionFunction;
 use ReflectionMethod;
 use ReflectionNamedType;
@@ -20,8 +19,8 @@ use ReflectionParameter;
 
 /**
  * Calls a route handler and turns its return value into a response (Responder::from). Arguments, per parameter:
- * the route parameter of that name (cast to the declared int/float/bool/backed enum type; a value that doesn't
- * fit is a 404), the request by type, a class from the container, then the default value, then null.
+ * the route parameter of that name (cast to the declared int/float/bool/backed enum type, canonical spellings
+ * only; a value that doesn't fit is a 404), the request by type, a class from the container, then the default value, then null.
  *
  * @phpstan-import-type Handler from Route
  */
@@ -80,7 +79,7 @@ final readonly class HandlerInvoker
 
             $arguments[$parameter->name] = match (true) {
                 $class !== null && $request instanceof $class => $request,
-                array_key_exists($parameter->name, $params) => self::cast($params[$parameter->name], $type),
+                array_key_exists($parameter->name, $params) => ParameterCaster::cast($params[$parameter->name], $type),
                 $class !== null && $this->container->has($class) => $this->container->get($class),
                 $parameter->isDefaultValueAvailable() => $parameter->getDefaultValue(),
                 $type?->allowsNull() === true => null,
@@ -97,35 +96,5 @@ final readonly class HandlerInvoker
         $class = $function instanceof ReflectionMethod ? $function->class . '::' : '';
 
         return "Parameter \${$parameter->name} of {$class}{$function->name}()";
-    }
-
-    /**
-     * @throws HttpException 404 when the value doesn't fit the type: no such resource.
-     */
-    private static function cast(string $value, ?\ReflectionType $type): mixed
-    {
-        $name = $type instanceof ReflectionNamedType ? $type->getName() : 'string';
-
-        return (
-            match (true) {
-                $name === 'int' => filter_var($value, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE),
-                $name === 'float' => filter_var($value, FILTER_VALIDATE_FLOAT, FILTER_NULL_ON_FAILURE),
-                $name === 'bool' => filter_var($value, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE),
-                is_subclass_of($name, BackedEnum::class) => self::enum($name, $value),
-                default => $value,
-            } ?? throw new HttpException(404)
-        );
-    }
-
-    /**
-     * @param class-string<BackedEnum> $enum
-     */
-    private static function enum(string $enum, string $value): ?BackedEnum
-    {
-        $key = (string) new ReflectionEnum($enum)->getBackingType() === 'int'
-            ? filter_var($value, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE)
-            : $value;
-
-        return $key === null ? null : $enum::tryFrom($key);
     }
 }

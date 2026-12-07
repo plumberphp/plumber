@@ -61,7 +61,8 @@ by binding the interface before the first request.
 automatic `HEAD`; 404, 405 with `Allow`, 501 for unknown methods.
 
 Handler arguments are resolved by name from route parameters (cast to `int`/`float`/`bool`/backed
-enum, 404 when the value doesn't fit), the `ServerRequestInterface` by type, and anything else from
+enum or the first fitting member of a union, canonical spellings only: `42` but not `042`, `+42` or
+`-0`; 404 when the value doesn't fit), the `ServerRequestInterface` by type, and anything else from
 the container. Return a PSR-7 response, an array or `JsonSerializable` (JSON), a string (text) or
 `null` (204).
 
