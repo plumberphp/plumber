@@ -1,0 +1,14 @@
+{
+    "name": "nandordudas/plumber-view",
+    "description": "Plain PHP templates for nandordudas/plumber-php (parked: not wired into the framework yet)",
+    "license": "MIT",
+    "type": "library",
+    "require": {
+        "php": "^8.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "NandorDudas\\Plumber\\View\\": "src/"
+        }
+    }
+}
