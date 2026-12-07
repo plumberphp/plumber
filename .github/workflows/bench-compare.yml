@@ -1,0 +1,82 @@
+name: Bench compare
+
+# Runs bench/dispatch.php for two refs on the same runner, alternating base and head for several rounds, and
+# reports the median of each row with the change. Hosted runners differ from run to run (CPU model, neighbours),
+# so a speed-up is only shown by a comparison inside one run, never by comparing two docs deploys.
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: Baseline ref (commit, branch or tag)
+        required: true
+      head:
+        description: Ref to compare against the baseline
+        required: true
+        default: main
+      rounds:
+        description: Alternating rounds per ref
+        required: true
+        default: '5'
+
+permissions: {}
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      BASE: ${{ inputs.base }}
+      HEAD: ${{ inputs.head }}
+      ROUNDS: ${{ inputs.rounds }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          coverage: none
+          tools: composer
+      - name: Check out both refs
+        run: |
+          for side in base head; do
+            ref=$([ "$side" = base ] && echo "$BASE" || echo "$HEAD")
+            git worktree add --detach "$RUNNER_TEMP/$side" "$(git rev-parse --verify "$ref^{commit}")"
+            composer install --working-dir="$RUNNER_TEMP/$side" --no-dev --no-interaction --no-progress --prefer-dist
+            echo "$side: $ref = $(git -C "$RUNNER_TEMP/$side" log -1 --format='%h %s')"
+          done
+      - name: Benchmark, alternating base and head
+        run: |
+          case "$ROUNDS" in ''|*[!0-9]*) echo "rounds must be a number" >&2; exit 1;; esac
+          for round in $(seq 1 "$ROUNDS"); do
+            for side in base head; do
+              php -d opcache.enable_cli=1 "$RUNNER_TEMP/$side/bench/dispatch.php" --json > "$RUNNER_TEMP/$side-$round.json"
+            done
+          done
+      - name: Summarize
+        run: |
+          # shellcheck disable=SC2016 # the single-quoted script is PHP, its $variables are PHP's
+          php -r '
+            $dir = getenv("RUNNER_TEMP");
+            $median = static function (array $v): float { sort($v); return $v[intdiv(count($v), 2)]; };
+            $us = [];
+            foreach (["base", "head"] as $side) {
+                foreach (glob("$dir/$side-*.json") as $file) {
+                    $run = json_decode(file_get_contents($file), true, flags: JSON_THROW_ON_ERROR);
+                    $cpu = $run["environment"]["cpu"];
+                    foreach ($run["rows"] as $row) {
+                        $us["{$row["mode"]} {$row["path"]}"][$side][] = $row["us"];
+                    }
+                }
+            }
+            $out = sprintf("CPU: %s, %d rounds each, median µs per request\n\n", $cpu, count(glob("$dir/base-*.json")));
+            $out .= "| row | base | head | change |\n|---|---:|---:|---:|\n";
+            foreach ($us as $name => $sides) {
+                [$b, $h] = [$median($sides["base"]), $median($sides["head"])];
+                $out .= sprintf("| %s | %.2f | %.2f | %+.1f%% |\n", $name, $b, $h, ($h - $b) / $b * 100);
+            }
+            echo $out;
+            file_put_contents(getenv("GITHUB_STEP_SUMMARY"), $out, FILE_APPEND);
+          '
