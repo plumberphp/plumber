@@ -12,7 +12,8 @@ use Throwable;
 
 /**
  * PSR-3 logger that writes one `[level] message` line per record through error_log() (stderr under the CLI and
- * FrankenPHP). A Throwable in `$context['exception']` is appended with its stack trace.
+ * FrankenPHP). A Throwable in `$context['exception']` is appended with its stack trace and causes. Control
+ * characters in context values and exception messages are escaped.
  */
 final class ErrorLogger extends AbstractLogger
 {
@@ -29,8 +30,20 @@ final class ErrorLogger extends AbstractLogger
         );
 
         $exception = $context['exception'] ?? null;
-        if ($exception instanceof Throwable) {
-            $line .= "\n" . $exception->__toString();
+        for (
+            $cause = 'Exception';
+            $exception instanceof Throwable;
+            $cause = 'Caused by', $exception = $exception->getPrevious()
+        ) {
+            $line .= sprintf(
+                "\n%s: %s: %s in %s:%d\n%s",
+                $cause,
+                $exception::class,
+                self::escape($exception->getMessage()),
+                $exception->getFile(),
+                $exception->getLine(),
+                $exception->getTraceAsString(),
+            );
         }
 
         error_log($line);
@@ -45,16 +58,25 @@ final class ErrorLogger extends AbstractLogger
     {
         $replace = [];
         foreach ($context as $key => $value) {
-            $replace['{' . $key . '}'] = match (true) {
+            $replace['{' . $key . '}'] = self::escape(match (true) {
                 is_string($value), is_int($value), is_float($value), $value instanceof Stringable => (string) $value,
                 is_bool($value) => $value ? 'true' : 'false',
                 $value === null => 'null',
                 $value instanceof DateTimeInterface => $value->format(DATE_RFC3339),
                 is_object($value) => '[object ' . $value::class . ']',
                 default => '[' . get_debug_type($value) . ']',
-            };
+            });
         }
 
         return strtr($message, $replace);
+    }
+
+    /**
+     * Control characters in logged data (a request path, an exception message) are escaped, so a value can't forge
+     * a log line of its own.
+     */
+    private static function escape(string $value): string
+    {
+        return addcslashes($value, characters: "\0..\37\177");
     }
 }
