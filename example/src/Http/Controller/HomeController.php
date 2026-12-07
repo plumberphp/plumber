@@ -16,14 +16,13 @@ final readonly class HomeController
     /**
      * Handler arguments: the request by type.
      *
-     * @return array{name: string, php: string, request_id: mixed}
+     * @return array{name: string, request_id: mixed}
      */
     #[Route(Method::Get, '/', name: 'home')]
     public function index(ServerRequestInterface $request): array
     {
         return [
             'name' => 'plumber',
-            'php' => PHP_VERSION,
             'request_id' => $request->getAttribute(RequestId::ATTRIBUTE),
         ];
     }
