@@ -39,7 +39,8 @@ export default defineConfig({
   themeConfig: {
     logo: { src: '/logo-mark.png', alt: 'plumber-php mascot' },
     nav: [
-      { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/' },
+      { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/(?!examples)' },
+      { text: 'Examples', link: '/guide/examples', activeMatch: '/guide/examples' },
       { text: 'Benchmarks', link: '/reference/benchmarks', activeMatch: '/reference/benchmarks' },
       { text: 'Security', link: '/reference/security', activeMatch: '/reference/security' },
       { text: 'Packagist', link: 'https://packagist.org/packages/nandordudas/plumber-php' },
@@ -56,6 +57,7 @@ export default defineConfig({
           { text: 'Middleware', link: '/guide/middleware' },
           { text: 'Container', link: '/guide/container' },
           { text: 'Events', link: '/guide/events' },
+          { text: 'Examples', link: '/guide/examples' },
           { text: 'Database', link: '/guide/database' },
           { text: 'Runtimes', link: '/guide/runtimes' },
           { text: 'Docker', link: '/guide/docker' },

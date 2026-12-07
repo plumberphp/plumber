@@ -17,7 +17,8 @@ ErrorMiddleware → your global middleware → RoutingMiddleware → route middl
 | handler | Called by `HandlerInvoker` with resolved arguments; its return value becomes a response |
 
 The runtime feeds requests in and emits responses (see [Runtimes](./runtimes)). The app itself never
-touches globals or output.
+touches globals or output. A `HEAD` request is routed like a `GET`; `App` drops the response body and
+keeps its size as `Content-Length`.
 
 <ArchifyDiagram name="request-lifecycle" title="A request through plumber-php, in worker mode" :height="560" />
 
@@ -36,6 +37,7 @@ touches globals or output.
 | `Runtime` | `SapiRuntime`, `FrankenPhpWorkerRuntime`, `SapiEmitter` |
 | `Database` | the [result-php database recipe](https://nandordudas.github.io/result-php/recipes/database): `Database`, `Rows`, `DatabaseConfig` |
 | `Log` | `ErrorLogger`, a PSR-3 logger writing through `error_log()` (stderr in Docker) |
+| `Event` | PSR-14 `EventDispatcher` and `ListenerProvider` (see [Events](./events)) |
 
 ## Conventions
 
@@ -63,6 +65,8 @@ them first:
 
 - `Psr\Log\LoggerInterface` → `ErrorLogger`
 - the six PSR-17 factory interfaces → one shared `HttpFactory`
+- `Psr\EventDispatcher\ListenerProviderInterface` → `ListenerProvider`, and
+  `EventDispatcherInterface` → an `EventDispatcher` over it (`$app->listen()` registers listeners)
 
 `Responder` is autowired from those, so binding a different PSR-17 factory or logger before the first
 request changes what the whole pipeline uses.

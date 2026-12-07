@@ -75,7 +75,7 @@ HTTP/1.1 404 Not Found
 ## From closure to controller
 
 The same route, three ways: a closure, an attribute route with an injected repository, and an error
-case answered with a 404.
+case answered with a 404. Then what happens after a write: the use case announces it with an event.
 
 <MagicMove />
 

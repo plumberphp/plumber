@@ -11,7 +11,7 @@ import '@shikijs/magic-move/style.css'
 const { isDark } = useData()
 const step = ref(0)
 const steps = computed(() => (isDark.value ? data.dark : data.light))
-const labels = ['Closure', '#[Route]', '404']
+const labels = ['Closure', '#[Route]', '404', 'Events']
 </script>
 
 <template>
