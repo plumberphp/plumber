@@ -19,6 +19,8 @@ ErrorMiddleware → your global middleware → RoutingMiddleware → route middl
 The runtime feeds requests in and emits responses (see [Runtimes](./runtimes)). The app itself never
 touches globals or output.
 
+<ArchifyDiagram name="request-lifecycle" title="A request through plumber-php, in worker mode" :height="560" />
+
 ## Modules
 
 | Namespace | Contents |

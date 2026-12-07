@@ -89,6 +89,8 @@ Ask for `RouterInterface` in a constructor or handler to get the app's router.
 
 ## How matching works
 
+<ArchifyDiagram name="route-matching" title="How the router finds a route" :height="540" />
+
 Routes compile once. Per HTTP method, a lazily built table holds:
 
 1. **static paths** in a hash map;

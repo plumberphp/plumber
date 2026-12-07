@@ -19,6 +19,8 @@ input (a malformed Host falls back to `SERVER_NAME`, then `localhost`), and send
 Both have a last guard: a failure outside the app's own error handling, such as a misconfigured
 container, is logged and answered with a bare 500, and in worker mode never takes the worker down.
 
+<ArchifyDiagram name="runtimes" title="Classic vs worker runtime" :height="320" />
+
 ## Worker mode
 
 Which script FrankenPHP runs as a worker is a deployment decision. The production image sets:

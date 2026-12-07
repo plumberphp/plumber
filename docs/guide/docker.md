@@ -47,6 +47,8 @@ API_KEY=$(openssl rand -hex 32) DB_PASSWORD=… \
 
 TLS, HSTS, request-size limits at the edge and rate limiting belong to the proxy in front.
 
+<ArchifyDiagram name="production" title="Production deployment with Docker Compose" :height="340" />
+
 ## Layout
 
 ```
