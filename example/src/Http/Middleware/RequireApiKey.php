@@ -24,9 +24,12 @@ final readonly class RequireApiKey implements MiddlewareInterface
     #[\Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $presented = preg_replace('/^Bearer\s+/i', '', $request->getHeaderLine('authorization'));
+        $presented = preg_match('/^Bearer +(\S+)$/iD', $request->getHeaderLine('authorization'), $m) === 1
+            ? $m[1]
+            : null;
 
-        if ($this->apiKey === '' || !is_string($presented) || !hash_equals($this->apiKey, $presented)) {
+        // An empty key disables the routes rather than opening them.
+        if ($this->apiKey === '' || $presented === null || !hash_equals($this->apiKey, $presented)) {
             throw new HttpException(401, headers: ['www-authenticate' => 'Bearer']);
         }
 
