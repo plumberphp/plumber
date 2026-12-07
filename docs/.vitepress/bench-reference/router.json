@@ -1,0 +1,88 @@
+{
+    "environment": {
+        "php": "8.5.13",
+        "cpu": "Apple M5",
+        "os": "Darwin",
+        "commit": "91e460fafa57",
+        "opcache": true,
+        "jit": false,
+        "measuredAt": "2026-12-07"
+    },
+    "rows": [
+        {
+            "routes": 21,
+            "case": "static",
+            "us": 0.44
+        },
+        {
+            "routes": 21,
+            "case": "param-first",
+            "us": 1.07
+        },
+        {
+            "routes": 21,
+            "case": "param-last",
+            "us": 1.21
+        },
+        {
+            "routes": 21,
+            "case": "deep-last",
+            "us": 1.17
+        },
+        {
+            "routes": 21,
+            "case": "no-match",
+            "us": 0.64
+        },
+        {
+            "routes": 210,
+            "case": "static",
+            "us": 0.4
+        },
+        {
+            "routes": 210,
+            "case": "param-first",
+            "us": 0.93
+        },
+        {
+            "routes": 210,
+            "case": "param-last",
+            "us": 0.85
+        },
+        {
+            "routes": 210,
+            "case": "deep-last",
+            "us": 1.04
+        },
+        {
+            "routes": 210,
+            "case": "no-match",
+            "us": 0.58
+        },
+        {
+            "routes": 1050,
+            "case": "static",
+            "us": 0.38
+        },
+        {
+            "routes": 1050,
+            "case": "param-first",
+            "us": 0.88
+        },
+        {
+            "routes": 1050,
+            "case": "param-last",
+            "us": 0.86
+        },
+        {
+            "routes": 1050,
+            "case": "deep-last",
+            "us": 1.04
+        },
+        {
+            "routes": 1050,
+            "case": "no-match",
+            "us": 0.58
+        }
+    ]
+}

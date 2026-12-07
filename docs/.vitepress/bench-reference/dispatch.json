@@ -1,0 +1,61 @@
+{
+    "environment": {
+        "php": "8.5.13",
+        "cpu": "Apple M5",
+        "os": "Darwin",
+        "commit": "91e460fafa57",
+        "opcache": true,
+        "jit": false,
+        "measuredAt": "2026-12-07"
+    },
+    "rows": [
+        {
+            "mode": "worker",
+            "path": "/hello",
+            "us": 8.56,
+            "rps": 116757
+        },
+        {
+            "mode": "worker",
+            "path": "/users/42",
+            "us": 9.65,
+            "rps": 103675
+        },
+        {
+            "mode": "worker",
+            "path": "/static/19",
+            "us": 8.4,
+            "rps": 118986
+        },
+        {
+            "mode": "worker",
+            "path": "/nope",
+            "us": 9.21,
+            "rps": 108623
+        },
+        {
+            "mode": "classic",
+            "path": "/hello",
+            "us": 31.88,
+            "rps": 31364
+        },
+        {
+            "mode": "classic",
+            "path": "/users/42",
+            "us": 33.73,
+            "rps": 29646
+        },
+        {
+            "mode": "classic",
+            "path": "/static/19",
+            "us": 31.87,
+            "rps": 31375
+        },
+        {
+            "mode": "classic",
+            "path": "/nope",
+            "us": 35.57,
+            "rps": 28117
+        }
+    ]
+}
