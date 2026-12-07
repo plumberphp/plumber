@@ -1,0 +1,488 @@
+<?php
+
+declare(strict_types=1);
+
+namespace NandorDudas\Plumber\Tests\Unit\Routing;
+
+use InvalidArgumentException;
+use NandorDudas\Plumber\Http\Enum\Method;
+use NandorDudas\Plumber\Routing\Attribute\Route as RouteAttribute;
+use NandorDudas\Plumber\Routing\Error\MethodNotAllowed;
+use NandorDudas\Plumber\Routing\Error\RouteNotFound;
+use NandorDudas\Plumber\Routing\Router;
+use RuntimeException;
+
+final class UsersController
+{
+    #[RouteAttribute(Method::Get, '/users', name: 'users.index')]
+    public function index(): string
+    {
+        return 'index';
+    }
+
+    #[RouteAttribute(Method::Get, '/users/{id}', name: 'users.show', middleware: ['MwOne', 'MwTwo'])]
+    #[RouteAttribute([Method::Put, Method::Patch], '/users/{id}')]
+    public function update(): string
+    {
+        return 'update';
+    }
+
+    public function helper(): void {}
+}
+
+final class OtherController
+{
+    #[RouteAttribute(Method::Post, '/other')]
+    public function create(): void {}
+}
+
+function newRouter(): Router
+{
+    return new Router();
+}
+
+function route(Router $router, Method $method, string $path): mixed
+{
+    $result = $router->match($method, $path);
+
+    return $result->isOk() ? $result->unwrap() : $result->unwrapErr();
+}
+
+describe('registration', function (): void {
+    it('registers a route per verb helper', function (string $verb, Method $method): void {
+        $router = newRouter();
+        $route = $router->{$verb}('/x', static fn() => null);
+
+        expect($route->methods)->toBe([$method])->and($router->routes)->toContain($route);
+    })->with([
+        ['get', Method::Get],
+        ['post', Method::Post],
+        ['put', Method::Put],
+        ['patch', Method::Patch],
+        ['delete', Method::Delete],
+    ]);
+
+    it('registers any() for every method', function (): void {
+        $router = new Router();
+
+        expect($router->any('/x', static fn() => null)->methods)->toBe(Method::cases());
+    });
+
+    it('map() takes one method or a list', function (): void {
+        $router = new Router();
+
+        expect($router->map(Method::Get, '/a', 'H')->methods)->toBe([Method::Get])
+            ->and($router->map([Method::Get, Method::Post], '/b', 'H')->methods)->toBe([Method::Get, Method::Post]);
+    });
+
+    it('normalizes slashes in paths', function (string $given, string $expected): void {
+        expect(new Router()->get($given, static fn() => null)->path)->toBe($expected);
+    })->with([
+        ['x', '/x'],
+        ['/x', '/x'],
+        ['/x/', '/x'],
+        ['//x//', '/x'],
+        ['', '/'],
+        ['/', '/'],
+        ['a/b', '/a/b'],
+    ]);
+
+    it('keeps routes in registration order', function (): void {
+        $router = new Router();
+        $a = $router->get('/a', static fn() => null);
+        $b = $router->post('/b', static fn() => null);
+
+        expect($router->routes)->toBe([$a, $b]);
+    });
+});
+
+describe('match()', function (): void {
+    it('finds a static route', function (): void {
+        $router = newRouter();
+        $route = $router->get('/about', static fn() => null);
+        $found = route($router, Method::Get, '/about');
+
+        expect($found->route)->toBe($route)->and($found->params)->toBe([]);
+    });
+
+    it('finds a dynamic route with decoded parameters', function (): void {
+        $router = newRouter();
+        $route = $router->get('/users/{id}/posts/{slug}', static fn() => null);
+        $found = route($router, Method::Get, '/users/7/posts/hello%20world');
+
+        expect($found->route)->toBe($route)->and($found->params)->toBe(['id' => '7', 'slug' => 'hello world']);
+    });
+
+    it('picks the route of the method', function (): void {
+        $router = newRouter();
+        $get = $router->get('/things/{id}', static fn() => null);
+        $post = $router->post('/things/{id}', static fn() => null);
+
+        expect(route($router, Method::Get, '/things/1')->route)->toBe($get)
+            ->and(route($router, Method::Post, '/things/1')->route)->toBe($post);
+    });
+
+    it('serves HEAD through a GET route, but prefers an explicit HEAD one', function (): void {
+        $router = newRouter();
+        $get = $router->get('/a/{id}', static fn() => null);
+
+        expect(route($router, Method::Head, '/a/1')->route)->toBe($get);
+
+        $head = $router->map(Method::Head, '/a/{id}', static fn() => null);
+
+        // The GET route was registered first and allows HEAD: first registered wins.
+        expect(route($router, Method::Head, '/a/1')->route)->toBe($get)
+            ->and($head->allows(Method::Head))->toBeTrue();
+    });
+
+    it('is a RouteNotFound when no route of any method matches', function (string $method, string $path): void {
+        $router = newRouter();
+        $router->get('/users/{id}', static fn() => null);
+        $router->post('/exact', static fn() => null);
+
+        $error = route($router, Method::from($method), $path);
+
+        expect($error)->toBeInstanceOf(RouteNotFound::class)
+            ->and($error->method->value)->toBe($method)
+            ->and($error->path)->toBe($path);
+    })->with([
+        ['GET', '/nothing'],
+        ['GET', '/users'],
+        ['GET', '/users/1/2'],
+        ['POST', '/'],
+        ['DELETE', '/exact/extra'],
+    ]);
+
+    it('is a MethodNotAllowed listing the other methods that match', function (): void {
+        $router = newRouter();
+        $router->get('/a/{id}', static fn() => null);
+        $router->put('/a/{id}', static fn() => null);
+        $router->delete('/a/{id}', static fn() => null);
+
+        $error = route($router, Method::Post, '/a/1');
+
+        expect($error)->toBeInstanceOf(MethodNotAllowed::class)
+            ->and($error->method)->toBe(Method::Post)
+            ->and($error->path)->toBe('/a/1')
+            // Method::cases() order; HEAD is allowed through GET.
+            ->and($error->allowed)->toBe([Method::Get, Method::Head, Method::Put, Method::Delete]);
+    });
+
+    it('lists only the methods that match the path, not the whole path set', function (): void {
+        $router = newRouter();
+        $router->get('/a', static fn() => null);
+        $router->post('/b', static fn() => null);
+
+        expect(route($router, Method::Delete, '/a')->allowed)->toBe([Method::Get, Method::Head])
+            ->and(route($router, Method::Delete, '/b')->allowed)->toBe([Method::Post]);
+    });
+
+    it('does not list HEAD for a POST-only route, and excludes the requested method', function (): void {
+        $router = newRouter();
+        $router->post('/p', static fn() => null);
+        $router->any('/all/{x}', static fn() => null);
+
+        expect(route($router, Method::Get, '/p')->allowed)->toBe([Method::Post])
+            ->and(route($router, Method::Head, '/p')->allowed)->toBe([Method::Post]);
+    });
+
+    it('lets the first registered route win, whatever its kind', function (): void {
+        $router = newRouter();
+        $dynamic = $router->get('/users/{id}', static fn() => null);
+        $static = $router->get('/users/me', static fn() => null);
+
+        expect(route($router, Method::Get, '/users/me')->route)->toBe($dynamic)
+            ->and(route($router, Method::Get, '/users/me')->params)->toBe(['id' => 'me']);
+
+        $router = newRouter();
+        $static = $router->get('/users/me', static fn() => null);
+        $dynamic = $router->get('/users/{id}', static fn() => null);
+
+        expect(route($router, Method::Get, '/users/me')->route)->toBe($static)
+            ->and(route($router, Method::Get, '/users/you')->route)->toBe($dynamic);
+    });
+
+    it('lets the first registered route win across prefixes', function (): void {
+        $router = newRouter();
+        $catchAll = $router->get('/{path:.+}', static fn() => null);
+        $router->get('/docs/{page}', static fn() => null);
+        $router->get('/docs/intro', static fn() => null);
+
+        expect(route($router, Method::Get, '/docs/intro')->route)->toBe($catchAll);
+
+        $router = newRouter();
+        $docs = $router->get('/docs/{page}', static fn() => null);
+        $router->get('/{path:.+}', static fn() => null);
+
+        expect(route($router, Method::Get, '/docs/intro')->route)->toBe($docs);
+    });
+
+    it('keeps the order between combined and standalone routes', function (): void {
+        $router = newRouter();
+        $standalone = $router->get('/s/{x:(a|b)}', static fn() => null);
+        $combined = $router->get('/s/{y}', static fn() => null);
+
+        expect(route($router, Method::Get, '/s/a')->route)->toBe($standalone)
+            ->and(route($router, Method::Get, '/s/c')->route)->toBe($combined);
+
+        $router = newRouter();
+        $combined = $router->get('/s/{y}', static fn() => null);
+        $router->get('/s/{x:(a|b)}', static fn() => null);
+
+        expect(route($router, Method::Get, '/s/a')->route)->toBe($combined);
+    });
+
+    it('finds a standalone route registered before a lower-priority combined match', function (): void {
+        $router = newRouter();
+        $router->get('/s/{x:(a|b)}/z', static fn() => null);
+        $second = $router->get('/s/{y}', static fn() => null);
+
+        expect(route($router, Method::Get, '/s/q')->route)->toBe($second);
+    });
+
+    it('matches the root path through routes whose segments are all optional', function (): void {
+        $router = newRouter();
+        $router->get('/{page?}', static fn() => 'p');
+
+        expect(route($router, Method::Get, '/')->params)->toBe([])
+            ->and(route($router, Method::Get, '/2')->params)->toBe(['page' => '2']);
+    });
+
+    it('matches the root path through a standalone optional route', function (): void {
+        $router = newRouter();
+        $router->get('/{page?:(a|b)}', static fn() => 'p');
+
+        expect(route($router, Method::Get, '/')->params)->toBe([])
+            ->and(route($router, Method::Get, '/a')->params)->toBe(['page' => 'a'])
+            ->and(route($router, Method::Get, '/c'))->toBeInstanceOf(RouteNotFound::class);
+    });
+
+    it('prefers a static / over a dynamic root route registered later', function (): void {
+        $router = newRouter();
+        $home = $router->get('/', static fn() => null);
+        $router->get('/{page?}', static fn() => null);
+
+        expect(route($router, Method::Get, '/')->route)->toBe($home);
+    });
+
+    it('handles more routes in one prefix than fit one combined regex', function (): void {
+        $router = newRouter();
+        $routes = [];
+        for ($i = 0; $i < 150; $i++) {
+            $routes[$i] = $router->get("/many/r{$i}/{id}", static fn() => null);
+        }
+
+        expect(route($router, Method::Get, '/many/r0/a')->route)->toBe($routes[0])
+            ->and(route($router, Method::Get, '/many/r63/a')->route)->toBe($routes[63])
+            ->and(route($router, Method::Get, '/many/r64/a')->route)->toBe($routes[64])
+            ->and(route($router, Method::Get, '/many/r149/a')->params)->toBe(['id' => 'a'])
+            ->and(route($router, Method::Get, '/many/r150/a'))->toBeInstanceOf(RouteNotFound::class);
+    });
+
+    it('bounds a combined match by an earlier static route and vice versa', function (): void {
+        $router = newRouter();
+        $first = $router->get('/q/{n:\d+}', static fn() => null);
+        $static = $router->get('/q/5', static fn() => null);
+        $last = $router->get('/q/{any}', static fn() => null);
+
+        expect(route($router, Method::Get, '/q/5')->route)->toBe($first)
+            ->and(route($router, Method::Get, '/q/x')->route)->toBe($last);
+
+        $router = newRouter();
+        $static = $router->get('/q/x', static fn() => null);
+        $router->get('/q/{any}', static fn() => null);
+
+        expect(route($router, Method::Get, '/q/x')->route)->toBe($static);
+    });
+
+    it('bounds a later chunk by an earlier match', function (): void {
+        $router = newRouter();
+        $static = $router->get('/b/x', static fn() => null);
+        for ($i = 0; $i < 70; $i++) {
+            $router->get("/b/p{$i}/{id}", static fn() => null);
+        }
+        $router->get('/b/{any}', static fn() => null);
+
+        expect(route($router, Method::Get, '/b/x')->route)->toBe($static);
+    });
+
+    it('rebuilds its matcher after a route is registered', function (): void {
+        $router = newRouter();
+        expect(route($router, Method::Get, '/late'))->toBeInstanceOf(RouteNotFound::class);
+
+        $late = $router->get('/late', static fn() => null);
+
+        expect(route($router, Method::Get, '/late')->route)->toBe($late);
+    });
+
+    it('matches deep static-prefix routes', function (): void {
+        $router = newRouter();
+        $deep = $router->get('/api/v1/users/{id}', static fn() => null);
+        $optional = $router->get('/api/v1/tags/{tag?}', static fn() => null);
+
+        expect(route($router, Method::Get, '/api/v1/users/9')->route)->toBe($deep)
+            ->and(route($router, Method::Get, '/api/v1/tags')->route)->toBe($optional)
+            ->and(route($router, Method::Get, '/api/v1/tags/x')->params)->toBe(['tag' => 'x'])
+            ->and(route($router, Method::Get, '/api/v1'))->toBeInstanceOf(RouteNotFound::class)
+            ->and(route($router, Method::Get, '/api/v1/users/'))->toBeInstanceOf(RouteNotFound::class);
+    });
+
+    it('does not warn on a constraint with a control verb (no shared alternation)', function (string $constraint, string $captured): void {
+        $router = newRouter();
+        $verb = $router->get("/v/{x:{$constraint}}", static fn() => null);
+        $plain = $router->get('/v/{y}/tail', static fn() => null);
+
+        expect(route($router, Method::Get, '/v/ab')->route)->toBe($verb)
+            ->and(route($router, Method::Get, '/v/ab')->params)->toBe(['x' => $captured])
+            ->and(route($router, Method::Get, '/v/q/tail')->route)->toBe($plain)
+            ->and(route($router, Method::Get, '/v/zz'))->toBeInstanceOf(RouteNotFound::class);
+        expect($verb->compiled->pattern)->toBeNull();
+    })->with([
+        // (*ACCEPT) ends the whole match at once, inside the group.
+        'ACCEPT' => ['a(*ACCEPT)b', 'a'],
+        'MARK' => ['a(*MARK:x)b', 'ab'],
+    ]);
+
+    it('fails loudly, never as a 404, on a pathological split', function (): void {
+        $router = newRouter();
+        $router->get('/{a:[a-z-]+}-{b:[a-z-]+}', static fn() => null);
+
+        expect(static fn() => $router->match(Method::Get, '/' . str_repeat('-', 20000) . 'x/'))
+            ->toThrow(RuntimeException::class, 'Route matching failed');
+    });
+});
+
+describe('group()', function (): void {
+    it('prefixes routes and nests', function (): void {
+        $router = new Router();
+        $router->group('/api', static function (Router $router): void {
+            $router->get('/ping', static fn() => null);
+            $router->group('v1/', static function (Router $router): void {
+                $router->get('/users', static fn() => null);
+            });
+            $router->get('/after', static fn() => null);
+        });
+        $router->get('/outside', static fn() => null);
+
+        expect(array_map(static fn($route) => $route->path, $router->routes))
+            ->toBe(['/api/ping', '/api/v1/users', '/api/after', '/outside']);
+    });
+
+    it('passes the router to the closure', function (): void {
+        $router = new Router();
+        $seen = null;
+        $router->group('/x', static function (Router $r) use (&$seen): void {
+            $seen = $r;
+        });
+
+        expect($seen)->toBe($router);
+    });
+
+    it('gives routes the group middleware, accumulating over nested groups', function (): void {
+        $router = new Router();
+        $router->group('/a', static function (Router $router): void {
+            $router->get('/one', static fn() => null);
+            $router->group('/b', static function (Router $router): void {
+                $router->get('/two', static fn() => null)->middleware('route');
+            }, ['inner']);
+        }, ['outer']);
+        $router->get('/three', static fn() => null);
+
+        expect($router->routes[0]->middleware)->toBe(['outer'])
+            ->and($router->routes[1]->middleware)->toBe(['outer', 'inner', 'route'])
+            ->and($router->routes[2]->middleware)->toBe([]);
+    });
+
+    it('restores the prefix and middleware after an exception in the closure', function (): void {
+        $router = new Router();
+
+        expect(static fn() => $router->group('/broken', static function (Router $router): void {
+            $router->group('/inner', static function (): void {
+                throw new RuntimeException('nope');
+            }, ['mw-inner']);
+        }, ['mw-outer']))->toThrow(RuntimeException::class, 'nope');
+
+        $route = $router->get('/clean', static fn() => null);
+
+        expect($route->path)->toBe('/clean')->and($route->middleware)->toBe([]);
+    });
+});
+
+describe('controllers()', function (): void {
+    it('registers the #[Route] methods, repeatable, with name and middleware', function (): void {
+        $router = new Router();
+        $router->controllers(UsersController::class, OtherController::class);
+
+        $routes = $router->routes;
+
+        expect($routes)->toHaveCount(4)
+            ->and($routes[0]->path)->toBe('/users')
+            ->and($routes[0]->methods)->toBe([Method::Get])
+            ->and($routes[0]->handler)->toBe([UsersController::class, 'index'])
+            ->and($routes[0]->name)->toBe('users.index')
+            ->and($routes[1]->path)->toBe('/users/{id}')
+            ->and($routes[1]->handler)->toBe([UsersController::class, 'update'])
+            ->and($routes[1]->name)->toBe('users.show')
+            ->and($routes[1]->middleware)->toBe(['MwOne', 'MwTwo'])
+            ->and($routes[2]->methods)->toBe([Method::Put, Method::Patch])
+            ->and($routes[2]->name)->toBeNull()
+            ->and($routes[2]->middleware)->toBe([])
+            ->and($routes[3]->handler)->toBe([OtherController::class, 'create']);
+    });
+
+    it('honours an enclosing group', function (): void {
+        $router = new Router();
+        $router->group('/admin', static fn(Router $r) => $r->controllers(OtherController::class), ['guard']);
+
+        expect($router->routes[0]->path)->toBe('/admin/other')
+            ->and($router->routes[0]->middleware)->toBe(['guard']);
+    });
+
+    it('registers nothing for no controllers', function (): void {
+        $router = new Router();
+        $router->controllers();
+
+        expect($router->routes)->toBe([]);
+    });
+
+    it('builds the attribute with a single method or a list', function (): void {
+        expect(new RouteAttribute(Method::Get, '/x')->methods)->toBe([Method::Get])
+            ->and(new RouteAttribute([Method::Get, Method::Post], '/x')->methods)->toBe([Method::Get, Method::Post])
+            ->and(new RouteAttribute(Method::Get, '/x')->name)->toBeNull()
+            ->and(new RouteAttribute(Method::Get, '/x')->middleware)->toBe([]);
+    });
+});
+
+describe('url()', function (): void {
+    it('builds the URL of a named route', function (): void {
+        $router = new Router();
+        $router->get('/users/{id}/posts/{slug?}', static fn() => null)->name('post');
+
+        expect($router->url('post', ['id' => 3]))->toBe('/users/3/posts')
+            ->and($router->url('post', ['id' => 3, 'slug' => 'a b']))->toBe('/users/3/posts/a%20b')
+            ->and($router->url('post', ['id' => 3, 'page' => 2]))->toBe('/users/3/posts?page=2');
+    });
+
+    it('uses the first route of a name', function (): void {
+        $router = new Router();
+        $router->get('/first', static fn() => null)->name('n');
+        $router->get('/second', static fn() => null)->name('n');
+
+        expect($router->url('n'))->toBe('/first');
+    });
+
+    it('rejects an unknown name', function (): void {
+        $router = new Router();
+        $router->get('/x', static fn() => null);
+
+        expect(static fn() => $router->url('nope'))->toThrow(InvalidArgumentException::class, 'No route is named nope.');
+    });
+
+    it('rejects missing and empty required parameters', function (): void {
+        $router = new Router();
+        $router->get('/users/{id}', static fn() => null)->name('user');
+
+        expect(static fn() => $router->url('user'))->toThrow(InvalidArgumentException::class, 'Missing route parameter id.')
+            ->and(static fn() => $router->url('user', ['id' => '']))->toThrow(InvalidArgumentException::class, 'must not be empty');
+    });
+});

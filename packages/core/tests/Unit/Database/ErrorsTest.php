@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+use NandorDudas\Plumber\Database\Error\ConstraintViolation;
+use NandorDudas\Plumber\Database\Error\MissingSetting;
+use NandorDudas\Plumber\Database\Error\RowNotFound;
+
+describe('database errors', function (): void {
+    it('carries the details', function (): void {
+        $missing = new MissingSetting('DB_HOST');
+        $notFound = new RowNotFound('SELECT 1', ['a', 1, null]);
+        $violation = new ConstraintViolation('23000', 'dup');
+
+        expect($missing->name)->toBe('DB_HOST')
+            ->and($notFound->sql)->toBe('SELECT 1')
+            ->and($notFound->params)->toBe(['a', 1, null])
+            ->and($violation->sqlState)->toBe('23000')
+            ->and($violation->message)->toBe('dup');
+    });
+
+    it('maps only SQLSTATE class 23 to a ConstraintViolation', function (string|int $code, bool $isViolation): void {
+        $e = new PDOException('msg');
+        new ReflectionProperty(Exception::class, 'code')->setValue($e, $code);
+
+        $violation = ConstraintViolation::from($e);
+
+        expect($violation !== null)->toBe($isViolation);
+        if ($isViolation) {
+            expect($violation->sqlState)->toBe((string) $code)->and($violation->message)->toBe('msg');
+        }
+    })->with([
+        'unique' => ['23000', true],
+        'foreign key (pg)' => ['23503', true],
+        'syntax' => ['42000', false],
+        'connection' => ['08006', false],
+        'int zero' => [0, false],
+    ]);
+});

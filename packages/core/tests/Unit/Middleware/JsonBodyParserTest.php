@@ -1,0 +1,237 @@
+<?php
+
+declare(strict_types=1);
+
+use NandorDudas\Plumber\Http\Exception\HttpException;
+use NandorDudas\Plumber\Middleware\JsonBodyParser;
+use NandorDudas\Plumber\Tests\Support\CallbackHandler;
+use NandorDudas\Plumber\Tests\Support\Requests;
+use NandorDudas\Plumber\Tests\Support\TestStream;
+use Psr\Http\Message\ServerRequestInterface;
+
+/** @return array{ServerRequestInterface, CallbackHandler} */
+function plumberJsonParse(JsonBodyParser $parser, ServerRequestInterface $request): array
+{
+    $handler = new CallbackHandler();
+    $response = $parser->process($request, $handler);
+    expect($response->getStatusCode())->toBe(200);
+
+    return [$handler->last(), $handler];
+}
+
+function plumberJsonRequest(string $body, string $type = 'application/json'): ServerRequestInterface
+{
+    return Requests::make('POST', '/', ['Content-Type' => $type], $body);
+}
+
+function plumberExpectHttp(Closure $work, int $status, ?string $message = null): void
+{
+    expect($work)->toThrow(function (HttpException $e) use ($status, $message): void {
+        expect($e->status)->toBe($status);
+        if ($message !== null) {
+            expect($e->getMessage())->toBe($message);
+        }
+    });
+}
+
+describe('JsonBodyParser', function (): void {
+    describe('content type', function (): void {
+        it('parses JSON content types', function (string $type): void {
+            [$seen] = plumberJsonParse(new JsonBodyParser(), plumberJsonRequest('{"a":1}', $type));
+
+            expect($seen->getParsedBody())->toBe(['a' => 1]);
+        })->with([
+            'plain' => ['application/json'],
+            'charset parameter' => ['application/json; charset=utf-8'],
+            'upper case' => ['APPLICATION/JSON'],
+            'surrounding space' => ['  application/json ; charset=utf-8'],
+            '+json suffix' => ['application/vnd.api+json'],
+            '+json with parameter' => ['application/ld+json;profile=x'],
+        ]);
+
+        it('ignores other content types', function (string $type): void {
+            [$seen] = plumberJsonParse(new JsonBodyParser(), plumberJsonRequest('{"a":1}', $type));
+
+            expect($seen->getParsedBody())->toBeNull();
+        })->with([
+            'jsonx' => ['application/jsonx'],
+            'text' => ['text/plain'],
+            'json prefix only' => ['application/json-seq'],
+            'form' => ['application/x-www-form-urlencoded'],
+            'empty' => [''],
+        ]);
+
+        it('passes a request without Content-Type straight through', function (): void {
+            [$seen] = plumberJsonParse(new JsonBodyParser(), Requests::make('POST', '/', [], '{"a":1}'));
+
+            expect($seen->getParsedBody())->toBeNull();
+        });
+
+        it('does not read the body of a non-JSON request', function (): void {
+            $request = plumberJsonRequest('x', 'text/plain')->withBody(new TestStream('x', sizeKnown: false, neverEof: true));
+
+            [$seen] = plumberJsonParse(new JsonBodyParser(maxBytes: 1), $request);
+
+            expect($seen->getBody()->tell())->toBe(0);
+        });
+
+        it('parses when any of several Content-Type values is JSON', function (): void {
+            $request = plumberJsonRequest('{"a":1}', 'application/json')->withAddedHeader('Content-Type', 'text/plain');
+
+            expect($request->getHeader('Content-Type'))->toHaveCount(2);
+            [$seen] = plumberJsonParse(new JsonBodyParser(), $request);
+
+            expect($seen->getParsedBody())->toBe(['a' => 1]);
+        });
+
+        it('parses when the JSON value comes second', function (): void {
+            $request = plumberJsonRequest('[1]', 'text/plain')->withAddedHeader('Content-Type', 'application/json');
+
+            [$seen] = plumberJsonParse(new JsonBodyParser(), $request);
+
+            expect($seen->getParsedBody())->toBe([1]);
+        });
+    });
+
+    describe('decoding', function (): void {
+        it('decodes objects and arrays to arrays', function (string $json, array $expected): void {
+            [$seen] = plumberJsonParse(new JsonBodyParser(), plumberJsonRequest($json));
+
+            expect($seen->getParsedBody())->toBe($expected);
+        })->with([
+            'object' => ['{"a":{"b":[1,2]},"c":null}', ['a' => ['b' => [1, 2]], 'c' => null]],
+            'list' => ['[1,"two",3.5]', [1, 'two', 3.5]],
+            'empty object' => ['{}', []],
+            'empty list' => ['[]', []],
+            'padded' => ["  \n[1]\n", [1]],
+        ]);
+
+        it('keeps integers beyond PHP_INT_MAX as strings', function (): void {
+            [$seen] = plumberJsonParse(new JsonBodyParser(), plumberJsonRequest('{"id":12345678901234567890}'));
+
+            expect($seen->getParsedBody())->toBe(['id' => '12345678901234567890']);
+        });
+
+        it('passes an empty body through unparsed', function (string $body): void {
+            [$seen] = plumberJsonParse(new JsonBodyParser(), plumberJsonRequest($body));
+
+            expect($seen->getParsedBody())->toBeNull();
+        })->with(['empty' => [''], 'whitespace' => [" \n\t "]]);
+
+        it('rewinds a seekable body after reading it', function (): void {
+            $request = plumberJsonRequest('{"a":1}');
+            $request->getBody()->getContents(); // leaves the pointer at the end
+
+            [$seen] = plumberJsonParse(new JsonBodyParser(), $request);
+
+            expect($seen->getParsedBody())->toBe(['a' => 1])
+                ->and($seen->getBody()->getContents())->toBe('{"a":1}');
+        });
+
+        it('handles bodies that cannot seek', function (): void {
+            $request = plumberJsonRequest('')->withBody(new TestStream('{"a":1}', seekable: false));
+
+            [$seen] = plumberJsonParse(new JsonBodyParser(), $request);
+
+            expect($seen->getParsedBody())->toBe(['a' => 1]);
+        });
+
+        it('reads bodies larger than one chunk', function (): void {
+            $big = json_encode(['text' => str_repeat('x', 20_000)]);
+
+            [$seen] = plumberJsonParse(new JsonBodyParser(), plumberJsonRequest($big));
+
+            expect(strlen($seen->getParsedBody()['text']))->toBe(20_000);
+        });
+
+        it('stops reading when a stream yields nothing but never ends', function (): void {
+            $request = plumberJsonRequest('')->withBody(new TestStream('', seekable: false, sizeKnown: false, neverEof: true));
+
+            [$seen] = plumberJsonParse(new JsonBodyParser(), $request);
+
+            expect($seen->getParsedBody())->toBeNull();
+        });
+    });
+
+    describe('rejections', function (): void {
+        it('rejects malformed JSON with 400 and the decoder as cause', function (string $json): void {
+            expect(fn() => new JsonBodyParser()->process(plumberJsonRequest($json), new CallbackHandler()))
+                ->toThrow(function (HttpException $e): void {
+                    expect($e->status)->toBe(400)
+                        ->and($e->getMessage())->toBe('Malformed or too deeply nested JSON request body.')
+                        ->and($e->getPrevious())->toBeInstanceOf(JsonException::class);
+                });
+        })->with(['truncated' => ['{"a":'], 'garbage' => ['not json'], 'single quotes' => ["{'a':1}"]]);
+
+        it('rejects JSON deeper than the limit with 400', function (): void {
+            $parser = new JsonBodyParser(maxDepth: 2);
+
+            plumberExpectHttp(fn() => $parser->process(plumberJsonRequest('[[1]]'), new CallbackHandler()), 400);
+            // within the limit passes
+            [$seen] = plumberJsonParse($parser, plumberJsonRequest('[1]'));
+            expect($seen->getParsedBody())->toBe([1]);
+        });
+
+        it('rejects JSON that is not an object or array with 400', function (string $json): void {
+            plumberExpectHttp(
+                fn() => new JsonBodyParser()->process(plumberJsonRequest($json), new CallbackHandler()),
+                400,
+                'The JSON request body must be an object or an array.',
+            );
+        })->with(['string' => ['"text"'], 'int' => ['5'], 'float' => ['1.5'], 'true' => ['true'], 'null' => ['null']]);
+
+        it('rejects a number out of range with 400', function (string $json): void {
+            plumberExpectHttp(
+                fn() => new JsonBodyParser()->process(plumberJsonRequest($json), new CallbackHandler()),
+                400,
+                'The JSON request body holds a number out of range.',
+            );
+        })->with([
+            'top level' => ['{"n":1e999}'],
+            'negative' => ['{"n":-1e999}'],
+            'nested' => ['{"a":[{"b":1e999}]}'],
+            'in a list' => ['[1e999]'],
+        ]);
+
+        it('accepts finite floats', function (): void {
+            [$seen] = plumberJsonParse(new JsonBodyParser(), plumberJsonRequest('{"n":1e300}'));
+
+            expect($seen->getParsedBody())->toBe(['n' => 1e300]);
+        });
+
+        it('rejects a body whose declared size exceeds the limit with 413', function (): void {
+            $parser = new JsonBodyParser(maxBytes: 10);
+
+            plumberExpectHttp(
+                fn() => $parser->process(plumberJsonRequest('{"a":"0123456789"}'), new CallbackHandler()),
+                413,
+                'The request body is too large.',
+            );
+        });
+
+        it('accepts a body of exactly the limit', function (): void {
+            [$seen] = plumberJsonParse(new JsonBodyParser(maxBytes: 7), plumberJsonRequest('{"a":1}'));
+
+            expect($seen->getParsedBody())->toBe(['a' => 1]);
+        });
+
+        it('rejects a body that streams past the limit with 413 whatever size it claims', function (bool $neverEof): void {
+            $parser = new JsonBodyParser(maxBytes: 100);
+            $body = new TestStream('[' . str_repeat('1,', 5000) . '1]', seekable: false, sizeKnown: false, neverEof: $neverEof);
+            $request = plumberJsonRequest('')->withBody($body);
+
+            plumberExpectHttp(fn() => $parser->process($request, new CallbackHandler()), 413, 'The request body is too large.');
+        })->with([false, true]);
+
+        it('does not call the next handler when rejecting', function (): void {
+            $handler = new CallbackHandler();
+
+            try {
+                new JsonBodyParser()->process(plumberJsonRequest('{'), $handler);
+            } catch (HttpException) {
+            }
+
+            expect($handler->requests)->toBe([]);
+        });
+    });
+});

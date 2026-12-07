@@ -10,3 +10,5 @@
 /docs/.vitepress/dist/
 /docs/.vitepress/bench/
 .archify/
+/.phpunit.cache/
+/coverage/

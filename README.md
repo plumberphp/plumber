@@ -143,10 +143,13 @@ MariaDB applies `example/database/*.sql` on the first start of an empty volume.
 | `packages/view/` | parked template renderer, not wired in (API/CLI scope for now) |
 | `docker/` | dev entrypoint script, Caddy worker snippet |
 | `stubs/` | FrankenPHP function signatures for static analysis |
+| `tests/` | Pest suite: unit tests per class, feature tests through `App::handle()` |
 
 ## Quality
 
 ```sh
 composer install
-composer check   # validate, mago format --check, lint, analyze
+composer check     # validate, mago format --check, lint, analyze, tests
+composer test      # the Pest suite: tests/Unit, tests/Feature
+composer coverage  # per-file coverage report; needs pcov or Xdebug
 ```

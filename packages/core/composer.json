@@ -29,7 +29,8 @@
         "psr/log": "^3.0"
     },
     "require-dev": {
-        "carthage-software/mago": "^1.65"
+        "carthage-software/mago": "^1.65",
+        "pestphp/pest": "^5.4"
     },
     "provide": {
         "psr/container-implementation": "2.0",
@@ -46,9 +47,15 @@
             "NandorDudas\\Plumber\\": "src/"
         }
     },
+    "autoload-dev": {
+        "psr-4": {
+            "NandorDudas\\Plumber\\Tests\\": "tests/"
+        }
+    },
     "config": {
         "allow-plugins": {
-            "carthage-software/mago": true
+            "carthage-software/mago": true,
+            "pestphp/pest-plugin": true
         },
         "sort-packages": true
     },
@@ -60,7 +67,10 @@
             "@composer validate --strict",
             "mago format --check",
             "@lint",
-            "@analyze"
-        ]
+            "@analyze",
+            "@test"
+        ],
+        "test": "pest",
+        "coverage": "pest --coverage"
     }
 }
