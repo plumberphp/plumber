@@ -1,0 +1,104 @@
+# Getting started
+
+plumber-php is a framework for JSON APIs and CLI-adjacent services: no views, no sessions, no ORM. It needs
+**PHP 8.5** with the `uri` and `pdo` extensions.
+
+## Install
+
+The package is not on Packagist yet. Require it from GitHub:
+
+```sh
+composer config repositories.plumber vcs https://github.com/nandordudas/plumber-php
+composer require nandordudas/plumber-php:dev-main
+```
+
+Or clone the repository and run the bundled example with Docker, see [Docker](./docker).
+
+## A first app
+
+```php
+<?php // public/index.php
+
+declare(strict_types=1);
+
+use NandorDudas\Plumber\App;
+use NandorDudas\Plumber\Container\Container;
+use NandorDudas\Plumber\Middleware\JsonBodyParser;
+use NandorDudas\Plumber\Runtime\SapiRuntime;
+use Psr\Http\Message\ServerRequestInterface;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$app = new App(new Container(), debug: getenv('APP_DEBUG') === 'true');
+
+$app->middleware(JsonBodyParser::class);
+
+$app->get('/up', static fn(): array => ['status' => 'ok']);
+$app->get('/hello/{name?}', static fn(string $name = 'world'): array => ['message' => "Hello, {$name}!"]);
+$app->post('/echo', static fn(ServerRequestInterface $request): array => (array) $request->getParsedBody());
+
+new SapiRuntime()->run($app);
+```
+
+Serve it with any SAPI:
+
+```sh
+php -S localhost:8080 -t public
+curl -s localhost:8080/hello/you            # {"message":"Hello, you!"}
+curl -s -X POST localhost:8080/echo \
+  -H 'Content-Type: application/json' -d '{"a":1}'   # {"a":1}
+```
+
+## Split boot from serving
+
+For worker mode, keep the composition root (container bindings, middleware, routes) in one file that
+returns the app, and give each runtime its own small entry script:
+
+::: code-group
+
+```php [bootstrap.php]
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/vendor/autoload.php';
+
+$container = new Container();
+$container->set(ClockInterface::class, static fn(): ClockInterface => new SystemClock());
+
+$app = new App($container, debug: filter_var(getenv('APP_DEBUG'), FILTER_VALIDATE_BOOL));
+$app->middleware(RequestId::class, JsonBodyParser::class);
+$app->controllers(HomeController::class, UserController::class);
+
+return $app;
+```
+
+```php [public/index.php]
+<?php
+
+declare(strict_types=1);
+
+$app = require dirname(__DIR__) . '/bootstrap.php';
+
+new SapiRuntime()->run($app);
+```
+
+```php [worker.php]
+<?php
+
+declare(strict_types=1);
+
+$app = require __DIR__ . '/bootstrap.php';
+
+new FrankenPhpWorkerRuntime()->run($app);
+```
+
+:::
+
+That is exactly how the [example app](https://github.com/nandordudas/plumber-php/tree/main/example) is laid out.
+
+## Next
+
+- [Routing](./routing): paths, constraints, groups, attribute routes
+- [Handlers and responses](./handlers): what a handler receives and may return
+- [Runtimes](./runtimes): classic versus worker mode

@@ -1,0 +1,15 @@
+{
+  "name": "plumber-php-docs",
+  "type": "module",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "description": "VitePress site for nandordudas/plumber-php (GitHub Pages). Not part of the Composer package.",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview"
+  },
+  "devDependencies": {
+    "vitepress": "2.0.0-alpha.21"
+  }
+}
