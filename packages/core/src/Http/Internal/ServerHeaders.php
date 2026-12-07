@@ -22,7 +22,7 @@ final class ServerHeaders
     /**
      * `Host` is skipped (it is derived from the request URI) and so is `HTTP_PROXY` (httpoxy).
      *
-     * @param array<string, mixed> $server
+     * @param array<array-key, mixed> $server
      *
      * @return array<string, string>
      */
@@ -31,7 +31,8 @@ final class ServerHeaders
         $headers = [];
 
         foreach ($server as $key => $value) {
-            if (!is_string($value)) {
+            // $_SERVER is writable, so its keys can be ints.
+            if (!is_string($key) || !is_string($value)) {
                 continue;
             }
 
@@ -56,7 +57,7 @@ final class ServerHeaders
     /**
      * Some SAPIs strip the Authorization header and expose it under other names.
      *
-     * @param array<string, mixed> $server
+     * @param array<array-key, mixed> $server
      */
     private static function authorization(array $server): ?string
     {
