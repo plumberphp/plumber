@@ -28,7 +28,8 @@ final class ServerHost
         foreach (['HTTP_HOST', 'SERVER_NAME'] as $key) {
             $value = $server[$key] ?? null;
 
-            if (!is_string($value) || preg_match(self::HOST, $value, $m) !== 1) {
+            // The regex splits off the port; UriSyntax has the final say, so a host taken here is one Uri accepts.
+            if (!is_string($value) || preg_match(self::HOST, $value, $m) !== 1 || !UriSyntax::isHost($m['host'])) {
                 continue;
             }
 
@@ -39,7 +40,7 @@ final class ServerHost
                 default => null,
             };
 
-            return [$m['host'], $port !== null && $port <= UriSyntax::MAX_PORT ? $port : null];
+            return [$m['host'], $port !== null && $port >= 1 && $port <= UriSyntax::MAX_PORT ? $port : null];
         }
 
         return ['localhost', null];
