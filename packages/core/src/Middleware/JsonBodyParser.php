@@ -34,8 +34,7 @@ final readonly class JsonBodyParser implements MiddlewareInterface
     #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $type = strtolower(trim(explode(';', $request->getHeaderLine('Content-Type'))[0]));
-        if ($type !== 'application/json' && !str_ends_with($type, '+json')) {
+        if (!array_any($request->getHeader('Content-Type'), self::isJson(...))) {
             return $handler->handle($request);
         }
 
@@ -45,6 +44,10 @@ final readonly class JsonBodyParser implements MiddlewareInterface
         }
 
         $json = $this->read($body);
+        if ($body->isSeekable()) {
+            $body->rewind(); // for whatever reads the raw body next
+        }
+
         if (trim($json) === '') {
             return $handler->handle($request);
         }
@@ -60,9 +63,29 @@ final readonly class JsonBodyParser implements MiddlewareInterface
             throw new HttpException(400, 'Malformed or too deeply nested JSON request body.', previous: $e);
         }
 
-        return is_array($data)
-            ? $handler->handle($request->withParsedBody($data))
-            : throw new HttpException(400, 'The JSON request body must be an object or an array.');
+        if (!is_array($data)) {
+            throw new HttpException(400, 'The JSON request body must be an object or an array.');
+        }
+
+        // 1e999 decodes to INF, which no JSON response can carry back.
+        array_walk_recursive($data, static function (mixed $value): void {
+            if (is_float($value) && !is_finite($value)) {
+                throw new HttpException(400, 'The JSON request body holds a number out of range.');
+            }
+        });
+
+        return $handler->handle($request->withParsedBody($data));
+    }
+
+    /**
+     * One Content-Type value: `application/json` or `+json`, parameters (`; charset=utf-8`) aside. Every value
+     * counts, so a request that repeats the header can't slip a JSON body past the parser.
+     */
+    private static function isJson(string $contentType): bool
+    {
+        $type = strtolower(trim(explode(';', $contentType)[0]));
+
+        return $type === 'application/json' || str_ends_with($type, '+json');
     }
 
     /**

@@ -22,9 +22,12 @@ final class ParameterCaster
 
     private const string FLOAT = '/^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/D';
 
+    // A union's members, narrowest first: PHP reorders them ("int|string" reflects as "string|int").
+    private const array ORDER = ['int' => 0, 'float' => 1, 'bool' => 2, 'string' => 4, 'mixed' => 5];
+
     /**
      * Only canonical spellings convert: "42" is an int, "042", "+42", " 42" and "-0" are not. A union type takes the
-     * first member the value fits, string included.
+     * narrowest member the value fits: int, float, bool, a backed enum, then string.
      *
      * @throws HttpException 404 when the value doesn't fit the type: no such resource.
      */
@@ -38,6 +41,7 @@ final class ParameterCaster
             ),
             default => ['string'],
         };
+        usort($names, static fn(string $a, string $b): int => (self::ORDER[$a] ?? 3) <=> (self::ORDER[$b] ?? 3));
 
         foreach ($names as $name) {
             $cast = match (true) {

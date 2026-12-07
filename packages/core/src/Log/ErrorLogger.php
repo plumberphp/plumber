@@ -13,7 +13,7 @@ use Throwable;
 /**
  * PSR-3 logger that writes one `[level] message` line per record through error_log() (stderr under the CLI and
  * FrankenPHP). A Throwable in `$context['exception']` is appended with its stack trace and causes. Control
- * characters in context values and exception messages are escaped.
+ * characters in the message, context values and exception messages are escaped.
  */
 final class ErrorLogger extends AbstractLogger
 {
@@ -68,7 +68,8 @@ final class ErrorLogger extends AbstractLogger
             });
         }
 
-        return strtr($message, $replace);
+        // The message is escaped too: a caller may have built it from request data ("user $name").
+        return strtr(self::escape($message), $replace);
     }
 
     /**

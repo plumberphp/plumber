@@ -167,7 +167,9 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * A class-typed parameter comes from the container, then its default value, then null when nullable.
+     * A class-typed parameter comes from the container, then its default value. Null only for a builtin nullable
+     * type: a missing binding for `?LoggerInterface $logger` is a configuration error, not a null dependency (write
+     * `= null` to make it optional).
      */
     private function resolveParameter(string $class, ReflectionParameter $parameter): mixed
     {
@@ -185,7 +187,7 @@ final class Container implements ContainerInterface
             return $parameter->getDefaultValue();
         }
 
-        if ($type?->allowsNull() === true) {
+        if ($type?->allowsNull() === true && !($type instanceof ReflectionNamedType && !$type->isBuiltin())) {
             return null;
         }
 

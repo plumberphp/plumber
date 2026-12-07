@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace NandorDudas\Plumber\Middleware;
 
 use NandorDudas\Plumber\Http\Exception\HttpException;
+use NandorDudas\Plumber\Http\Message\Response;
+use NandorDudas\Plumber\Http\Message\Stream;
 use NandorDudas\Plumber\Http\Responder;
 use Override;
 use Psr\Http\Message\ResponseInterface;
@@ -41,7 +43,12 @@ final readonly class ErrorMiddleware implements MiddlewareInterface
                         . addcslashes($renderFailure->getMessage(), characters: "\0..\37\177"),
                 );
 
-                return $this->responder->text('Internal Server Error', 500);
+                // Not through the responder: its factories may be what failed.
+                return new Response(
+                    500,
+                    ['Content-Type' => 'text/plain; charset=utf-8'],
+                    Stream::fromString('Internal Server Error'),
+                );
             }
         }
     }

@@ -33,7 +33,9 @@ $container->set(UserRepositoryInterface::class, static fn(Container $c): UserRep
 
 **Autowiring** builds a concrete class from its constructor: class and interface parameters come from
 the container, others use their default value. Interfaces, abstract classes and enums need a binding.
-Circular dependencies are reported with the full chain.
+A nullable class parameter without a default (`?AuthorizerInterface $auth`) still needs one: a missing
+binding is an error, not a silent `null`; write `= null` to make the dependency optional. Circular
+dependencies are reported with the full chain.
 
 ::: warning Worker mode
 `set()` services live as long as the worker. Never register per-request state as shared; put it on the

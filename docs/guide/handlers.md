@@ -10,7 +10,8 @@
    - `int`, `float`, `bool` from **canonical spellings only**: `42`, `-7`, `1.5`, `true`/`false`/`1`/`0`.
      `042`, `+42`, ` 42`, `-0` and `yes` don't fit;
    - a backed enum through `tryFrom()`;
-   - a union type takes the first member the value fits.
+   - a union type takes the narrowest member the value fits: `int`, `float`, `bool`, a backed enum,
+     then `string` (PHP reorders a union's members, so their written order can't decide).
 
    A value that doesn't fit is a **404**: there is no such resource.
 3. **A service from the container**, for a class or interface type.
