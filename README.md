@@ -1,4 +1,12 @@
+<p align="center">
+  <img src="docs/public/logo.png" alt="plumber-php mascot, a plumber holding a wrench and a pipe" width="180">
+</p>
+
 # plumber-php
+
+**Docs:** [nandordudas.github.io/plumber-php](https://nandordudas.github.io/plumber-php/) ·
+[Benchmarks](https://nandordudas.github.io/plumber-php/reference/benchmarks) ·
+[Security](https://nandordudas.github.io/plumber-php/reference/security)
 
 A small, strictly typed PHP 8.5 micro-framework for JSON APIs, built on PSR standards: its own
 PSR-7/PSR-17 implementation, PSR-15 middleware, a PSR-11 container, PSR-3 logging, a Result-based
