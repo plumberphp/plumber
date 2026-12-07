@@ -17,6 +17,7 @@ use function is_array;
 use function json_encode;
 use function sprintf;
 
+use const JSON_INVALID_UTF8_SUBSTITUTE;
 use const JSON_PRESERVE_ZERO_FRACTION;
 use const JSON_THROW_ON_ERROR;
 use const JSON_UNESCAPED_SLASHES;
@@ -28,7 +29,11 @@ use const JSON_UNESCAPED_UNICODE;
 final readonly class Responder
 {
     private const int JSON_FLAGS =
-        JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION;
+        JSON_THROW_ON_ERROR
+            | JSON_UNESCAPED_SLASHES
+            | JSON_UNESCAPED_UNICODE
+            | JSON_PRESERVE_ZERO_FRACTION
+            | JSON_INVALID_UTF8_SUBSTITUTE;
 
     public function __construct(
         private ResponseFactoryInterface $responses = new HttpFactory(),
@@ -38,7 +43,9 @@ final readonly class Responder
     /**
      * @param array<string, string|list<string>> $headers
      *
-     * @throws \JsonException when the data cannot be encoded
+     * Invalid UTF-8 becomes U+FFFD rather than failing the response.
+     *
+     * @throws \JsonException when the data cannot be encoded (INF, NAN, a recursive structure)
      */
     public function json(mixed $data, int $status = 200, array $headers = []): ResponseInterface
     {
