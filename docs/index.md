@@ -72,6 +72,13 @@ HTTP/1.1 404 Not Found
 {"error":"Not Found"}
 ```
 
+## From closure to controller
+
+The same route, three ways: a closure, an attribute route with an injected repository, and an error
+case answered with a 404.
+
+<MagicMove />
+
 ## At a glance
 
 | | |
