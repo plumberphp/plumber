@@ -1,0 +1,19 @@
+{
+    "version": "0.2",
+    "ignorePaths": [],
+    "dictionaryDefinitions": [],
+    "dictionaries": [],
+    "words": [
+        "EXTR",
+        "innodb",
+        "mago",
+        "normalised",
+        "Normalises",
+        "opcache",
+        "rwaxc",
+        "serversideup",
+        "waxc"
+    ],
+    "ignoreWords": [],
+    "import": []
+}
