@@ -1,0 +1,16 @@
+**/.git
+**/.idea
+**/.vscode
+**/vendor
+**/.env
+**/.DS_Store
+.github
+Dockerfile
+compose*.yaml
+packages
+stubs
+mago.toml
+.env.example
+cspell.json
+README.md
+**/.gitignore

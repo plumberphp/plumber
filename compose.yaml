@@ -1,0 +1,44 @@
+name: plumber
+
+services:
+  app:
+    build:
+      context: .
+      target: ${APP_TARGET:-development}
+      args:
+        USER_ID: ${USER_ID:-1000}
+        GROUP_ID: ${GROUP_ID:-1000}
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    environment:
+      DB_HOST: db
+      DB_DATABASE: ${DB_DATABASE:-plumber}
+      DB_USERNAME: ${DB_USERNAME:-plumber}
+      DB_PASSWORD: ${DB_PASSWORD:-plumber}
+      API_KEY: ${API_KEY:-change-me}
+      USER_STORAGE: ${USER_STORAGE:-pdo}
+    volumes:
+      - .:/var/www/html
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:11.8
+    environment:
+      MARIADB_DATABASE: ${DB_DATABASE:-plumber}
+      MARIADB_USER: ${DB_USERNAME:-plumber}
+      MARIADB_PASSWORD: ${DB_PASSWORD:-plumber}
+      MARIADB_RANDOM_ROOT_PASSWORD: "1"
+    volumes:
+      - db:/var/lib/mysql
+      - ./example/database:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+volumes:
+  db:

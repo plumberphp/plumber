@@ -1,0 +1,8 @@
+# Run the production image locally:
+#   docker compose -f compose.yaml -f compose.production.yaml up --build
+services:
+  app:
+    build:
+      target: production
+    volumes: !reset []
+    restart: unless-stopped
