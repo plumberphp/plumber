@@ -55,6 +55,7 @@ export default defineConfig({
           { text: 'Handlers and responses', link: '/guide/handlers' },
           { text: 'Middleware', link: '/guide/middleware' },
           { text: 'Container', link: '/guide/container' },
+          { text: 'Events', link: '/guide/events' },
           { text: 'Database', link: '/guide/database' },
           { text: 'Runtimes', link: '/guide/runtimes' },
           { text: 'Docker', link: '/guide/docker' },

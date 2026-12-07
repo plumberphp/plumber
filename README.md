@@ -14,8 +14,8 @@ composer require nandordudas/plumber-php
 ```
 
 A small, strictly typed PHP 8.5 micro-framework for JSON APIs, built on PSR standards: its own
-PSR-7/PSR-17 implementation, PSR-15 middleware, a PSR-11 container, PSR-3 logging, a Result-based
-PDO layer and FrankenPHP worker mode chosen by the entry script.
+PSR-7/PSR-17 implementation, PSR-15 middleware, a PSR-11 container, PSR-3 logging, PSR-14 events, a
+Result-based PDO layer and FrankenPHP worker mode chosen by the entry script.
 
 ```php
 $app = new App(new Container(), debug: true);
@@ -43,6 +43,7 @@ new FrankenPhpWorkerRuntime()->run($app);  // worker.php: boot once, serve many
 | `Runtime` · `Runtime\Contract` | `SapiRuntime`, `FrankenPhpWorkerRuntime`, `SapiEmitter` · `RuntimeInterface`, `EmitterInterface` |
 | `Database` · `Contract` · `Error` · `ValueObject` | the [result-php database recipe](https://nandordudas.github.io/result-php/recipes/database): `Database`, `Rows` · `DatabaseInterface`, `ConnectionInterface`, `RowsInterface` · `ConstraintViolation`, `MissingSetting`, `RowNotFound` · `DatabaseConfig`, `Row` |
 | `Log` | `ErrorLogger`, a PSR-3 logger writing to `error_log` (stderr in Docker) |
+| `Event` | PSR-14: `EventDispatcher`, `ListenerProvider` (listeners by class, parent or interface; lazy class listeners) |
 
 ### Conventions
 

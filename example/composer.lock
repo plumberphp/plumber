@@ -12,7 +12,7 @@
             "dist": {
                 "type": "path",
                 "url": "..",
-                "reference": "3b56ecf1f6602bf2ec7e7fce2f0717ebd97f86e3"
+                "reference": "4390c0b846d96b321d13881fde4143ba699815e5"
             },
             "require": {
                 "ext-pdo": "*",
@@ -20,6 +20,7 @@
                 "nandordudas/result-php": "^1.0",
                 "php": "^8.5",
                 "psr/container": "^2.0",
+                "psr/event-dispatcher": "^1.0",
                 "psr/http-factory": "^1.1",
                 "psr/http-message": "^2.0",
                 "psr/http-server-handler": "^1.0",
@@ -28,11 +29,13 @@
             },
             "provide": {
                 "psr/container-implementation": "2.0",
+                "psr/event-dispatcher-implementation": "1.0",
                 "psr/http-factory-implementation": "1.0",
                 "psr/http-message-implementation": "2.0"
             },
             "require-dev": {
-                "carthage-software/mago": "^1.65"
+                "carthage-software/mago": "^1.65",
+                "pestphp/pest": "^5.4"
             },
             "suggest": {
                 "nandordudas/state-machine": "Finite state machines for workflow-heavy domains"
@@ -41,6 +44,11 @@
             "autoload": {
                 "psr-4": {
                     "NandorDudas\\Plumber\\": "src/"
+                }
+            },
+            "autoload-dev": {
+                "psr-4": {
+                    "NandorDudas\\Plumber\\Tests\\": "tests/"
                 }
             },
             "scripts": {
@@ -57,7 +65,14 @@
                     "@composer validate --strict",
                     "mago format --check",
                     "@lint",
-                    "@analyze"
+                    "@analyze",
+                    "@test"
+                ],
+                "test": [
+                    "pest"
+                ],
+                "coverage": [
+                    "pest --coverage --min=98"
                 ]
             },
             "license": [
@@ -71,6 +86,7 @@
             ],
             "description": "A small, strictly typed PHP 8.5 micro-framework: attribute routing, middleware, autowiring, FrankenPHP worker mode",
             "keywords": [
+                "events",
                 "frankenphp",
                 "micro-framework",
                 "middleware",
@@ -199,6 +215,57 @@
             },
             "time": "2021-11-05T16:47:00+00:00",
             "published-time": "2021-11-05T16:53:27+00:00"
+        },
+        {
+            "name": "psr/event-dispatcher",
+            "version": "1.0.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/php-fig/event-dispatcher.git",
+                "reference": "dbefd12671e8a14ec7f180cab83036ed26714bb0"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/php-fig/event-dispatcher/zipball/dbefd12671e8a14ec7f180cab83036ed26714bb0",
+                "reference": "dbefd12671e8a14ec7f180cab83036ed26714bb0",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=7.2.0"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-master": "1.0.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Psr\\EventDispatcher\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "PHP-FIG",
+                    "homepage": "http://www.php-fig.org/"
+                }
+            ],
+            "description": "Standard interfaces for event handling.",
+            "keywords": [
+                "events",
+                "psr",
+                "psr-14"
+            ],
+            "support": {
+                "issues": "https://github.com/php-fig/event-dispatcher/issues",
+                "source": "https://github.com/php-fig/event-dispatcher/tree/1.0.0"
+            },
+            "time": "2019-01-08T18:20:26+00:00",
+            "published-time": "2019-03-25T15:31:44+00:00"
         },
         {
             "name": "psr/http-factory",

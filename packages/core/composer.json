@@ -8,7 +8,8 @@
         "router",
         "middleware",
         "frankenphp",
-        "worker"
+        "worker",
+        "events"
     ],
     "authors": [
         {
@@ -22,6 +23,7 @@
         "ext-uri": "*",
         "nandordudas/result-php": "^1.0",
         "psr/container": "^2.0",
+        "psr/event-dispatcher": "^1.0",
         "psr/http-factory": "^1.1",
         "psr/http-message": "^2.0",
         "psr/http-server-handler": "^1.0",
@@ -34,6 +36,7 @@
     },
     "provide": {
         "psr/container-implementation": "2.0",
+        "psr/event-dispatcher-implementation": "1.0",
         "psr/http-factory-implementation": "1.0",
         "psr/http-message-implementation": "2.0"
     },
