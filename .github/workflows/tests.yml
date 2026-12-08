@@ -35,8 +35,10 @@ jobs:
       - run: composer validate-packages
       - run: composer coverage
 
-  # The drivers' TLS settings against real TLS-only servers (Docker Compose on the runner): the connect() arguments,
-  # a foreign CA, a wrong host name and a plaintext attempt. Without the servers these tests are skipped.
+  # The database package against real servers (Docker Compose on the runner): the drivers' TLS settings (the
+  # connect() arguments, a foreign CA, a wrong host name, a plaintext attempt) and the behaviour the scripted unit
+  # tests cannot show (advisory locks, UNIQUE violation SQLSTATEs, lastInsertId(), a missing placeholder value,
+  # reconnecting after the server ends the connection). Without the servers these tests are skipped.
   tls:
     runs-on: ubuntu-latest
     permissions:
