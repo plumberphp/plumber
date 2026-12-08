@@ -1,5 +1,6 @@
 # A pushed v* tag runs the checks again and creates the GitHub release with notes generated from the
-# conventional commits since the previous tag. Packagist picks the tag up through its GitHub webhook.
+# conventional commits since the previous tag, then rebuilds the docs site. Packagist picks the tag up through its
+# GitHub webhook.
 name: Release
 
 on:
@@ -36,3 +37,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes --verify-tag
+
+  # The site's version menu and footer name the latest tag: rebuild it from main now that the tag exists.
+  # (The github-pages environment only deploys from main, so the tag itself can't trigger the docs workflow.)
+  docs:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Rebuild the docs site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main

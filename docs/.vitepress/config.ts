@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 import { defineConfig } from 'vitepress'
@@ -17,6 +18,16 @@ const packages = [
   { id: 'mcp', text: 'MCP server' },
   { id: 'view', text: 'View (parked)' },
 ]
+
+// Every package is released together under one tag (see AGENTS.md); the site shows that tag and the commit it was
+// built from. The docs workflow checks out the full history, tags included.
+const git = (...args: string[]): string => execFileSync('git', args, { encoding: 'utf8' }).trim()
+const release = git('describe', '--tags', '--abbrev=0', '--match', 'v*')
+const releaseCommit = git('rev-list', '-n', '1', release)
+const commit = git('rev-parse', 'HEAD')
+const commitsSinceRelease = Number(git('rev-list', '--count', `${release}..HEAD`))
+const short = (sha: string): string => sha.slice(0, 7)
+const published = ['core', ...packages.filter(p => p.id !== 'view').map(p => p.id)]
 
 export default defineConfig({
   title: 'Plumber PHP',
@@ -81,8 +92,32 @@ export default defineConfig({
       { text: 'Benchmarks', link: '/reference/benchmarks', activeMatch: '/reference/benchmarks' },
       { text: 'Security', link: '/reference/security', activeMatch: '/reference/security' },
       { text: 'Packages', items: packages.map(p => ({ text: p.text, link: `/${p.id}/` })) },
-      { text: 'Packagist', link: 'https://packagist.org/packages/plumberphp/' },
       { text: 'result-php', link: 'https://nandordudas.github.io/result-php/' },
+      {
+        text: release,
+        items: [
+          {
+            text: `Release ${release} · ${short(releaseCommit)}`,
+            items: [
+              { text: 'Release notes', link: `${repo}/releases/tag/${release}` },
+              { text: 'All releases', link: `${repo}/releases` },
+            ],
+          },
+          {
+            text: `Packages at ${release}`,
+            items: published.map(id => ({ text: `plumberphp/${id}`, link: `https://packagist.org/packages/plumberphp/${id}` })),
+          },
+          {
+            text: 'This site',
+            items: [{
+              text: commitsSinceRelease === 0
+                ? `Built from ${short(commit)}`
+                : `Built from ${short(commit)}, ${commitsSinceRelease} commit${commitsSinceRelease === 1 ? '' : 's'} after ${release}`,
+              link: `${repo}/commit/${commit}`,
+            }],
+          },
+        ],
+      },
     ],
     sidebar: [
       {
@@ -120,6 +155,9 @@ export default defineConfig({
     editLink: { pattern: `${repo}/edit/main/:path`, text: 'Edit this page on GitHub' },
     search: { provider: 'local' },
     outline: { level: [2, 3] },
-    footer: { message: 'Released under the MIT License.', copyright: 'Copyright © 2026 Nandor Dudas' },
+    footer: {
+      message: `Released under the MIT License. <a href="${repo}/releases/tag/${release}">${release}</a> · built from <a href="${repo}/commit/${commit}"><code>${short(commit)}</code></a>`,
+      copyright: 'Copyright © 2026 Nandor Dudas',
+    },
   },
 })

@@ -66,5 +66,5 @@ committing.
 ## Commits and releases
 
 Conventional commits with the package as scope (`feat(database):`, `fix(core):`, `docs:` …): release notes
-are generated from them. A pushed `v*` tag runs the checks, creates the GitHub release and pushes the tag
-to every split; Packagist picks it up from there.
+are generated from them. A pushed `v*` tag runs the checks, creates the GitHub release, rebuilds the docs site
+(its version menu names the tag) and pushes the tag to every split; Packagist picks it up from there.
