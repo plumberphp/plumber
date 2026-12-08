@@ -12,15 +12,19 @@ use Plumber\Database\Driver\MySql;
 use Plumber\Database\Driver\Sqlite;
 
 /**
- * An in-memory sqlite whose tryLock() answers are scripted, and whose connects, tryLock() calls and unlock() calls
- * are recorded: to replay a lock that is busy for a while, or a connection that dies as the lock is taken. Tells lost
- * connections apart like MySql, so ScriptedPdo::lost() is one.
+ * An in-memory sqlite whose tryLock() answers and connect() failures are scripted, and whose connects, tryLock() calls
+ * and unlock() calls are recorded: to replay a lock that is busy for a while, a connection that dies as the lock is
+ * taken, or a server that is down for a few attempts. Tells lost connections apart like MySql, so
+ * ScriptedPdo::lost() is one.
  */
 final class ScriptedDriver implements DriverInterface
 {
     public int $connects = 0;
 
     public int $tryLocks = 0;
+
+    /** @var list<PDOException> consumed one per connect(): the server is down for that many attempts */
+    public array $connectFailures = [];
 
     /** @var list<PDO> the connection of each unlock() */
     public array $unlocked = [];
@@ -32,6 +36,9 @@ final class ScriptedDriver implements DriverInterface
     public function connect(): PDO
     {
         ++$this->connects;
+        if ($this->connectFailures !== []) {
+            throw array_shift($this->connectFailures);
+        }
 
         return new Sqlite()->connect();
     }

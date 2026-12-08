@@ -4,6 +4,11 @@
 what production relies on: the connection is encrypted, a certificate from another CA is refused, a
 certificate that names another host is refused, and a plaintext connection never gets through.
 
+The same servers run what the unit tests can only fake with SQLite (`Against a real server`): the advisory
+lock SQL of both drivers, a `UNIQUE` violation as `Err(ConstraintViolation)`, `lastInsertId()`, the error
+PDO gives for a placeholder left without a value, and a connection the server ends (`KILL` /
+`pg_terminate_backend()`), which the next query must replace.
+
 The tests aren't part of `composer check`: without `PLUMBER_DATABASE_TLS=1` they are skipped. The `tls` job of
 `.github/workflows/tests.yml` runs them with `run.sh` on every push and pull request.
 

@@ -6,10 +6,17 @@ use Plumber\Database\Database;
 use Plumber\Database\Driver\MySql;
 use Plumber\Database\Driver\Postgres;
 use Plumber\Database\Enum\SslMode;
+use Plumber\Database\Error\ConstraintViolation;
+use Plumber\Database\Error\LockNotAcquired;
+
+use function NandorDudas\Result\ok;
 
 /*
  * Against the TLS-only servers of ./compose.yaml, with the certificates of ./certs.sh. Run them with ./run.sh
  * (see README.md); without PLUMBER_DATABASE_TLS=1 they are skipped, so `composer test` never needs the servers.
+ *
+ * The first half checks the TLS settings. The second ("Against a real server") runs what the unit tests can only
+ * fake with SQLite: the lock SQL, a connection the server kills, SQLSTATEs, lastInsertId() and PDO's own errors.
  */
 
 function databaseTlsCert(string $name): string
@@ -115,4 +122,118 @@ describe('Postgres over TLS', function (): void {
         expect(fn() => databaseTlsOne(databaseTlsPostgres(SslMode::Disable, null, '127.0.0.1')))
             ->toThrow(PDOException::class, 'no encryption');
     });
+});
+
+dataset('real servers', ['mysql', 'postgres']);
+
+function databaseTlsServer(string $server): Database
+{
+    return $server === 'mysql'
+        ? databaseTlsMySql(databaseTlsCert('ca'))
+        : databaseTlsPostgres(SslMode::VerifyFull, databaseTlsCert('ca'));
+}
+
+/** The id the server gives this connection, to tell a new connection from the old one. */
+function databaseTlsBackend(Database $db, string $server): int
+{
+    $sql = $server === 'mysql' ? 'SELECT CONNECTION_ID() AS id' : 'SELECT pg_backend_pid() AS id';
+
+    return $db->fetchOne($sql)->unwrap()->int('id');
+}
+
+/** Ends the connection with $id from another one, and waits until the server has let go of it. */
+function databaseTlsKill(string $server, int $id): void
+{
+    $admin = databaseTlsServer($server);
+    (void) $admin->fetchAll(
+        $server === 'mysql' ? "KILL CONNECTION {$id}" : 'SELECT pg_terminate_backend(?)',
+        $server === 'mysql' ? [] : [$id],
+    );
+    $alive = $server === 'mysql'
+        ? 'SELECT COUNT(*) AS n FROM information_schema.PROCESSLIST WHERE ID = ?'
+        : 'SELECT COUNT(*) AS n FROM pg_stat_activity WHERE pid = ?';
+
+    for ($try = 0; $try < 100 && $admin->fetchOne($alive, [$id])->unwrap()->int('n') > 0; ++$try) {
+        usleep(20_000);
+    }
+}
+
+describe('Against a real server', function (): void {
+    it('refuses a lock another connection holds, and grants it after the release', function (string $server): void {
+        $name = uniqid('job-', true);
+        $second = databaseTlsServer($server);
+
+        $result = databaseTlsServer($server)->lock($name, function () use ($second, $name): mixed {
+            expect($second->lock($name, fn(): mixed => ok(null))->unwrapErr())->toBeInstanceOf(LockNotAcquired::class);
+
+            return ok('held');
+        });
+
+        expect($result->unwrap())->toBe('held')
+            ->and($second->lock($name, fn(): mixed => ok('granted'))->unwrap())->toBe('granted');
+    })->with('real servers');
+
+    it('reports a UNIQUE violation as Err(ConstraintViolation) with SQLSTATE 23', function (string $server): void {
+        $db = databaseTlsServer($server);
+        $db->execute('CREATE TEMPORARY TABLE accounts (email VARCHAR(50) NOT NULL UNIQUE)')->unwrap();
+        $db->execute('INSERT INTO accounts (email) VALUES (?)', ['a@x.io'])->unwrap();
+
+        $violation = $db->execute('INSERT INTO accounts (email) VALUES (?)', ['a@x.io'])->unwrapErr();
+
+        expect($violation)->toBeInstanceOf(ConstraintViolation::class)
+            ->and($violation->sqlState)->toStartWith('23');
+    })->with('real servers');
+
+    it('reports the last insert id without a sequence name', function (string $server): void {
+        $db = databaseTlsServer($server);
+        $id = $server === 'mysql' ? 'INT AUTO_INCREMENT PRIMARY KEY' : 'SERIAL PRIMARY KEY';
+        $db->execute("CREATE TEMPORARY TABLE tickets (id {$id}, title VARCHAR(20) NOT NULL)")->unwrap();
+        $db->execute('INSERT INTO tickets (title) VALUES (?)', ['a'])->unwrap();
+        $db->execute('INSERT INTO tickets (title) VALUES (?)', ['b'])->unwrap();
+
+        expect($db->lastInsertId())->toBe('2');
+    })->with('real servers');
+
+    it('explains a placeholder left without a value, and keeps the healthy connection', function (
+        string $server,
+        array $params,
+    ): void {
+        $db = databaseTlsServer($server);
+        $backend = databaseTlsBackend($db, $server);
+
+        expect(fn() => $db->fetchAll('SELECT :a AS a, :b AS b', $params))->toThrow(
+            InvalidArgumentException::class,
+            "The parameters don't match the placeholders",
+        );
+
+        expect($db->isConnected)->toBeTrue()
+            ->and(databaseTlsBackend($db, $server))->toBe($backend);
+    })->with('real servers')->with([
+        'named, one missing' => [['a' => 1]],
+        'none given' => [[]],
+    ]);
+
+    it('reconnects after the server ends the connection', function (string $server): void {
+        $db = databaseTlsServer($server);
+        $old = databaseTlsBackend($db, $server);
+        databaseTlsKill($server, $old);
+
+        try {
+            (void) $db->fetchAll('SELECT 1 AS one');
+        } catch (PDOException) { // @mago-expect lint:no-empty-catch-clause
+            // the statement that finds the connection dead may throw; the next one must not
+        }
+
+        expect(databaseTlsBackend($db, $server))->not->toBe($old);
+    })->with('real servers');
+
+    it('starts a transaction on a new connection after the server ended the old one', function (string $server): void {
+        $db = databaseTlsServer($server);
+        $old = databaseTlsBackend($db, $server);
+        databaseTlsKill($server, $old);
+
+        $new = $db->transaction(fn(Database $db): mixed => ok(databaseTlsBackend($db, $server)))->unwrap();
+
+        expect($new)->not->toBe($old);
+    })->with('real servers');
 });

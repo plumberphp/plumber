@@ -11,6 +11,7 @@ use Plumber\Database\Error\LockNotAcquired;
 use Plumber\Database\Error\RowNotFound;
 use Plumber\Database\Internal\Rows;
 use Plumber\Database\Driver\MySql;
+use Plumber\Database\Driver\Postgres;
 use Plumber\Database\Driver\Sqlite;
 use Plumber\Database\ValueObject\Row;
 use Plumber\Database\Tests\Support\ScriptedDriver;
@@ -179,19 +180,30 @@ describe('queries', function (): void {
         expect(fn() => $rows->all())->toThrow(LogicException::class);
     });
 
-    it('closes the cursor when iteration is abandoned', function (): void {
-        $db = databaseMemoryDb();
-        $db->execute('INSERT INTO users (email) VALUES (?), (?)', ['a', 'b'])->unwrap();
+    it('closes the cursor when the iteration is abandoned, while the Rows is still alive', function (): void {
+        $pdo = new ScriptedPdo();
+        $rows = new Rows($pdo->query('SELECT 1 AS n UNION SELECT 2'));
 
-        $rows = $db->query('SELECT email FROM users');
         foreach ($rows as $row) {
             break;
         }
         unset($row);
-        // generator destroyed with the loop's temporary; closing again is harmless
-        $rows->close();
 
-        expect($db->fetchAll('SELECT email FROM users'))->toHaveCount(2);
+        // before $rows is closed or destroyed: only the generator's finally can have done it
+        expect($pdo->closes)->toBe(1);
+    });
+
+    it('closes the cursor when the loop body throws, while the Rows is still alive', function (): void {
+        $pdo = new ScriptedPdo();
+        $rows = new Rows($pdo->query('SELECT 1 AS n UNION SELECT 2'));
+
+        expect(function () use ($rows): void {
+            foreach ($rows as $row) {
+                throw new DomainException('boom');
+            }
+        })->toThrow(DomainException::class, 'boom');
+
+        expect($pdo->closes)->toBe(1);
     });
 
     it('all() closes the result set', function (): void {
@@ -350,8 +362,9 @@ describe('transactions', function (): void {
         $result = fn() => $db->transaction(fn(Database $db) => $db->transaction(fn() => ok(1)));
 
         expect($result)->toThrow(LogicException::class, 'Transactions cannot be nested.');
-        // the outer one was rolled back
-        expect(databaseCurrentPdo($db)->inTransaction())->toBeFalse();
+        // the outer one was rolled back, and the next one starts
+        expect(databaseCurrentPdo($db)->inTransaction())->toBeFalse()
+            ->and($db->transaction(fn() => ok('next'))->unwrap())->toBe('next');
     });
 
     it('tolerates work that ended the transaction itself', function (): void {
@@ -366,6 +379,38 @@ describe('transactions', function (): void {
 
         expect($result->isErr())->toBeTrue()
             ->and($db->fetchAll('SELECT * FROM users'))->toHaveCount(1);
+    });
+
+    it('throws a failure at COMMIT, never returns it as Err, and leaves a clean connection', function (): void {
+        $db = new Database(new Sqlite());
+        foreach ([
+            'PRAGMA foreign_keys = ON',
+            'CREATE TABLE parents (id INTEGER PRIMARY KEY)',
+            'CREATE TABLE children (parent_id INTEGER REFERENCES parents (id) DEFERRABLE INITIALLY DEFERRED)',
+        ] as $sql) {
+            $db->execute($sql)->unwrap();
+        }
+
+        // the INSERT passes: the deferred constraint is only checked at COMMIT
+        expect(fn() => $db->transaction(fn(Database $db) => $db->execute('INSERT INTO children VALUES (1)')))
+            ->toThrow(PDOException::class, 'FOREIGN KEY constraint failed');
+
+        // SQLite keeps the transaction open after a failed COMMIT: the rollback closed it
+        expect($db->isConnected)->toBeTrue()
+            ->and(databaseCurrentPdo($db)->inTransaction())->toBeFalse()
+            ->and($db->fetchAll('SELECT * FROM children'))->toBe([])
+            ->and($db->transaction(fn() => ok('next'))->unwrap())->toBe('next');
+    });
+
+    it('drops the connection when COMMIT and the rollback after it both fail, the COMMIT failure propagating', function (): void {
+        $db = new Database(new Sqlite());
+        $pdo = new ScriptedPdo();
+        $pdo->commitFailure = ScriptedPdo::lost();
+        $pdo->rollBackFailure = ScriptedPdo::lost();
+        databaseInjectPdo($db, $pdo);
+
+        expect(fn() => $db->transaction(fn() => ok(1)))->toThrow(PDOException::class, 'MySQL server has gone away');
+        expect($db->isConnected)->toBeFalse();
     });
 
     it('drops the connection when the rollback itself fails, keeping the work\'s own exception', function (): void {
@@ -478,6 +523,51 @@ describe('lost connection', function (): void {
 
         expect($db->isConnected)->toBeTrue();
     })->with('other failures');
+
+    it('drops a lost connection that reports itself inside a transaction, as pdo_pgsql does', function (): void {
+        // pdo_pgsql's inTransaction() is true on a dead connection: only transaction() or lock() may pin it
+        $db = new Database(new SqliteLosingLike(new Postgres('app', 'root', '')));
+        $stale = new ScriptedPdo();
+        $stale->reportsTransactionWhenDead = true;
+        $stale->executeFailure = ScriptedPdo::lost(7);
+        databaseInjectPdo($db, $stale);
+
+        expect(fn() => $db->execute('SELECT 1'))->toThrow(PDOException::class);
+        expect($db->isConnected)->toBeFalse()
+            ->and($db->fetchAll('SELECT 2 AS two')[0]->int('two'))->toBe(2)
+            ->and(databaseCurrentPdo($db))->not->toBe($stale);
+    });
+
+    it('starts a transaction on a new connection when the old one reports itself inside one', function (): void {
+        $db = new Database(new SqliteLosingLike(new Postgres('app', 'root', '')));
+        $stale = new ScriptedPdo();
+        $stale->reportsTransactionWhenDead = true;
+        $stale->beginFailures = [ScriptedPdo::lost(7)];
+        databaseInjectPdo($db, $stale);
+
+        $result = $db->transaction(fn(Database $db) => ok($db->fetchAll('SELECT 1 AS one')[0]->int('one')));
+
+        expect($result->unwrap())->toBe(1)
+            ->and($stale->begins)->toBe(1)
+            ->and(databaseCurrentPdo($db))->not->toBe($stale);
+    });
+
+    it('throws what connect() throws while the server is down, and connects again once it is back', function (): void {
+        $driver = new ScriptedDriver();
+        $driver->connectFailures = [new PDOException('Connection refused')];
+        $db = new Database($driver);
+        $stale = new ScriptedPdo();
+        $stale->prepareFailures = [ScriptedPdo::lost()];
+        databaseInjectPdo($db, $stale);
+
+        expect(fn() => $db->fetchAll('SELECT 1 AS one'))->toThrow(PDOException::class, 'Connection refused');
+        expect($db->isConnected)->toBeFalse()
+            ->and($driver->connects)->toBe(1);
+
+        expect($db->fetchAll('SELECT 2 AS two')[0]->int('two'))->toBe(2)
+            ->and($driver->connects)->toBe(2)
+            ->and($db->isConnected)->toBeTrue();
+    });
 
     it('retries nothing inside a transaction, and drops the connection when it ends', function (): void {
         $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));

@@ -171,7 +171,7 @@ describe('refused parameters', function (): void {
     ]);
 
     // Only the driver can tell: SQLite and the servers report it when the statement runs, or when a value is bound.
-    it('refuses what the statement has no placeholder for, or lacks a value for', function (
+    it('refuses a value the statement has no placeholder for', function (
         string $sql,
         array $params,
         string $message,
@@ -214,6 +214,47 @@ describe('refused parameters', function (): void {
         'missing value at execute' => ['executeFailure', ['a' => 1], ':a'],
         'no values at execute' => ['executeFailure', [], 'none'],
         'unknown name at bind' => ['bindFailure', ['a' => 1, 'c' => 3], ':a, :c'],
+    ]);
+
+    it('explains the mismatch PostgreSQL reports as a protocol violation (08P01), and keeps the connection', function (
+        array $params,
+        string $given,
+    ): void {
+        $db = databaseParamsDb();
+        $pdo = new ScriptedPdo();
+        $pdo->executeFailure = ScriptedPdo::protocolViolation();
+        new ReflectionProperty(Database::class, 'pdo')->setValue($db, $pdo);
+
+        expect(fn() => $db->fetchAll('SELECT :a AS a, :b AS b', $params))->toThrow(
+            InvalidArgumentException::class,
+            "The parameters don't match the placeholders (given: {$given}) of: SELECT :a AS a, :b AS b",
+        )
+            ->and($db->isConnected)->toBeTrue();
+    })->with([
+        'missing value' => [['a' => 1], ':a'],
+        'no values' => [[], 'none'],
+    ]);
+
+    it('leaves any other protocol violation (08P01) alone', function (): void {
+        $db = databaseParamsDb();
+        $pdo = new ScriptedPdo();
+        $pdo->executeFailure = ScriptedPdo::protocolViolation('invalid message format');
+        new ReflectionProperty(Database::class, 'pdo')->setValue($db, $pdo);
+
+        expect(fn() => $db->fetchAll('SELECT :a AS a', ['a' => 1]))->toThrow(PDOException::class, 'invalid message format');
+    });
+
+    // The servers refuse it (above): a test that passes on SQLite alone proves nothing about the missing value.
+    it('binds a placeholder left without a value as NULL on SQLite', function (
+        string $sql,
+        array $params,
+        array $expected,
+    ): void {
+        expect(databaseParamsDb()->fetchOne($sql, $params)->unwrap()->columns)->toBe($expected);
+    })->with([
+        'named' => ['SELECT :a AS a, :b AS b', ['a' => 1], ['a' => 1, 'b' => null]],
+        'positional' => ['SELECT ? AS a, ? AS b', [1], ['a' => 1, 'b' => null]],
+        'no values at all' => ['SELECT ? AS a', [], ['a' => null]],
     ]);
 
     it('passes other bind failures through unchanged', function (): void {

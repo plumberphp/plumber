@@ -9,7 +9,7 @@ use PDOException;
 use PDOStatement;
 
 /**
- * A sqlite PDO whose prepare/execute/beginTransaction/rollBack can be scripted to fail, to simulate a dropped
+ * A sqlite PDO whose prepare/execute/beginTransaction/commit/rollBack can be scripted to fail, to simulate a dropped
  * connection (assign it to Database::$pdo with reflection).
  */
 final class ScriptedPdo extends PDO
@@ -36,7 +36,12 @@ final class ScriptedPdo extends PDO
 
     public ?PDOException $bindFailure = null;
 
+    public ?PDOException $commitFailure = null;
+
     public ?PDOException $rollBackFailure = null;
+
+    /** pdo_pgsql's inTransaction() is true on a dead connection, whether or not a transaction was begun. */
+    public bool $reportsTransactionWhenDead = false;
 
     public bool $prepareReturnsFalse = false;
 
@@ -67,6 +72,20 @@ final class ScriptedPdo extends PDO
         return $e;
     }
 
+    /**
+     * What pdo_pgsql throws from execute() when the statement has more placeholders than the values sent, the
+     * default $detail (PostgreSQL's SQLSTATE 08P01 is a general protocol violation).
+     */
+    public static function protocolViolation(
+        string $detail = 'bind message supplies 1 parameters, but prepared statement "pdo_stmt_00000001" requires 2',
+    ): PDOException {
+        $e = new PDOException("SQLSTATE[08P01]: <<Unknown error>>: 7 ERROR:  {$detail}");
+        $e->errorInfo = ['08P01', 7, "ERROR:  {$detail}"];
+        new \ReflectionProperty(\Exception::class, 'code')->setValue($e, '08P01');
+
+        return $e;
+    }
+
     #[\Override]
     public function prepare(string $query, array $options = []): PDOStatement|false
     {
@@ -87,6 +106,22 @@ final class ScriptedPdo extends PDO
         }
 
         return parent::beginTransaction();
+    }
+
+    #[\Override]
+    public function commit(): bool
+    {
+        if ($this->commitFailure !== null) {
+            throw $this->commitFailure;
+        }
+
+        return parent::commit();
+    }
+
+    #[\Override]
+    public function inTransaction(): bool
+    {
+        return $this->reportsTransactionWhenDead || parent::inTransaction();
     }
 
     #[\Override]
