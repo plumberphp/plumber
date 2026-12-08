@@ -18,6 +18,7 @@
   ],
   "require": {
     "php": "^8.5",
+    "composer-runtime-api": "^2.2",
     "mcp/sdk": "^0.10",
     "plumberphp/core": "^0.5"
   },
