@@ -1,0 +1,10 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// Composer's bin proxy sets $_composer_autoload_path to the project's autoloader; run from this repository,
+// the package's own is used.
+require $GLOBALS['_composer_autoload_path'] ?? __DIR__ . '/../vendor/autoload.php';
+
+exit(NandorDudas\Plumber\Mcp\Cli::main(array_values($argv)));
