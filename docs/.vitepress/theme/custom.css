@@ -34,10 +34,10 @@ pre {
   --vp-home-hero-name-background: linear-gradient(120deg, #8fb3e0 20%, #2994d2 80%);
 }
 
-/* The mascot is a tall figure: give it height instead of the default square box. */
+/* The two plumbers: wider than tall, so width leads. */
 .VPHero .image-src {
-  max-width: 220px;
-  max-height: 300px;
+  max-width: 320px;
+  max-height: 284px;
 }
 
 /* Below 960px VitePress pulls the image 3rem into the text, which only clears its small square default. */
@@ -49,15 +49,15 @@ pre {
 
 @media (min-width: 640px) {
   .VPHero .image-src {
-    max-width: 260px;
-    max-height: 360px;
+    max-width: 380px;
+    max-height: 336px;
   }
 }
 
 @media (min-width: 960px) {
   .VPHero .image-src {
-    max-width: 300px;
-    max-height: 420px;
+    max-width: 460px;
+    max-height: 408px;
   }
 }
 
