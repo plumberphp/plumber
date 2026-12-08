@@ -2,6 +2,6 @@
 $container->set(DatabaseInterface::class, static fn(): DatabaseInterface =>
     new Database(MySql::fromEnvironment()->unwrapOrElse(
         static fn(MissingSetting|InvalidSetting $e): never
-            => throw new LogicException("{$e->name} is not usable."),
+            => throw new LogicException($e->message),
     )),
 );

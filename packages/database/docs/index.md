@@ -48,8 +48,8 @@ DB_PORT=5432
 DB_DATABASE=app
 DB_USERNAME=app
 DB_PASSWORD=secret
-DB_SSLMODE=verify-full             # unset: libpq's PGSSLMODE, else prefer
-DB_SSL_CA=/etc/ssl/certs/db-ca.pem # sslrootcert
+DB_SSLMODE=verify-full             # unset: verify-full with DB_SSL_CA, else libpq's PGSSLMODE, else prefer
+DB_SSL_CA=/etc/ssl/certs/db-ca.pem # sslrootcert, the CA bundle
 # compose.yaml: image: postgres:17-alpine, POSTGRES_DB / POSTGRES_USER / POSTGRES_PASSWORD
 ```
 
@@ -63,11 +63,17 @@ new Database(new Sqlite()); // tests
 
 `fromEnvironment()` returns `Err(MissingSetting)` for an unset variable and `Err(InvalidSetting)` for
 one it can't use: a port that isn't 1–65535, or a character that would add a connection parameter
-(see [Security](/reference/security#database)). The constructors throw `InvalidArgumentException` for
-the latter instead: values in code are a defect, not configuration.
+(see [Security](/reference/security#database)). Both carry a `$message` that says what to fix ("Set the
+`DB_USERNAME` environment variable.") and never quotes the value, so a boot that can't go on throws it
+as it is. The constructors throw `InvalidArgumentException` for the latter instead: values in code are a
+defect, not configuration.
 
 `DB_SSLMODE` is one of `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full` (the
-`SslMode` enum's values). An empty `DB_SSL_CA` or `DB_SSLMODE` counts as unset.
+`SslMode` enum's values). An empty `DB_SSL_CA` or `DB_SSLMODE` counts as unset. On PostgreSQL a
+`DB_SSL_CA` without a `DB_SSLMODE` means `verify-full`, as on MySQL the CA bundle verifies the server:
+libpq reads it only for `verify-ca` and `verify-full`, so under its default (`prefer`) it would look
+configured and check nothing. A mode of your own is kept, even `prefer`; with no CA bundle either,
+libpq decides (`PGSSLMODE`, else `prefer`). The same goes for `new Postgres(…, sslRootCert: '…')`.
 
 Each driver takes its parameters in the constructor too (`new Postgres('app', 'user', $password, host: 'db',
 sslMode: SslMode::VerifyFull, sslRootCert: '/etc/ssl/certs/db-ca.pem')`, `new MySql(…, sslCa: '…')`),
@@ -286,7 +292,10 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
 }
 ```
 
-`lastInsertId()` is portable: MySQL's `LAST_INSERT_ID()`, PostgreSQL's `LASTVAL()`, SQLite's rowid. An
+`lastInsertId()` is portable: MySQL's `LAST_INSERT_ID()`, PostgreSQL's `LASTVAL()`, SQLite's rowid. Read
+it right after an `INSERT` that affected a row. One that inserted nothing (`INSERT IGNORE`,
+`ON CONFLICT DO NOTHING`) leaves an id it didn't insert (an earlier one, `0`, or a skipped sequence
+value), so check the affected rows first (`->ensure(static fn(int $rows): bool => $rows === 1, …)`). An
 `INSERT … RETURNING id` read with `fetchOne()` works too (PostgreSQL, SQLite 3.35+, MariaDB 10.5+), but
 a constraint violation then throws instead of returning `Err(ConstraintViolation)`: only `execute()`
 turns it into a value.
@@ -415,10 +424,10 @@ idle timeouts (`idle_session_timeout`, a pooler's) above the worker's quietest s
 ## Production checklist
 
 - **TLS.** Without it MySQL sends queries and the password in plain text, and PostgreSQL's default
-  (`prefer`) encrypts without checking whose certificate it is. Set `DB_SSL_CA` (MySQL: TLS with the
-  server certificate verified) or `DB_SSLMODE=verify-full` and `DB_SSL_CA` (PostgreSQL). Both are
-  tested against TLS-only servers: a certificate from another CA, or one naming another host, is
-  refused ([run the tests locally](https://github.com/plumberphp/plumber/tree/main/packages/database/tests/Tls)).
+  (`prefer`) encrypts without checking whose certificate it is. Set `DB_SSL_CA`: TLS with the server
+  certificate verified, and on PostgreSQL its host name too (`verify-full`; `DB_SSLMODE=verify-ca` skips
+  the host name). Both are tested against TLS-only servers: a certificate from another CA, or one naming
+  another host, is refused ([run the tests locally](https://github.com/plumberphp/plumber/tree/main/packages/database/tests/Tls)).
 - **Credentials** come from the environment or a secrets file, never from code. Give the runtime user
   only the statements the app runs; run migrations as another user that may change the schema. This
   package doesn't run migrations: use a tool of your choice as a deploy step.

@@ -17,7 +17,7 @@ else throws (bad SQL, a dead server). Guide: https://plumberphp.dev/database/
 ```php
 $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new Database(
     MySql::fromEnvironment()->unwrapOrElse(
-        static fn(MissingSetting|InvalidSetting $e): never => throw new LogicException("{$e->name} is not usable."),
+        static fn(MissingSetting|InvalidSetting $e): never => throw new LogicException($e->message),
     ),
 ));
 ```
@@ -29,14 +29,17 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
 | `Sqlite` | SQLite | `pdo_sqlite` | `new Sqlite('/path/app.db')`; `new Sqlite()` is in-memory, for tests |
 
 - `fromEnvironment(?array $env = null)` returns `Err(MissingSetting)` (`$name`) or `Err(InvalidSetting)`
-  (`$name`, `$reason`). Constructors take the same values and throw `InvalidArgumentException` for an
-  unusable one.
+  (`$name`, `$reason`); both carry a `$message` to throw as it is ("Set the DB_USERNAME environment
+  variable.", "The DB_PORT environment variable must be a port number, 1 to 65535."). Constructors take the
+  same values and throw `InvalidArgumentException` for an unusable one.
 - PDO options in the constructor's `options` merge over a 10 s connect timeout and
   `Database::PDO_DEFAULTS`: exceptions, associative fetches, native prepares, no stringified numbers.
   `$driver->attributes` is what `connect()` passes.
 - TLS: `DB_SSL_CA` / `new MySql(…, sslCa: $path)` verifies the server certificate. PostgreSQL:
-  `DB_SSLMODE` + `DB_SSL_CA` / `new Postgres(…, sslMode: SslMode::VerifyFull, sslRootCert: $path)`
-  (`Enum\SslMode`); unset leaves it to libpq (`PGSSLMODE`, else `prefer`). Use them in production.
+  `DB_SSL_CA` / `new Postgres(…, sslRootCert: $path)` verifies it too (`verify-full`); add
+  `DB_SSLMODE` / `sslMode: SslMode::VerifyCa` (`Enum\SslMode`) to change the mode, which is kept even
+  when it verifies nothing (`prefer`). With neither, libpq decides (`PGSSLMODE`, else `prefer`). Use
+  `DB_SSL_CA` in production.
 - The password is a `SensitiveParameterValue`: never readable from the driver, dumps or logs.
 - `DB_SSLMODE` is one of `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`; an empty
   `DB_SSL_CA` or `DB_SSLMODE` counts as unset.
@@ -134,7 +137,9 @@ public function rename(int $id, string $name): Result // Result<null, UserNotFou
 }
 ```
 
-- `lastInsertId()` is portable. `INSERT … RETURNING` through `fetchOne()` works, but a constraint
+- `lastInsertId()` is portable, but only right after an `INSERT` that affected a row: after `INSERT IGNORE`
+  or `ON CONFLICT DO NOTHING` it is an id the statement didn't insert, so `->ensure(fn(int $rows): bool =>
+  $rows === 1, …)` before reading it. `INSERT … RETURNING` through `fetchOne()` works, but a constraint
   violation then throws: only `execute()` returns `Err(ConstraintViolation)`.
 - result-php methods that cover data access: `map` (row → entity), `mapErr` (database → domain error),
   `andThen` (next statement only on Ok), `ensure` (Ok that fails a condition → Err), `catch` (recover

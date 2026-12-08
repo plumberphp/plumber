@@ -2,6 +2,6 @@
 $container->set(DatabaseInterface::class, static fn(): DatabaseInterface =>
     new Database(Postgres::fromEnvironment()->unwrapOrElse(
         static fn(MissingSetting|InvalidSetting $e): never
-            => throw new LogicException("{$e->name} is not usable."),
+            => throw new LogicException($e->message),
     )),
 );
