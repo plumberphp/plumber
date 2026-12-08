@@ -6,6 +6,7 @@ namespace Plumber\Database\ValueObject;
 
 use BackedEnum;
 use LogicException;
+use TypeError;
 
 /**
  * One fetched row. The typed getters keep `mixed` out of the application: a column that is
@@ -78,8 +79,16 @@ final readonly class Row
     {
         // @mago-expect analysis:mixed-assignment
         $value = $this->columns[$column] ?? null;
-        // @mago-expect analysis:possibly-static-access-on-interface
-        $case = is_int($value) || is_string($value) ? $enum::tryFrom($value) : null;
+        $case = null;
+        if (is_int($value) || is_string($value)) {
+            try {
+                // @mago-expect analysis:possibly-static-access-on-interface
+                $case = $enum::tryFrom($value);
+            } catch (TypeError) { // @mago-expect analysis:avoid-catching-error
+                // The other type than the enum's (strict_types: tryFrom() doesn't coerce): a mismatch like the rest.
+                $case = null;
+            }
+        }
 
         return $case ?? throw $this->mismatch($column, "a value of {$enum}");
     }

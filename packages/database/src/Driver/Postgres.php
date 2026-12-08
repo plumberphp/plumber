@@ -56,14 +56,20 @@ final class Postgres implements DriverInterface
         get => $this->options + [PDO::ATTR_TIMEOUT => self::CONNECT_TIMEOUT] + Database::PDO_DEFAULTS;
     }
 
+    /** What the DSN asks libpq for: the given mode, else VerifyFull when there is a CA bundle, else null. */
+    public readonly ?SslMode $sslMode;
+
     private \SensitiveParameterValue $password;
 
     /**
      * @param array<int, mixed> $options PDO attributes, merged over a 10-second connect timeout (PDO::ATTR_TIMEOUT,
      * libpq's connect_timeout) and Database::PDO_DEFAULTS
-     * @param ?SslMode $sslMode null leaves it to libpq: PGSSLMODE, else `prefer` (TLS when offered, unverified)
-     * @param ?string $sslRootCert path to the CA bundle that signed the server's certificate (verify-ca,
-     * verify-full); null leaves it to libpq: PGSSLROOTCERT, else ~/.postgresql/root.crt
+     * @param ?SslMode $sslMode without a $sslRootCert, null leaves it to libpq: PGSSLMODE, else `prefer` (TLS when
+     * offered, unverified). With one, null means VerifyFull: libpq reads the CA bundle only for verify-ca and
+     * verify-full, so a bundle that went unread would look like verification and give none. A mode of your own
+     * (even `prefer`) is kept.
+     * @param ?string $sslRootCert path to the CA bundle that signed the server's certificate; null leaves it to
+     * libpq: PGSSLROOTCERT, else ~/.postgresql/root.crt
      *
      * @throws InvalidArgumentException when $host, $database or $sslRootCert holds a ";", whitespace, a quote or a
      * backslash, which would add a connection parameter of its own (pdo_pgsql turns ";" into a space for libpq)
@@ -76,10 +82,11 @@ final class Postgres implements DriverInterface
         public readonly string $host = 'localhost',
         public readonly int $port = 5432,
         public readonly array $options = [],
-        public readonly ?SslMode $sslMode = null,
+        ?SslMode $sslMode = null,
         public readonly ?string $sslRootCert = null,
     ) {
         $this->password = new \SensitiveParameterValue($password);
+        $this->sslMode = $sslMode ?? ($sslRootCert === null ? null : SslMode::VerifyFull);
         $unsafe = self::firstUnsafe(['host' => $host, 'database' => $database, 'sslRootCert' => $sslRootCert ?? '']);
         if ($unsafe !== null) {
             throw new InvalidArgumentException("{$unsafe} " . self::UNSAFE_REASON . '.');
@@ -89,7 +96,8 @@ final class Postgres implements DriverInterface
     /**
      * Reads DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD, DB_SSLMODE (libpq's sslmode) and DB_SSL_CA
      * (the CA bundle, libpq's sslrootcert). An empty password is allowed; a missing one isn't. An unset or empty
-     * DB_SSLMODE or DB_SSL_CA leaves it to libpq.
+     * DB_SSLMODE or DB_SSL_CA leaves it to libpq; a DB_SSL_CA without a DB_SSLMODE verifies (verify-full), like
+     * MySql.
      *
      * @param array<string, string>|null $env defaults to getenv()
      *

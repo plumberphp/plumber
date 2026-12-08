@@ -4,8 +4,8 @@
 what production relies on: the connection is encrypted, a certificate from another CA is refused, a
 certificate that names another host is refused, and a plaintext connection never gets through.
 
-The tests aren't part of `composer check` (no servers in CI): without `PLUMBER_DATABASE_TLS=1` they are
-skipped.
+The tests aren't part of `composer check`: without `PLUMBER_DATABASE_TLS=1` they are skipped. The `tls` job of
+`.github/workflows/tests.yml` runs them with `run.sh` on every push and pull request.
 
 ## Requirements
 

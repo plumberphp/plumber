@@ -16,6 +16,8 @@ use Plumber\Database\Contract\RowsInterface;
 use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\LockNotAcquired;
 use Plumber\Database\Error\RowNotFound;
+use Plumber\Database\Internal\Parameters;
+use Plumber\Database\Internal\Rows;
 
 use function NandorDudas\Result\err;
 use function NandorDudas\Result\ok;

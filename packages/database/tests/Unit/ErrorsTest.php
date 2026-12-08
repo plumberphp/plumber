@@ -23,6 +23,12 @@ describe('database errors', function (): void {
             ->and($violation->message)->toBe('dup');
     });
 
+    it('says what to do about a setting, ready for an exception', function (): void {
+        expect(new MissingSetting('DB_USERNAME')->message)->toBe('Set the DB_USERNAME environment variable.')
+            ->and(new InvalidSetting('DB_PORT', 'must be a port number, 1 to 65535')->message)
+            ->toBe('The DB_PORT environment variable must be a port number, 1 to 65535.');
+    });
+
     it('maps only SQLSTATE class 23 to a ConstraintViolation', function (string|int $code, bool $isViolation): void {
         $e = new PDOException('msg');
         new ReflectionProperty(Exception::class, 'code')->setValue($e, $code);

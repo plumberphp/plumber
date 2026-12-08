@@ -6,29 +6,29 @@ use Plumber\Database\Database;
 use Plumber\Database\Driver\Sqlite;
 use Plumber\Database\Tests\Support\ScriptedPdo;
 
-enum PlumberParamStatus: string
+enum DatabaseParamStatus: string
 {
     case Active = 'active';
 }
 
-enum PlumberParamLevel: int
+enum DatabaseParamLevel: int
 {
     case High = 3;
 }
 
-enum PlumberUnitEnum
+enum DatabaseUnitEnum
 {
     case One;
 }
 
-function plumberParamsDb(): Database
+function databaseParamsDb(): Database
 {
     return new Database(new Sqlite());
 }
 
 describe('binding', function (): void {
     it('binds each value with its type', function (): void {
-        $row = plumberParamsDb()
+        $row = databaseParamsDb()
             ->fetchOne('SELECT typeof(?) AS i, typeof(?) AS f, typeof(?) AS s, typeof(?) AS b, typeof(?) AS n', [
                 42,
                 1.5,
@@ -42,14 +42,14 @@ describe('binding', function (): void {
     });
 
     it('binds booleans as 1 and 0, not as text', function (): void {
-        $row = plumberParamsDb()->fetchOne('SELECT ? AS yes, ? AS no', [true, false])->unwrap();
+        $row = databaseParamsDb()->fetchOne('SELECT ? AS yes, ? AS no', [true, false])->unwrap();
 
         expect($row->bool('yes'))->toBeTrue()
             ->and($row->bool('no'))->toBeFalse();
     });
 
     it('binds a float in its shortest round-trip form, without rounding', function (float $value, string $sent): void {
-        $row = plumberParamsDb()->fetchOne('SELECT ? AS sent, CAST(? AS REAL) = ? AS same', [$value, $value, $value])->unwrap();
+        $row = databaseParamsDb()->fetchOne('SELECT ? AS sent, CAST(? AS REAL) = ? AS same', [$value, $value, $value])->unwrap();
 
         expect($row->string('sent'))->toBe($sent)
             ->and($row->bool('same'))->toBeTrue();
@@ -62,10 +62,10 @@ describe('binding', function (): void {
     ]);
 
     it('binds a backed enum as its value', function (): void {
-        $row = plumberParamsDb()
+        $row = databaseParamsDb()
             ->fetchOne('SELECT :status AS status, typeof(:level) AS level', [
-                'status' => PlumberParamStatus::Active,
-                'level' => PlumberParamLevel::High,
+                'status' => DatabaseParamStatus::Active,
+                'level' => DatabaseParamLevel::High,
             ])
             ->unwrap();
 
@@ -73,7 +73,7 @@ describe('binding', function (): void {
     });
 
     it('binds by position or by name, with or without the colon', function (array $params): void {
-        expect(plumberParamsDb()->fetchOne('SELECT :a AS a, :b AS b', $params)->unwrap()->columns)
+        expect(databaseParamsDb()->fetchOne('SELECT :a AS a, :b AS b', $params)->unwrap()->columns)
             ->toBe(['a' => 1, 'b' => 'two']);
     })->with([
         'names' => [['a' => 1, 'b' => 'two']],
@@ -83,16 +83,16 @@ describe('binding', function (): void {
     ]);
 
     it('binds positional parameters in order', function (): void {
-        expect(plumberParamsDb()->fetchOne('SELECT ? AS a, ? AS b', [1, 'two'])->unwrap()->columns)
+        expect(databaseParamsDb()->fetchOne('SELECT ? AS a, ? AS b', [1, 'two'])->unwrap()->columns)
             ->toBe(['a' => 1, 'b' => 'two']);
     });
 
     it('runs a statement without parameters', function (): void {
-        expect(plumberParamsDb()->fetchOne('SELECT 1 AS one')->unwrap()->int('one'))->toBe(1);
+        expect(databaseParamsDb()->fetchOne('SELECT 1 AS one')->unwrap()->int('one'))->toBe(1);
     });
 
     it('binds through execute(), query() and fetchAll() too', function (): void {
-        $db = plumberParamsDb();
+        $db = databaseParamsDb();
         $db->execute('CREATE TABLE flags (name TEXT NOT NULL, on_ INTEGER NOT NULL)')->unwrap();
 
         expect($db->execute('INSERT INTO flags (name, on_) VALUES (:name, :on)', ['name' => 'beta', 'on' => true])->unwrap())
@@ -104,12 +104,19 @@ describe('binding', function (): void {
 });
 
 describe('refused parameters', function (): void {
-    it('refuses what could bind the wrong value, before sending anything', function (
+    // The statement is prepared by then, but a binding that could be wrong must never run it.
+    it('refuses what could bind the wrong value, without executing the statement', function (
         string $sql,
         array $params,
         string $message,
     ): void {
-        expect(fn() => plumberParamsDb()->fetchAll($sql, $params))->toThrow(InvalidArgumentException::class, $message);
+        $db = databaseParamsDb();
+        $pdo = new ScriptedPdo();
+        new ReflectionProperty(Database::class, 'pdo')->setValue($db, $pdo);
+
+        expect(fn() => $db->fetchAll($sql, $params))->toThrow(InvalidArgumentException::class, $message);
+
+        expect($pdo->executes)->toBe(0);
     })->with([
         'mixed list and names' => [
             'SELECT :a, ?',
@@ -158,9 +165,19 @@ describe('refused parameters', function (): void {
         ],
         'a unit enum' => [
             'SELECT ?',
-            [PlumberUnitEnum::One],
-            'Parameter #1 is PlumberUnitEnum; bind',
+            [DatabaseUnitEnum::One],
+            'Parameter #1 is DatabaseUnitEnum; bind',
         ],
+    ]);
+
+    // Only the driver can tell: SQLite and the servers report it when the statement runs, or when a value is bound.
+    it('refuses what the statement has no placeholder for, or lacks a value for', function (
+        string $sql,
+        array $params,
+        string $message,
+    ): void {
+        expect(fn() => databaseParamsDb()->fetchAll($sql, $params))->toThrow(InvalidArgumentException::class, $message);
+    })->with([
         'a name the statement lacks' => [
             'SELECT :id',
             ['id' => 1, 'extra' => 2],
@@ -183,7 +200,7 @@ describe('refused parameters', function (): void {
         array $params,
         string $given,
     ): void {
-        $db = plumberParamsDb();
+        $db = databaseParamsDb();
         $pdo = new ScriptedPdo();
         $pdo->{$stage} = ScriptedPdo::invalidParameterNumber();
         new ReflectionProperty(Database::class, 'pdo')->setValue($db, $pdo);
@@ -200,7 +217,7 @@ describe('refused parameters', function (): void {
     ]);
 
     it('passes other bind failures through unchanged', function (): void {
-        $db = plumberParamsDb();
+        $db = databaseParamsDb();
         $pdo = new ScriptedPdo();
         $pdo->bindFailure = ScriptedPdo::lost();
         new ReflectionProperty(Database::class, 'pdo')->setValue($db, $pdo);
@@ -210,7 +227,7 @@ describe('refused parameters', function (): void {
 
     it('keeps the driver\'s exception as the cause', function (): void {
         try {
-            (void) plumberParamsDb()->fetchAll('SELECT :id', ['id' => 1, 'extra' => 2]);
+            (void) databaseParamsDb()->fetchAll('SELECT :id', ['id' => 1, 'extra' => 2]);
         } catch (InvalidArgumentException $e) {
             expect($e->getPrevious())->toBeInstanceOf(PDOException::class);
 

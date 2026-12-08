@@ -11,12 +11,12 @@ use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\InvalidSetting;
 use Plumber\Database\Error\MissingSetting;
 
-function plumberDriverPassword(MySql|Postgres $driver): string
+function databaseDriverPassword(MySql|Postgres $driver): string
 {
     return new ReflectionProperty($driver, 'password')->getValue($driver)->getValue();
 }
 
-function plumberPdoError(string $sqlState, ?int $driverCode, string $message = 'failed'): PDOException
+function databasePdoError(string $sqlState, ?int $driverCode, string $message = 'failed'): PDOException
 {
     $e = new PDOException($message);
     $e->errorInfo = [$sqlState, $driverCode, $message];
@@ -29,7 +29,7 @@ function plumberPdoError(string $sqlState, ?int $driverCode, string $message = '
  *
  * @param list<list<mixed>> $calls
  */
-function plumberFakeLockServer(string $function, int|null $answer, array &$calls): Pdo\Sqlite
+function databaseFakeLockServer(string $function, int|null $answer, array &$calls): Pdo\Sqlite
 {
     $pdo = new Pdo\Sqlite('sqlite::memory:', options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     $pdo->createFunction($function, function (mixed ...$args) use ($answer, &$calls): int|null {
@@ -56,13 +56,13 @@ describe('fromEnvironment()', function (): void {
             ->and($config->port)->toBe($port)
             ->and($config->database)->toBe('app')
             ->and($config->username)->toBe('root')
-            ->and(plumberDriverPassword($config))->toBe('secret')
+            ->and(databaseDriverPassword($config))->toBe('secret')
             ->and($config->options)->toBe([])
             ->and($config->attributes)->toBe([PDO::ATTR_TIMEOUT => 10] + Database::PDO_DEFAULTS);
     })->with('server drivers');
 
     it('allows an empty password', function (string $driver) use ($required): void {
-        expect(plumberDriverPassword($driver::fromEnvironment([...$required, 'DB_PASSWORD' => ''])->unwrap()))->toBe('');
+        expect(databaseDriverPassword($driver::fromEnvironment([...$required, 'DB_PASSWORD' => ''])->unwrap()))->toBe('');
     })->with('server drivers');
 
     it('reports a missing required setting', function (string $driver, int $_, string $missing) use ($required): void {
@@ -73,14 +73,16 @@ describe('fromEnvironment()', function (): void {
 
         expect($result->isErr())->toBeTrue()
             ->and($result->unwrapErr())->toBeInstanceOf(MissingSetting::class)
-            ->and($result->unwrapErr()->name)->toBe($missing);
+            ->and($result->unwrapErr()->name)->toBe($missing)
+            ->and($result->unwrapErr()->message)->toBe("Set the {$missing} environment variable.");
     })->with('server drivers')->with(['DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD']);
 
     it('reports a port it cannot use', function (string $driver, int $_, string $port) use ($required): void {
         $error = $driver::fromEnvironment([...$required, 'DB_PORT' => $port])->unwrapErr();
 
         expect($error)->toBeInstanceOf(InvalidSetting::class)
-            ->and($error->name)->toBe('DB_PORT');
+            ->and($error->name)->toBe('DB_PORT')
+            ->and($error->message)->toBe('The DB_PORT environment variable must be a port number, 1 to 65535.');
     })->with('server drivers')->with(['', 'abc', '0', '65536', '3306x']);
 
     it('reads a valid port', function (string $driver) use ($required): void {
@@ -134,7 +136,8 @@ describe('server drivers', function (): void {
             ->and($timeout->attributes[PDO::ATTR_TIMEOUT])->toBe(3);
     })->with('server drivers');
 
-    it('connects with its attributes, and throws when the server can\'t be reached', function (string $driver): void {
+    // What reaches PDO (user, password, attributes) is checked against real servers: tests/Tls, not part of check.
+    it('throws a PDOException when the server can\'t be reached', function (string $driver): void {
         expect(fn() => new $driver('app', 'root', '', host: '127.0.0.1', port: 1)->connect())
             ->toThrow(PDOException::class);
     })->with('server drivers');
@@ -180,12 +183,12 @@ describe('MySql', function (): void {
     it('tells a lost connection from a failed statement', function (PDOException $e, bool $lost): void {
         expect(new MySql('app', 'root', '')->isConnectionLost($e))->toBe($lost);
     })->with([
-        'gone away (2006)' => [plumberPdoError('HY000', 2006), true],
-        'lost during query (2013)' => [plumberPdoError('HY000', 2013), true],
-        'MariaDB idle disconnect (4031)' => [plumberPdoError('HY000', 4031), true],
-        'SQLSTATE class 08' => [plumberPdoError('08S01', 2002), true],
-        'syntax error' => [plumberPdoError('42000', 1064), false],
-        'duplicate key' => [plumberPdoError('23000', 1062), false],
+        'gone away (2006)' => [databasePdoError('HY000', 2006), true],
+        'lost during query (2013)' => [databasePdoError('HY000', 2013), true],
+        'MariaDB idle disconnect (4031)' => [databasePdoError('HY000', 4031), true],
+        'SQLSTATE class 08' => [databasePdoError('08S01', 2002), true],
+        'syntax error' => [databasePdoError('42000', 1064), false],
+        'duplicate key' => [databasePdoError('23000', 1062), false],
         'no errorInfo' => [new PDOException('plain'), false],
     ]);
 });
@@ -210,6 +213,26 @@ describe('Postgres', function (): void {
             ->and($empty->dsn)->toBe('pgsql:host=localhost;port=5432;dbname=app');
     });
 
+    // libpq reads sslrootcert only for verify-ca and verify-full: without a mode it would fall back to `prefer`,
+    // which encrypts when it can and verifies nothing, while MySql verifies as soon as it has a CA.
+    it('verifies the server certificate when given a CA bundle and no mode', function (): void {
+        $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => '', 'DB_SSL_CA' => '/ca.pem'];
+        $fromEnvironment = Postgres::fromEnvironment($env)->unwrap();
+        $constructed = new Postgres('app', 'u', '', sslRootCert: '/ca.pem');
+
+        expect($fromEnvironment->sslMode)->toBe(SslMode::VerifyFull)
+            ->and($fromEnvironment->dsn)->toBe('pgsql:host=localhost;port=5432;dbname=app;sslmode=verify-full;sslrootcert=/ca.pem')
+            ->and($constructed->sslMode)->toBe(SslMode::VerifyFull)
+            ->and($constructed->dsn)->toBe($fromEnvironment->dsn);
+    });
+
+    it('keeps a mode of your own next to a CA bundle', function (SslMode $mode): void {
+        $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => '', 'DB_SSL_CA' => '/ca.pem'];
+
+        expect(Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => $mode->value])->unwrap()->sslMode)->toBe($mode)
+            ->and(new Postgres('app', 'u', '', sslMode: $mode, sslRootCert: '/ca.pem')->sslMode)->toBe($mode);
+    })->with(SslMode::cases());
+
     it('reports a DB_SSLMODE libpq does not know, and an unsafe DB_SSL_CA', function (): void {
         $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => ''];
         $mode = Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => 'on'])->unwrapErr();
@@ -229,16 +252,16 @@ describe('Postgres', function (): void {
     it('tells a lost connection from a failed statement', function (PDOException $e, bool $lost): void {
         expect(new Postgres('app', 'u', 'p')->isConnectionLost($e))->toBe($lost);
     })->with([
-        'server closed the connection' => [plumberPdoError('HY000', 7, 'server closed the connection unexpectedly'), true],
-        'no connection to the server' => [plumberPdoError('HY000', 7, 'no connection to the server'), true],
-        'admin shutdown' => [plumberPdoError('57P01', 7), true],
-        'crash shutdown' => [plumberPdoError('57P02', 7), true],
-        'cannot connect now' => [plumberPdoError('57P03', 7), true],
-        'idle session timeout' => [plumberPdoError('57P05', 7), true],
-        'SQLSTATE class 08' => [plumberPdoError('08006', 7), true],
-        'syntax error' => [plumberPdoError('42601', 7), false],
-        'unique violation' => [plumberPdoError('23505', 7), false],
-        'other HY000' => [plumberPdoError('HY000', 1), false],
+        'server closed the connection' => [databasePdoError('HY000', 7, 'server closed the connection unexpectedly'), true],
+        'no connection to the server' => [databasePdoError('HY000', 7, 'no connection to the server'), true],
+        'admin shutdown' => [databasePdoError('57P01', 7), true],
+        'crash shutdown' => [databasePdoError('57P02', 7), true],
+        'cannot connect now' => [databasePdoError('57P03', 7), true],
+        'idle session timeout' => [databasePdoError('57P05', 7), true],
+        'SQLSTATE class 08' => [databasePdoError('08006', 7), true],
+        'syntax error' => [databasePdoError('42601', 7), false],
+        'unique violation' => [databasePdoError('23505', 7), false],
+        'other HY000' => [databasePdoError('HY000', 1), false],
         'no errorInfo' => [new PDOException('plain'), false],
     ]);
 });
@@ -272,14 +295,14 @@ describe('Sqlite', function (): void {
     });
 
     it('never reports a lost connection', function (): void {
-        expect(new Sqlite()->isConnectionLost(plumberPdoError('08006', 7)))->toBeFalse();
+        expect(new Sqlite()->isConnectionLost(databasePdoError('08006', 7)))->toBeFalse();
     });
 });
 
 describe('advisory locks', function (): void {
     it('MySql scopes GET_LOCK names to the database and reads its answer', function (?int $answer, bool $taken): void {
         $calls = [];
-        $pdo = plumberFakeLockServer('GET_LOCK', $answer, $calls);
+        $pdo = databaseFakeLockServer('GET_LOCK', $answer, $calls);
 
         expect(new MySql('app', 'root', '')->tryLock($pdo, 'job'))->toBe($taken)
             ->and($calls)->toBe([['app:job', 0]]);
@@ -291,7 +314,7 @@ describe('advisory locks', function (): void {
 
     it('MySql hashes names over the 64 character limit', function (): void {
         $calls = [];
-        $pdo = plumberFakeLockServer('GET_LOCK', 1, $calls);
+        $pdo = databaseFakeLockServer('GET_LOCK', 1, $calls);
         $name = str_repeat('x', 61);
 
         new MySql('app', 'root', '')->tryLock($pdo, $name);
@@ -299,9 +322,19 @@ describe('advisory locks', function (): void {
         expect($calls[0][0])->toBe(sha1("app:{$name}"));
     });
 
+    it('MySql keeps names that fit the 64 character limit as they are', function (): void {
+        $calls = [];
+        $pdo = databaseFakeLockServer('GET_LOCK', 1, $calls);
+        $name = str_repeat('x', 60);
+
+        new MySql('app', 'root', '')->tryLock($pdo, $name);
+
+        expect($calls[0][0])->toBe("app:{$name}");
+    });
+
     it('MySql releases with RELEASE_LOCK', function (): void {
         $calls = [];
-        $pdo = plumberFakeLockServer('RELEASE_LOCK', 1, $calls);
+        $pdo = databaseFakeLockServer('RELEASE_LOCK', 1, $calls);
 
         new MySql('app', 'root', '')->unlock($pdo, 'job');
 
@@ -312,7 +345,7 @@ describe('advisory locks', function (): void {
         $hashed = [];
         $locked = [];
         $unlocked = [];
-        $pdo = plumberFakeLockServer('hashtextextended', 42, $hashed);
+        $pdo = databaseFakeLockServer('hashtextextended', 42, $hashed);
         $pdo->createFunction('pg_try_advisory_lock', function (int $key) use ($answer, &$locked): int {
             $locked[] = $key;
 
@@ -352,6 +385,44 @@ describe('advisory locks', function (): void {
         expect($driver->tryLock($second, $name))->toBeTrue();
     });
 
+    it('Sqlite keys the lock by the file, however its path is spelled', function (): void {
+        $dir = sys_get_temp_dir() . '/' . uniqid('plumber-lock-', true);
+        mkdir("{$dir}/sub", recursive: true);
+        touch("{$dir}/app.db");
+        $name = uniqid('job-', true);
+
+        try {
+            $held = new Sqlite("{$dir}/app.db");
+            $spellings = [new Sqlite("{$dir}/./app.db"), new Sqlite("{$dir}/sub/../app.db")];
+            $pdo = $held->connect(); // the lock ends with its connection
+
+            expect($held->tryLock($pdo, $name))->toBeTrue();
+            foreach ($spellings as $driver) {
+                expect($driver->tryLock($driver->connect(), $name))->toBeFalse();
+            }
+        } finally {
+            unlink("{$dir}/app.db");
+            rmdir("{$dir}/sub");
+            rmdir($dir);
+        }
+    });
+
+    it('Sqlite refuses to lock when it can\'t open the lock file', function (): void {
+        $driver = new Sqlite();
+        $name = uniqid('job-', true);
+        $path = sys_get_temp_dir() . '/plumber-sqlite-' . sha1(":memory:\0{$name}") . '.lock';
+        mkdir($path); // a directory can't be opened for writing
+        set_error_handler(static fn(): bool => true); // fopen() warns before the driver throws
+
+        try {
+            expect(fn() => $driver->tryLock($driver->connect(), $name))
+                ->toThrow(RuntimeException::class, "Can't open the lock file {$path}.");
+        } finally {
+            restore_error_handler();
+            rmdir($path);
+        }
+    });
+
     it('Sqlite releases the locks of a dropped connection', function (): void {
         $driver = new Sqlite();
         $name = uniqid('job-', true);
@@ -366,8 +437,6 @@ describe('advisory locks', function (): void {
     it('Sqlite ignores an unlock of a lock it does not hold', function (): void {
         $driver = new Sqlite();
 
-        $driver->unlock($driver->connect(), 'never-taken');
-
-        expect(true)->toBeTrue();
+        expect(fn() => $driver->unlock($driver->connect(), 'never-taken'))->not->toThrow(Throwable::class);
     });
 });

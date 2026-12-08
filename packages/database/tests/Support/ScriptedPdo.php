@@ -20,6 +20,12 @@ final class ScriptedPdo extends PDO
 
     public int $begins = 0;
 
+    /** closeCursor() calls of the statements this connection made */
+    public int $closes = 0;
+
+    /** What lastInsertId() was last asked for */
+    public ?string $lastInsertIdName = null;
+
     /** @var list<PDOException> consumed one per prepare() */
     public array $prepareFailures = [];
 
@@ -96,6 +102,8 @@ final class ScriptedPdo extends PDO
     #[\Override]
     public function lastInsertId(?string $name = null): string|false
     {
+        $this->lastInsertIdName = $name;
+
         return $this->lastInsertIdReturnsFalse ? false : parent::lastInsertId($name);
     }
 }

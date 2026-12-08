@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Database;
+namespace Plumber\Database\Internal;
 
 use Generator;
 use LogicException;
@@ -11,6 +11,11 @@ use PDOStatement;
 use Plumber\Database\Contract\RowsInterface;
 use Plumber\Database\ValueObject\Row;
 
+/**
+ * The result set Database::query() returns, behind RowsInterface.
+ *
+ * @internal use RowsInterface
+ */
 final class Rows implements RowsInterface
 {
     private bool $closed = false;

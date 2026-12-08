@@ -32,4 +32,12 @@ final class ScriptedStatement extends PDOStatement
 
         return parent::execute($params);
     }
+
+    #[\Override]
+    public function closeCursor(): bool
+    {
+        ++$this->pdo->closes;
+
+        return parent::closeCursor();
+    }
 }

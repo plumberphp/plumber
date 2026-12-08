@@ -60,6 +60,10 @@ interface DatabaseInterface extends ConnectionInterface
     public function fetchAll(string $sql, array $params = []): array;
 
     /**
+     * The id this connection's last INSERT generated: read it right after an INSERT that affected a row. One that
+     * inserted nothing (INSERT IGNORE, ON CONFLICT DO NOTHING) leaves an id it didn't insert: an earlier one, "0" or a
+     * skipped sequence value. Check the affected rows first, or use INSERT ... RETURNING.
+     *
      * @throws LogicException when the driver has no insert ID.
      */
     #[\NoDiscard]
