@@ -26,7 +26,7 @@ needs nothing else from this repository.
 | `GET /notes` | the 50 newest notes |
 | `POST /notes` | `{"text": "…"}` with `Authorization: Bearer <API_KEY>` → `201`; `401` without the key, `422` for an empty or over-long text |
 
-It runs in [worker mode](./runtimes): FrankenPHP boots it once and serves every request from memory, so the
+It runs in [worker mode](/guide/runtimes): FrankenPHP boots it once and serves every request from memory, so the
 database connection is opened once per worker, not once per request.
 
 ### The schema {#the-schema}
@@ -41,7 +41,7 @@ write to a throwaway disk.
 ### The image {#the-image}
 
 One production stage on [`serversideup/php:8.5-frankenphp`](https://serversideup.net/open-source/docker-php/),
-like the repository's own [Docker](./docker#production) image:
+like the repository's own [Docker](/guide/docker#production) image:
 
 - FrankenPHP as the unprivileged `www-data` user on `0.0.0.0:8080`, the port Fly's proxy connects to;
 - every request goes to `worker.php` (`docker/caddy/worker.caddyfile`);

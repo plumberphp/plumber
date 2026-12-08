@@ -54,9 +54,11 @@ claude mcp add --scope project plumber -- php vendor/bin/plumber-mcp bootstrap.p
 
 Use it on a development database: `send_request` runs the real app.
 
+Documentation: [Plumber PHP → MCP server](https://plumberphp.dev/mcp/).
+
 ## Requirements
 
-PHP 8.5, `plumberphp/core` ^0.2. Built on the official [MCP PHP SDK](https://github.com/modelcontextprotocol/php-sdk).
+PHP 8.5, `plumberphp/core` ^0.5. Built on the official [MCP PHP SDK](https://github.com/modelcontextprotocol/php-sdk).
 
 ## License
 

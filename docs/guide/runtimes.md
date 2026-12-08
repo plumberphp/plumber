@@ -10,7 +10,7 @@ picks one. Nothing in the app checks which environment it is in.
 | Runtime | Package | Use with | Boot |
 |---|---|---|---|
 | `SapiRuntime` | core | php-fpm, mod_php, the built-in server, FrankenPHP without a worker | once per request |
-| `FrankenPhpWorkerRuntime` | [`plumber-frankenphp`](https://github.com/plumberphp/plumber/tree/main/packages/frankenphp) | a FrankenPHP worker script | once per worker, then a request loop |
+| `FrankenPhpWorkerRuntime` | [`plumberphp/frankenphp`](https://github.com/plumberphp/plumber/tree/main/packages/frankenphp) | a FrankenPHP worker script | once per worker, then a request loop |
 
 ::: code-group
 
@@ -84,5 +84,5 @@ final readonly class LoopRuntime implements RuntimeInterface
 
 `LastResort` answers through `http_response_code()`, so it suits SAPI-based servers. A server that
 hands you PSR-7 objects instead (no superglobals, no SAPI output) needs its own guard that sends a 500
-through the server's API. [`plumber-frankenphp`](https://github.com/plumberphp/plumber/blob/main/packages/frankenphp/src/FrankenPhpWorkerRuntime.php)
-is a complete example in about fifty lines; see [Packages](./packages) for publishing one.
+through the server's API. [`plumberphp/frankenphp`](https://github.com/plumberphp/plumber/blob/main/packages/frankenphp/src/FrankenPhpWorkerRuntime.php)
+is a complete example in about fifty lines; see [Packages](/guide/packages) for publishing one.

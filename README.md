@@ -115,8 +115,9 @@ validate them before touching the filesystem.
   can't forge log lines.
 - `JsonBodyParser` caps the body (1 MiB → 413) and the nesting (64 → 400), and keeps integers beyond
   `PHP_INT_MAX` as strings.
-- `plumber-database` drops a lost connection (idle timeout, restart) so the next query reconnects,
-  and never re-sends a statement that may have run: a long-lived worker survives a database restart.
+- `plumberphp/database` drops a lost connection (idle timeout, restart) so the next query reconnects,
+  and never re-sends a statement that may have run or replaces a connection inside a transaction or
+  lock: a long-lived worker survives a database restart.
 
 ## Example app (`example/`)
 
@@ -171,6 +172,7 @@ This is a monorepo. Each `packages/<name>` is published from a read-only split
 | `packages/view/` | parked template renderer, not wired in and not published |
 | `docs/` | the VitePress site: core guide, reference, and the package pages pulled in from `packages/*/docs` |
 | `example/` | runnable API using the packages through a Composer path repository |
+| `examples/fly/` | standalone SQLite app that installs the packages from Packagist, [deployed to Fly.io](https://plumberphp.dev/guide/deployment) |
 | `bench/`, `docker/` | benchmarks; dev entrypoint script, Caddy worker snippet |
 
 ## Quality

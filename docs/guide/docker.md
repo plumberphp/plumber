@@ -51,15 +51,16 @@ API_KEY=$(openssl rand -hex 32) DB_PASSWORD=… \
 
 TLS, HSTS, request-size limits at the edge and rate limiting belong to the proxy in front.
 
-To put an app on a host, see [Deployment](./deployment): a smaller, self-contained project with SQLite on Fly.io.
+To put an app on a host, see [Deployment](/guide/deployment): a smaller, self-contained project with SQLite on Fly.io.
 
 <ArchifyDiagram name="production" title="Production deployment with Docker Compose" :height="340" />
 
 ## Layout
 
 ```
-src/            framework (Plumber\)
+packages/       the plumberphp/* packages: src/, tests/, docs/, skills/ each
 example/        demo app (App\): bootstrap.php, public/index.php, worker.php, src/, database/
+examples/fly/   standalone SQLite app for Fly.io (see Deployment)
 bench/          router and dispatch benchmarks
 docker/         Caddy worker config, entrypoint hook, SPX ini
 docs/           this site

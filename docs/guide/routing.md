@@ -17,7 +17,7 @@ $app->map([Method::Get, Method::Post], '/search', ...);  // a chosen set
 ```
 
 A handler is a closure, a `[Class::class, 'method']` pair, or an invokable class name. Classes are
-built by the [container](./container) when the route is hit.
+built by the [container](/guide/container) when the route is hit.
 
 ## Path syntax
 
@@ -86,10 +86,11 @@ $app->controllers(UserController::class);
 $app->get('/users/{id:\d+}', ...)->name('users.show');
 
 $router->url('users.show', ['id' => 42]);                 // /users/42
-$router->url('users.index', ['after' => 50]);             // /users?after=50 — unknown keys become the query
+$router->url('users.show', ['id' => 42, 'fields' => 'name']); // /users/42?fields=name — unknown keys become the query
 ```
 
-Ask for `RouterInterface` in a constructor or handler to get the app's router.
+Ask for `RouterInterface` in a constructor or handler to get the app's router. An unknown name or a missing
+required parameter throws `InvalidArgumentException`.
 
 ## How matching works
 

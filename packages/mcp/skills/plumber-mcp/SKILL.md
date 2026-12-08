@@ -11,6 +11,7 @@ metadata:
 When the `plumber` MCP server (package `plumberphp/mcp`) is connected, its answers come from the
 app itself, so prefer them over reading source:
 
+- `app_info` for the PHP version, bootstrap path, debug flag, route count and installed plumber package versions.
 - `list_routes` before adding or changing a route: the existing paths, names and matching order.
 - `match_route` to see which handler a request reaches, or why it is a 404 or 405.
 - `resolve_service` when the container can't build a class: it returns the container's own error.
@@ -26,5 +27,4 @@ composer require --dev plumberphp/mcp
 claude mcp add --scope project plumber -- php vendor/bin/plumber-mcp bootstrap.php
 ```
 
-`app_info` reports the PHP version, the bootstrap path, the debug flag and the plumber package versions.
-Point the app at a development database: `send_request` runs the real app. Guide: https://plumberphp.dev/mcp/
+`route_url` builds a named route's URL. Point the app at a development database: `send_request` runs the real app. Guide: https://plumberphp.dev/mcp/

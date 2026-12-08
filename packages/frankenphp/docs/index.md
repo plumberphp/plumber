@@ -16,7 +16,8 @@ $app = require __DIR__ . '/bootstrap.php';
 new FrankenPhpWorkerRuntime(maxRequests: 10_000)->run($app); // restart the worker every 10k requests; 0 = never
 ```
 
-The runtime boots the app once per worker, then serves requests in a loop. It builds each request and
+`run()` only works in a script FrankenPHP loads as a worker (it calls `frankenphp_handle_request()`); in
+classic mode use the SAPI runtime from [runtimes](/guide/runtimes). The runtime boots the app once per worker, then serves requests in a loop. It builds each request and
 sends each response with core's public building blocks, see [runtimes](/guide/runtimes).
 
 ## Worker mode

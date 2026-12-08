@@ -100,7 +100,7 @@ What goes wrong, and what the exception says:
 ## Handlers get services too
 
 Controllers are built through the container, so their constructors are autowired. Handler parameters
-are filled per call, in this order: the route parameter of that name, the request by type, a class or
+are filled per call, in this order: the request by type, the route parameter of that name, a class or
 interface the container has, the default value, then `null`.
 
 ```php

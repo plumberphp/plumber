@@ -14,13 +14,13 @@ ErrorMiddleware → your global middleware → RoutingMiddleware → route middl
 
 | Stage | Does |
 |---|---|
-| `ErrorMiddleware` | Turns any `Throwable` into a JSON response; logs unexpected ones |
+| `ErrorMiddleware` | Turns any `Throwable` into a JSON response; logs unexpected ones; in debug mode adds exception details |
 | global middleware | Whatever you add with `$app->middleware(...)`, outermost first |
 | `RoutingMiddleware` | Matches method and path; 404, 405 with `Allow`, 501 for unknown methods; stores the `RouteMatch` as a request attribute |
 | route middleware | Middleware attached to the route or its group |
 | handler | Called by `HandlerInvoker` with resolved arguments; its return value becomes a response |
 
-The runtime feeds requests in and emits responses (see [Runtimes](./runtimes)). The app itself never
+The runtime feeds requests in and emits responses (see [Runtimes](/guide/runtimes)). The app itself never
 touches globals or output. A `HEAD` request is routed like a `GET`; `App` drops the response body and
 keeps its size as `Content-Length`.
 
@@ -38,11 +38,11 @@ keeps its size as `Content-Length`.
 | `Routing\Contract` · `Routing\Error` · `Routing\ValueObject` | `RouterInterface` · `RouteNotFound`, `MethodNotAllowed` · `RouteMatch` |
 | `Middleware` | `Pipeline`, `ErrorMiddleware`, `RoutingMiddleware`, `RouteHandler`, `JsonBodyParser`, `CallableMiddleware`, `LazyMiddleware` |
 | `Container` | PSR-11 `Container` with autowiring |
-| `Runtime` | `SapiRuntime`, `SapiEmitter`, `LastResort` (see [your own runtime](./runtimes#your-own-runtime)) |
+| `Runtime` | `SapiRuntime`, `SapiEmitter`, `LastResort` (see [your own runtime](/guide/runtimes#your-own-runtime)) |
 | `Log` | `ErrorLogger`, a PSR-3 logger writing through `error_log()` (stderr in Docker) |
 | `Contract` | `ExtensionInterface`: how a package plugs into an app (`$app->extend(...)`) |
 
-The database layer and the FrankenPHP worker runtime are [packages](./packages) of their own:
+The database layer and the FrankenPHP worker runtime are [packages](/guide/packages) of their own:
 `Plumber\Database` (plumberphp/database) and `Plumber\FrankenPhp`
 (plumberphp/frankenphp).
 
@@ -50,7 +50,7 @@ The database layer and the FrankenPHP worker runtime are [packages](./packages) 
 
 ## Conventions
 
-One type per file. Inside each module, types are grouped by role:
+One type per file. Inside each module, types are grouped by role (core has no `Dto\` or `Entity\`; those are for your app, as in the example):
 
 | Sub-namespace | Holds |
 |---|---|
@@ -69,8 +69,8 @@ broken invariant, an unreachable database or a bug throws.
 
 ## Defaults the app registers
 
-`new App($container)` binds `RouterInterface` to its own router, and registers these unless you bound
-them first:
+`new App($container)` binds `App`, `Router` and `RouterInterface` (always its own router), and registers
+these unless you bound them first:
 
 - `Psr\Log\LoggerInterface` → `ErrorLogger`
 - the six PSR-17 factory interfaces → one shared `HttpFactory`

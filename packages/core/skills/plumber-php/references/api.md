@@ -19,8 +19,9 @@ Core namespace `Plumber`. PHP ≥ 8.5. Full guide: https://plumberphp.dev/
 
 `debug: true` adds the exception's class, message, file, line and trace to 500 bodies. Development only.
 
-The constructor binds `App`, `Router`, `RouterInterface`, and registers `LoggerInterface` (`ErrorLogger`,
-to `error_log`), and the six PSR-17 factory interfaces, each only if the id isn't registered yet. Replace any of them with
+The constructor always binds `App`, `Router` and `RouterInterface` to itself and its router. It also
+registers `LoggerInterface` (`ErrorLogger`, to `error_log`) and the six PSR-17 factory interfaces, each only
+if the id isn't registered yet: bind your own before creating the `App`, or replace it with
 `$container->set()` before the first request.
 
 ## Routes
@@ -115,7 +116,7 @@ autowirable) → `get()` it; else the default value; else `null` for a nullable 
 ## Events
 
 In `plumberphp/events` (`$app->extend($events = new Events())`, then `$events->listen(...)`): see the
-plumber-events skill.
+`plumber-events` skill.
 
 ## Runtimes
 

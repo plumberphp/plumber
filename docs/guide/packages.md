@@ -39,7 +39,7 @@ Every seam is an interface, so a package of yours plugs in the same way the firs
 | a service | any class; PSR-11 bindings for interfaces | `$container->set(...)` |
 | a reaction to an event | a listener class or closure | `$events->listen(Event::class, Listener::class)` (plumberphp/events) |
 
-See [your own driver](/database/#your-own-driver) and [your own runtime](./runtimes#your-own-runtime)
+See [your own driver](/database/#your-own-driver) and [your own runtime](/guide/runtimes#your-own-runtime)
 for complete examples.
 
 ## One repository, one version

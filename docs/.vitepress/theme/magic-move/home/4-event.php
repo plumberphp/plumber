@@ -3,14 +3,16 @@ final readonly class RegisterUser
 {
     public function __construct(
         private UserRepositoryInterface $users,
+        private ClockInterface $clock,
         private EventDispatcherInterface $events,
     ) {}
 
     public function __invoke(NewUser $user): Result
     {
         return $this->users
-            ->add($user)
-            ->inspect(fn(User $user): object => $this->events->dispatch(new UserRegistered($user)));
+            ->add($user, $this->clock->now())
+            ->inspect(fn(User $u): object =>
+                $this->events->dispatch(new UserRegistered($u)));
     }
 }
 

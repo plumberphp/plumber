@@ -1,6 +1,6 @@
 ---
 name: plumber-php
-description: Builds JSON APIs with the plumberphp/core micro-framework (PHP 8.5, PSR-7/11/14/15/17). Use when writing or reviewing a Plumber PHP app's bootstrap.php, routes, controllers, handlers, middleware, container bindings, extensions or entry scripts; or when adding a dependency to a class. Each installed plumberphp/* package ships its own skill (plumberphp/database, plumberphp/frankenphp, plumberphp/mcp).
+description: Builds JSON APIs with the plumberphp/core micro-framework (PHP 8.5, PSR-7/11/14/15/17). Use when writing or reviewing a Plumber PHP app's bootstrap.php, routes, controllers, handlers, middleware, container bindings, extensions or entry scripts; or when adding a dependency to a class. Each installed plumberphp/* package ships its own skill (plumberphp/events, plumberphp/database, plumberphp/frankenphp, plumberphp/mcp).
 metadata:
   author: Nandor Dudas
   version: '2026.12.08'
@@ -22,13 +22,13 @@ Read the references when the task needs them:
 - [references/api.md](references/api.md): App, routing syntax, handler arguments and return values,
   Responder, HttpException, middleware, container, extensions, runtimes. Read it before using an API you
   haven't used in this session.
-- Packages: the plumberphp/database, plumberphp/frankenphp and plumber-mcp skills, shipped in each package's
-  `skills/` folder.
+- Packages: the `plumber-events`, `plumber-database`, `plumber-frankenphp` and `plumber-mcp` skills, shipped in
+  each package's `skills/` folder.
 
 ## Ask the running app
 
 When `plumberphp/mcp` is installed and its server is connected, ask the app instead of guessing from
-source: the plumber-mcp skill says which tool answers what.
+source: the `plumber-mcp` skill says which tool answers what.
 
 ## Adding a dependency to a class
 
@@ -61,7 +61,7 @@ outside.
 4. **Answer expected failures.** Domain code returns `Result` (nandordudas/result-php) with typed
    errors; the controller turns each error type into a status with `->match()` and a `match (true)`
    over the error classes. `throw new HttpException(404, '…')` works from anywhere in the pipeline.
-   Any other exception is a 500, logged, with no details sent to the client.
+   Any other exception is a 500, logged, with no details sent to the client (unless `debug: true`).
 
 ```php
 #[Route(Method::Post, '/users', name: 'users.store')]
@@ -82,7 +82,7 @@ public function store(ServerRequestInterface $request, RegisterUser $register): 
 ## Worker mode
 
 Code must be safe when the app boots once and serves many requests: long-lived objects keep no
-per-request state. With `plumberphp/frankenphp` installed, the plumber-frankenphp skill has the rules.
+per-request state. With `plumberphp/frankenphp` installed, the `plumber-frankenphp` skill has the rules.
 
 ## Review checklist
 
@@ -104,8 +104,8 @@ per-request state. With `plumberphp/frankenphp` installed, the plumber-frankenph
 - **A class-typed parameter with a default is still autowired**: `DateTimeZone $tz = new
   DateTimeZone('UTC')` makes the container try to build a `DateTimeZone` and fail. Bind such a class
   with a factory.
-- **A nullable class parameter without a default needs a binding**: `?Foo $foo` is an error when unbound;
-  write `?Foo $foo = null`.
+- **A nullable interface parameter without a default needs a binding**: `?FooInterface $foo` is an error
+  when unbound (a concrete class is autowired); write `?FooInterface $foo = null`.
 - **Configuration can't be autowired**: a class taking a `string $apiKey` needs a `set()` factory.
 - **Middleware order**: `$app->middleware(A::class, B::class)` runs A outside B. Error handling wraps
   everything; routing runs after global middleware.

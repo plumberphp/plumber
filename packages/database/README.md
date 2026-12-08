@@ -30,8 +30,9 @@ $moved = $db->transaction(fn($db) => $db->execute(/* ... */));                  
 - **Drivers**: `MySql` (MySQL, MariaDB), `Postgres`, `Sqlite`. Any other PDO driver is one
   `DriverInterface` away: `connect(): PDO`, `isConnectionLost(PDOException): bool`, `tryLock()` and
   `unlock()`.
-- **Production defaults**: TLS with a verified server certificate from `DB_SSL_CA` (PostgreSQL also
-  `DB_SSLMODE`), a 10-second connect timeout, and a password no dump, log or serialization shows.
+- **Production settings**: TLS with a verified server certificate when `DB_SSL_CA` is set (PostgreSQL
+  also `DB_SSLMODE`; unset, no TLS on MySQL), a 10-second connect timeout, and a password no dump, log or
+  serialization shows.
 - **Long-lived workers**: a lost connection (server restart, idle timeout) is dropped, so the next
   query reconnects instead of failing until the worker restarts. A statement that may have run is
   never sent twice.

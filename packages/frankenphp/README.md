@@ -20,7 +20,7 @@ Each request is built from the superglobals FrankenPHP resets for it, handled, e
 garbage collection. One failing request is logged and answered with a 500 (core's `LastResort`); the worker
 keeps serving.
 
-Documentation: [Plumber PHP → Runtimes](https://plumberphp.dev/frankenphp/).
+Documentation: [Plumber PHP → FrankenPHP worker](https://plumberphp.dev/frankenphp/), and [Runtimes](https://plumberphp.dev/guide/runtimes) for classic versus worker mode.
 
 ## Development
 

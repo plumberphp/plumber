@@ -66,6 +66,9 @@ one it can't use: a port that isn't 1–65535, or a character that would add a c
 (see [Security](/reference/security#database)). The constructors throw `InvalidArgumentException` for
 the latter instead: values in code are a defect, not configuration.
 
+`DB_SSLMODE` is one of `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full` (the
+`SslMode` enum's values). An empty `DB_SSL_CA` or `DB_SSLMODE` counts as unset.
+
 Each driver takes its parameters in the constructor too (`new Postgres('app', 'user', $password, host: 'db',
 sslMode: SslMode::VerifyFull, sslRootCert: '/etc/ssl/certs/db-ca.pem')`, `new MySql(…, sslCa: '…')`),
 with PDO attributes in `options`, merged over a 10-second connect timeout and `Database::PDO_DEFAULTS`:
@@ -76,9 +79,10 @@ a driver never shows it.
 
 ### Your own driver
 
-Any PDO driver works: implement `DriverInterface`'s two methods, how to connect and how to recognise a
-lost connection (return `false` if the server can't lose one). The last step above is a complete SQL
-Server driver. `isConnectionLost()` decides whether a worker [reconnects](#long-lived-workers) or keeps
+Any PDO driver works: implement `DriverInterface`'s four methods: how to connect, how to recognise a
+lost connection (return `false` if the server can't lose one), and `tryLock()` / `unlock()` for
+[`lock()`](#locks), an advisory lock that ends with the connection. The last step above is a complete SQL
+Server driver; it has no locks, so its `tryLock()` throws. `isConnectionLost()` decides whether a worker [reconnects](#long-lived-workers) or keeps
 failing, so take the codes from your driver's real errors: kill the connection on a test server
 (`KILL`, `pg_terminate_backend()`, a restart) and look at `$e->errorInfo`.
 

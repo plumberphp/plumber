@@ -5,7 +5,7 @@ description: "Install Plumber PHP, write the first routes, and tour a complete e
 # Getting started
 
 Plumber PHP is a framework for JSON APIs and CLI-adjacent services: no views, no sessions, no ORM. It needs
-**PHP 8.5** with the `uri` and `pdo` extensions.
+**PHP 8.5** with the `uri` extension (`plumberphp/database` also needs `pdo`).
 
 ## Install
 
@@ -15,7 +15,7 @@ Install it from [Packagist](https://packagist.org/packages/plumberphp/core):
 composer require plumberphp/core
 ```
 
-Or clone the repository and run the bundled example with Docker, see [Docker](./docker).
+Or clone the repository and run the bundled example with Docker, see [Docker](/guide/docker).
 
 ## A first app
 
@@ -32,7 +32,7 @@ use Psr\Http\Message\ServerRequestInterface;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-$app = new App(new Container(), debug: getenv('APP_DEBUG') === 'true');
+$app = new App(new Container(), debug: filter_var(getenv('APP_DEBUG'), FILTER_VALIDATE_BOOL));
 
 $app->middleware(JsonBodyParser::class);
 
@@ -64,8 +64,13 @@ returns the app, and give each runtime its own small entry script:
 
 declare(strict_types=1);
 
+use Plumber\App;
+use Plumber\Container\Container;
+use Plumber\Middleware\JsonBodyParser;
+
 require __DIR__ . '/vendor/autoload.php';
 
+// ClockInterface, SystemClock, RequestId and the controllers are the app's own.
 $container = new Container();
 $container->set(ClockInterface::class, static fn(): ClockInterface => new SystemClock());
 
@@ -80,6 +85,8 @@ return $app;
 <?php
 
 declare(strict_types=1);
+
+use Plumber\Runtime\SapiRuntime;
 
 $app = require dirname(__DIR__) . '/bootstrap.php';
 
@@ -111,13 +118,13 @@ the repository, read when the docs are built.
 <ProjectTree />
 
 `docker compose up` runs it on `http://127.0.0.1:8080` in classic mode; the production target serves
-the same app from `example/worker.php` (see [Docker](./docker)).
+the same app from `example/worker.php` (see [Docker](/guide/docker)).
 
 ## Next
 
-- [Routing](./routing): paths, constraints, groups, attribute routes
-- [Handlers and responses](./handlers): what a handler receives and may return
-- [Runtimes](./runtimes): classic versus worker mode
-- [Deployment](./deployment): a SQLite app on Fly.io, from `fly launch` to backups
+- [Routing](/guide/routing): paths, constraints, groups, attribute routes
+- [Handlers and responses](/guide/handlers): what a handler receives and may return
+- [Runtimes](/guide/runtimes): classic versus worker mode
+- [Deployment](/guide/deployment): a SQLite app on Fly.io, from `fly launch` to backups
 - [Events](/events/): side effects as PSR-14 events and listeners (`plumberphp/events`)
-- [Examples](./examples): small recipes for auth, CORS, validation, caching, uploads
+- [Examples](/guide/examples): small recipes for auth, CORS, validation, caching, uploads

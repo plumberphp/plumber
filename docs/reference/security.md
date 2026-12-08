@@ -19,7 +19,7 @@ to the proxy in front.
 | a route constraint hitting PCRE's backtrack or JIT stack limit | a logged 500, never a silent 404 or another route's match |
 | a route parameter that doesn't fit the declared type | 404 (`042`, `+1`, `-0`, `yes` don't fit an `int`/`bool`) |
 | invalid UTF-8 in data sent as JSON | replaced with U+FFFD, the response still goes out |
-| a lost database connection (MySQL 2006/2013/4031, SQLSTATE `08`) | the connection is dropped and the next query reconnects; only a failed prepare is retried, never an executed statement or anything in a transaction |
+| a lost database connection (MySQL 2006/2013/4031, SQLSTATE `08`) | the connection is dropped and the next query reconnects; only a failed prepare is retried, never an executed statement or anything inside a transaction or lock |
 
 `APP_DEBUG=true` adds exception class, message, file, line and trace to error responses. Never enable it
 where clients can reach the app.

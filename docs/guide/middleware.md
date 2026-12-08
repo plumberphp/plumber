@@ -69,4 +69,5 @@ $app->middleware(new JsonBodyParser(maxBytes: 262_144, maxDepth: 32));
 - reads at most `maxBytes` (default 1 MiB), whatever `Content-Length` claims, else **413**;
 - nesting beyond `maxDepth` (default 64), malformed JSON, or JSON that isn't an object or array: **400**;
 - integers beyond `PHP_INT_MAX` stay strings instead of losing precision as floats;
+- a number out of range (`1e999`) is a **400**;
 - an empty body passes through untouched.

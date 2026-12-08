@@ -3,7 +3,7 @@
 # docs/.vitepress/bench-reference/, which is committed. The page shows these next to the deploy's numbers, with
 # the machine and the commit they describe.
 #
-#   cd docs && pnpm bench:local
+#   pnpm bench:local          (from the repository root)
 set -eu
 
 cd "$(dirname "$0")/.."

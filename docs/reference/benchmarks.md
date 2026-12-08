@@ -42,7 +42,7 @@ const speedup = computed(() => (bench ? (dispatch(bench, 'classic', '/hello').us
 this page, so they always describe the published code. Each row is the median of five rounds.
 
 <p v-if="env"><strong>Deploy:</strong> {{ env.cpu }} ({{ env.os }}), PHP {{ env.php }} CLI, opcache {{ env.opcache ? 'on' : 'off' }}, JIT {{ env.jit ? 'on' : 'off' }}; measured {{ env.measuredAt }}.</p>
-<p v-else>No benchmark results in this build: run <code>pnpm bench</code> in <code>docs/</code>.</p>
+<p v-else>No benchmark results in this build: run <code>pnpm bench</code> at the repository root.</p>
 
 GitHub's hosted runners change CPU from one deploy to the next, and the numbers move with them (an
 AMD EPYC 7763 runs these about 1.7× slower than an Intel Xeon 6975P-C). Compare deploys only on the same CPU.
@@ -52,7 +52,7 @@ benchmarks two refs on one runner, alternating them, and reports the change per 
 
 **The reference machine stays the same**, so its numbers compare from one release to the next. They are
 measured by hand with `pnpm bench:local`, which refuses to run in macOS Low Power Mode or with uncommitted
-changes in `src/` or `bench/`, and they describe the commit named here, not necessarily the published code.
+changes in `packages/core/src/` or `bench/`, and they describe the commit named here, not necessarily the published code.
 
 <p v-if="refEnv"><strong>Reference machine:</strong> {{ refEnv.cpu }} ({{ refEnv.os === 'Darwin' ? 'macOS' : refEnv.os }}), PHP {{ refEnv.php }} CLI, opcache {{ refEnv.opcache ? 'on' : 'off' }}, JIT {{ refEnv.jit ? 'on' : 'off' }}; measured {{ refEnv.measuredAt }} on commit <code>{{ refEnv.commit }}</code>.<strong v-if="machines.referenceStale"> The source has changed since that commit, so these may not describe the current code.</strong></p>
 

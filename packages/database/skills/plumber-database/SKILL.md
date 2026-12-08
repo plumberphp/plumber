@@ -38,7 +38,10 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
   `DB_SSLMODE` + `DB_SSL_CA` / `new Postgres(…, sslMode: SslMode::VerifyFull, sslRootCert: $path)`
   (`Enum\SslMode`); unset leaves it to libpq (`PGSSLMODE`, else `prefer`). Use them in production.
 - The password is a `SensitiveParameterValue`: never readable from the driver, dumps or logs.
-- The connection opens on the first query.
+- `DB_SSLMODE` is one of `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`; an empty
+  `DB_SSL_CA` or `DB_SSLMODE` counts as unset.
+- The connection opens on the first query. `connect()`, `disconnect()` and `isConnected` are on the
+  interface too.
 - Repositories depend on `Contract\DatabaseInterface`, never on a driver.
 
 ## Query
@@ -206,6 +209,8 @@ too); PgBouncer transaction mode needs `max_prepared_statements` (1.21+) or
 
 ## Your own driver
 
-Implement `Contract\DriverInterface`: `connect(): PDO` (pass `Database::PDO_DEFAULTS`) and
+Implement `Contract\DriverInterface`, four methods: `connect(): PDO` (pass `Database::PDO_DEFAULTS`),
 `isConnectionLost(PDOException $e): bool`, decided from the driver's real error codes (SQLSTATE class
-`08` at least; return `false` if it can't lose a connection).
+`08` at least; return `false` if it can't lose a connection), and `tryLock(PDO $pdo, string $name): bool` /
+`unlock(PDO $pdo, string $name): void` for `lock()` (a session-level advisory lock that ends with the
+connection; `tryLock()` doesn't wait, `Database` polls). Without locks, `tryLock()` may throw.

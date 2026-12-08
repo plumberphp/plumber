@@ -11,7 +11,11 @@ final readonly class UserController
         return $this->users
             ->find($id)
             ->unwrapOrElse(
-                static fn(UserNotFound $e): never => throw new HttpException(404, "User {$e->id} not found."),
+                static fn(UserNotFound $e): never =>
+                    throw new HttpException(
+                        404,
+                        "User {$e->id} not found.",
+                    ),
             );
     }
 }
