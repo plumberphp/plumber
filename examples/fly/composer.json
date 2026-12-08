@@ -1,0 +1,15 @@
+{
+  "name": "plumberphp/example-fly",
+  "description": "A Plumber PHP API with SQLite, deployed to Fly.io",
+  "license": "MIT",
+  "type": "project",
+  "require": {
+    "php": "^8.5",
+    "plumberphp/core": "^0.5",
+    "plumberphp/database": "^0.5",
+    "plumberphp/frankenphp": "^0.5"
+  },
+  "config": {
+    "sort-packages": true
+  }
+}

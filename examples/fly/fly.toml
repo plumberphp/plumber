@@ -1,0 +1,37 @@
+# Fly.io app configuration: https://fly.io/docs/reference/configuration/
+# `fly launch --no-deploy --copy-config --name <your-app>` keeps this file and writes your app name below.
+app = "plumber-notes"
+primary_region = "fra" # `fly platform regions` lists them; pick the one closest to your users
+
+# Settings that aren't secret. Secrets (API_KEY) go in `fly secrets set`, never here.
+[env]
+  APP_DEBUG = "false"
+  DB_PATH = "/storage/app.sqlite"
+
+[http_service]
+  internal_port = 8080 # FrankenPHP listens on 0.0.0.0:8080
+  force_https = true
+  auto_stop_machines = "stop" # no traffic, no running Machine
+  auto_start_machines = true  # the next request starts it again
+  min_machines_running = 0
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 200
+
+# The deploy waits for this and the proxy only routes to a Machine that passes it.
+[[http_service.checks]]
+  path = "/up"
+  interval = "15s"
+  timeout = "2s"
+  grace_period = "10s"
+
+# The database lives on a volume: it survives deploys and restarts. A volume belongs to one Machine, so the app runs
+# on one Machine; don't `fly scale count` it (a second Machine gets an empty database of its own).
+[mounts]
+  source = "storage"
+  destination = "/storage"
+  initial_size = "1gb"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

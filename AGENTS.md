@@ -3,7 +3,8 @@
 Monorepo of the `plumberphp/*` packages: a strictly typed PHP 8.5 micro-framework for JSON APIs (`core`: its
 own PSR-7/17 messages, PSR-15 middleware, a PSR-11 container, PSR-3 logging, `$app->extend()` for packages)
 and its extensions (events, database, frankenphp, mcp). Everything else is the example app (`example/`),
-Docker, benchmarks (`bench/`) and the docs site (`docs/`).
+the Fly.io example (`examples/fly/`, a standalone project shown on `/guide/deployment`), Docker, benchmarks
+(`bench/`) and the docs site (`docs/`).
 
 ## Layout
 

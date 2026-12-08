@@ -1,0 +1,22 @@
+# The image Fly runs, on your machine: docker compose up --build --wait
+# Fly doesn't read this file; it builds the Dockerfile and reads fly.toml.
+services:
+  app:
+    build: .
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    environment:
+      API_KEY: ${API_KEY:?set API_KEY in .env (cp .env.example .env)}
+    volumes:
+      - storage:/storage # the SQLite file, like the Fly volume
+    # Like a Fly Machine: code baked in, nothing writable but the volume and scratch space.
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /config
+      - /data
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+volumes:
+  storage:

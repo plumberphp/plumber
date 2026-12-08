@@ -6,7 +6,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { data, type ProjectFile } from './project-tree.data'
 import { transition } from './view-transitions'
 
-// The example project as it is in the repository: pick a file to read it (see project-tree.data.ts).
+// A project as it is in the repository (the tree prop picks it): pick a file to read it (see project-tree.data.ts).
 interface Node {
   path: string
   name: string
@@ -14,11 +14,12 @@ interface Node {
   children?: Node[]
 }
 
-const props = withDefaults(defineProps<{ initial?: string }>(), { initial: 'example/bootstrap.php' })
+const props = withDefaults(defineProps<{ tree?: string; initial?: string }>(), { tree: 'example', initial: 'example/bootstrap.php' })
+const project = computed(() => data[props.tree])
 
 const tree = computed<Node[]>(() => {
   const root: Node[] = []
-  for (const file of data.files) {
+  for (const file of project.value.files) {
     const parts = file.path.split('/')
     let level = root
     parts.forEach((name, i) => {
@@ -51,7 +52,7 @@ const folders = (path: string): string[] => path.split('/').slice(0, -1).map((_,
 
 const selected = ref<Node | undefined>(find(tree.value, props.initial))
 const current = ref<ProjectFile | undefined>(selected.value?.file)
-const expanded = ref<string[]>(['example', ...folders(props.initial)])
+const expanded = ref<string[]>(folders(props.initial))
 
 // A folder toggles open; only a file changes what the viewer shows.
 watch(selected, (node) => {
@@ -124,7 +125,7 @@ onBeforeUnmount(() => {
         <!-- Material Icon Theme (MIT), inline SVG from project-tree.data.ts -->
         <span
           class="icon"
-          v-html="item.hasChildren ? data.folders[item.value.path][isExpanded ? 'open' : 'closed'] : item.value.file?.icon"
+          v-html="item.hasChildren ? project.folders[item.value.path][isExpanded ? 'open' : 'closed'] : item.value.file?.icon"
         />
         <span class="name" :title="item.value.path">{{ item.value.name }}</span>
       </TreeItem>

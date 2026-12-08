@@ -22,13 +22,14 @@ export interface ProjectTreeData {
   folders: Record<string, { closed: string; open: string }>
 }
 
-declare const data: ProjectTreeData
+// One tree per project shown on the site, by name: <ProjectTree tree="fly" />.
+declare const data: Record<string, ProjectTreeData>
 export { data }
 
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 
 // Repository paths, in display order within each folder; each note says why the file exists.
-const files: Omit<ProjectFile, 'html' | 'icon'>[] = [
+const example: Omit<ProjectFile, 'html' | 'icon'>[] = [
   { path: 'Dockerfile', note: 'FrankenPHP on serversideup/php: a development target with SPX, a read-only production target in worker mode.', link: '/guide/docker' },
   { path: 'compose.yaml', note: 'Development: the app on 127.0.0.1:8080 with the repository bind-mounted, MariaDB, and oha for load tests.', link: '/guide/docker' },
   { path: 'compose.production.yaml', note: 'Production overrides: the production target, required secrets, no bind mount.', link: '/guide/docker#production' },
@@ -49,6 +50,25 @@ const files: Omit<ProjectFile, 'html' | 'icon'>[] = [
   { path: 'example/src/User/Listener/LogRegistration.php', note: 'An event listener the container builds on demand.', link: '/events/' },
 ]
 
+// The Fly.io example on the Deployment page: a project of its own, copied as is.
+const fly: Omit<ProjectFile, 'html' | 'icon'>[] = [
+  { path: 'examples/fly/fly.toml', note: 'The Fly app: region, HTTP service on :8080, health check on /up, the volume holding the database, Machine size.', link: '/guide/deployment#fly-toml' },
+  { path: 'examples/fly/Dockerfile', note: 'The production image Fly builds: FrankenPHP worker mode, root-owned code, no Composer, /storage for the database.', link: '/guide/deployment#the-image' },
+  { path: 'examples/fly/compose.yaml', note: 'The same image on your machine, with a named volume where Fly mounts its volume.', link: '/guide/deployment#run-it-locally' },
+  { path: 'examples/fly/.env.example', note: 'The one setting Compose needs: API_KEY. On Fly it is a secret.', link: '/guide/deployment#run-it-locally' },
+  { path: 'examples/fly/.dockerignore', note: 'Keeps vendor/, .env and the deployment files out of the build context.' },
+  { path: 'examples/fly/composer.json', note: 'plumberphp/core, plumberphp/database and plumberphp/frankenphp from Packagist.', link: '/guide/packages' },
+  { path: 'examples/fly/bootstrap.php', note: 'The whole app: SQLite at DB_PATH, /up, GET and POST /notes.', link: '/guide/deployment#the-app' },
+  { path: 'examples/fly/worker.php', note: 'Worker entry script: boot once, serve many.', link: '/guide/runtimes' },
+  { path: 'examples/fly/public/index.php', note: 'Classic entry script, for php -S without Docker.', link: '/guide/runtimes' },
+  { path: 'examples/fly/database/schema.sql', note: 'The schema, safe to apply again: CREATE TABLE IF NOT EXISTS, WAL mode.', link: '/guide/deployment#the-schema' },
+  { path: 'examples/fly/bin/migrate.php', note: 'Creates the database file and applies the schema.', link: '/guide/deployment#the-schema' },
+  { path: 'examples/fly/docker/entrypoint.d/50-migrate.sh', note: 'Runs bin/migrate.php on every start, before FrankenPHP: release_command would run without the volume.', link: '/guide/deployment#the-schema' },
+  { path: 'examples/fly/docker/caddy/worker.caddyfile', note: 'Sends every request that isn\'t a file in public/ to worker.php.', link: '/frankenphp/#worker-mode' },
+]
+
+const trees = { example, fly }
+
 // Fence languages by file name, then extension; anything else is plain text.
 const languages: Record<string, string> = {
   Dockerfile: 'docker',
@@ -57,6 +77,7 @@ const languages: Record<string, string> = {
   json: 'json',
   sql: 'sql',
   sh: 'sh',
+  toml: 'toml',
   example: 'dotenv',
   caddyfile: 'caddyfile', // highlighted as nginx, see languageAlias in config.ts
 }
@@ -73,6 +94,8 @@ const fileIcons: Record<string, string> = {
   Dockerfile: 'docker',
   'compose.yaml': 'docker',
   'compose.production.yaml': 'docker',
+  '.dockerignore': 'docker',
+  toml: 'toml',
   '.env.example': 'tune',
   caddyfile: 'caddy',
   php: 'php',
@@ -88,6 +111,8 @@ const folderIcons: Record<string, string> = {
   caddy: 'server',
   'entrypoint.d': 'scripts',
   example: 'examples',
+  examples: 'examples',
+  bin: 'scripts',
   public: 'public',
   database: 'database',
   src: 'src',
@@ -134,8 +159,8 @@ const fence = (code: string, lang: string): string => {
 }
 
 export default {
-  watch: files.map(file => `../../../${file.path}`),
-  async load(): Promise<ProjectTreeData> {
+  watch: Object.values(trees).flat().map(file => `../../../${file.path}`),
+  async load(): Promise<Record<string, ProjectTreeData>> {
     const config = (globalThis as { VITEPRESS_CONFIG?: SiteConfig }).VITEPRESS_CONFIG
     if (!config) {
       throw new Error('project-tree.data.ts must run as a VitePress data loader.')
@@ -143,13 +168,13 @@ export default {
 
     const md = await createMarkdownRenderer(config.srcDir, config.markdown, config.site.base, config.logger)
 
-    return {
+    return Object.fromEntries(await Promise.all(Object.entries(trees).map(async ([name, files]) => [name, {
       files: await Promise.all(files.map(async file => ({
         ...file,
         icon: fileIcon(file.path),
         html: await md.renderAsync(fence(readFileSync(`${root}${file.path}`, 'utf8'), languageOf(file.path))),
       }))),
       folders: folderIconsFor(files.map(file => file.path)),
-    }
+    }])))
   },
 }

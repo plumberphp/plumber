@@ -51,6 +51,8 @@ API_KEY=$(openssl rand -hex 32) DB_PASSWORD=… \
 
 TLS, HSTS, request-size limits at the edge and rate limiting belong to the proxy in front.
 
+To put an app on a host, see [Deployment](./deployment): a smaller, self-contained project with SQLite on Fly.io.
+
 <ArchifyDiagram name="production" title="Production deployment with Docker Compose" :height="340" />
 
 ## Layout

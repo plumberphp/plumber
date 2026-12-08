@@ -1,0 +1,6 @@
+# Imported into the image's `php_server { }` block through CADDY_PHP_SERVER_OPTIONS.
+# Every request that is not a static file in public/ goes to worker.php: the app boots once per worker.
+worker {
+	file /var/www/html/worker.php
+	match *
+}

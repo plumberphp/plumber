@@ -97,6 +97,7 @@ export default defineConfig({
           { text: 'Examples', link: '/guide/examples' },
           { text: 'Runtimes', link: '/guide/runtimes' },
           { text: 'Docker', link: '/guide/docker' },
+          { text: 'Deployment', link: '/guide/deployment' },
           { text: 'AI agents', link: '/guide/ai-agents' },
         ],
       },

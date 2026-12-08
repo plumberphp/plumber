@@ -11,6 +11,8 @@ on:
       - packages/*/docs/**
       - packages/core/src/**
       - bench/**
+      - example/**
+      - examples/**
       - package.json
       - pnpm-lock.yaml
       - composer.json
