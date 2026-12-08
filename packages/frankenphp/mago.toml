@@ -1,0 +1,22 @@
+# Mago: formatter, linter and static analyzer (https://mago.carthage.software).
+php-version = "8.5.0"
+
+[source]
+paths = ["src"]
+includes = ["vendor", "stubs"]
+
+[formatter]
+print-width = 120
+preserve-breaking-member-access-chain = true
+
+[analyzer]
+find-unused-definitions = true
+find-unused-expressions = true
+find-overly-wide-return-types = true
+check-missing-override = true
+check-missing-type-hints = true
+check-closure-missing-type-hints = true
+check-arrow-function-missing-type-hints = true
+check-property-initialization = true
+check-use-statements = true
+enforce-class-finality = true

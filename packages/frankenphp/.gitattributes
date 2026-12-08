@@ -1,0 +1,8 @@
+# Kept out of the Composer dist archive: only src/, composer.json, LICENSE and the README ship.
+/.gitattributes     export-ignore
+/.github            export-ignore
+/.gitignore         export-ignore
+/mago.toml          export-ignore
+/phpunit.xml        export-ignore
+/stubs              export-ignore
+/tests              export-ignore
