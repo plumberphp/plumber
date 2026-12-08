@@ -40,6 +40,13 @@ pre {
   max-height: 300px;
 }
 
+/* Below 960px VitePress pulls the image 3rem into the text, which only clears its small square default. */
+@media (max-width: 959px) {
+  .VPHero .image {
+    margin-bottom: 0;
+  }
+}
+
 @media (min-width: 640px) {
   .VPHero .image-src {
     max-width: 260px;
