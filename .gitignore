@@ -13,3 +13,4 @@ node_modules/
 /.phpunit.cache/
 /coverage/
 docs/public/diagrams/*.json
+.claude/skills/plumber-maintainer/
