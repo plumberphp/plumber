@@ -3,12 +3,14 @@
 declare(strict_types=1);
 
 use Plumber\Container\Container;
+use Plumber\Container\Exception\ContainerException;
 use Plumber\Events\ListenerProvider;
 use Plumber\Events\Tests\Support\Fixture\Event\AuditableEvent;
 use Plumber\Events\Tests\Support\Fixture\Event\AuditTrail;
 use Plumber\Events\Tests\Support\Fixture\Event\Mailbox;
 use Plumber\Events\Tests\Support\Fixture\Event\NotAListener;
 use Plumber\Events\Tests\Support\Fixture\Event\SendWelcomeEmail;
+use Plumber\Events\Tests\Support\Fixture\Event\StaticAudit;
 use Plumber\Events\Tests\Support\Fixture\Event\UserDeleted;
 use Plumber\Events\Tests\Support\Fixture\Event\UserEvent;
 use Plumber\Events\Tests\Support\Fixture\Event\UserRegistered;
@@ -16,7 +18,7 @@ use Plumber\Events\Tests\Support\Fixture\Event\UserRegistered;
 /**
  * @return list<string> what each listener of $event reports when called
  */
-function plumberHeard(ListenerProvider $provider, object $event): array
+function eventsHeard(ListenerProvider $provider, object $event): array
 {
     $heard = [];
     foreach ($provider->getListenersForEvent($event) as $listener) {
@@ -37,7 +39,7 @@ describe('ListenerProvider', function (): void {
             ->listen(UserDeleted::class, static fn(): string => 'other event')
             ->listen(UserRegistered::class, static fn(): string => 'second');
 
-        expect(plumberHeard($provider, new UserRegistered()))->toBe(['first', 'second']);
+        expect(eventsHeard($provider, new UserRegistered()))->toBe(['first', 'second']);
     });
 
     it('lets a listener of a parent class or an interface hear the event, keeping registration order', function (): void {
@@ -46,9 +48,9 @@ describe('ListenerProvider', function (): void {
             ->listen(UserRegistered::class, static fn(): string => 'class')
             ->listen(UserEvent::class, static fn(): string => 'parent');
 
-        expect(plumberHeard($provider, new UserRegistered()))->toBe(['interface', 'class', 'parent'])
-            ->and(plumberHeard($provider, new UserDeleted()))->toBe(['parent'])
-            ->and(plumberHeard($provider, new stdClass()))->toBe([]);
+        expect(eventsHeard($provider, new UserRegistered()))->toBe(['interface', 'class', 'parent'])
+            ->and(eventsHeard($provider, new UserDeleted()))->toBe(['parent'])
+            ->and(eventsHeard($provider, new stdClass()))->toBe([]);
     });
 
     it('accepts any callable: closure, invokable object, first-class callable, function name', function (): void {
@@ -64,7 +66,7 @@ describe('ListenerProvider', function (): void {
             ->listen(stdClass::class, $invokable(...))
             ->listen(stdClass::class, 'get_class');
 
-        expect(plumberHeard($provider, new stdClass()))->toBe(['closure', 'invokable', 'invokable', 'stdClass']);
+        expect(eventsHeard($provider, new stdClass()))->toBe(['closure', 'invokable', 'invokable', 'stdClass']);
     });
 
     it('accepts an object method pair', function (): void {
@@ -75,7 +77,7 @@ describe('ListenerProvider', function (): void {
             }
         };
 
-        expect(plumberHeard(new ListenerProvider()->listen(stdClass::class, [$listener, 'handle']), new stdClass()))
+        expect(eventsHeard(new ListenerProvider()->listen(stdClass::class, [$listener, 'handle']), new stdClass()))
             ->toBe(['method']);
     });
 
@@ -83,8 +85,8 @@ describe('ListenerProvider', function (): void {
         $container = new Container();
         $mailbox = new Mailbox();
         $container->instance(Mailbox::class, $mailbox);
-        $provider = new ListenerProvider($container)->listen(UserRegistered::class, SendWelcomeEmail::class);
         SendWelcomeEmail::$instances = 0;
+        $provider = new ListenerProvider($container)->listen(UserRegistered::class, SendWelcomeEmail::class);
 
         expect(SendWelcomeEmail::$instances)->toBe(0); // lazy: nothing is built at registration
 
@@ -108,8 +110,8 @@ describe('ListenerProvider', function (): void {
         $provider = new ListenerProvider($container)->listen(UserRegistered::class, SendWelcomeEmail::class);
         SendWelcomeEmail::$instances = 0;
 
-        plumberHeard($provider, new UserRegistered());
-        plumberHeard($provider, new UserRegistered());
+        eventsHeard($provider, new UserRegistered());
+        eventsHeard($provider, new UserRegistered());
 
         expect(SendWelcomeEmail::$instances)->toBe(1);
     });
@@ -118,15 +120,39 @@ describe('ListenerProvider', function (): void {
         $provider = new ListenerProvider(new Container())->listen(AuditableEvent::class, [AuditTrail::class, 'record']);
         $event = new UserRegistered();
 
-        plumberHeard($provider, $event);
+        eventsHeard($provider, $event);
 
         expect($event->heardBy)->toBe(['audit']);
+    });
+
+    it('calls a static [class, method] listener directly, with or without a container', function (
+        ?Container $container,
+    ): void {
+        $provider = new ListenerProvider($container)->listen(UserRegistered::class, [StaticAudit::class, 'record']);
+        $event = new UserRegistered();
+
+        eventsHeard($provider, $event);
+
+        expect($event->heardBy)->toBe(['static audit']);
+    })->with([
+        'with a container' => [new Container()],
+        'without a container' => [null],
+    ]);
+
+    it('still resolves a non-static [class, method] listener from the container', function (): void {
+        $provider = new ListenerProvider(new Container())->listen(UserRegistered::class, [
+            StaticAudit::class,
+            'instance',
+        ]);
+
+        expect(fn(): array => eventsHeard($provider, new UserRegistered()))
+            ->toThrow(ContainerException::class, StaticAudit::class);
     });
 
     it('fails at dispatch when the resolved listener is not callable', function (string|array $listener, string $message): void {
         $provider = new ListenerProvider(new Container())->listen(stdClass::class, $listener);
 
-        expect(fn(): array => plumberHeard($provider, new stdClass()))->toThrow(LogicException::class, $message);
+        expect(fn(): array => eventsHeard($provider, new stdClass()))->toThrow(LogicException::class, $message);
     })->with([
         'not invokable' => [NotAListener::class, NotAListener::class . ' has no listener method __invoke.'],
         'missing method' => [[NotAListener::class, 'handle'], NotAListener::class . ' has no listener method handle.'],
@@ -145,24 +171,71 @@ describe('ListenerProvider', function (): void {
         '[class, method]' => [[AuditTrail::class, 'record']],
     ]);
 
-    it('refuses something that is not a listener', function (): void {
-        expect(fn(): ListenerProvider => new ListenerProvider()->listen(stdClass::class, 'no_such_function'))
-            ->toThrow(InvalidArgumentException::class, 'A listener must be a callable');
+    it('refuses something that is not a listener', function (mixed $listener, string $got): void {
+        expect(fn(): ListenerProvider => new ListenerProvider(new Container())->listen(stdClass::class, $listener))
+            ->toThrow(
+                InvalidArgumentException::class,
+                "A listener must be a callable, an invokable class or [class, method]; got {$got}.",
+            );
+    })->with([
+        'a function that does not exist' => ['no_such_function', '"no_such_function" (not a class or a callable)'],
+        'a class that does not exist' => ['App\\SendWelcomEmail', '"App\\SendWelcomEmail" (not a class or a callable)'],
+        'an empty array' => [[], 'array'],
+        'a class without a method' => [[stdClass::class], 'array'],
+        'a pair with a third element' => [[stdClass::class, 'handle', 'extra'], 'array'],
+        'a pair with a method that is not a string' => [[stdClass::class, 5], 'array'],
+        'a keyed pair' => [['class' => stdClass::class, 'method' => 'handle'], 'array'],
+        'a pair of numbers' => [[1, 2], 'array'],
+    ]);
+
+    it('raises no PHP warning for a malformed pair', function (): void {
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = $message;
+
+            return true;
+        });
+
+        try {
+            foreach ([[], ['x'], [stdClass::class]] as $listener) {
+                try {
+                    new ListenerProvider(new Container())->listen(stdClass::class, $listener);
+                } catch (InvalidArgumentException) {
+                    // expected
+                }
+            }
+        } finally {
+            restore_error_handler();
+        }
+
+        expect($warnings)->toBe([]);
     });
 
     it('sees listeners added after a dispatch', function (): void {
         $provider = new ListenerProvider()->listen(stdClass::class, static fn(): string => 'early');
 
-        expect(plumberHeard($provider, new stdClass()))->toBe(['early']);
+        expect(eventsHeard($provider, new stdClass()))->toBe(['early']);
 
         $provider->listen(stdClass::class, static fn(): string => 'late');
 
-        expect(plumberHeard($provider, new stdClass()))->toBe(['early', 'late']);
+        expect(eventsHeard($provider, new stdClass()))->toBe(['early', 'late']);
     });
 
-    it('returns the same list for repeated dispatches of a class', function (): void {
+    it('collects the listeners of an event class once, until the next listen()', function (): void {
+        $resolved = static fn(ListenerProvider $provider): array => array_keys(new ReflectionProperty(
+            $provider,
+            'resolved',
+        )->getValue($provider));
         $provider = new ListenerProvider()->listen(stdClass::class, static fn() => null);
 
-        expect($provider->getListenersForEvent(new stdClass()))->toBe($provider->getListenersForEvent(new stdClass()));
+        expect($resolved($provider))->toBe([]);
+
+        $provider->getListenersForEvent(new stdClass());
+
+        expect($resolved($provider))->toBe([stdClass::class]);
+
+        $provider->listen(stdClass::class, static fn() => null);
+
+        expect($resolved($provider))->toBe([]);
     });
 });

@@ -17,7 +17,8 @@ use Psr\EventDispatcher\ListenerProviderInterface;
  * registered for.
  *
  * A listener is a callable, an invokable class or a [class, method] pair; the two class forms are resolved from the
- * container on every dispatch, so the container decides whether they are shared.
+ * container on every dispatch, so the container decides whether they are shared. A [class, method] pair naming a
+ * static method is an ordinary callable: it is called as it is, without the container.
  *
  * The listeners of each event class are collected once (until the next listen()), so a dispatch with nobody
  * listening is one array lookup. In worker mode, register listeners at boot.
@@ -40,7 +41,8 @@ final class ListenerProvider implements ListenerProviderInterface
      * @param class-string $event a class or interface
      * @param Listener $listener
      *
-     * @throws InvalidArgumentException for an unknown event type, or a class-based listener without a container.
+     * @throws InvalidArgumentException for an unknown event type, a listener that is neither a callable, a class name
+     *                                  nor a [class, method] pair, or a class-based listener without a container.
      */
     public function listen(string $event, callable|string|array $listener): static
     {
@@ -86,19 +88,20 @@ final class ListenerProvider implements ListenerProviderInterface
      */
     private function closure(callable|string|array $listener): Closure
     {
+        // A static [class, method] is callable as it is; any other pair names a class for the container to build.
         $class = match (true) {
             is_string($listener) && class_exists($listener) => $listener,
-            is_array($listener) && is_string($listener[0]) => $listener[0],
+            !is_callable($listener) && self::isPair($listener) => $listener[0],
             default => null,
         };
         if ($class === null) {
-            return (
-                is_callable($listener)
-                    ? $listener(...)
-                    : throw new InvalidArgumentException(
-                        'A listener must be a callable, an invokable class or [class, method].',
-                    )
-            );
+            is_callable($listener)
+                || throw new InvalidArgumentException(sprintf(
+                    'A listener must be a callable, an invokable class or [class, method]; got %s.',
+                    is_string($listener) ? "\"{$listener}\" (not a class or a callable)" : get_debug_type($listener),
+                ));
+
+            return Closure::fromCallable($listener);
         }
 
         $container = $this->container ?? throw new InvalidArgumentException(
@@ -114,5 +117,22 @@ final class ListenerProvider implements ListenerProviderInterface
                 ? $target($event)
                 : throw new LogicException("{$class} has no listener method " . ($method ?? '__invoke') . '.');
         };
+    }
+
+    /**
+     * Whether $listener has the shape of a [class, method] pair: a list of two strings. Checked at runtime because
+     * the caller may ignore the Listener type.
+     *
+     * @phpstan-assert-if-true array{string, string} $listener
+     */
+    private static function isPair(mixed $listener): bool
+    {
+        return (
+            is_array($listener)
+            && array_is_list($listener)
+            && count($listener) === 2
+            && is_string($listener[0])
+            && is_string($listener[1])
+        );
     }
 }
