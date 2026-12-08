@@ -2,6 +2,7 @@
 .env
 .env.*
 vendor
+tests
 compose.yaml
 fly.toml
 Dockerfile

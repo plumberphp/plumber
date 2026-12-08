@@ -25,6 +25,8 @@ jobs:
           tools: composer
       - run: composer install --no-interaction --no-progress --prefer-dist
       - run: composer check
+      # `check` runs the suite without a coverage driver; the 98% floor is its own script (a tag needs no green Tests run).
+      - run: composer coverage
 
   release:
     needs: check

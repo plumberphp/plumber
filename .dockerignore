@@ -8,7 +8,6 @@
 .github
 Dockerfile
 compose*.yaml
-packages
 stubs
 mago.toml
 .env.example
@@ -20,4 +19,5 @@ bench
 packages/*/tests
 packages/*/docs
 packages/*/skills
+example/tests
 node_modules
