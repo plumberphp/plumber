@@ -159,9 +159,16 @@ $app->get('/articles/{id:\d+}', static function (
     $article = $articles->find($id) ?? throw new HttpException(404);
     $etag = '"' . hash('xxh128', json_encode($article, JSON_THROW_ON_ERROR)) . '"';
 
-    $known = array_map(trim(...), explode(',', $request->getHeaderLine('If-None-Match')));
-    if (in_array($etag, $known, strict: true)) {
-        return $respond->noContent()->withStatus(304)->withHeader('ETag', $etag);
+    // Weak comparison: a proxy may hand our tag back as W/"…". `*` matches any resource that exists.
+    $known = array_map(
+        static fn(string $tag): string => str_starts_with($tag = trim($tag), 'W/') ? substr($tag, 2) : $tag,
+        explode(',', $request->getHeaderLine('If-None-Match')),
+    );
+    if (in_array($etag, $known, strict: true) || in_array('*', $known, strict: true)) {
+        return $respond->noContent()
+            ->withStatus(304)
+            ->withHeader('ETag', $etag)
+            ->withHeader('Cache-Control', 'no-cache');
     }
 
     return $respond->json($article, headers: ['ETag' => $etag, 'Cache-Control' => 'no-cache']);
@@ -169,7 +176,7 @@ $app->get('/articles/{id:\d+}', static function (
 ```
 
 `Cache-Control: no-cache` makes clients revalidate every time, which costs one cheap 304 instead of the
-whole body.
+whole body; a 304 repeats it, and the `ETag`, so a cache keeps both.
 
 ## Image upload
 
@@ -228,10 +235,10 @@ $events->listen(UserRegistered::class, SendWelcomeEmail::class);
 $app->post('/users', static function (
     ServerRequestInterface $request,
     UserRepository $users,
-    EventDispatcherInterface $events,
+    EventDispatcherInterface $dispatcher,
 ): array {
     $user = $users->add((array) $request->getParsedBody());
-    $events->dispatch(new UserRegistered($user));
+    $dispatcher->dispatch(new UserRegistered($user));
 
     return ['id' => $user->id];
 });

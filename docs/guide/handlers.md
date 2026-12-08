@@ -49,8 +49,9 @@ public function store(ServerRequestInterface $request, RegisterUser $register): 
 ```
 
 ::: warning Decoded parameters
-Values arrive percent-decoded, so `%2e%2e` becomes `..` and a catch-all can contain `/`. Validate them
-before they touch the filesystem.
+Values arrive percent-decoded, so `%2e%2e` becomes `..`, and any parameter, not only a catch-all, can
+contain `/`, `..` and NUL. Constrain them (`{id:[A-Za-z0-9_-]+}`), or validate them (`realpath()` plus a
+base-directory check) before they touch the filesystem.
 :::
 
 ## Return values

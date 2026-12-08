@@ -191,8 +191,9 @@ What you might want the container for, and what to use instead:
 | look inside in a test or while debugging | `$app->container->has(...)`, `$app->container->get(...)` from outside |
 
 **When injecting the container is right:** code whose job is turning class names into objects, such as a
-plugin loader or your own dispatcher. Core does the same: `ListenerProvider` takes `ContainerInterface`
-to build a listener only when its event is dispatched. Ask for PSR-11's `ContainerInterface`, not
+plugin loader or your own dispatcher. Core does the same: `LazyMiddleware` takes `ContainerInterface`
+to build a middleware only when a request reaches it (and `plumberphp/events`' `ListenerProvider`, a listener only
+when its event is dispatched). Ask for PSR-11's `ContainerInterface`, not
 `Container`, so the code works with any container.
 
 ## What `App` registers

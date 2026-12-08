@@ -30,8 +30,18 @@ built by the [container](/guide/container) when the route is hit.
 | `/files/{path:.+}` | a catch-all spanning slashes: `/files/a/b/c.txt` |
 | `/report.{format}` | a placeholder inside a segment |
 
-Matching runs on the percent-encoded path; parameter values arrive decoded. A constraint is a PCRE
-fragment, compiled when the route is registered, so a broken one fails at boot, not on a request.
+Matching runs on the percent-encoded path, so write a literal the way a request carries it: `/caf%C3%A9`,
+not `/café`. Parameter values arrive decoded. A constraint is a PCRE fragment, compiled when the route is
+registered. Registration throws `InvalidArgumentException`, at boot and not on a request, for a broken
+constraint, for a literal no request path can contain (a space, a non-ASCII character, a stray `%`), for a `{`
+or `}` outside a placeholder, and for a parameter name that is not a letter or underscore followed by
+letters, digits or underscores.
+
+::: warning Decoded parameters
+Any parameter, not only a catch-all like `/files/{path:.+}`, can carry `/`, `..` and NUL (`%2F`, `%2e%2e`,
+`%00`). Constrain it (`{id:[A-Za-z0-9_-]+}`), or resolve it with `realpath()` and check the base directory
+before it touches the filesystem. See [handlers](/guide/handlers).
+:::
 
 There are no implicit redirects: `/users/` and `/users` are different paths.
 
@@ -80,6 +90,9 @@ final readonly class UserController
 $app->controllers(UserController::class);
 ```
 
+`controllers()` throws `LogicException` for a class that has no method with a `#[Route]` attribute (check the
+import: it is `Plumber\Routing\Attribute\Route`, not `Plumber\Routing\Route`).
+
 ## Named routes and URLs
 
 ```php
@@ -90,7 +103,8 @@ $router->url('users.show', ['id' => 42, 'fields' => 'name']); // /users/42?field
 ```
 
 Ask for `RouterInterface` in a constructor or handler to get the app's router. An unknown name or a missing
-required parameter throws `InvalidArgumentException`.
+required parameter throws `InvalidArgumentException`. A parameter value is percent-encoded, a `.` or `..` one
+as `%2E` and `%2E%2E`, so it stays a value wherever the URL goes.
 
 ## How matching works
 

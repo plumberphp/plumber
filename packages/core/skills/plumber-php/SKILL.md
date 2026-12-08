@@ -46,7 +46,7 @@ interface it asks for is bound in bootstrap.php.
 The container stays in bootstrap.php. There is no `Container::getInstance()`; a class that stores the
 container or the `App` and pulls services out of it hides its dependencies and makes tests build the
 whole app. Inject `ContainerInterface` only into code whose job is turning class names into objects (a
-plugin loader, a dispatcher), as core's `ListenerProvider` does. Tests use `$app->container` from
+plugin loader, a dispatcher), as core's `LazyMiddleware` does. Tests use `$app->container` from
 outside.
 
 ## Writing an endpoint
@@ -64,6 +64,9 @@ outside.
    Any other exception is a 500, logged, with no details sent to the client (unless `debug: true`).
 
 ```php
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Attribute\Route;
+
 #[Route(Method::Post, '/users', name: 'users.store')]
 public function store(ServerRequestInterface $request, RegisterUser $register): ResponseInterface
 {
@@ -109,5 +112,13 @@ per-request state. With `plumberphp/frankenphp` installed, the `plumber-frankenp
 - **Configuration can't be autowired**: a class taking a `string $apiKey` needs a `set()` factory.
 - **Middleware order**: `$app->middleware(A::class, B::class)` runs A outside B. Error handling wraps
   everything; routing runs after global middleware.
-- **Route parameters arrive percent-decoded**: validate before using one as a path.
+- **Route parameters arrive percent-decoded and client-controlled**: any parameter, not only a catch-all, can
+  hold `/`, `..` and NUL (`%2F`, `%2e%2e`, `%00`). Before using one as a file path, resolve it with `realpath()`
+  and check the base directory prefix, or constrain it: `{id:[A-Za-z0-9_-]+}`.
+- **Write a route path the way a request carries it**: literals percent-encoded (`/caf%C3%A9`, not `/café`),
+  parameter names starting with a letter or an underscore. A literal with a space, non-ASCII, a stray `%`, or a
+  `{` / `}` outside a placeholder throws `InvalidArgumentException` at registration, as does a broken
+  constraint.
+- **`#[Route]` is `Plumber\Routing\Attribute\Route`**, not `Plumber\Routing\Route` (the registered route): with
+  the wrong import `controllers()` throws `LogicException`, and a controller with no `#[Route]` method too.
 - **`GET` routes answer `HEAD`**; a known path with another method answers 405 with `Allow`.
