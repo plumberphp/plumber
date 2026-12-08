@@ -17,7 +17,7 @@ use Throwable;
 
 /**
  * What a coding agent can ask the running app: its routes, which route a request reaches, a named route's URL,
- * how the container resolves a service, and the response to a request. Only public plumber-php API is used, so the
+ * how the container resolves a service, and the response to a request. Only public Plumber PHP API is used, so the
  * answers are the app's own, not a reading of its source.
  *
  * @phpstan-import-type RouteInfo from Describe

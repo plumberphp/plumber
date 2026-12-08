@@ -15,7 +15,7 @@ use Plumber\App;
 final class McpServer
 {
     public const string INSTRUCTIONS = <<<'TEXT'
-        Tools for the plumber-php app loaded from the project's bootstrap.php. Answers come from the running
+        Tools for the Plumber PHP app loaded from the project's bootstrap.php. Answers come from the running
         app (its router and container), not from reading source, so they are what a request would see.
         Use list_routes before adding or changing a route, match_route to see which handler a request
         reaches, route_url for a named route's path, resolve_service when the container can't build a
@@ -32,7 +32,7 @@ final class McpServer
             ->setServerInfo(
                 'plumber-php',
                 InstalledVersions::getPrettyVersion('plumberphp/mcp') ?? 'dev',
-                'Routes, container and requests of a plumber-php app',
+                'Routes, container and requests of a Plumber PHP app',
                 websiteUrl: 'https://plumberphp.dev/guide/ai-agents',
             )
             ->setInstructions(self::INSTRUCTIONS)

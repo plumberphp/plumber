@@ -16,7 +16,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Serves requests in a loop from a FrankenPHP worker script; the app is booted once and reused.
  *
  * Only run it from a script FrankenPHP loads as a worker: it calls frankenphp_handle_request(), which does not
- * exist elsewhere. Which script that is stays a deployment decision (see plumber-php's docker/caddy/worker.caddyfile).
+ * exist elsewhere. Which script that is stays a deployment decision (see docker/caddy/worker.caddyfile in
+ * plumberphp/plumber).
  */
 final readonly class FrankenPhpWorkerRuntime implements RuntimeInterface
 {
