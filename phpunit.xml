@@ -27,6 +27,10 @@
         <include>
             <directory>packages/*/src</directory>
         </include>
+        <exclude>
+            <!-- parked, untested, not published -->
+            <directory>packages/view/src</directory>
+        </exclude>
     </source>
     <php>
         <ini name="error_reporting" value="-1"/>
