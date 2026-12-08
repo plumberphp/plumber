@@ -21,7 +21,8 @@ use function NandorDudas\Result\ok;
 
 /**
  * The first registered route matching the method and path wins; lookups go through a compiled
- * matcher (rebuilt after registering a route), so their cost barely grows with the route count.
+ * matcher (rebuilt after registering a route). Their cost grows with the number of dynamic routes
+ * sharing a literal prefix (all routes under a wildcard first segment share one), not with the total.
  *
  * @phpstan-import-type Handler from Route
  * @phpstan-import-type MiddlewareSpec from Route
