@@ -7,7 +7,9 @@ use Plumber\FrankenPhp\Tests\Support\CallbackHandler;
 use Plumber\FrankenPhp\Tests\Support\ErrorLog;
 use Plumber\FrankenPhp\Tests\Support\FakeEmitter;
 use Plumber\Http\Factory\HttpFactory;
+use Plumber\Runtime\Contract\EmitterInterface;
 use Plumber\Runtime\Contract\RuntimeInterface;
+use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
 // Test double for the FrankenPHP SAPI function (see stubs/frankenphp.php): runs the callback while the budget
@@ -111,8 +113,12 @@ describe('FrankenPhpWorkerRuntime', function (): void {
         'one' => [1, 1, 1],
         'three' => [3, 3, 3],
         'unlimited (0) runs until stopped' => [0, 10, 11],
-        'negative counts as unlimited' => [-5, 10, 11],
     ]);
+
+    it('refuses a negative maxRequests instead of silently never recycling', function (): void {
+        expect(static fn() => new FrankenPhpWorkerRuntime(maxRequests: -1))
+            ->toThrow(InvalidArgumentException::class, 'maxRequests must be 0 (no limit) or a positive number');
+    });
 
     it('stops at the end of the budget even below maxRequests', function (): void {
         $GLOBALS['plumber_frankenphp']['budget'] = 2;
@@ -123,8 +129,8 @@ describe('FrankenPhpWorkerRuntime', function (): void {
         expect($handler->requests)->toHaveCount(2);
     });
 
-    it('keeps the worker going when a request fails', function (): void {
-        $GLOBALS['plumber_frankenphp']['budget'] = 3;
+    it('keeps the worker going when a request fails, answers it with a 500 and still counts it', function (): void {
+        $GLOBALS['plumber_frankenphp']['budget'] = 10;
         $emitter = new FakeEmitter();
         $handler = new CallbackHandler(static function (ServerRequestInterface $request) {
             static $call = 0;
@@ -137,11 +143,55 @@ describe('FrankenPhpWorkerRuntime', function (): void {
         });
 
         $log = frankenphpCaptureServing(static function () use ($handler, $emitter): void {
-            new FrankenPhpWorkerRuntime(emitter: $emitter)->run($handler);
+            http_response_code(200);
+            new FrankenPhpWorkerRuntime(maxRequests: 3, emitter: $emitter)->run($handler);
         });
 
         expect($handler->requests)->toHaveCount(3)
             ->and($emitter->emitted)->toHaveCount(2)
-            ->and($log)->toContain('RuntimeException: second request broke');
+            ->and($log)->toContain('RuntimeException: second request broke')
+            ->and(http_response_code())->toBe(500);
+    });
+
+    it('keeps the worker going when the emitter fails', function (): void {
+        $GLOBALS['plumber_frankenphp']['budget'] = 3;
+        $handler = new CallbackHandler();
+        $emitter = new class implements EmitterInterface {
+            public int $calls = 0;
+
+            public function emit(ResponseInterface $response): void
+            {
+                if (++$this->calls === 2) {
+                    throw new LogicException('second emit broke');
+                }
+            }
+        };
+
+        $log = frankenphpCaptureServing(static function () use ($handler, $emitter): void {
+            http_response_code(200);
+            new FrankenPhpWorkerRuntime(emitter: $emitter)->run($handler);
+        });
+
+        expect($handler->requests)->toHaveCount(3)
+            ->and($emitter->calls)->toBe(3)
+            ->and($log)->toContain('LogicException: second emit broke')
+            ->and(http_response_code())->toBe(500);
+    });
+
+    it('collects reference cycles after every request', function (): void {
+        $GLOBALS['plumber_frankenphp']['budget'] = 1;
+        $leak = null;
+        $handler = new CallbackHandler(static function (ServerRequestInterface $request) use (&$leak) {
+            $cycle = new stdClass();
+            $cycle->self = $cycle;
+            $leak = WeakReference::create($cycle);
+
+            return new HttpFactory()->createResponse(200);
+        });
+
+        new FrankenPhpWorkerRuntime(maxRequests: 1, emitter: new FakeEmitter())->run($handler);
+
+        expect($leak)->toBeInstanceOf(WeakReference::class)
+            ->and($leak->get())->toBeNull();
     });
 });
