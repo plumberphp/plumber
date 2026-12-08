@@ -172,6 +172,19 @@ describe('JsonBodyParser', function (): void {
             expect($seen->getParsedBody())->toBe([1]);
         });
 
+        it('limits nesting to 63 levels by default (json_decode depth 64)', function (): void {
+            $nested = static fn(int $levels): string => str_repeat('[', $levels) . str_repeat(']', $levels);
+
+            [$seen] = plumberJsonParse(new JsonBodyParser(), plumberJsonRequest($nested(63)));
+            expect($seen->getParsedBody())->toBeArray();
+
+            plumberExpectHttp(
+                fn() => new JsonBodyParser()->process(plumberJsonRequest($nested(64)), new CallbackHandler()),
+                400,
+                'Malformed or too deeply nested JSON request body.',
+            );
+        });
+
         it('rejects JSON that is not an object or array with 400', function (string $json): void {
             plumberExpectHttp(
                 fn() => new JsonBodyParser()->process(plumberJsonRequest($json), new CallbackHandler()),

@@ -6,7 +6,55 @@ use Plumber\Http\Enum\Method;
 use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 
-describe('Status', function (): void {
+// The registered code and phrase of every case (IANA HTTP Status Code Registry): a changed number or phrase fails.
+$iana = [
+    100 => 'Continue',
+    101 => 'Switching Protocols',
+    103 => 'Early Hints',
+    200 => 'OK',
+    201 => 'Created',
+    202 => 'Accepted',
+    203 => 'Non-Authoritative Information',
+    204 => 'No Content',
+    205 => 'Reset Content',
+    206 => 'Partial Content',
+    300 => 'Multiple Choices',
+    301 => 'Moved Permanently',
+    302 => 'Found',
+    303 => 'See Other',
+    304 => 'Not Modified',
+    307 => 'Temporary Redirect',
+    308 => 'Permanent Redirect',
+    400 => 'Bad Request',
+    401 => 'Unauthorized',
+    402 => 'Payment Required',
+    403 => 'Forbidden',
+    404 => 'Not Found',
+    405 => 'Method Not Allowed',
+    406 => 'Not Acceptable',
+    408 => 'Request Timeout',
+    409 => 'Conflict',
+    410 => 'Gone',
+    411 => 'Length Required',
+    412 => 'Precondition Failed',
+    413 => 'Content Too Large',
+    414 => 'URI Too Long',
+    415 => 'Unsupported Media Type',
+    416 => 'Range Not Satisfiable',
+    417 => 'Expectation Failed',
+    422 => 'Unprocessable Content',
+    428 => 'Precondition Required',
+    429 => 'Too Many Requests',
+    431 => 'Request Header Fields Too Large',
+    500 => 'Internal Server Error',
+    501 => 'Not Implemented',
+    502 => 'Bad Gateway',
+    503 => 'Service Unavailable',
+    504 => 'Gateway Timeout',
+    505 => 'HTTP Version Not Supported',
+];
+
+describe('Status', function () use ($iana): void {
     it('has a non-empty reason phrase for every case', function (Status $status): void {
         expect($status->reasonPhrase())->not->toBe('')
             ->and(Status::from($status->value))->toBe($status)
@@ -19,19 +67,13 @@ describe('Status', function (): void {
         expect(array_unique($phrases))->toHaveCount(count($phrases));
     });
 
-    it('maps well-known codes', function (int $code, string $phrase): void {
+    it('maps every code to its IANA reason phrase', function (int $code, string $phrase): void {
         expect(Status::from($code)->reasonPhrase())->toBe($phrase);
-    })->with([
-        [200, 'OK'],
-        [201, 'Created'],
-        [204, 'No Content'],
-        [301, 'Moved Permanently'],
-        [304, 'Not Modified'],
-        [400, 'Bad Request'],
-        [404, 'Not Found'],
-        [405, 'Method Not Allowed'],
-        [500, 'Internal Server Error'],
-    ]);
+    })->with(fn() => array_map(null, array_keys($iana), $iana));
+
+    it('has a case for exactly the codes in the table', function () use ($iana): void {
+        expect(array_map(static fn(Status $s): int => $s->value, Status::cases()))->toEqualCanonicalizing(array_keys($iana));
+    });
 
     it('does not know unregistered codes', function (): void {
         expect(Status::tryFrom(299))->toBeNull();

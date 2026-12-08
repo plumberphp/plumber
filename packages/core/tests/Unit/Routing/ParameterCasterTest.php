@@ -81,6 +81,11 @@ describe('ParameterCaster', function (): void {
         'enum|int, int' => [fn() => plumberParamType(static fn(Color|int $x) => 1), '3', 3],
         'enum|int, enum' => [fn() => plumberParamType(static fn(Color|int $x) => 1), 'green', Color::Green],
         'int|string|null' => [fn() => plumberParamType(static fn(int|string|null $x) => 1), '9', 9],
+        'enum|bool, bool wins a shared value' => [fn() => plumberParamType(static fn(Level|bool $x) => 1), '1', true],
+        'bool|enum, bool wins a shared value' => [fn() => plumberParamType(static fn(bool|Level $x) => 1), '1', true],
+        'enum|bool, enum' => [fn() => plumberParamType(static fn(Level|bool $x) => 1), '2', Level::High],
+        'enum|int, int wins a shared value' => [fn() => plumberParamType(static fn(Level|int $x) => 1), '1', 1],
+        'enum|float, float wins a shared value' => [fn() => plumberParamType(static fn(Level|float $x) => 1), '1', 1.0],
         'float overflow falls back to string' => [
             fn() => plumberParamType(static fn(float|string $x) => 1),
             '1' . str_repeat('0', 400),

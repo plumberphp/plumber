@@ -301,14 +301,16 @@ describe('match()', function (): void {
         $router = plumberNewRouter();
         $routes = [];
         for ($i = 0; $i < 150; $i++) {
-            $routes[$i] = $router->get("/many/r{$i}/{id}", static fn() => null);
+            // one literal prefix ("many"), so the routes share a partition and fill three chunks
+            $routes[$i] = $router->get("/many/{v:v{$i}}", static fn() => null);
         }
 
-        expect(plumberRoute($router, Method::Get, '/many/r0/a')->route)->toBe($routes[0])
-            ->and(plumberRoute($router, Method::Get, '/many/r63/a')->route)->toBe($routes[63])
-            ->and(plumberRoute($router, Method::Get, '/many/r64/a')->route)->toBe($routes[64])
-            ->and(plumberRoute($router, Method::Get, '/many/r149/a')->params)->toBe(['id' => 'a'])
-            ->and(plumberRoute($router, Method::Get, '/many/r150/a'))->toBeInstanceOf(RouteNotFound::class);
+        expect(plumberRoute($router, Method::Get, '/many/v0')->route)->toBe($routes[0])
+            ->and(plumberRoute($router, Method::Get, '/many/v63')->route)->toBe($routes[63])
+            ->and(plumberRoute($router, Method::Get, '/many/v64')->route)->toBe($routes[64])
+            ->and(plumberRoute($router, Method::Get, '/many/v100')->route)->toBe($routes[100])
+            ->and(plumberRoute($router, Method::Get, '/many/v149')->params)->toBe(['v' => 'v149'])
+            ->and(plumberRoute($router, Method::Get, '/many/v150'))->toBeInstanceOf(RouteNotFound::class);
     });
 
     it('bounds a combined match by an earlier static route and vice versa', function (): void {
@@ -327,15 +329,25 @@ describe('match()', function (): void {
         expect(plumberRoute($router, Method::Get, '/q/x')->route)->toBe($static);
     });
 
+    it('keeps an earlier static route ahead of a later dynamic one behind a non-matching dynamic route', function (): void {
+        $router = plumberNewRouter();
+        $router->get('/q/{n:\d+}', static fn() => null);
+        $static = $router->get('/q/x', static fn() => null);
+        $router->get('/q/{any}', static fn() => null);
+
+        expect(plumberRoute($router, Method::Get, '/q/x')->route)->toBe($static);
+    });
+
     it('bounds a later chunk by an earlier match', function (): void {
         $router = plumberNewRouter();
         $static = $router->get('/b/x', static fn() => null);
         for ($i = 0; $i < 70; $i++) {
-            $router->get("/b/p{$i}/{id}", static fn() => null);
+            $router->get("/b/{v:p{$i}}", static fn() => null);
         }
         $router->get('/b/{any}', static fn() => null);
 
-        expect(plumberRoute($router, Method::Get, '/b/x')->route)->toBe($static);
+        expect(plumberRoute($router, Method::Get, '/b/x')->route)->toBe($static)
+            ->and(plumberRoute($router, Method::Get, '/b/p69')->params)->toBe(['v' => 'p69']);
     });
 
     it('rebuilds its matcher after a route is registered', function (): void {
@@ -346,6 +358,21 @@ describe('match()', function (): void {
 
         expect(plumberRoute($router, Method::Get, '/late')->route)->toBe($late);
     });
+
+    it('routes an optional parameter with a short literal prefix, present or absent', function (string $pattern, string $path, array $params): void {
+        $router = plumberNewRouter();
+        $route = $router->get($pattern, static fn() => null);
+
+        $match = plumberRoute($router, Method::Get, $path);
+
+        expect($match->route)->toBe($route)->and($match->params)->toBe($params);
+    })->with([
+        'one-character prefix, absent' => ['/a/{x?}', '/a', []],
+        'one-character prefix, given' => ['/a/{x?}', '/a/b', ['x' => 'b']],
+        'two one-character segments, absent' => ['/a/b/{x?}', '/a/b', []],
+        'two one-character segments, given' => ['/a/b/{x?}', '/a/b/c', ['x' => 'c']],
+        'long prefix, absent' => ['/posts/{slug?}', '/posts', []],
+    ]);
 
     it('matches deep static-prefix routes', function (): void {
         $router = plumberNewRouter();
