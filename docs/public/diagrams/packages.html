@@ -6,7 +6,7 @@
   <meta name="color-scheme" content="dark light">
   <meta name="generator" content="archify 3.3.5">
   <meta name="archify-reader-contract" content="declared-wide-v1">
-  <title>Package landscape: core plus two opt-in packages Diagram</title>
+  <title>Plumber PHP packages: core and the extensions that plug into it Diagram</title>
   <script>
     // Resolve the theme before first paint so light-preference users don't
     // see a dark flash. The toolbar script below re-applies with UI state.
@@ -6260,19 +6260,19 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
            data-preset-badge-blueprint="BLUEPRINT / REV 01"
            data-preset-badge-editorial="EDITORIAL / FIELD NOTE">
         <div class="pulse-dot"></div>
-        <h1>Package landscape: core plus two opt-in packages</h1>
+        <h1>Plumber PHP packages: core and the extensions that plug into it</h1>
       </div>
     </div>
 
-    <script id="archify-explanations-data" type="application/json">{"db":"Package nandordudas/plumber-database, namespace NandorDudas\\Plumber\\Database (src/Database.php, src/Rows.php in https://github.com/nandordudas/plumber-database). Connects lazily through any DriverInterface and reconnects when the driver says the connection is lost. Requires only PDO and result-php; it does not require plumber-php.","driverif":"Two methods: connect(): PDO and isConnectionLost(PDOException): bool (src/Contract/DriverInterface.php in plumber-database). Implement it to plug in another PDO database.","drivers":"src/Driver/MySql.php, Postgres.php and Sqlite.php in plumber-database; each implements DriverInterface.","app":"App implements RequestHandlerInterface, registers routes and takes middleware as MiddlewareInterface, closures or container ids. Routing (Router, Route attribute), Middleware (ErrorMiddleware, Pipeline) and Http (PSR-7/17 messages) live here too.","services":"Container implements PSR-11 with set(), factory() and instance() bindings; EventDispatcher and ListenerProvider implement PSR-14; ErrorLogger is the default PSR-3 logger.","runtimeif":"One method: run(RequestHandlerInterface): void. Feeds requests from the host environment to the handler (the App) and emits the responses.","sapirt":"The classic runtime. Builds the request from globals, handles it, emits the response, all inside LastResort.","lastresort":"src/Runtime/LastResort.php (moved from Runtime/Internal): public API, meant for third-party runtimes. Catches whatever escapes the app, logs it with error_log() and answers 500.","fpr":"Package nandordudas/plumber-frankenphp, class NandorDudas\\Plumber\\FrankenPhp\\FrankenPhpWorkerRuntime (src/FrankenPhpWorkerRuntime.php in https://github.com/nandordudas/plumber-frankenphp). Implements RuntimeInterface; wraps each request in LastResort::serve and uses SapiEmitter and ServerRequestCreator. Requires plumber-php ^0.2."}</script>
 
-    <script id="archify-source-evidence-data" type="application/json">{"schemaVersion":1,"verified":true,"repository":{"url":"https://github.com/nandordudas/plumber-php","revision":"24b4b2ad7bfa1d03b784a5ccf87956da68237b9d","shortRevision":"24b4b2a","label":"nandordudas/plumber-php","href":"https://github.com/nandordudas/plumber-php/tree/24b4b2ad7bfa1d03b784a5ccf87956da68237b9d"},"referenceCount":10,"nodes":{"app":[{"path":"src/App.php","line":54,"endLine":66,"href":"https://github.com/nandordudas/plumber-php/blob/24b4b2ad7bfa1d03b784a5ccf87956da68237b9d/src/App.php#L54-L66"},{"path":"src/App.php","line":152,"endLine":162,"href":"https://github.com/nandordudas/plumber-php/blob/24b4b2ad7bfa1d03b784a5ccf87956da68237b9d/src/App.php#L152-L162"}],"services":[{"path":"src/Container/Container.php","line":21,"endLine":24,"href":"https://github.com/nandordudas/plumber-php/blob/24b4b2ad7bfa1d03b784a5ccf87956da68237b9d/src/Container/Container.php#L21-L24"},{"path":"src/Event/EventDispatcher.php","line":17,"endLine":20,"href":"https://github.com/nandordudas/plumber-php/blob/24b4b2ad7bfa1d03b784a5ccf87956da68237b9d/src/Event/EventDispatcher.php#L17-L20"},{"path":"src/Log/ErrorLogger.php","line":18,"endLine":21,"href":"https://github.com/nandordudas/plumber-php/blob/24b4b2ad7bfa1d03b784a5ccf87956da68237b9d/src/Log/ErrorLogger.php#L18-L21"}],"runtimeif":[{"path":"src/Runtime/Contract/RuntimeInterface.php","line":12,"endLine":15,"href":"https://github.com/nandordudas/plumber-php/blob/24b4b2ad7bfa1d03b784a5ccf87956da68237b9d/src/Runtime/Contract/RuntimeInterface.php#L12-L15"}],"sapirt":[{"path":"src/Runtime/SapiRuntime.php","line":16,"endLine":30,"href":"https://github.com/nandordudas/plumber-php/blob/24b4b2ad7bfa1d03b784a5ccf87956da68237b9d/src/Runtime/SapiRuntime.php#L16-L30"}],"creator":[{"path":"src/Http/ServerRequestCreator.php","line":24,"endLine":59,"href":"https://github.com/nandordudas/plumber-php/blob/24b4b2ad7bfa1d03b784a5ccf87956da68237b9d/src/Http/ServerRequestCreator.php#L24-L59"}],"emitter":[{"path":"src/Runtime/SapiEmitter.php","line":15,"endLine":50,"href":"https://github.com/nandordudas/plumber-php/blob/24b4b2ad7bfa1d03b784a5ccf87956da68237b9d/src/Runtime/SapiEmitter.php#L15-L50"}],"lastresort":[{"path":"src/Runtime/LastResort.php","line":10,"endLine":38,"href":"https://github.com/nandordudas/plumber-php/blob/24b4b2ad7bfa1d03b784a5ccf87956da68237b9d/src/Runtime/LastResort.php#L10-L38"}]}}</script>
+
+    <script id="archify-source-evidence-data" type="application/json">{"schemaVersion":1,"verified":true,"repository":{"url":"https://github.com/plumberphp/plumber","revision":"599ee592993096611130091fb6474648ef7bbdcc","shortRevision":"599ee59","label":"plumberphp/plumber","href":"https://github.com/plumberphp/plumber/tree/599ee592993096611130091fb6474648ef7bbdcc"},"referenceCount":19,"nodes":{"app":[{"path":"packages/core/src/App.php","line":48,"endLine":66,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/core/src/App.php#L48-L66"}],"ext":[{"path":"packages/core/src/Contract/ExtensionInterface.php","line":13,"endLine":16,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/core/src/Contract/ExtensionInterface.php#L13-L16"},{"path":"packages/core/src/App.php","line":83,"endLine":94,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/core/src/App.php#L83-L94"}],"services":[{"path":"packages/core/src/Container/Container.php","line":21,"endLine":24,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/core/src/Container/Container.php#L21-L24"},{"path":"packages/core/src/Log/ErrorLogger.php","line":18,"endLine":21,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/core/src/Log/ErrorLogger.php#L18-L21"}],"runtimeif":[{"path":"packages/core/src/Runtime/Contract/RuntimeInterface.php","line":12,"endLine":15,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/core/src/Runtime/Contract/RuntimeInterface.php#L12-L15"}],"sapirt":[{"path":"packages/core/src/Runtime/SapiRuntime.php","line":16,"endLine":30,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/core/src/Runtime/SapiRuntime.php#L16-L30"}],"blocks":[{"path":"packages/core/src/Http/ServerRequestCreator.php","line":24,"endLine":28,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/core/src/Http/ServerRequestCreator.php#L24-L28"},{"path":"packages/core/src/Runtime/SapiEmitter.php","line":15,"endLine":20,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/core/src/Runtime/SapiEmitter.php#L15-L20"},{"path":"packages/core/src/Runtime/LastResort.php","line":15,"endLine":16,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/core/src/Runtime/LastResort.php#L15-L16"}],"events":[{"path":"packages/events/src/Events.php","line":27,"endLine":48,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/events/src/Events.php#L27-L48"}],"dispatch":[{"path":"packages/events/src/EventDispatcher.php","line":17,"endLine":20,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/events/src/EventDispatcher.php#L17-L20"},{"path":"packages/events/src/ListenerProvider.php","line":27,"endLine":37,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/events/src/ListenerProvider.php#L27-L37"}],"db":[{"path":"packages/database/src/Database.php","line":26,"endLine":50,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/database/src/Database.php#L26-L50"}],"driverif":[{"path":"packages/database/src/Contract/DriverInterface.php","line":14,"endLine":15,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/database/src/Contract/DriverInterface.php#L14-L15"}],"drivers":[{"path":"packages/database/src/Driver/MySql.php","line":23,"endLine":24,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/database/src/Driver/MySql.php#L23-L24"}],"fpr":[{"path":"packages/frankenphp/src/FrankenPhpWorkerRuntime.php","line":21,"endLine":49,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/frankenphp/src/FrankenPhpWorkerRuntime.php#L21-L49"}],"mcp":[{"path":"packages/mcp/src/McpServer.php","line":15,"endLine":16,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/mcp/src/McpServer.php#L15-L16"},{"path":"packages/mcp/src/AppTools.php","line":25,"endLine":46,"href":"https://github.com/plumberphp/plumber/blob/599ee592993096611130091fb6474648ef7bbdcc/packages/mcp/src/AppTools.php#L25-L46"}]}}</script>
     <script id="archify-i18n-data" type="application/json">{"locale":"en","messages":{"viewer.kind.frontend":"Frontend","viewer.kind.backend":"Backend","viewer.kind.database":"Database","viewer.kind.cloud":"Cloud","viewer.kind.security":"Security","viewer.kind.messagebus":"Message bus","viewer.kind.external":"External","viewer.kind.neutral":"Neutral","viewer.kind.node":"Node","viewer.kind.start":"Start","viewer.kind.active":"Active","viewer.kind.waiting":"Waiting","viewer.kind.decision":"Decision","viewer.kind.success":"Success","viewer.kind.failure":"Failure","viewer.toolbar.actions":"Diagram actions","viewer.diagnosis.button":"Code Analysis","viewer.diagnosis.title":"Architecture Diagnosis","viewer.diagnosis.local":"Built into Archify, runs locally","viewer.diagnosis.starMapTitle":"Radial star map","viewer.diagnosis.starMap":"Explore dependencies across files and functions in a radial star map.","viewer.diagnosis.modelTitle":"Rotatable 3D model","viewer.diagnosis.model":"Rotate a 3D model to see how modules connect.","viewer.diagnosis.countsTitle":"Issues per component","viewer.diagnosis.counts":"See issue counts on each component in this diagram, including the most crowded areas, dependency cycles, and dependencies the diagram doesn’t show.","viewer.diagnosis.findingsTitle":"Source and AI fixes","viewer.diagnosis.findings":"Open the source behind each finding and hand it to an AI as a fix task.","viewer.diagnosis.ask":"Ask your AI assistant:","viewer.diagnosis.prompt":"Use Archify to create an architecture diagram for this project and start Architecture Diagnosis.","viewer.diagnosis.copy":"Copy prompt","viewer.theme.toggle.title":"Toggle theme (T)","viewer.theme.toggle":"Toggle color theme","viewer.theme.dark":"Dark","viewer.theme.light":"Light","viewer.preset.choose.title":"Choose visual style (S cycles)","viewer.preset.choose":"Choose visual style","viewer.preset.style":"Style","viewer.preset.menu":"Visual style","viewer.preset.identity":"Visual identity","viewer.preset.cycles":"to cycle","viewer.preset.classic":"Classic","viewer.preset.classic.short":"Classic","viewer.preset.classic.hint":"Stable technical default","viewer.preset.flow":"Signal Flow","viewer.preset.flow.short":"Flow","viewer.preset.flow.hint":"Motion-forward presentation","viewer.preset.blueprint":"Blueprint","viewer.preset.blueprint.hint":"Engineering review","viewer.preset.editorial":"Editorial","viewer.preset.editorial.hint":"Publication and launch notes","viewer.preset.badge.signalFlow":"SIGNAL FLOW","viewer.preset.badge.blueprint":"BLUEPRINT / REV 01","viewer.preset.badge.editorial":"EDITORIAL / FIELD NOTE","viewer.preset.badge.editorialPlate":"ARCHIFY / PLATE 04","viewer.preset.current":"Visual style: {style}. Choose visual style","viewer.motion.live":"Live","viewer.motion.still":"Still","viewer.motion.pause":"Pause motion","viewer.motion.resume":"Resume motion","viewer.motion.reduced":"Motion paused by reduced-motion preference","viewer.motion.hidden":"Motion paused while this page is hidden","viewer.motion.yielding":"Pause motion; currently yielding to {owner}","viewer.motion.yielding.title":"Live preview enabled · yielding to {owner}","viewer.owner.route":"Route Probe","viewer.owner.lens":"Semantic Lens","viewer.owner.relationship":"Relationship Preview","viewer.owner.intent":"Intent Trace","viewer.owner.focus":"semantic focus","viewer.owner.legend":"legend preview","viewer.owner.reader":"reader interaction","viewer.present.enter":"Enter presentation stage","viewer.present.enter.title":"Presentation stage (F)","viewer.present.exit":"Exit presentation stage","viewer.present.exit.title":"Exit presentation stage (F or Escape)","viewer.present.present":"Present","viewer.present.exit.label":"Exit","viewer.export.button":"Export","viewer.export.button.title":"Export diagram (E)","viewer.export.diagram":"Export diagram","viewer.export.menu":"Export","viewer.export.subtitle":"Portable, clean outputs","viewer.export.share":"Share","viewer.export.shareCard":"Share Card","viewer.export.routeShareCard":"Route Share Card","viewer.export.reachShareCard":"Reach Share Card","viewer.export.copyDiagram":"Copy diagram","viewer.export.clipboardPng":"PNG to clipboard","viewer.export.raster":"Raster images","viewer.export.image":"Image","viewer.export.lossless":"Lossless image","viewer.export.compact":"Compact image","viewer.export.modern":"Modern image","viewer.export.vectorMotion":"Vector and motion","viewer.export.vectorMotion.heading":"Vector \u0026 motion","viewer.export.editable":"Editable vector","viewer.export.svg.auto":"SVG · Auto","viewer.export.svg.auto.hint":"Matches host theme","viewer.export.svg.light":"SVG · Light","viewer.export.svg.light.hint":"Always light","viewer.export.svg.dark":"SVG · Dark","viewer.export.svg.dark.hint":"Always dark","viewer.export.motion6s":"6s motion","viewer.export.unsupported":"Not supported by this browser","viewer.export.clipboardUnsupported":"Clipboard image write not supported by this browser","viewer.export.clipboardUnsupported.short":"Clipboard image write not supported in this browser.","viewer.export.motionUnavailable":"Motion capture unavailable in this browser","viewer.export.webmUnavailable":"WebM unavailable in this browser","viewer.export.failed":"Export failed: {message}","viewer.export.unknownVariant":"Unknown Share Card variant: {variant}","viewer.export.routeRequired":"Trace a route before exporting a Route Share Card","viewer.export.reachRequired":"Trace authored reach before exporting a Reach Share Card","viewer.export.unknown":"unknown","viewer.export.routeFailed":"Route Share Card export failed: {message}","viewer.export.reachFailed":"Reach Share Card export failed: {message}","viewer.export.copyFailed":"Copy failed: {message}","viewer.export.copiedPng":"Copied PNG to clipboard","viewer.export.downloadedRoute":"Downloaded Route Share Card","viewer.export.downloadedReach":"Downloaded Reach Share Card","viewer.export.downloadedWebm":"Downloaded WebM","viewer.export.recording":"Recording 6 seconds of motion…","viewer.export.card.routeSummary.one":"Path: {source} → {target} · {count} step","viewer.export.card.routeSummary.other":"Path: {source} → {target} · {count} steps","viewer.export.card.reachSummary":"Authored {direction} from {origin} · {nodes} · {links} · max {hops}","viewer.export.card.node.one":"{count} node","viewer.export.card.node.other":"{count} nodes","viewer.export.card.link.one":"{count} link","viewer.export.card.link.other":"{count} links","viewer.export.card.hop.one":"{count} hop","viewer.export.card.hop.other":"{count} hops","viewer.export.card.routeBadge":"ARCHIFY · ROUTE · {hops}","viewer.export.card.reachBadge":"ARCHIFY · {direction} REACH","viewer.export.direction.upstream":"Upstream","viewer.export.direction.downstream":"Downstream","viewer.export.error.canvasUnavailable":"Canvas unavailable for {label}","viewer.export.error.contextUnavailable":"2D canvas context unavailable for {label}","viewer.export.error.toBlobUnavailable":"canvas.toBlob unavailable for {label}","viewer.export.error.toBlobNull":"canvas.toBlob returned no data for {label}","viewer.export.error.variantsCombined":"Share Card variants cannot be combined","viewer.export.error.viewerState":"Share Card export could not remove temporary viewer state","viewer.export.error.routeState":"Route Card export could not preserve the resolved route safely","viewer.export.error.reachState":"Reach Card export could not preserve authored reach safely","viewer.export.error.webmRequirements":"WebM motion export requires a trace animation and browser MediaRecorder support","viewer.export.error.mediaRecorder":"MediaRecorder failed","viewer.export.error.emptyWebm":"MediaRecorder produced an empty WebM","viewer.export.error.webmBackground":"SVG background could not be loaded for WebM export","viewer.guide.title":"Explore this system","viewer.focus.selectedNodes":"{count} selected nodes","viewer.guide.eyebrow":"Diagram guide","viewer.guide.close":"Close diagram guide","viewer.guide.inspecting":"Inspecting compiled semantics","viewer.guide.actions":"Diagram exploration actions","viewer.guide.find":"Find any node","viewer.guide.find.hint":"Search labels, responsibilities, kinds, and stable IDs.","viewer.guide.route":"Trace a route","viewer.guide.route.aria":"Trace a directed route","viewer.guide.route.hint":"Ask how two semantic nodes connect in authored direction.","viewer.guide.map":"See the whole system","viewer.guide.map.hint":"Open Semantic Radar with a live viewport and stable nodes.","viewer.guide.lens":"Compare semantic kinds","viewer.guide.lens.hint":"Count roles, reveal their traffic, and compare direct authored links.","viewer.guide.present":"Enter Presentation Stage","viewer.guide.present.hint":"Give the live diagram the viewport without changing export.","viewer.guide.shortcuts":"Additional keyboard shortcuts","viewer.guide.shortcut.export":"Export","viewer.guide.shortcut.theme":"Theme","viewer.guide.shortcut.style":"Style","viewer.guide.shortcut.reset":"Reset","viewer.guide.shortcut.zoomIn":"Zoom in","viewer.guide.shortcut.zoomOut":"Zoom out","viewer.guide.shortcut.close":"Close","viewer.guide.credit":"Find Archify useful? A star on GitHub helps","viewer.guide.star":"Star","viewer.feedback.label":"Feedback and support","viewer.feedback.tagline":"Turn anything you want to understand, plan, or share into an interactive visual.","viewer.feedback.trigger":"Feedback","viewer.feedback.issue":"Open an issue","viewer.feedback.issueHint":"Bug report or suggestion","viewer.feedback.email":"Send email","viewer.feedback.copyEmail":"Copy email address","viewer.feedback.starPrompt":"If Archify helped you","viewer.feedback.star":"Star","viewer.feedback.starLabel":"Star Archify on GitHub","viewer.feedback.starTitle":"Support Archify on GitHub","viewer.feedback.starBody":"Every star helps us keep building and sharing it openly.","viewer.guide.facts":"{nodes} · {relationships}","viewer.guide.fact.node.one":"{count} semantic node","viewer.guide.fact.node.other":"{count} semantic nodes","viewer.guide.fact.relationship.one":"{count} relationship","viewer.guide.fact.relationship.other":"{count} relationships","viewer.guide.open":"Open diagram guide","viewer.finder.title":"Find a node","viewer.finder.close":"Close node finder","viewer.finder.placeholder":"Search labels or IDs","viewer.finder.search":"Search diagram nodes","viewer.finder.results":"Diagram nodes","viewer.finder.empty":"No matching nodes","viewer.finder.result.focus":"Focus {label}","viewer.finder.result.routeStart":"Choose {label} as route start","viewer.finder.result.routeTarget":"Choose {label} as route destination, {links}","viewer.finder.status.empty":"No matching nodes","viewer.finder.status.count.one":"{count} matching node","viewer.finder.status.count.other":"{count} matching nodes","viewer.finder.noun.nodes":"nodes","viewer.finder.link.one":"{count} link","viewer.finder.link.other":"{count} links","viewer.finder.result.focus.one":"Focus {label}, {count} related connection","viewer.finder.result.focus.other":"Focus {label}, {count} related connections","viewer.finder.status.filtered":"{visible} of {available} {noun}","viewer.finder.status.all":"{available} {noun}","viewer.passport.eyebrow":"Semantic passport","viewer.passport.metadata":"Node metadata","viewer.passport.evidence":"Verified source evidence","viewer.passport.verified":"Verified source","viewer.passport.verificationScope":"Verified against local Git at the pinned revision. Remote access has not been checked.","viewer.passport.payload":"Payload","viewer.passport.payload.role.request":"Request","viewer.passport.payload.role.response":"Response","viewer.passport.payload.role.flow":"Flow","viewer.passport.payload.diff":"{added} added · {removed} removed · {modified} changed · {unchanged} unchanged","viewer.passport.payload.unchanged":"{count} unchanged fields","viewer.passport.payload.sample":"Sample payload (read-only)","viewer.passport.payload.after":"Payload after this change (read-only)","viewer.passport.payload.before":"Payload before this change (read-only)","viewer.passport.payload.field.added":"Added {path}: {after}","viewer.passport.payload.field.removed":"Removed {path}: {before}","viewer.passport.payload.field.modified":"Changed {path}: {before} → {after}","viewer.passport.payload.field.unchanged":"{path}: {after}","viewer.passport.reach":"Authored reach","viewer.passport.reach.trace":"Trace authored reachability","viewer.passport.upstream":"Upstream","viewer.passport.downstream":"Downstream","viewer.passport.upstream.trace":"Trace upstream authored reachability","viewer.passport.downstream.trace":"Trace downstream authored reachability","viewer.passport.close":"Close semantic passport","viewer.passport.move":"Move semantic passport. Drag, use arrow keys, or press Home to reset.","viewer.passport.copy":"Copy link","viewer.passport.copy.focus":"Copy link to focused node","viewer.passport.relations":"Relations","viewer.passport.relations.show":"Show connected relationships","viewer.passport.relations.hide":"Hide connected relationships","viewer.passport.relations.list":"Connected relationships","viewer.passport.copyRelation":"Copy relation","viewer.passport.copyNode":"Copy node","viewer.passport.copyPinned":"Copy link to pinned relationship","viewer.passport.copySource":"Copy link to source node","viewer.passport.copy.focused.success":"Focused node link copied","viewer.passport.copy.pinned.success":"Pinned relationship link copied","viewer.passport.copy.focused.failed":"Could not copy focused node link","viewer.passport.copy.pinned.failed":"Could not copy pinned relationship link","viewer.passport.relationship.none":"No connected relationships","viewer.passport.relationship.count.one":"{count} relation","viewer.passport.relationship.count.other":"{count} relations","viewer.passport.relationship.show.one":"Show {count} connected relationship","viewer.passport.relationship.show.other":"Show {count} connected relationships","viewer.passport.relationship.summary":"{out} outgoing · {in} incoming{loops}","viewer.passport.relationship.loops":" · {count} loop","viewer.passport.relationship.explorer":"Direct relationship explorer","viewer.passport.relationship.help":"Use arrow keys to explore relationships. Press Enter or Space to pin details; Escape clears.","viewer.passport.relationship.loopsBack":"loops back","viewer.passport.relationship.connectsTo":"connects to","viewer.passport.relationship.connectsFrom":"connects from","viewer.passport.relationship.pinned":"Pinned relationship · {from} → {to} · {label}","viewer.passport.relationship.inspect":"Inspect relationship {index} of {total}: {from} to {to}, {label}. Press Enter for details.","viewer.passport.relationship.group.out":"Outgoing","viewer.passport.relationship.group.in":"Incoming","viewer.passport.relationship.group.loop":"Self loops","viewer.passport.relationship.row":"{group}: {relationship}, {neighbor}","viewer.passport.relationship.direction.out":"OUT →","viewer.passport.relationship.direction.in":"← IN","viewer.passport.relationship.direction.loop":"LOOP","viewer.passport.sourceCount.one":"{count} verified source reference","viewer.passport.sourceCount.other":"{count} verified source references","viewer.passport.repository.open":"Open verified repository revision {revision}","viewer.passport.source.open":"Open verified source {path} at revision {revision}","viewer.passport.source.openLink":"Open ↗","viewer.passport.reach.upstream.one":"Trace {count} upstream authored node","viewer.passport.reach.upstream.other":"Trace {count} upstream authored nodes","viewer.passport.reach.downstream.one":"Trace {count} downstream authored node","viewer.passport.reach.downstream.other":"Trace {count} downstream authored nodes","viewer.passport.reach.noUpstream":"No upstream authored nodes","viewer.passport.reach.noDownstream":"No downstream authored nodes","viewer.passport.reach.status":"{direction} · {nodes} nodes · {links} links · max {hops} hops","viewer.route.eyebrow":"Path","viewer.route.start":"Click where the path starts","viewer.route.start.find":"Find start","viewer.route.start.find.aria":"Find a route start","viewer.route.copy":"Copy link","viewer.route.copy.aria":"Copy link to traced route","viewer.route.clear":"Clear","viewer.route.clear.aria":"Clear route probe","viewer.route.traced":"Path","viewer.route.pickTwo":"Click two nodes on the diagram","viewer.route.pickOne":"Click a node on the diagram","viewer.route.controls":"Route journey controls","viewer.route.previous":"Previous route position","viewer.route.play":"Play route journey","viewer.route.pause":"Pause route journey","viewer.route.replay":"Replay route journey","viewer.route.next":"Next route position","viewer.route.journey":"Journey","viewer.route.pause.label":"Pause","viewer.route.replay.label":"Replay","viewer.route.overview":"Overview","viewer.route.overview.aria":"Show complete route overview","viewer.route.instructions":"Click a start, then an end. Paths follow the arrows.","viewer.route.destination":"Where does the path from {label} end?","viewer.route.destination.find":"Find target","viewer.route.destination.find.aria":"Find a reachable route destination","viewer.route.differentDestination":"Choose a different destination","viewer.route.distinct":"Pick two different nodes.","viewer.route.unreachable":"Cannot reach {label} from here","viewer.route.unreachable.detail":"{target} cannot be reached from {source} along the arrows. Pick a highlighted node.","viewer.route.start.instructions":"Next, pick the end. Only nodes you can reach will light up.","viewer.route.copy.success":"Traced route link copied","viewer.route.copy.failed":"Could not copy traced route link","viewer.route.position":"Route position {index} of {total}: {label}","viewer.route.step":"Step {index} of {total} · {phase} · {label}","viewer.route.motionRequired":"Automatic journey requires Live motion","viewer.route.trigger.clear":"Clear traced route","viewer.route.overview.status":"{nodes} · {hops} · shortest path","viewer.route.overview.node.one":"{count} node","viewer.route.overview.node.other":"{count} nodes","viewer.route.overview.hop.one":"{count} step","viewer.route.overview.hop.other":"{count} steps","viewer.route.phase.playing":"Playing","viewer.route.phase.complete":"Complete","viewer.route.phase.inspecting":"Inspecting","viewer.route.destination.count.one":"{count} reachable node is highlighted. Click it.","viewer.route.destination.count.other":"{count} reachable nodes are highlighted. Click one.","viewer.route.noOutgoing":"No arrows lead out of this node. Clear it and pick another start.","viewer.route.result.title":"{source} to {target}","viewer.route.finder.source.title":"Choose route start","viewer.route.finder.source.placeholder":"Search route sources","viewer.route.finder.source.empty":"No matching route sources","viewer.route.finder.source.results":"Nodes that can start a route","viewer.route.finder.source.noun":"route sources","viewer.route.finder.source.badge":"start","viewer.route.finder.target.title":"Destination from {label}","viewer.route.finder.target.placeholder":"Search reachable destinations","viewer.route.finder.target.empty":"No matching reachable destinations","viewer.route.finder.target.results":"Reachable route destinations","viewer.route.finder.target.noun":"reachable destinations","viewer.route.hop.one":"{count} hop","viewer.route.hop.other":"{count} hops","viewer.lens.eyebrow":"Semantic lens","viewer.lens.title":"Compare system roles","viewer.lens.close":"Close semantic lens","viewer.lens.instruction":"Choose up to two semantic kinds. One reveals its real traffic; two compare only direct authored relationships.","viewer.lens.kinds":"Semantic kinds","viewer.lens.choose":"Choose a kind to inspect its nodes and touching relationships.","viewer.lens.copy":"Copy link to semantic lens","viewer.lens.clear":"Clear semantic lens","viewer.lens.open":"Open semantic lens","viewer.lens.openActive":"Open active semantic lens","viewer.lens.legend":"Semantic legend","viewer.lens.legend.inspect.one":"Inspect {label}, {count} node","viewer.lens.legend.inspect.other":"Inspect {label}, {count} nodes","viewer.lens.kind.count.one":"{label}, {count} node","viewer.lens.kind.count.other":"{label}, {count} nodes","viewer.lens.compare.one":"{first} → {second}: {forward} · {second} → {first}: {reverse} · {count} direct relationship","viewer.lens.compare.other":"{first} → {second}: {forward} · {second} → {first}: {reverse} · {count} direct relationships","viewer.lens.single":"{nodes} · {relationships} · connected peers remain visible","viewer.lens.node.one":"{count} {label} node","viewer.lens.node.other":"{count} {label} nodes","viewer.lens.relationship.one":"{count} touching relationship","viewer.lens.relationship.other":"{count} touching relationships","viewer.radar.title":"Semantic radar","viewer.radar.building":"Building overview","viewer.radar.openFull":"Open full semantic radar","viewer.radar.open":"Open radar","viewer.radar.close":"Close semantic radar","viewer.radar.surface":"Diagram overview. Click a node to focus it, or use arrow keys to pan.","viewer.radar.click":"Click node","viewer.radar.drag":"Drag to pan","viewer.radar.space":"Semantic radar needs more MAP space.","viewer.radar.nodes":"Semantic diagram radar nodes","viewer.radar.focus":"Focus {label} from Semantic Radar","viewer.radar.status":"{count} nodes · {viewport}","viewer.radar.fullMap":"{count} nodes · full map","viewer.radar.compacted":"Radar compacted to avoid covering the Semantic Passport or MAP controls.","viewer.radar.cancelWaiting":"Cancel semantic radar waiting for more MAP space","viewer.radar.needsSpace":"Semantic radar needs more visible MAP space","viewer.radar.viewport.full":"full map","viewer.radar.viewport.width":"{percent}% width","viewer.radar.viewport.scale":"{percent}% viewport","viewer.nav.controls":"Diagram view controls","viewer.nav.route":"Trace a directed route","viewer.nav.route.title":"Trace route (R)","viewer.nav.route.short":"ROUTE","viewer.nav.radar":"Open semantic radar","viewer.nav.radar.title":"Semantic radar (M)","viewer.nav.radar.short":"MAP","viewer.nav.lens":"Open semantic lens","viewer.nav.lens.title":"Semantic lens (L)","viewer.nav.lens.short":"LENS","viewer.nav.find":"Find a node","viewer.nav.find.title":"Find a node (/)","viewer.outline.title":"Node index","viewer.rail.show":"Notes \u0026 index","viewer.rail.controls":"Side panel","viewer.rail.collapse":"Collapse side panel","viewer.rail.bottom":"Move panel below the diagram","viewer.rail.right":"Move panel beside the diagram","viewer.nav.guide":"Open diagram guide","viewer.nav.guide.title":"Diagram guide (?)","viewer.nav.zoomOut":"Zoom out","viewer.nav.zoomOut.title":"Zoom out (-)","viewer.nav.reset":"Reset diagram view","viewer.nav.reset.title":"Reset view (0)","viewer.nav.read":"READ","viewer.nav.zoomIn":"Zoom in","viewer.nav.zoomIn.title":"Zoom in (+)","viewer.nav.camera":"{hint}. Reset diagram view","viewer.nav.camera.title":"{semantic}{hint} · reset view (0)","viewer.nav.camera.semantic":"Semantic camera active · ","viewer.nav.level.map":"MAP","viewer.nav.level.read":"READ","viewer.nav.level.full":"FULL","viewer.nav.level.auto":"AUTO","viewer.nav.detail.map":"Zoom in to reveal relationship labels and node context","viewer.nav.detail.read":"Zoom in again to reveal tags and annotations","viewer.nav.detail.full":"Full diagram detail","viewer.intent.summary":"{label}. {out} outgoing, {in} incoming{loops}. {total} connections. Press Enter for details.","viewer.intent.loops":", {count} self loop","viewer.common.copied":"Copied","viewer.common.copyFailed":"Copy failed","viewer.common.copyLink":"Copy link","viewer.common.clear":"Clear","viewer.common.close":"Close","viewer.passport.explain":"Explain","viewer.passport.explain.show":"Show the explanation for this node","viewer.passport.explanation":"Explanation","viewer.passport.explanation.back":"{label} explanation. Activate to return to the passport","viewer.passport.explanation.backLink":"Back to passport","viewer.passport.drilldowns":"Child diagrams","viewer.passport.drilldowns.list":"Open a child diagram","viewer.passport.drilldowns.hint":"Ctrl+click or double-click opens the first entry","viewer.passport.drilldowns.open":"Open {label}","viewer.passport.back":"Back to parent","viewer.passport.back.aria":"Return to the parent diagram","viewer.nav.back":"Back","viewer.nav.back.title":"Return to the parent diagram"}}</script>
     <!-- Main Diagram -->
     <div class="diagram-container" data-detail-level="read"
          data-preset-badge-editorial-plate="ARCHIFY / PLATE 04">
-      <svg viewBox="0 0 1230 888" role="img" lang="en" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
-        <title id="archify-diagram-title">Package landscape: core plus two opt-in packages</title>
+      <svg viewBox="0 0 1140 836" role="img" lang="en" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-reader-fit="intrinsic-height" data-reader-min-text="7.5" data-reader-primary-text="14">
+        <title id="archify-diagram-title">Plumber PHP packages: core and the extensions that plug into it</title>
         <desc id="archify-diagram-description">An architecture diagram generated by Archify.</desc>
         <!-- Definitions -->
         <defs>
@@ -6318,416 +6318,406 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
         <rect width="100%" height="100%" fill="url(#grid)" />
 
         <!-- Boundaries (behind everything) -->
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="plumber-database" x="10" y="170" width="220" height="500" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="plumberphp/core" x="10" y="154" width="530" height="426" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="plumber-php (core)" x="300" y="170" width="640" height="500" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="plumberphp/events" x="570" y="154" width="250" height="218" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="2" data-composition-frame-label="plumber-frankenphp" x="970" y="300" width="220" height="240" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="2" data-composition-frame-label="plumberphp/database" x="10" y="570" width="810" height="114" rx="12" class="c-region" stroke-width="1"/>
+
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="3" data-composition-frame-label="plumberphp/frankenphp" x="570" y="362" width="250" height="114" rx="12" class="c-region" stroke-width="1"/>
+
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="4" data-composition-frame-label="plumberphp/mcp" x="850" y="154" width="250" height="114" rx="12" class="c-region" stroke-width="1"/>
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 40 70 L 30 70 Q 22 70 22 78 L 22 352 Q 22 360 30 360 L 40 360" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="yourdrv" data-edge-to="driverif" data-edge-label="implements" data-edge-key="0" data-edge-id="e-drv" data-composition-points="40,70;22,70;22,360;40,360" data-composition-crossover="halo" data-composition-independent="true" d="M 40 70 L 30 70 Q 22 70 22 78 L 22 352 Q 22 360 30 360 L 40 360" class="a-dashed" data-animate="edge" style="--step:0" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 135 144 L 135 184" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="boot" data-edge-to="app" data-edge-label="new App(), routes, extend()" data-edge-key="0" data-edge-id="boot-app" data-composition-points="135,144;135,184" data-composition-crossover="halo" data-composition-independent="true" d="M 135 144 L 135 184" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 400 100 L 400 200" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="yourmw" data-edge-to="app" data-edge-label="app-&gt;middleware()" data-edge-key="1" data-edge-id="e-mw" data-composition-points="400,100;400,200" data-composition-crossover="halo" data-composition-independent="true" d="M 400 100 L 400 200" class="a-dashed" data-animate="edge" style="--step:1" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 230 209 L 320 209" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="app" data-edge-to="ext" data-edge-label="calls register()" data-edge-key="1" data-edge-id="app-ext" data-composition-points="230,209;320,209" data-composition-crossover="halo" data-composition-independent="true" d="M 230 209 L 320 209" class="a-default" data-animate="edge" style="--step:1" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 620 100 L 620 200" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="yourbind" data-edge-to="services" data-edge-label="set / instance" data-edge-key="2" data-edge-id="e-bind" data-composition-points="620,100;620,200" data-composition-crossover="halo" data-composition-independent="true" d="M 620 100 L 620 200" class="a-dashed" data-animate="edge" style="--step:2" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 135 248 L 135 288" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="app" data-edge-to="services" data-edge-label="binds defaults" data-edge-key="2" data-edge-id="app-services" data-composition-points="135,248;135,288" data-composition-crossover="halo" data-composition-independent="true" d="M 135 248 L 135 288" class="a-default" data-animate="edge" style="--step:2" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
-          <path data-graph-role="automatic-crossover-underlay" d="M 840 100 L 840 200" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="yourrt" data-edge-to="runtimeif" data-edge-label="implements" data-edge-key="3" data-edge-id="e-rt" data-composition-points="840,100;840,200" data-composition-crossover="halo" data-composition-independent="true" d="M 840 100 L 840 200" class="a-dashed" data-animate="edge" style="--step:3" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 600 216 L 510 216" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="events" data-edge-to="ext" data-edge-label="implements" data-edge-key="3" data-edge-id="events-ext" data-composition-points="600,216;510,216" data-composition-crossover="halo" data-composition-independent="true" d="M 600 216 L 510 216" class="a-default" data-animate="edge" style="--step:3" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
-          <path data-graph-role="automatic-crossover-underlay" d="M 113 260 L 113 330" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="db" data-edge-to="driverif" data-edge-label="uses" data-edge-key="4" data-edge-id="e-dbdrv" data-composition-points="113,260;113,330" data-composition-crossover="halo" data-composition-independent="true" d="M 113 260 L 113 330" class="a-default" data-animate="edge" style="--step:4" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 695 248 L 695 288" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="events" data-edge-to="dispatch" data-edge-label="binds" data-edge-key="4" data-edge-id="events-dispatch" data-composition-points="695,248;695,288" data-composition-crossover="halo" data-composition-independent="true" d="M 695 248 L 695 288" class="a-default" data-animate="edge" style="--step:4" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
-          <path data-graph-role="automatic-crossover-underlay" d="M 120 460 L 120 390" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="drivers" data-edge-to="driverif" data-edge-label="implement" data-edge-key="5" data-edge-id="e-drvimpl" data-composition-points="120,460;120,390" data-composition-crossover="halo" data-composition-independent="true" d="M 120 460 L 120 390" class="a-default" data-animate="edge" style="--step:5" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 600 320 L 230 320" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="dispatch" data-edge-to="services" data-edge-label="resolves listeners" data-edge-key="5" data-edge-id="dispatch-services" data-composition-points="600,320;230,320" data-composition-crossover="halo" data-composition-independent="true" d="M 600 320 L 230 320" class="a-default" data-animate="edge" style="--step:5" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:6">
-          <path data-graph-role="automatic-crossover-underlay" d="M 120 520 L 120 590" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="drivers" data-edge-to="pdo" data-edge-label="PDO" data-edge-key="6" data-edge-id="e-pdo" data-composition-points="120,520;120,590" data-composition-crossover="halo" data-composition-independent="true" d="M 120 520 L 120 590" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 230 424 L 320 424" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="sapirt" data-edge-to="runtimeif" data-edge-label="implements" data-edge-key="6" data-edge-id="sapirt-runtimeif" data-composition-points="230,424;320,424" data-composition-crossover="halo" data-composition-independent="true" d="M 230 424 L 320 424" class="a-default" data-animate="edge" style="--step:6" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:7">
-          <path data-graph-role="automatic-crossover-underlay" d="M 200 230 L 245 230 Q 253 230 253 238 L 253 760" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="db" data-edge-to="result" data-edge-label="Result" data-edge-key="7" data-edge-id="e-dbres" data-composition-points="200,230;253,230;253,760" data-composition-crossover="halo" data-composition-independent="true" d="M 200 230 L 245 230 Q 253 230 253 238 L 253 760" class="a-default" data-animate="edge" style="--step:7" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 128 456 L 128 496" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="sapirt" data-edge-to="blocks" data-edge-label="uses" data-edge-key="7" data-edge-id="sapirt-blocks" data-composition-points="128,456;128,496" data-composition-crossover="halo" data-composition-independent="true" d="M 128 456 L 128 496" class="a-default" data-animate="edge" style="--step:7" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:8">
-          <path data-graph-role="automatic-crossover-underlay" d="M 470 230 L 550 230" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="app" data-edge-to="services" data-edge-key="8" data-edge-id="e-appsvc" data-composition-points="470,230;550,230" data-composition-crossover="halo" data-composition-independent="true" d="M 470 230 L 550 230" class="a-default" data-animate="edge" style="--step:8" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 600 424 L 510 424" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="fpr" data-edge-to="runtimeif" data-edge-label="implements" data-edge-key="8" data-edge-id="fpr-runtimeif" data-composition-points="600,424;510,424" data-composition-crossover="halo" data-composition-independent="true" d="M 600 424 L 510 424" class="a-default" data-animate="edge" style="--step:8" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:9">
-          <path data-graph-role="automatic-crossover-underlay" d="M 690 353 L 722 353 Q 730 353 730 345 L 730 238 Q 730 230 738 230 L 770 230" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="sapirt" data-edge-to="runtimeif" data-edge-label="implements" data-edge-key="9" data-edge-id="e-sapi" data-composition-points="690,353;730,353;730,230;770,230" data-composition-crossover="halo" data-composition-independent="true" d="M 690 353 L 722 353 Q 730 353 730 345 L 730 238 Q 730 230 738 230 L 770 230" class="a-default" data-animate="edge" style="--step:9" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 616 456 L 616 504 Q 616 512 608 512 L 230 512" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="fpr" data-edge-to="blocks" data-edge-label="uses" data-edge-key="9" data-edge-id="fpr-blocks" data-composition-points="616,456;616,512;230,512" data-composition-crossover="halo" data-composition-independent="true" d="M 616 456 L 616 504 Q 616 512 608 512 L 230 512" class="a-default" data-animate="edge" style="--step:9" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:10">
-          <path data-graph-role="automatic-crossover-underlay" d="M 690 367 L 770 367" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="sapirt" data-edge-to="creator" data-edge-label="uses" data-edge-key="10" data-edge-id="e-sapicreator" data-composition-points="690,367;770,367" data-composition-crossover="halo" data-composition-independent="true" d="M 690 367 L 770 367" class="a-default" data-animate="edge" style="--step:10" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 790 424 L 880 424" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="fpr" data-edge-to="fphr" data-edge-label="loops on" data-edge-key="10" data-edge-id="fpr-fphr" data-composition-points="790,424;880,424" data-composition-crossover="halo" data-composition-independent="true" d="M 790 424 L 880 424" class="a-default" data-animate="edge" style="--step:10" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:11">
-          <path data-graph-role="automatic-crossover-underlay" d="M 330 244 L 322 244 Q 314 244 314 252 L 314 760" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="app" data-edge-to="result" data-edge-label="Result" data-edge-key="11" data-edge-id="e-appres" data-composition-points="330,244;314,244;314,760" data-composition-crossover="halo" data-composition-independent="true" d="M 330 244 L 322 244 Q 314 244 314 252 L 314 760" class="a-default" data-animate="edge" style="--step:11" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 230 632 L 320 632" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="db" data-edge-to="driverif" data-edge-label="connects through" data-edge-key="11" data-edge-id="db-driverif" data-composition-points="230,632;320,632" data-composition-crossover="halo" data-composition-independent="true" d="M 230 632 L 320 632" class="a-default" data-animate="edge" style="--step:11" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:12">
-          <path data-graph-role="automatic-crossover-underlay" d="M 550 244 L 534 244 Q 526 244 526 252 L 526 782 Q 526 790 534 790 L 550 790" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="services" data-edge-to="psr" data-edge-label="requires" data-edge-key="12" data-edge-id="e-apppsr" data-composition-points="550,244;526,244;526,790;550,790" data-composition-crossover="halo" data-composition-independent="true" d="M 550 244 L 534 244 Q 526 244 526 252 L 526 782 Q 526 790 534 790 L 550 790" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 600 632 L 510 632" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="drivers" data-edge-to="driverif" data-edge-label="implement" data-edge-key="12" data-edge-id="drivers-driverif" data-composition-points="600,632;510,632" data-composition-crossover="halo" data-composition-independent="true" d="M 600 632 L 510 632" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:13">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1095.05 330 L 1095.05 238 Q 1095.05 230 1087.05 230 L 910 230" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="fpr" data-edge-to="runtimeif" data-edge-label="implements" data-edge-key="13" data-edge-id="e-fpr" data-composition-points="1095.05,330;1095.05,230;910,230" data-composition-crossover="halo" data-composition-independent="true" d="M 1095.05 330 L 1095.05 238 Q 1095.05 230 1087.05 230 L 910 230" class="a-emphasis" data-animate="edge" style="--step:12" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 790 632 L 880 632" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="drivers" data-edge-to="pdo" data-edge-label="PDO" data-edge-key="13" data-edge-id="drivers-pdo" data-composition-points="790,632;880,632" data-composition-crossover="halo" data-composition-independent="true" d="M 790 632 L 880 632" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:14">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1000 360 L 910 360" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="fpr" data-edge-to="creator" data-edge-label="uses" data-edge-key="14" data-edge-id="e-fprcreator" data-composition-points="1000,360;910,360" data-composition-crossover="halo" data-composition-independent="true" d="M 1000 360 L 910 360" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 135 664 L 135 704" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="db" data-edge-to="result" data-edge-label="returns Result" data-edge-key="14" data-edge-id="db-result" data-composition-points="135,664;135,704" data-composition-crossover="halo" data-composition-independent="true" d="M 135 664 L 135 704" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:15">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1000 374 L 963 374 Q 955 374 955 382 L 955 482 Q 955 490 947 490 L 910 490" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="fpr" data-edge-to="emitter" data-edge-label="uses" data-edge-key="15" data-edge-id="e-fpremit" data-composition-points="1000,374;955,374;955,490;910,490" data-composition-crossover="halo" data-composition-independent="true" d="M 1000 374 L 963 374 Q 955 374 955 382 L 955 482 Q 955 490 947 490 L 910 490" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 975 144 L 975 184" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="agent" data-edge-to="mcp" data-edge-label="MCP tools" data-edge-key="15" data-edge-id="agent-mcp" data-composition-points="975,144;975,184" data-composition-crossover="halo" data-composition-independent="true" d="M 975 144 L 975 184" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:16">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1160 374 L 1168 374 Q 1176 374 1176 382 L 1176 598 Q 1176 606 1168 606 L 910 606" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="fpr" data-edge-to="lastresort" data-edge-label="uses" data-edge-key="16" data-edge-id="e-fprlast" data-composition-points="1160,374;1176,374;1176,606;910,606" data-composition-crossover="halo" data-composition-independent="true" d="M 1160 374 L 1168 374 Q 1176 374 1176 382 L 1176 598 Q 1176 606 1168 606 L 910 606" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        </g>
-        <g data-graph-role="automatic-crossover" style="--step:17">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1087 390 L 1087 460" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="fpr" data-edge-to="fphr" data-edge-label="calls" data-edge-key="17" data-edge-id="e-fprapi" data-composition-points="1087,390;1087,460" data-composition-crossover="halo" data-composition-independent="true" d="M 1087 390 L 1087 460" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 880 216 L 846 216 Q 838 216 838 224 L 838 264 Q 838 272 830 272 L 157 272 Q 149 272 149 264 L 149 248" fill="none" stroke="var(--mask)" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="mcp" data-edge-to="app" data-edge-label="loads, matches, handles" data-edge-key="16" data-edge-id="mcp-app" data-composition-points="880,216;838,216;838,272;149,272;149,248" data-composition-crossover="halo" data-composition-independent="true" d="M 880 216 L 846 216 Q 838 216 838 224 L 838 264 Q 838 272 830 272 L 157 272 Q 149 272 149 264 L 149 248" class="a-default" data-animate="edge" style="--step:12" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
-        <g id="node-yourdrv" data-node-id="yourdrv" data-node-label="Your DB driver" tabindex="0" role="button" aria-label="Focus Your DB driver, any PDO driver, Architecture component" aria-pressed="false" data-node-kind="external" data-node-sublabel="any PDO driver" data-node-context="Architecture component">
-          <title>Your DB driver · any PDO driver · Architecture component</title>
-          <rect x="40" y="40" width="160" height="60" rx="8" class="c-mask"/>
-          <rect x="40" y="40" width="160" height="60" rx="8" class="c-external" data-animate="node" style="--step:0" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(46 46) scale(0.6875)">
+        <g id="node-boot" data-node-id="boot" data-node-label="bootstrap.php" tabindex="0" role="button" aria-label="Focus bootstrap.php, your composition root, Architecture component" aria-pressed="false" data-node-kind="external" data-node-sublabel="your composition root" data-node-context="Architecture component">
+          <title>bootstrap.php · your composition root · Architecture component</title>
+          <rect x="40" y="80" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="40" y="80" width="190" height="64" rx="8" class="c-external" data-animate="node" style="--step:0" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(46 86) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="120" y="68" class="t-primary" font-size="13.3" font-weight="600" text-anchor="middle">Your DB driver</text>
-        <text data-detail="context" x="120" y="84" class="t-muted" font-size="10.5" text-anchor="middle">any PDO driver</text>
+          <text data-node-label="" data-detail-anchor="" x="135" y="110" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">bootstrap.php</text>
+        <text data-detail="context" x="135" y="126" class="t-muted" font-size="10.5" text-anchor="middle">your composition root</text>
         </g>
 
-        <g id="node-yourmw" data-node-id="yourmw" data-node-label="Your middleware" tabindex="0" role="button" aria-label="Focus Your middleware, PSR-15, Architecture component" aria-pressed="false" data-node-kind="external" data-node-sublabel="PSR-15" data-node-context="Architecture component">
-          <title>Your middleware · PSR-15 · Architecture component</title>
-          <rect x="330" y="40" width="140" height="60" rx="8" class="c-mask"/>
-          <rect x="330" y="40" width="140" height="60" rx="8" class="c-external" data-animate="node" style="--step:1" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(336 46) scale(0.6875)">
-            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
-            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="400" y="68" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Your middleware</text>
-        <text data-detail="context" x="400" y="84" class="t-muted" font-size="10.5" text-anchor="middle">PSR-15</text>
-        </g>
-
-        <g id="node-yourbind" data-node-id="yourbind" data-node-label="Your bindings" tabindex="0" role="button" aria-label="Focus Your bindings, PSR-11 container, Architecture component" aria-pressed="false" data-node-kind="external" data-node-sublabel="PSR-11 container" data-node-context="Architecture component">
-          <title>Your bindings · PSR-11 container · Architecture component</title>
-          <rect x="550" y="40" width="140" height="60" rx="8" class="c-mask"/>
-          <rect x="550" y="40" width="140" height="60" rx="8" class="c-external" data-animate="node" style="--step:2" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(556 46) scale(0.6875)">
-            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
-            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="620" y="68" class="t-primary" font-size="11.7" font-weight="600" text-anchor="middle">Your bindings</text>
-        <text data-detail="context" x="620" y="84" class="t-muted" font-size="10.5" text-anchor="middle">PSR-11 container</text>
-        </g>
-
-        <g id="node-yourrt" data-node-id="yourrt" data-node-label="Your runtime" tabindex="0" role="button" aria-label="Focus Your runtime, any host loop, Architecture component" aria-pressed="false" data-node-kind="external" data-node-sublabel="any host loop" data-node-context="Architecture component">
-          <title>Your runtime · any host loop · Architecture component</title>
-          <rect x="770" y="40" width="140" height="60" rx="8" class="c-mask"/>
-          <rect x="770" y="40" width="140" height="60" rx="8" class="c-external" data-animate="node" style="--step:3" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(776 46) scale(0.6875)">
-            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
-            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="840" y="68" class="t-primary" font-size="12.7" font-weight="600" text-anchor="middle">Your runtime</text>
-        <text data-detail="context" x="840" y="84" class="t-muted" font-size="10.5" text-anchor="middle">any host loop</text>
-        </g>
-
-        <g id="node-db" data-node-id="db" data-node-label="Database" tabindex="0" role="button" aria-label="Focus Database, Rows, Result values, plumber-database" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Rows, Result values" data-node-tag="plumber-database" data-node-context="plumber-database">
-          <title>Database · Rows, Result values · plumber-database · plumber-database</title>
-          <rect x="40" y="200" width="160" height="60" rx="8" class="c-mask"/>
-          <rect x="40" y="200" width="160" height="60" rx="8" class="c-backend" data-animate="node" style="--step:4" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 206) scale(0.6875)">
+        <g id="node-app" data-node-id="app" data-node-label="App" tabindex="0" role="button" aria-label="Focus App, routing + PSR-15 pipeline, plumberphp/core" aria-pressed="false" data-node-kind="backend" data-node-sublabel="routing + PSR-15 pipeline" data-node-context="plumberphp/core">
+          <title>App · routing + PSR-15 pipeline · plumberphp/core</title>
+          <rect x="40" y="184" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="40" y="184" width="190" height="64" rx="8" class="c-backend" data-animate="node" style="--step:1" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 190) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="120" y="228" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">Database</text>
-        <text data-detail="context" x="120" y="244" class="t-muted" font-size="9" text-anchor="middle">Rows, Result values</text>
-        <text data-detail="fine" x="120" y="252" class="t-backend" font-size="7" text-anchor="middle">plumber-database</text>
+          <text data-node-label="" data-detail-anchor="" x="135" y="214" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">App</text>
+        <text data-detail="context" x="135" y="230" class="t-muted" font-size="10.5" text-anchor="middle">routing + PSR-15 pipeline</text>
         </g>
 
-        <g id="node-driverif" data-node-id="driverif" data-node-label="DriverInterface" tabindex="0" role="button" aria-label="Focus DriverInterface, connect, isConnectionLost, plumber-database" aria-pressed="false" data-node-kind="security" data-node-sublabel="connect, isConnectionLost" data-node-tag="extension point" data-node-context="plumber-database">
-          <title>DriverInterface · connect, isConnectionLost · plumber-database · extension point</title>
-          <rect x="40" y="330" width="160" height="60" rx="8" class="c-mask"/>
-          <rect x="40" y="330" width="160" height="60" rx="8" class="c-security" data-animate="node" style="--step:1" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(46 336) scale(0.6875)">
+        <g id="node-ext" data-node-id="ext" data-node-label="ExtensionInterface" tabindex="0" role="button" aria-label="Focus ExtensionInterface, register(App), via $app-&gt;extend(), plumberphp/core" aria-pressed="false" data-node-kind="security" data-node-sublabel="register(App), via $app-&gt;extend()" data-node-context="plumberphp/core">
+          <title>ExtensionInterface · register(App), via $app-&gt;extend() · plumberphp/core</title>
+          <rect x="320" y="184" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="320" y="184" width="190" height="64" rx="8" class="c-security" data-animate="node" style="--step:2" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(326 190) scale(0.6875)">
             <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="120" y="358" class="t-primary" font-size="12.4" font-weight="600" text-anchor="middle">DriverInterface</text>
-        <text data-detail="context" x="120" y="374" class="t-muted" font-size="9" text-anchor="middle">connect, isConnectionLost</text>
-        <text data-detail="fine" x="120" y="382" class="t-security" font-size="7" text-anchor="middle">extension point</text>
+          <text data-node-label="" data-detail-anchor="" x="415" y="214" class="t-primary" font-size="13.1" font-weight="600" text-anchor="middle">ExtensionInterface</text>
+        <text data-detail="context" x="415" y="230" class="t-muted" font-size="9.1" text-anchor="middle">register(App), via $app-&gt;extend()</text>
         </g>
 
-        <g id="node-drivers" data-node-id="drivers" data-node-label="MySql, Postgres, Sqlite" tabindex="0" role="button" aria-label="Focus MySql, Postgres, Sqlite, built-in drivers, plumber-database" aria-pressed="false" data-node-kind="backend" data-node-sublabel="built-in drivers" data-node-context="plumber-database">
-          <title>MySql, Postgres, Sqlite · built-in drivers · plumber-database</title>
-          <rect x="40" y="460" width="160" height="60" rx="8" class="c-mask"/>
-          <rect x="40" y="460" width="160" height="60" rx="8" class="c-backend" data-animate="node" style="--step:5" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 466) scale(0.6875)">
+        <g id="node-services" data-node-id="services" data-node-label="Container, ErrorLogger" tabindex="0" role="button" aria-label="Focus Container, ErrorLogger, PSR-11, PSR-3, plumberphp/core" aria-pressed="false" data-node-kind="backend" data-node-sublabel="PSR-11, PSR-3" data-node-context="plumberphp/core">
+          <title>Container, ErrorLogger · PSR-11, PSR-3 · plumberphp/core</title>
+          <rect x="40" y="288" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="40" y="288" width="190" height="64" rx="8" class="c-backend" data-animate="node" style="--step:3" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 294) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="120" y="488" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">MySql, Postgres, Sqlite</text>
-        <text data-detail="context" x="120" y="504" class="t-muted" font-size="10.5" text-anchor="middle">built-in drivers</text>
+          <text data-node-label="" data-detail-anchor="" x="135" y="318" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Container, ErrorLogger</text>
+        <text data-detail="context" x="135" y="334" class="t-muted" font-size="10.5" text-anchor="middle">PSR-11, PSR-3</text>
         </g>
 
-        <g id="node-pdo" data-node-id="pdo" data-node-label="pdo_* extensions" tabindex="0" role="button" aria-label="Focus pdo_* extensions, mysql, pgsql, sqlite, plumber-database" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="mysql, pgsql, sqlite" data-node-context="plumber-database">
-          <title>pdo_* extensions · mysql, pgsql, sqlite · plumber-database</title>
-          <rect x="40" y="590" width="160" height="60" rx="8" class="c-mask"/>
-          <rect x="40" y="590" width="160" height="60" rx="8" class="c-cloud" data-animate="node" style="--step:7" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(46 596) scale(0.6875)">
+        <g id="node-runtimeif" data-node-id="runtimeif" data-node-label="RuntimeInterface" tabindex="0" role="button" aria-label="Focus RuntimeInterface, run(RequestHandler), plumberphp/core" aria-pressed="false" data-node-kind="security" data-node-sublabel="run(RequestHandler)" data-node-context="plumberphp/core">
+          <title>RuntimeInterface · run(RequestHandler) · plumberphp/core</title>
+          <rect x="320" y="392" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="320" y="392" width="190" height="64" rx="8" class="c-security" data-animate="node" style="--step:7" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(326 398) scale(0.6875)">
+            <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
+            <path d="m5.8 8 1.5 1.5 3-3"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="415" y="422" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">RuntimeInterface</text>
+        <text data-detail="context" x="415" y="438" class="t-muted" font-size="10.5" text-anchor="middle">run(RequestHandler)</text>
+        </g>
+
+        <g id="node-sapirt" data-node-id="sapirt" data-node-label="SapiRuntime" tabindex="0" role="button" aria-label="Focus SapiRuntime, one boot per request, plumberphp/core" aria-pressed="false" data-node-kind="backend" data-node-sublabel="one boot per request" data-node-context="plumberphp/core">
+          <title>SapiRuntime · one boot per request · plumberphp/core</title>
+          <rect x="40" y="392" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="40" y="392" width="190" height="64" rx="8" class="c-backend" data-animate="node" style="--step:6" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 398) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="135" y="422" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">SapiRuntime</text>
+        <text data-detail="context" x="135" y="438" class="t-muted" font-size="10.5" text-anchor="middle">one boot per request</text>
+        </g>
+
+        <g id="node-blocks" data-node-id="blocks" data-node-label="Runtime blocks" tabindex="0" role="button" aria-label="Focus Runtime blocks, request creator, emitter, LastResort, plumberphp/core" aria-pressed="false" data-node-kind="backend" data-node-sublabel="request creator, emitter, LastResort" data-node-context="plumberphp/core">
+          <title>Runtime blocks · request creator, emitter, LastResort · plumberphp/core</title>
+          <rect x="40" y="496" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="40" y="496" width="190" height="64" rx="8" class="c-backend" data-animate="node" style="--step:8" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 502) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="135" y="526" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">Runtime blocks</text>
+        <text data-detail="context" x="135" y="542" class="t-muted" font-size="8.4" text-anchor="middle">request creator, emitter, LastResort</text>
+        </g>
+
+        <g id="node-events" data-node-id="events" data-node-label="Events" tabindex="0" role="button" aria-label="Focus Events, extension: binds PSR-14, listen(), plumberphp/events" aria-pressed="false" data-node-kind="backend" data-node-sublabel="extension: binds PSR-14, listen()" data-node-context="plumberphp/events">
+          <title>Events · extension: binds PSR-14, listen() · plumberphp/events</title>
+          <rect x="600" y="184" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="600" y="184" width="190" height="64" rx="8" class="c-backend" data-animate="node" style="--step:3" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(606 190) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="695" y="214" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">Events</text>
+        <text data-detail="context" x="695" y="230" class="t-muted" font-size="9.1" text-anchor="middle">extension: binds PSR-14, listen()</text>
+        </g>
+
+        <g id="node-dispatch" data-node-id="dispatch" data-node-label="EventDispatcher" tabindex="0" role="button" aria-label="Focus EventDispatcher, + ListenerProvider: PSR-14, plumberphp/events" aria-pressed="false" data-node-kind="backend" data-node-sublabel="+ ListenerProvider: PSR-14" data-node-context="plumberphp/events">
+          <title>EventDispatcher · + ListenerProvider: PSR-14 · plumberphp/events</title>
+          <rect x="600" y="288" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="600" y="288" width="190" height="64" rx="8" class="c-backend" data-animate="node" style="--step:5" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(606 294) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="695" y="318" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">EventDispatcher</text>
+        <text data-detail="context" x="695" y="334" class="t-muted" font-size="10.5" text-anchor="middle">+ ListenerProvider: PSR-14</text>
+        </g>
+
+        <g id="node-db" data-node-id="db" data-node-label="Database" tabindex="0" role="button" aria-label="Focus Database, queries return Result values, plumberphp/database" aria-pressed="false" data-node-kind="backend" data-node-sublabel="queries return Result values" data-node-context="plumberphp/database">
+          <title>Database · queries return Result values · plumberphp/database</title>
+          <rect x="40" y="600" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="40" y="600" width="190" height="64" rx="8" class="c-backend" data-animate="node" style="--step:11" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(46 606) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="135" y="630" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">Database</text>
+        <text data-detail="context" x="135" y="646" class="t-muted" font-size="10.5" text-anchor="middle">queries return Result values</text>
+        </g>
+
+        <g id="node-driverif" data-node-id="driverif" data-node-label="DriverInterface" tabindex="0" role="button" aria-label="Focus DriverInterface, connect, isConnectionLost, plumberphp/database" aria-pressed="false" data-node-kind="security" data-node-sublabel="connect, isConnectionLost" data-node-context="plumberphp/database">
+          <title>DriverInterface · connect, isConnectionLost · plumberphp/database</title>
+          <rect x="320" y="600" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="320" y="600" width="190" height="64" rx="8" class="c-security" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(326 606) scale(0.6875)">
+            <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
+            <path d="m5.8 8 1.5 1.5 3-3"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="415" y="630" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">DriverInterface</text>
+        <text data-detail="context" x="415" y="646" class="t-muted" font-size="10.5" text-anchor="middle">connect, isConnectionLost</text>
+        </g>
+
+        <g id="node-drivers" data-node-id="drivers" data-node-label="MySql, Postgres, Sqlite" tabindex="0" role="button" aria-label="Focus MySql, Postgres, Sqlite, built-in drivers, plumberphp/database" aria-pressed="false" data-node-kind="backend" data-node-sublabel="built-in drivers" data-node-context="plumberphp/database">
+          <title>MySql, Postgres, Sqlite · built-in drivers · plumberphp/database</title>
+          <rect x="600" y="600" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="600" y="600" width="190" height="64" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(606 606) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="695" y="630" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">MySql, Postgres, Sqlite</text>
+        <text data-detail="context" x="695" y="646" class="t-muted" font-size="10.5" text-anchor="middle">built-in drivers</text>
+        </g>
+
+        <g id="node-pdo" data-node-id="pdo" data-node-label="pdo_* extensions" tabindex="0" role="button" aria-label="Focus pdo_* extensions, mysql, pgsql, sqlite, Architecture component" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="mysql, pgsql, sqlite" data-node-context="Architecture component">
+          <title>pdo_* extensions · mysql, pgsql, sqlite · Architecture component</title>
+          <rect x="880" y="600" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="880" y="600" width="190" height="64" rx="8" class="c-cloud" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(886 606) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="120" y="618" class="t-primary" font-size="11.6" font-weight="600" text-anchor="middle">pdo_* extensions</text>
-        <text data-detail="context" x="120" y="634" class="t-muted" font-size="10.5" text-anchor="middle">mysql, pgsql, sqlite</text>
+          <text data-node-label="" data-detail-anchor="" x="975" y="630" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">pdo_* extensions</text>
+        <text data-detail="context" x="975" y="646" class="t-muted" font-size="10.5" text-anchor="middle">mysql, pgsql, sqlite</text>
         </g>
 
-        <g id="node-app" data-node-id="app" data-node-label="App" tabindex="0" role="button" aria-label="Focus App, Routing + PSR-15 pipeline, plumber-php (core)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Routing + PSR-15 pipeline" data-node-tag="plumber-php" data-node-context="plumber-php (core)">
-          <title>App · Routing + PSR-15 pipeline · plumber-php (core) · plumber-php</title>
-          <rect x="330" y="200" width="140" height="60" rx="8" class="c-mask"/>
-          <rect x="330" y="200" width="140" height="60" rx="8" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(336 206) scale(0.6875)">
+        <g id="node-fpr" data-node-id="fpr" data-node-label="FrankenPhpWorkerRuntime" tabindex="0" role="button" aria-label="Focus FrankenPhpWorkerRuntime, boot once, serve many, plumberphp/frankenphp" aria-pressed="false" data-node-kind="backend" data-node-sublabel="boot once, serve many" data-node-context="plumberphp/frankenphp">
+          <title>FrankenPhpWorkerRuntime · boot once, serve many · plumberphp/frankenphp</title>
+          <rect x="600" y="392" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="600" y="392" width="190" height="64" rx="8" class="c-backend" data-animate="node" style="--step:8" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(606 398) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="400" y="228" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">App</text>
-        <text data-detail="context" x="400" y="244" class="t-muted" font-size="8.8" text-anchor="middle">Routing + PSR-15 pipeline</text>
-        <text data-detail="fine" x="400" y="252" class="t-backend" font-size="7" text-anchor="middle">plumber-php</text>
+          <text data-node-label="" data-detail-anchor="" x="695" y="422" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">FrankenPhpWorkerRuntime</text>
+        <text data-detail="context" x="695" y="438" class="t-muted" font-size="10.5" text-anchor="middle">boot once, serve many</text>
         </g>
 
-        <g id="node-services" data-node-id="services" data-node-label="Container, Events, Log" tabindex="0" role="button" aria-label="Focus Container, Events, Log, PSR-11, PSR-14, PSR-3, plumber-php (core)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="PSR-11, PSR-14, PSR-3" data-node-context="plumber-php (core)">
-          <title>Container, Events, Log · PSR-11, PSR-14, PSR-3 · plumber-php (core)</title>
-          <rect x="550" y="200" width="140" height="60" rx="8" class="c-mask"/>
-          <rect x="550" y="200" width="140" height="60" rx="8" class="c-backend" data-animate="node" style="--step:3" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(556 206) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="620" y="228" class="t-primary" font-size="10" font-weight="600" text-anchor="middle">Container, Events, Log</text>
-        <text data-detail="context" x="620" y="244" class="t-muted" font-size="10.4" text-anchor="middle">PSR-11, PSR-14, PSR-3</text>
-        </g>
-
-        <g id="node-runtimeif" data-node-id="runtimeif" data-node-label="RuntimeInterface" tabindex="0" role="button" aria-label="Focus RuntimeInterface, run(RequestHandler), plumber-php (core)" aria-pressed="false" data-node-kind="security" data-node-sublabel="run(RequestHandler)" data-node-tag="extension point" data-node-context="plumber-php (core)">
-          <title>RuntimeInterface · run(RequestHandler) · plumber-php (core) · extension point</title>
-          <rect x="770" y="200" width="140" height="60" rx="8" class="c-mask"/>
-          <rect x="770" y="200" width="140" height="60" rx="8" class="c-security" data-animate="node" style="--step:4" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(776 206) scale(0.6875)">
-            <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
-            <path d="m5.8 8 1.5 1.5 3-3"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="840" y="228" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">RuntimeInterface</text>
-        <text data-detail="context" x="840" y="244" class="t-muted" font-size="9" text-anchor="middle">run(RequestHandler)</text>
-        <text data-detail="fine" x="840" y="252" class="t-security" font-size="7" text-anchor="middle">extension point</text>
-        </g>
-
-        <g id="node-sapirt" data-node-id="sapirt" data-node-label="SapiRuntime" tabindex="0" role="button" aria-label="Focus SapiRuntime, one request per process, plumber-php (core)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="one request per process" data-node-context="plumber-php (core)">
-          <title>SapiRuntime · one request per process · plumber-php (core)</title>
-          <rect x="550" y="330" width="140" height="60" rx="8" class="c-mask"/>
-          <rect x="550" y="330" width="140" height="60" rx="8" class="c-backend" data-animate="node" style="--step:9" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(556 336) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="620" y="358" class="t-primary" font-size="13.9" font-weight="600" text-anchor="middle">SapiRuntime</text>
-        <text data-detail="context" x="620" y="374" class="t-muted" font-size="9.5" text-anchor="middle">one request per process</text>
-        </g>
-
-        <g id="node-creator" data-node-id="creator" data-node-label="ServerRequestCreator" tabindex="0" role="button" aria-label="Focus ServerRequestCreator, Http: request from globals, plumber-php (core)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Http: request from globals" data-node-context="plumber-php (core)">
-          <title>ServerRequestCreator · Http: request from globals · plumber-php (core)</title>
-          <rect x="770" y="330" width="140" height="60" rx="8" class="c-mask"/>
-          <rect x="770" y="330" width="140" height="60" rx="8" class="c-backend" data-animate="node" style="--step:11" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(776 336) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="840" y="358" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">ServerRequestCreator</text>
-        <text data-detail="context" x="840" y="374" class="t-muted" font-size="8.4" text-anchor="middle">Http: request from globals</text>
-        </g>
-
-        <g id="node-emitter" data-node-id="emitter" data-node-label="SapiEmitter" tabindex="0" role="button" aria-label="Focus SapiEmitter, EmitterInterface, plumber-php (core)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="EmitterInterface" data-node-context="plumber-php (core)">
-          <title>SapiEmitter · EmitterInterface · plumber-php (core)</title>
-          <rect x="770" y="460" width="140" height="60" rx="8" class="c-mask"/>
-          <rect x="770" y="460" width="140" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(776 466) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="840" y="488" class="t-primary" font-size="13.9" font-weight="600" text-anchor="middle">SapiEmitter</text>
-        <text data-detail="context" x="840" y="504" class="t-muted" font-size="10.5" text-anchor="middle">EmitterInterface</text>
-        </g>
-
-        <g id="node-lastresort" data-node-id="lastresort" data-node-label="LastResort" tabindex="0" role="button" aria-label="Focus LastResort, serve(Closure): bare 500, plumber-php (core)" aria-pressed="false" data-node-kind="security" data-node-sublabel="serve(Closure): bare 500" data-node-tag="public API" data-node-context="plumber-php (core)">
-          <title>LastResort · serve(Closure): bare 500 · plumber-php (core) · public API</title>
-          <rect x="770" y="590" width="140" height="60" rx="8" class="c-mask"/>
-          <rect x="770" y="590" width="140" height="60" rx="8" class="c-security" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(776 596) scale(0.6875)">
-            <path d="M8 2.2 13 4v3.5c0 3.1-1.8 5.4-5 6.5-3.2-1.1-5-3.4-5-6.5V4Z"/>
-            <path d="m5.8 8 1.5 1.5 3-3"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="840" y="618" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">LastResort</text>
-        <text data-detail="context" x="840" y="634" class="t-muted" font-size="9" text-anchor="middle">serve(Closure): bare 500</text>
-        <text data-detail="fine" x="840" y="642" class="t-security" font-size="7" text-anchor="middle">public API</text>
-        </g>
-
-        <g id="node-fpr" data-node-id="fpr" data-node-label="FrankenPhpWorkerRuntime" tabindex="0" role="button" aria-label="Focus FrankenPhpWorkerRuntime, boot once, serve many, plumber-frankenphp" aria-pressed="false" data-node-kind="backend" data-node-sublabel="boot once, serve many" data-node-tag="plumber-frankenphp" data-node-context="plumber-frankenphp">
-          <title>FrankenPhpWorkerRuntime · boot once, serve many · plumber-frankenphp · plumber-frankenphp</title>
-          <rect x="1000" y="330" width="160" height="60" rx="8" class="c-mask"/>
-          <rect x="1000" y="330" width="160" height="60" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(1006 336) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="1080" y="358" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">FrankenPhpWorkerRuntime</text>
-        <text data-detail="context" x="1080" y="374" class="t-muted" font-size="9" text-anchor="middle">boot once, serve many</text>
-        <text data-detail="fine" x="1080" y="382" class="t-backend" font-size="7" text-anchor="middle">plumber-frankenphp</text>
-        </g>
-
-        <g id="node-fphr" data-node-id="fphr" data-node-label="frankenphp_handle_request" tabindex="0" role="button" aria-label="Focus frankenphp_handle_request, FrankenPHP worker API, plumber-frankenphp" aria-pressed="false" data-node-kind="external" data-node-sublabel="FrankenPHP worker API" data-node-context="plumber-frankenphp">
-          <title>frankenphp_handle_request · FrankenPHP worker API · plumber-frankenphp</title>
-          <rect x="1000" y="460" width="160" height="60" rx="8" class="c-mask"/>
-          <rect x="1000" y="460" width="160" height="60" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(1006 466) scale(0.6875)">
+        <g id="node-fphr" data-node-id="fphr" data-node-label="frankenphp_handle_request" tabindex="0" role="button" aria-label="Focus frankenphp_handle_request, FrankenPHP worker API, Architecture component" aria-pressed="false" data-node-kind="external" data-node-sublabel="FrankenPHP worker API" data-node-context="Architecture component">
+          <title>frankenphp_handle_request · FrankenPHP worker API · Architecture component</title>
+          <rect x="880" y="392" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="880" y="392" width="190" height="64" rx="8" class="c-external" data-animate="node" style="--step:11" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(886 398) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="1080" y="488" class="t-primary" font-size="10.1" font-weight="600" text-anchor="middle">frankenphp_handle_request</text>
-        <text data-detail="context" x="1080" y="504" class="t-muted" font-size="10.5" text-anchor="middle">FrankenPHP worker API</text>
+          <text data-node-label="" data-detail-anchor="" x="975" y="422" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">frankenphp_handle_request</text>
+        <text data-detail="context" x="975" y="438" class="t-muted" font-size="10.5" text-anchor="middle">FrankenPHP worker API</text>
         </g>
 
-        <g id="node-result" data-node-id="result" data-node-label="result-php" tabindex="0" role="button" aria-label="Focus result-php, nandordudas/result-php ^1.1, Architecture component" aria-pressed="false" data-node-kind="backend" data-node-sublabel="nandordudas/result-php ^1.1" data-node-context="Architecture component">
+        <g id="node-mcp" data-node-id="mcp" data-node-label="McpServer, AppTools" tabindex="0" role="button" aria-label="Focus McpServer, AppTools, routes, container, requests of the app, plumberphp/mcp" aria-pressed="false" data-node-kind="backend" data-node-sublabel="routes, container, requests of the app" data-node-context="plumberphp/mcp">
+          <title>McpServer, AppTools · routes, container, requests of the app · plumberphp/mcp</title>
+          <rect x="880" y="184" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="880" y="184" width="190" height="64" rx="8" class="c-backend" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(886 190) scale(0.6875)">
+            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="975" y="214" class="t-primary" font-size="12.4" font-weight="600" text-anchor="middle">McpServer, AppTools</text>
+        <text data-detail="context" x="975" y="230" class="t-muted" font-size="7.9" text-anchor="middle">routes, container, requests of the app</text>
+        </g>
+
+        <g id="node-agent" data-node-id="agent" data-node-label="Coding agent" tabindex="0" role="button" aria-label="Focus Coding agent, MCP client, Architecture component" aria-pressed="false" data-node-kind="external" data-node-sublabel="MCP client" data-node-context="Architecture component">
+          <title>Coding agent · MCP client · Architecture component</title>
+          <rect x="880" y="80" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="880" y="80" width="190" height="64" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(886 86) scale(0.6875)">
+            <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
+            <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
+          </g>
+          <text data-node-label="" data-detail-anchor="" x="975" y="110" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">Coding agent</text>
+        <text data-detail="context" x="975" y="126" class="t-muted" font-size="10.5" text-anchor="middle">MCP client</text>
+        </g>
+
+        <g id="node-result" data-node-id="result" data-node-label="result-php" tabindex="0" role="button" aria-label="Focus result-php, nandordudas/result-php ^1.1, Architecture component" aria-pressed="false" data-node-kind="external" data-node-sublabel="nandordudas/result-php ^1.1" data-node-context="Architecture component">
           <title>result-php · nandordudas/result-php ^1.1 · Architecture component</title>
-          <rect x="190" y="760" width="140" height="60" rx="8" class="c-mask"/>
-          <rect x="190" y="760" width="140" height="60" rx="8" class="c-backend" data-animate="node" style="--step:8" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(196 766) scale(0.6875)">
-            <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
-          </g>
-          <text data-node-label="" data-detail-anchor="" x="260" y="788" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">result-php</text>
-        <text data-detail="context" x="260" y="804" class="t-muted" font-size="8.1" text-anchor="middle">nandordudas/result-php ^1.1</text>
-        </g>
-
-        <g id="node-psr" data-node-id="psr" data-node-label="PSR interfaces" tabindex="0" role="button" aria-label="Focus PSR interfaces, container, event, http, log, Architecture component" aria-pressed="false" data-node-kind="external" data-node-sublabel="container, event, http, log" data-node-context="Architecture component">
-          <title>PSR interfaces · container, event, http, log · Architecture component</title>
-          <rect x="550" y="760" width="140" height="60" rx="8" class="c-mask"/>
-          <rect x="550" y="760" width="140" height="60" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
-          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(556 766) scale(0.6875)">
+          <rect x="40" y="704" width="190" height="64" rx="8" class="c-mask"/>
+          <rect x="40" y="704" width="190" height="64" rx="8" class="c-external" data-animate="node" style="--step:12" stroke-width="1.5"/>
+          <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(46 710) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="620" y="788" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">PSR interfaces</text>
-        <text data-detail="context" x="620" y="804" class="t-muted" font-size="8.1" text-anchor="middle">container, event, http, log</text>
+          <text data-node-label="" data-detail-anchor="" x="135" y="734" class="t-primary" font-size="14" font-weight="600" text-anchor="middle">result-php</text>
+        <text data-detail="context" x="135" y="750" class="t-muted" font-size="10.5" text-anchor="middle">nandordudas/result-php ^1.1</text>
         </g>
 
         <!-- Connection labels -->
-        <g data-detail="context" data-edge-from="yourdrv" data-edge-to="driverif" data-edge-label="implements" data-edge-key="0" data-edge-id="e-drv">
-          <rect x="23" y="151.89999999999992" width="58" height="14" rx="3" class="c-mask"/>
-          <text x="52" y="161.89999999999992" class="t-edge-dashed" font-size="10" font-weight="500" textLength="54" lengthAdjust="spacingAndGlyphs" text-anchor="middle">implements</text>
+        <g data-detail="context" data-edge-from="boot" data-edge-to="app" data-edge-label="new App(), routes, extend()" data-edge-key="0" data-edge-id="boot-app">
+          <rect x="141" y="157" width="139.6" height="14" rx="3" class="c-mask"/>
+          <text x="210.8" y="167" class="t-edge-default" font-size="10" font-weight="500" textLength="135.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">new App(), routes, extend()</text>
         </g>
-        <g data-detail="context" data-edge-from="yourmw" data-edge-to="app" data-edge-label="app-&gt;middleware()" data-edge-key="1" data-edge-id="e-mw">
-          <rect x="302.4" y="143" width="91.6" height="14" rx="3" class="c-mask"/>
-          <text x="348.2" y="153" class="t-edge-dashed" font-size="10" font-weight="500" textLength="87.6" lengthAdjust="spacingAndGlyphs" text-anchor="middle">app-&gt;middleware()</text>
+        <g data-detail="context" data-edge-from="app" data-edge-to="ext" data-edge-label="calls register()" data-edge-key="1" data-edge-id="app-ext">
+          <rect x="231.6" y="189" width="86.8" height="14" rx="3" class="c-mask"/>
+          <text x="275" y="199" class="t-edge-default" font-size="10" font-weight="500" textLength="82.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">calls register()</text>
         </g>
-        <g data-detail="context" data-edge-from="yourbind" data-edge-to="services" data-edge-label="set / instance" data-edge-key="2" data-edge-id="e-bind">
-          <rect x="536.8" y="143" width="77.2" height="14" rx="3" class="c-mask"/>
-          <text x="575.4" y="153" class="t-edge-dashed" font-size="10" font-weight="500" textLength="73.2" lengthAdjust="spacingAndGlyphs" text-anchor="middle">set / instance</text>
+        <g data-detail="context" data-edge-from="app" data-edge-to="services" data-edge-label="binds defaults" data-edge-key="2" data-edge-id="app-services">
+          <rect x="51.800000000000004" y="261" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="90.4" y="271" class="t-edge-default" font-size="10" font-weight="500" textLength="73.2" lengthAdjust="spacingAndGlyphs" text-anchor="middle">binds defaults</text>
         </g>
-        <g data-detail="context" data-edge-from="yourrt" data-edge-to="runtimeif" data-edge-label="implements" data-edge-key="3" data-edge-id="e-rt">
-          <rect x="776" y="143" width="58" height="14" rx="3" class="c-mask"/>
-          <text x="805" y="153" class="t-edge-dashed" font-size="10" font-weight="500" textLength="54" lengthAdjust="spacingAndGlyphs" text-anchor="middle">implements</text>
+        <g data-detail="context" data-edge-from="events" data-edge-to="ext" data-edge-label="implements" data-edge-key="3" data-edge-id="events-ext">
+          <rect x="526" y="196" width="58" height="14" rx="3" class="c-mask"/>
+          <text x="555" y="206" class="t-edge-default" font-size="10" font-weight="500" textLength="54" lengthAdjust="spacingAndGlyphs" text-anchor="middle">implements</text>
         </g>
-        <g data-detail="context" data-edge-from="db" data-edge-to="driverif" data-edge-label="uses" data-edge-key="4" data-edge-id="e-dbdrv">
-          <rect x="77" y="288" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="92" y="298" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">uses</text>
+        <g data-detail="context" data-edge-from="events" data-edge-to="dispatch" data-edge-label="binds" data-edge-key="4" data-edge-id="events-dispatch">
+          <rect x="655" y="251" width="34" height="14" rx="3" class="c-mask"/>
+          <text x="672" y="261" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">binds</text>
         </g>
-        <g data-detail="context" data-edge-from="drivers" data-edge-to="driverif" data-edge-label="implement" data-edge-key="5" data-edge-id="e-drvimpl">
-          <rect x="93.4" y="440" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
-          <text x="120" y="450" class="t-edge-default" font-size="10" font-weight="500" textLength="49.199999999999996" lengthAdjust="spacingAndGlyphs" text-anchor="middle">implement</text>
+        <g data-detail="context" data-edge-from="dispatch" data-edge-to="services" data-edge-label="resolves listeners" data-edge-key="5" data-edge-id="dispatch-services">
+          <rect x="366.8" y="300" width="96.39999999999999" height="14" rx="3" class="c-mask"/>
+          <text x="415" y="310" class="t-edge-default" font-size="10" font-weight="500" textLength="92.39999999999999" lengthAdjust="spacingAndGlyphs" text-anchor="middle">resolves listeners</text>
         </g>
-        <g data-detail="context" data-edge-from="drivers" data-edge-to="pdo" data-edge-label="PDO" data-edge-key="6" data-edge-id="e-pdo">
-          <rect x="84" y="548" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="99" y="558" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">PDO</text>
+        <g data-detail="context" data-edge-from="sapirt" data-edge-to="runtimeif" data-edge-label="implements" data-edge-key="6" data-edge-id="sapirt-runtimeif">
+          <rect x="246" y="404" width="58" height="14" rx="3" class="c-mask"/>
+          <text x="275" y="414" class="t-edge-default" font-size="10" font-weight="500" textLength="54" lengthAdjust="spacingAndGlyphs" text-anchor="middle">implements</text>
         </g>
-        <g data-detail="context" data-edge-from="db" data-edge-to="result" data-edge-label="Result" data-edge-key="7" data-edge-id="e-dbres">
-          <rect x="233.6" y="475" width="38.8" height="14" rx="3" class="c-mask"/>
-          <text x="253" y="485" class="t-edge-default" font-size="10" font-weight="500" textLength="34.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">Result</text>
+        <g data-detail="context" data-edge-from="sapirt" data-edge-to="blocks" data-edge-label="uses" data-edge-key="7" data-edge-id="sapirt-blocks">
+          <rect x="92" y="469" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="107" y="479" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">uses</text>
         </g>
-
-        <g data-detail="context" data-edge-from="sapirt" data-edge-to="runtimeif" data-edge-label="implements" data-edge-key="9" data-edge-id="e-sapi">
-          <rect x="701" y="271.5" width="58" height="14" rx="3" class="c-mask"/>
-          <text x="730" y="281.5" class="t-edge-default" font-size="10" font-weight="500" textLength="54" lengthAdjust="spacingAndGlyphs" text-anchor="middle">implements</text>
+        <g data-detail="context" data-edge-from="fpr" data-edge-to="runtimeif" data-edge-label="implements" data-edge-key="8" data-edge-id="fpr-runtimeif">
+          <rect x="526" y="404" width="58" height="14" rx="3" class="c-mask"/>
+          <text x="555" y="414" class="t-edge-default" font-size="10" font-weight="500" textLength="54" lengthAdjust="spacingAndGlyphs" text-anchor="middle">implements</text>
         </g>
-        <g data-detail="context" data-edge-from="sapirt" data-edge-to="creator" data-edge-label="uses" data-edge-key="10" data-edge-id="e-sapicreator">
-          <rect x="695" y="377" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="710" y="387" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">uses</text>
+        <g data-detail="context" data-edge-from="fpr" data-edge-to="blocks" data-edge-label="uses" data-edge-key="9" data-edge-id="fpr-blocks">
+          <rect x="408" y="492" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="423" y="502" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">uses</text>
         </g>
-        <g data-detail="context" data-edge-from="app" data-edge-to="result" data-edge-label="Result" data-edge-key="11" data-edge-id="e-appres">
-          <rect x="294.6" y="482" width="38.8" height="14" rx="3" class="c-mask"/>
-          <text x="314" y="492" class="t-edge-default" font-size="10" font-weight="500" textLength="34.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">Result</text>
+        <g data-detail="context" data-edge-from="fpr" data-edge-to="fphr" data-edge-label="loops on" data-edge-key="10" data-edge-id="fpr-fphr">
+          <rect x="810.8" y="404" width="48.4" height="14" rx="3" class="c-mask"/>
+          <text x="835" y="414" class="t-edge-default" font-size="10" font-weight="500" textLength="44.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle">loops on</text>
         </g>
-        <g data-detail="context" data-edge-from="services" data-edge-to="psr" data-edge-label="requires" data-edge-key="12" data-edge-id="e-apppsr">
-          <rect x="501.8" y="497" width="48.4" height="14" rx="3" class="c-mask"/>
-          <text x="526" y="507" class="t-edge-default" font-size="10" font-weight="500" textLength="44.4" lengthAdjust="spacingAndGlyphs" text-anchor="middle">requires</text>
+        <g data-detail="context" data-edge-from="db" data-edge-to="driverif" data-edge-label="connects through" data-edge-key="11" data-edge-id="db-driverif">
+          <rect x="231.6" y="612" width="86.8" height="14" rx="3" class="c-mask"/>
+          <text x="275" y="622" class="t-edge-default" font-size="10" font-weight="500" textLength="82.8" lengthAdjust="spacingAndGlyphs" text-anchor="middle">connects through</text>
         </g>
-        <g data-detail="context" data-edge-from="fpr" data-edge-to="runtimeif" data-edge-label="implements" data-edge-key="13" data-edge-id="e-fpr">
-          <rect x="973.525" y="210" width="58" height="14" rx="3" class="c-mask"/>
-          <text x="1002.525" y="220" class="t-edge-emphasis" font-size="10" font-weight="500" textLength="54" lengthAdjust="spacingAndGlyphs" text-anchor="middle">implements</text>
+        <g data-detail="context" data-edge-from="drivers" data-edge-to="driverif" data-edge-label="implement" data-edge-key="12" data-edge-id="drivers-driverif">
+          <rect x="528.4" y="612" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="555" y="622" class="t-edge-default" font-size="10" font-weight="500" textLength="49.199999999999996" lengthAdjust="spacingAndGlyphs" text-anchor="middle">implement</text>
         </g>
-        <g data-detail="context" data-edge-from="fpr" data-edge-to="creator" data-edge-label="uses" data-edge-key="14" data-edge-id="e-fprcreator">
-          <rect x="940" y="340" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="955" y="350" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">uses</text>
+        <g data-detail="context" data-edge-from="drivers" data-edge-to="pdo" data-edge-label="PDO" data-edge-key="13" data-edge-id="drivers-pdo">
+          <rect x="820" y="612" width="30" height="14" rx="3" class="c-mask"/>
+          <text x="835" y="622" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">PDO</text>
         </g>
-        <g data-detail="context" data-edge-from="fpr" data-edge-to="emitter" data-edge-label="uses" data-edge-key="15" data-edge-id="e-fpremit">
-          <rect x="940" y="412" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="955" y="422" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">uses</text>
+        <g data-detail="context" data-edge-from="db" data-edge-to="result" data-edge-label="returns Result" data-edge-key="14" data-edge-id="db-result">
+          <rect x="51.800000000000004" y="677" width="77.2" height="14" rx="3" class="c-mask"/>
+          <text x="90.4" y="687" class="t-edge-default" font-size="10" font-weight="500" textLength="73.2" lengthAdjust="spacingAndGlyphs" text-anchor="middle">returns Result</text>
         </g>
-        <g data-detail="context" data-edge-from="fpr" data-edge-to="lastresort" data-edge-label="uses" data-edge-key="16" data-edge-id="e-fprlast">
-          <rect x="1152" y="606.9767441860449" width="30" height="14" rx="3" class="c-mask"/>
-          <text x="1167" y="616.9767441860449" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">uses</text>
+        <g data-detail="context" data-edge-from="agent" data-edge-to="mcp" data-edge-label="MCP tools" data-edge-key="15" data-edge-id="agent-mcp">
+          <rect x="981" y="157" width="53.199999999999996" height="14" rx="3" class="c-mask"/>
+          <text x="1007.6" y="167" class="t-edge-default" font-size="10" font-weight="500" textLength="49.199999999999996" lengthAdjust="spacingAndGlyphs" text-anchor="middle">MCP tools</text>
         </g>
-        <g data-detail="context" data-edge-from="fpr" data-edge-to="fphr" data-edge-label="calls" data-edge-key="17" data-edge-id="e-fprapi">
-          <rect x="1047" y="418" width="34" height="14" rx="3" class="c-mask"/>
-          <text x="1064" y="428" class="t-edge-default" font-size="10" font-weight="500" text-anchor="middle">calls</text>
+        <g data-detail="context" data-edge-from="mcp" data-edge-to="app" data-edge-label="loads, matches, handles" data-edge-key="16" data-edge-id="mcp-app">
+          <rect x="412.4081081081079" y="272.9459459459459" width="120.39999999999999" height="14" rx="3" class="c-mask"/>
+          <text x="472.6081081081079" y="282.9459459459459" class="t-edge-default" font-size="10" font-weight="500" textLength="116.39999999999999" lengthAdjust="spacingAndGlyphs" text-anchor="middle">loads, matches, handles</text>
         </g>
 
         <!-- Boundary labels (foreground masks keep routes out of titles) -->
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="plumber-database">
-          <rect data-graph-role="structural-frame-label-mask" x="53" y="180" width="96.39999999999999" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="57" y="193" class="t-cloud" font-size="9" font-weight="600">plumber-database</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="0" data-composition-frame-kind="region" data-composition-frame-label="plumberphp/core">
+          <rect data-graph-role="structural-frame-label-mask" x="14" y="164" width="91" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="18" y="177" class="t-cloud" font-size="9" font-weight="600">plumberphp/core</text>
         </g>
 
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="1" data-composition-frame-kind="region" data-composition-frame-label="plumber-php (core)">
-          <rect data-graph-role="structural-frame-label-mask" x="408" y="180" width="107.2" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="412" y="193" class="t-cloud" font-size="9" font-weight="600">plumber-php (core)</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="1" data-composition-frame-kind="region" data-composition-frame-label="plumberphp/events">
+          <rect data-graph-role="structural-frame-label-mask" x="574" y="164" width="101.8" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="578" y="177" class="t-cloud" font-size="9" font-weight="600">plumberphp/events</text>
         </g>
 
-        <g data-graph-role="structural-frame-label" data-composition-frame-id="2" data-composition-frame-kind="region" data-composition-frame-label="plumber-frankenphp">
-          <rect data-graph-role="structural-frame-label-mask" x="974" y="310" width="107.2" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="978" y="323" class="t-cloud" font-size="9" font-weight="600">plumber-frankenphp</text>
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="2" data-composition-frame-kind="region" data-composition-frame-label="plumberphp/database">
+          <rect data-graph-role="structural-frame-label-mask" x="14" y="580" width="112.6" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="18" y="593" class="t-cloud" font-size="9" font-weight="600">plumberphp/database</text>
+        </g>
+
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="3" data-composition-frame-kind="region" data-composition-frame-label="plumberphp/frankenphp">
+          <rect data-graph-role="structural-frame-label-mask" x="574" y="372" width="123.39999999999999" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="578" y="385" class="t-cloud" font-size="9" font-weight="600">plumberphp/frankenphp</text>
+        </g>
+
+        <g data-graph-role="structural-frame-label" data-composition-frame-id="4" data-composition-frame-kind="region" data-composition-frame-label="plumberphp/mcp">
+          <rect data-graph-role="structural-frame-label-mask" x="854" y="164" width="85.6" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="858" y="177" class="t-cloud" font-size="9" font-weight="600">plumberphp/mcp</text>
         </g>
 
         <!-- Legend -->
         <g data-legend="" data-legend-bridge="">
-          <text x="40" y="852" class="t-primary" font-size="12" font-weight="650">Legend</text>
-          <g data-legend-semantic-kind="backend" data-legend-kind="backend" data-legend-label="Backend" data-legend-x="40" data-legend-baseline="872" data-legend-width="87">
-            <rect x="40" y="863" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
-            <text x="62" y="872" class="t-muted" font-size="10" font-weight="500">Backend</text>
+          <text x="40" y="800" class="t-primary" font-size="12" font-weight="650">Legend</text>
+          <g data-legend-semantic-kind="backend" data-legend-kind="backend" data-legend-label="Backend" data-legend-x="40" data-legend-baseline="820" data-legend-width="87">
+            <rect x="40" y="811" width="16" height="10" rx="2.5" class="c-backend" stroke-width="1"/>
+            <text x="62" y="820" class="t-muted" font-size="10" font-weight="500">Backend</text>
           </g>
-          <g data-legend-semantic-kind="cloud" data-legend-kind="cloud" data-legend-label="Cloud" data-legend-x="149" data-legend-baseline="872" data-legend-width="74">
-            <rect x="149" y="863" width="16" height="10" rx="2.5" class="c-cloud" stroke-width="1"/>
-            <text x="171" y="872" class="t-muted" font-size="10" font-weight="500">Cloud</text>
+          <g data-legend-semantic-kind="cloud" data-legend-kind="cloud" data-legend-label="Cloud" data-legend-x="149" data-legend-baseline="820" data-legend-width="74">
+            <rect x="149" y="811" width="16" height="10" rx="2.5" class="c-cloud" stroke-width="1"/>
+            <text x="171" y="820" class="t-muted" font-size="10" font-weight="500">Cloud</text>
           </g>
-          <g data-legend-semantic-kind="security" data-legend-kind="security" data-legend-label="Security" data-legend-x="245" data-legend-baseline="872" data-legend-width="93">
-            <rect x="245" y="863" width="16" height="10" rx="2.5" class="c-security" stroke-width="1"/>
-            <text x="267" y="872" class="t-muted" font-size="10" font-weight="500">Security</text>
+          <g data-legend-semantic-kind="security" data-legend-kind="security" data-legend-label="Security" data-legend-x="245" data-legend-baseline="820" data-legend-width="93">
+            <rect x="245" y="811" width="16" height="10" rx="2.5" class="c-security" stroke-width="1"/>
+            <text x="267" y="820" class="t-muted" font-size="10" font-weight="500">Security</text>
           </g>
-          <g data-legend-semantic-kind="external" data-legend-kind="external" data-legend-label="External" data-legend-x="360" data-legend-baseline="872" data-legend-width="93">
-            <rect x="360" y="863" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
-            <text x="382" y="872" class="t-muted" font-size="10" font-weight="500">External</text>
+          <g data-legend-semantic-kind="external" data-legend-kind="external" data-legend-label="External" data-legend-x="360" data-legend-baseline="820" data-legend-width="93">
+            <rect x="360" y="811" width="16" height="10" rx="2.5" class="c-external" stroke-width="1"/>
+            <text x="382" y="820" class="t-muted" font-size="10" font-weight="500">External</text>
           </g>
         </g>
       </svg>
@@ -6935,9 +6925,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <h3>Dependency direction</h3>
         </div>
         <ul>
-          <li>plumber-frankenphp requires plumber-php ^0.2</li>
-          <li>plumber-database does not know the core: PDO + result-php only</li>
-          <li>Core requires result-php and PSR interfaces, no ext-pdo</li>
+          <li>events, frankenphp and mcp require core ^0.4</li>
+          <li>database knows no core: PDO and result-php only</li>
+          <li>core requires result-php and PSR interfaces, no extensions beyond ext-uri</li>
         </ul>
       </div>
 
@@ -6947,9 +6937,9 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
           <h3>Extension points</h3>
         </div>
         <ul>
-          <li>DriverInterface: your own database driver</li>
+          <li>ExtensionInterface: a package&#39;s services, middleware or routes</li>
           <li>RuntimeInterface + LastResort: your own runtime</li>
-          <li>PSR-15 MiddlewareInterface and PSR-11 bindings: your app code</li>
+          <li>DriverInterface: your own database driver</li>
         </ul>
       </div>
     </div>

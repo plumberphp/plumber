@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "sequence",
   "meta": {
-    "title": "A request through plumber-php (worker mode)",
+    "title": "A request through Plumber PHP (worker mode)",
     "locale": "en",
     "output": "docs/public/diagrams/request-lifecycle.html",
     "quality_profile": "showcase",

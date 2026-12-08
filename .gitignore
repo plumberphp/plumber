@@ -12,3 +12,4 @@ node_modules/
 .archify/
 /.phpunit.cache/
 /coverage/
+docs/public/diagrams/*.json

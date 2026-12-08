@@ -2,192 +2,100 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Package landscape: core plus two opt-in packages",
+    "title": "Plumber PHP packages: core and the extensions that plug into it",
     "locale": "en",
     "output": "docs/public/diagrams/packages.html",
     "quality_profile": "showcase",
     "repository": {
-      "url": "https://github.com/nandordudas/plumber-php",
+      "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "24b4b2ad7bfa1d03b784a5ccf87956da68237b9d"
+      "revision": "599ee592993096611130091fb6474648ef7bbdcc"
     }
+  },
+  "layout": {
+    "mode": "grid",
+    "cols": 4,
+    "cellW": 200,
+    "gapX": 80
   },
   "components": [
     {
-      "id": "yourdrv",
+      "id": "boot",
       "type": "external",
-      "label": "Your DB driver",
-      "sublabel": "any PDO driver",
-      "pos": [
-        40,
-        40
-      ],
+      "label": "bootstrap.php",
+      "sublabel": "your composition root",
+      "row": 0,
+      "col": 0,
       "size": [
-        160,
-        60
-      ]
-    },
-    {
-      "id": "yourmw",
-      "type": "external",
-      "label": "Your middleware",
-      "sublabel": "PSR-15",
-      "pos": [
-        330,
-        40
-      ],
-      "size": [
-        140,
-        60
-      ]
-    },
-    {
-      "id": "yourbind",
-      "type": "external",
-      "label": "Your bindings",
-      "sublabel": "PSR-11 container",
-      "pos": [
-        550,
-        40
-      ],
-      "size": [
-        140,
-        60
-      ]
-    },
-    {
-      "id": "yourrt",
-      "type": "external",
-      "label": "Your runtime",
-      "sublabel": "any host loop",
-      "pos": [
-        770,
-        40
-      ],
-      "size": [
-        140,
-        60
-      ]
-    },
-    {
-      "id": "db",
-      "type": "backend",
-      "label": "Database",
-      "sublabel": "Rows, Result values",
-      "tag": "plumber-database",
-      "explanation": "Package nandordudas/plumber-database, namespace NandorDudas\\Plumber\\Database (src/Database.php, src/Rows.php in https://github.com/nandordudas/plumber-database). Connects lazily through any DriverInterface and reconnects when the driver says the connection is lost. Requires only PDO and result-php; it does not require plumber-php.",
-      "pos": [
-        40,
-        200
-      ],
-      "size": [
-        160,
-        60
-      ]
-    },
-    {
-      "id": "driverif",
-      "type": "security",
-      "label": "DriverInterface",
-      "sublabel": "connect, isConnectionLost",
-      "tag": "extension point",
-      "explanation": "Two methods: connect(): PDO and isConnectionLost(PDOException): bool (src/Contract/DriverInterface.php in plumber-database). Implement it to plug in another PDO database.",
-      "pos": [
-        40,
-        330
-      ],
-      "size": [
-        160,
-        60
-      ]
-    },
-    {
-      "id": "drivers",
-      "type": "backend",
-      "label": "MySql, Postgres, Sqlite",
-      "sublabel": "built-in drivers",
-      "explanation": "src/Driver/MySql.php, Postgres.php and Sqlite.php in plumber-database; each implements DriverInterface.",
-      "pos": [
-        40,
-        460
-      ],
-      "size": [
-        160,
-        60
-      ]
-    },
-    {
-      "id": "pdo",
-      "type": "cloud",
-      "label": "pdo_* extensions",
-      "sublabel": "mysql, pgsql, sqlite",
-      "pos": [
-        40,
-        590
-      ],
-      "size": [
-        160,
-        60
+        190,
+        64
       ]
     },
     {
       "id": "app",
       "type": "backend",
       "label": "App",
-      "sublabel": "Routing + PSR-15 pipeline",
-      "tag": "plumber-php",
-      "explanation": "App implements RequestHandlerInterface, registers routes and takes middleware as MiddlewareInterface, closures or container ids. Routing (Router, Route attribute), Middleware (ErrorMiddleware, Pipeline) and Http (PSR-7/17 messages) live here too.",
+      "sublabel": "routing + PSR-15 pipeline",
       "sources": [
         {
-          "path": "src/App.php",
-          "line": 54,
+          "path": "packages/core/src/App.php",
+          "line": 48,
           "end_line": 66
-        },
-        {
-          "path": "src/App.php",
-          "line": 152,
-          "end_line": 162
         }
       ],
-      "pos": [
-        330,
-        200
-      ],
+      "row": 1,
+      "col": 0,
       "size": [
-        140,
-        60
+        190,
+        64
+      ]
+    },
+    {
+      "id": "ext",
+      "type": "security",
+      "label": "ExtensionInterface",
+      "sublabel": "register(App), via $app->extend()",
+      "sources": [
+        {
+          "path": "packages/core/src/Contract/ExtensionInterface.php",
+          "line": 13,
+          "end_line": 16
+        },
+        {
+          "path": "packages/core/src/App.php",
+          "line": 83,
+          "end_line": 94
+        }
+      ],
+      "row": 1,
+      "col": 1,
+      "size": [
+        190,
+        64
       ]
     },
     {
       "id": "services",
       "type": "backend",
-      "label": "Container, Events, Log",
-      "sublabel": "PSR-11, PSR-14, PSR-3",
-      "explanation": "Container implements PSR-11 with set(), factory() and instance() bindings; EventDispatcher and ListenerProvider implement PSR-14; ErrorLogger is the default PSR-3 logger.",
+      "label": "Container, ErrorLogger",
+      "sublabel": "PSR-11, PSR-3",
       "sources": [
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 21,
           "end_line": 24
         },
         {
-          "path": "src/Event/EventDispatcher.php",
-          "line": 17,
-          "end_line": 20
-        },
-        {
-          "path": "src/Log/ErrorLogger.php",
+          "path": "packages/core/src/Log/ErrorLogger.php",
           "line": 18,
           "end_line": 21
         }
       ],
-      "pos": [
-        550,
-        200
-      ],
+      "row": 2,
+      "col": 0,
       "size": [
-        140,
-        60
+        190,
+        64
       ]
     },
     {
@@ -195,109 +103,178 @@
       "type": "security",
       "label": "RuntimeInterface",
       "sublabel": "run(RequestHandler)",
-      "tag": "extension point",
-      "explanation": "One method: run(RequestHandlerInterface): void. Feeds requests from the host environment to the handler (the App) and emits the responses.",
       "sources": [
         {
-          "path": "src/Runtime/Contract/RuntimeInterface.php",
+          "path": "packages/core/src/Runtime/Contract/RuntimeInterface.php",
           "line": 12,
           "end_line": 15
         }
       ],
-      "pos": [
-        770,
-        200
-      ],
+      "row": 3,
+      "col": 1,
       "size": [
-        140,
-        60
+        190,
+        64
       ]
     },
     {
       "id": "sapirt",
       "type": "backend",
       "label": "SapiRuntime",
-      "sublabel": "one request per process",
-      "explanation": "The classic runtime. Builds the request from globals, handles it, emits the response, all inside LastResort.",
+      "sublabel": "one boot per request",
       "sources": [
         {
-          "path": "src/Runtime/SapiRuntime.php",
+          "path": "packages/core/src/Runtime/SapiRuntime.php",
           "line": 16,
           "end_line": 30
         }
       ],
-      "pos": [
-        550,
-        330
-      ],
+      "row": 3,
+      "col": 0,
       "size": [
-        140,
-        60
+        190,
+        64
       ]
     },
     {
-      "id": "creator",
+      "id": "blocks",
       "type": "backend",
-      "label": "ServerRequestCreator",
-      "sublabel": "Http: request from globals",
+      "label": "Runtime blocks",
+      "sublabel": "request creator, emitter, LastResort",
       "sources": [
         {
-          "path": "src/Http/ServerRequestCreator.php",
+          "path": "packages/core/src/Http/ServerRequestCreator.php",
           "line": 24,
-          "end_line": 59
+          "end_line": 28
+        },
+        {
+          "path": "packages/core/src/Runtime/SapiEmitter.php",
+          "line": 15,
+          "end_line": 20
+        },
+        {
+          "path": "packages/core/src/Runtime/LastResort.php",
+          "line": 15,
+          "end_line": 16
         }
       ],
-      "pos": [
-        770,
-        330
-      ],
+      "row": 4,
+      "col": 0,
       "size": [
-        140,
-        60
+        190,
+        64
       ]
     },
     {
-      "id": "emitter",
+      "id": "events",
       "type": "backend",
-      "label": "SapiEmitter",
-      "sublabel": "EmitterInterface",
+      "label": "Events",
+      "sublabel": "extension: binds PSR-14, listen()",
       "sources": [
         {
-          "path": "src/Runtime/SapiEmitter.php",
-          "line": 15,
+          "path": "packages/events/src/Events.php",
+          "line": 27,
+          "end_line": 48
+        }
+      ],
+      "row": 1,
+      "col": 2,
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "dispatch",
+      "type": "backend",
+      "label": "EventDispatcher",
+      "sublabel": "+ ListenerProvider: PSR-14",
+      "sources": [
+        {
+          "path": "packages/events/src/EventDispatcher.php",
+          "line": 17,
+          "end_line": 20
+        },
+        {
+          "path": "packages/events/src/ListenerProvider.php",
+          "line": 27,
+          "end_line": 37
+        }
+      ],
+      "row": 2,
+      "col": 2,
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "db",
+      "type": "backend",
+      "label": "Database",
+      "sublabel": "queries return Result values",
+      "sources": [
+        {
+          "path": "packages/database/src/Database.php",
+          "line": 26,
           "end_line": 50
         }
       ],
-      "pos": [
-        770,
-        460
-      ],
+      "row": 5,
+      "col": 0,
       "size": [
-        140,
-        60
+        190,
+        64
       ]
     },
     {
-      "id": "lastresort",
+      "id": "driverif",
       "type": "security",
-      "label": "LastResort",
-      "sublabel": "serve(Closure): bare 500",
-      "tag": "public API",
-      "explanation": "src/Runtime/LastResort.php (moved from Runtime/Internal): public API, meant for third-party runtimes. Catches whatever escapes the app, logs it with error_log() and answers 500.",
-      "pos": [
-        770,
-        590
-      ],
-      "size": [
-        140,
-        60
-      ],
+      "label": "DriverInterface",
+      "sublabel": "connect, isConnectionLost",
       "sources": [
         {
-          "path": "src/Runtime/LastResort.php",
-          "line": 10,
-          "end_line": 38
+          "path": "packages/database/src/Contract/DriverInterface.php",
+          "line": 14,
+          "end_line": 15
         }
+      ],
+      "row": 5,
+      "col": 1,
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "drivers",
+      "type": "backend",
+      "label": "MySql, Postgres, Sqlite",
+      "sublabel": "built-in drivers",
+      "sources": [
+        {
+          "path": "packages/database/src/Driver/MySql.php",
+          "line": 23,
+          "end_line": 24
+        }
+      ],
+      "row": 5,
+      "col": 2,
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "pdo",
+      "type": "cloud",
+      "label": "pdo_* extensions",
+      "sublabel": "mysql, pgsql, sqlite",
+      "row": 5,
+      "col": 3,
+      "size": [
+        190,
+        64
       ]
     },
     {
@@ -305,15 +282,18 @@
       "type": "backend",
       "label": "FrankenPhpWorkerRuntime",
       "sublabel": "boot once, serve many",
-      "tag": "plumber-frankenphp",
-      "explanation": "Package nandordudas/plumber-frankenphp, class NandorDudas\\Plumber\\FrankenPhp\\FrankenPhpWorkerRuntime (src/FrankenPhpWorkerRuntime.php in https://github.com/nandordudas/plumber-frankenphp). Implements RuntimeInterface; wraps each request in LastResort::serve and uses SapiEmitter and ServerRequestCreator. Requires plumber-php ^0.2.",
-      "pos": [
-        1000,
-        330
+      "sources": [
+        {
+          "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
+          "line": 21,
+          "end_line": 49
+        }
       ],
+      "row": 3,
+      "col": 2,
       "size": [
-        160,
-        60
+        190,
+        64
       ]
     },
     {
@@ -321,189 +301,209 @@
       "type": "external",
       "label": "frankenphp_handle_request",
       "sublabel": "FrankenPHP worker API",
-      "pos": [
-        1000,
-        460
-      ],
+      "row": 3,
+      "col": 3,
       "size": [
-        160,
-        60
+        190,
+        64
+      ]
+    },
+    {
+      "id": "mcp",
+      "type": "backend",
+      "label": "McpServer, AppTools",
+      "sublabel": "routes, container, requests of the app",
+      "sources": [
+        {
+          "path": "packages/mcp/src/McpServer.php",
+          "line": 15,
+          "end_line": 16
+        },
+        {
+          "path": "packages/mcp/src/AppTools.php",
+          "line": 25,
+          "end_line": 46
+        }
+      ],
+      "row": 1,
+      "col": 3,
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "agent",
+      "type": "external",
+      "label": "Coding agent",
+      "sublabel": "MCP client",
+      "row": 0,
+      "col": 3,
+      "size": [
+        190,
+        64
       ]
     },
     {
       "id": "result",
-      "type": "backend",
+      "type": "external",
       "label": "result-php",
       "sublabel": "nandordudas/result-php ^1.1",
-      "pos": [
+      "row": 6,
+      "col": 0,
+      "size": [
         190,
-        760
-      ],
-      "size": [
-        140,
-        60
-      ]
-    },
-    {
-      "id": "psr",
-      "type": "external",
-      "label": "PSR interfaces",
-      "sublabel": "container, event, http, log",
-      "pos": [
-        550,
-        760
-      ],
-      "size": [
-        140,
-        60
+        64
       ]
     }
   ],
   "boundaries": [
     {
       "kind": "region",
-      "label": "plumber-database",
-      "wraps": [
-        "db",
-        "driverif",
-        "drivers",
-        "pdo"
-      ]
-    },
-    {
-      "kind": "region",
-      "label": "plumber-php (core)",
+      "label": "plumberphp/core",
       "wraps": [
         "app",
+        "ext",
         "services",
         "runtimeif",
         "sapirt",
-        "creator",
-        "emitter",
-        "lastresort"
+        "blocks"
       ]
     },
     {
       "kind": "region",
-      "label": "plumber-frankenphp",
+      "label": "plumberphp/events",
       "wraps": [
-        "fpr",
-        "fphr"
+        "events",
+        "dispatch"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "plumberphp/database",
+      "wraps": [
+        "db",
+        "driverif",
+        "drivers"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "plumberphp/frankenphp",
+      "wraps": [
+        "fpr"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "plumberphp/mcp",
+      "wraps": [
+        "mcp"
       ]
     }
   ],
   "connections": [
     {
-      "id": "e-drv",
-      "from": "yourdrv",
-      "to": "driverif",
-      "label": "implements",
-      "variant": "dashed"
-    },
-    {
-      "id": "e-mw",
-      "from": "yourmw",
+      "id": "boot-app",
+      "from": "boot",
       "to": "app",
-      "label": "app->middleware()",
-      "variant": "dashed"
+      "label": "new App(), routes, extend()"
     },
     {
-      "id": "e-bind",
-      "from": "yourbind",
-      "to": "services",
-      "label": "set / instance",
-      "variant": "dashed"
-    },
-    {
-      "id": "e-rt",
-      "from": "yourrt",
-      "to": "runtimeif",
-      "label": "implements",
-      "variant": "dashed"
-    },
-    {
-      "id": "e-dbdrv",
-      "from": "db",
-      "to": "driverif",
-      "label": "uses"
-    },
-    {
-      "id": "e-drvimpl",
-      "from": "drivers",
-      "to": "driverif",
-      "label": "implement"
-    },
-    {
-      "id": "e-pdo",
-      "from": "drivers",
-      "to": "pdo",
-      "label": "PDO"
-    },
-    {
-      "id": "e-dbres",
-      "from": "db",
-      "to": "result",
-      "label": "Result"
-    },
-    {
-      "id": "e-appsvc",
+      "id": "app-ext",
       "from": "app",
-      "to": "services"
+      "to": "ext",
+      "label": "calls register()"
     },
     {
-      "id": "e-sapi",
+      "id": "app-services",
+      "from": "app",
+      "to": "services",
+      "label": "binds defaults"
+    },
+    {
+      "id": "events-ext",
+      "from": "events",
+      "to": "ext",
+      "label": "implements"
+    },
+    {
+      "id": "events-dispatch",
+      "from": "events",
+      "to": "dispatch",
+      "label": "binds"
+    },
+    {
+      "id": "dispatch-services",
+      "from": "dispatch",
+      "to": "services",
+      "label": "resolves listeners"
+    },
+    {
+      "id": "sapirt-runtimeif",
       "from": "sapirt",
       "to": "runtimeif",
       "label": "implements"
     },
     {
-      "id": "e-sapicreator",
+      "id": "sapirt-blocks",
       "from": "sapirt",
-      "to": "creator",
+      "to": "blocks",
       "label": "uses"
     },
     {
-      "id": "e-appres",
-      "from": "app",
-      "to": "result",
-      "label": "Result"
-    },
-    {
-      "id": "e-apppsr",
-      "from": "services",
-      "to": "psr",
-      "label": "requires"
-    },
-    {
-      "id": "e-fpr",
+      "id": "fpr-runtimeif",
       "from": "fpr",
       "to": "runtimeif",
-      "label": "implements",
-      "variant": "emphasis"
+      "label": "implements"
     },
     {
-      "id": "e-fprcreator",
+      "id": "fpr-blocks",
       "from": "fpr",
-      "to": "creator",
+      "to": "blocks",
       "label": "uses"
     },
     {
-      "id": "e-fpremit",
-      "from": "fpr",
-      "to": "emitter",
-      "label": "uses"
-    },
-    {
-      "id": "e-fprlast",
-      "from": "fpr",
-      "to": "lastresort",
-      "label": "uses"
-    },
-    {
-      "id": "e-fprapi",
+      "id": "fpr-fphr",
       "from": "fpr",
       "to": "fphr",
-      "label": "calls"
+      "label": "loops on"
+    },
+    {
+      "id": "db-driverif",
+      "from": "db",
+      "to": "driverif",
+      "label": "connects through"
+    },
+    {
+      "id": "drivers-driverif",
+      "from": "drivers",
+      "to": "driverif",
+      "label": "implement"
+    },
+    {
+      "id": "drivers-pdo",
+      "from": "drivers",
+      "to": "pdo",
+      "label": "PDO"
+    },
+    {
+      "id": "db-result",
+      "from": "db",
+      "to": "result",
+      "label": "returns Result"
+    },
+    {
+      "id": "agent-mcp",
+      "from": "agent",
+      "to": "mcp",
+      "label": "MCP tools"
+    },
+    {
+      "id": "mcp-app",
+      "from": "mcp",
+      "to": "app",
+      "label": "loads, matches, handles"
     }
   ],
   "cards": [
@@ -511,18 +511,18 @@
       "dot": "cyan",
       "title": "Dependency direction",
       "items": [
-        "plumber-frankenphp requires plumber-php ^0.2",
-        "plumber-database does not know the core: PDO + result-php only",
-        "Core requires result-php and PSR interfaces, no ext-pdo"
+        "events, frankenphp and mcp require core ^0.4",
+        "database knows no core: PDO and result-php only",
+        "core requires result-php and PSR interfaces, no extensions beyond ext-uri"
       ]
     },
     {
       "dot": "rose",
       "title": "Extension points",
       "items": [
-        "DriverInterface: your own database driver",
+        "ExtensionInterface: a package's services, middleware or routes",
         "RuntimeInterface + LastResort: your own runtime",
-        "PSR-15 MiddlewareInterface and PSR-11 bindings: your app code"
+        "DriverInterface: your own database driver"
       ]
     }
   ]
