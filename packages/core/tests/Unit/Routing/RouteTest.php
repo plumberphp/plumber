@@ -121,8 +121,11 @@ describe('Route', function (): void {
         });
 
         it('rejects a broken constraint at registration, saying what PCRE found wrong', function (string $path, string $reason): void {
+            error_clear_last();
+
             expect(static fn() => plumberRouteFor($path))
-                ->toThrow(InvalidArgumentException::class, "Invalid route pattern {$path}: {$reason}");
+                ->toThrow(InvalidArgumentException::class, "Invalid route pattern {$path}: {$reason}")
+                ->and(error_get_last())->toBeNull(); // PCRE's own warning is swallowed, not leaked
         })->with([
             'class' => ['/{a:[}', 'missing terminating ] for character class'],
             'group' => ['/{a:(}', 'missing closing parenthesis'],
@@ -217,6 +220,7 @@ describe('Route', function (): void {
             'optional empty' => ['/posts/{slug?}', ['slug' => ''], '/posts/'],
             'only optional omitted gives the root' => ['/{page?}', [], '/'],
             'optional in the middle omitted' => ['/a/{b?}/c', [], '/a/c'],
+            'optional omitted before a required one' => ['/a/{b?}/{c}', ['c' => 'x'], '/a/x'],
         ]);
 
         it('builds a URL the route matches back to the same values', function (string $value): void {
