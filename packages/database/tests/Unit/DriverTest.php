@@ -18,6 +18,23 @@ function plumberPdoError(string $sqlState, ?int $driverCode, string $message = '
     return $e;
 }
 
+/**
+ * A sqlite PDO standing in for a server: $answer is what the lock function returns, $calls records its arguments.
+ *
+ * @param list<list<mixed>> $calls
+ */
+function plumberFakeLockServer(string $function, int|null $answer, array &$calls): Pdo\Sqlite
+{
+    $pdo = new Pdo\Sqlite('sqlite::memory:', options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $pdo->createFunction($function, function (mixed ...$args) use ($answer, &$calls): int|null {
+        $calls[] = $args;
+
+        return $answer;
+    });
+
+    return $pdo;
+}
+
 dataset('server drivers', [
     'MySql' => [MySql::class, 3306],
     'Postgres' => [Postgres::class, 5432],
@@ -189,5 +206,101 @@ describe('Sqlite', function (): void {
 
     it('never reports a lost connection', function (): void {
         expect(new Sqlite()->isConnectionLost(plumberPdoError('08006', 7)))->toBeFalse();
+    });
+});
+
+describe('advisory locks', function (): void {
+    it('MySql scopes GET_LOCK names to the database and reads its answer', function (?int $answer, bool $taken): void {
+        $calls = [];
+        $pdo = plumberFakeLockServer('GET_LOCK', $answer, $calls);
+
+        expect(new MySql('app', 'root', '')->tryLock($pdo, 'job'))->toBe($taken)
+            ->and($calls)->toBe([['app:job', 0]]);
+    })->with([
+        'taken' => [1, true],
+        'held elsewhere' => [0, false],
+        'error' => [null, false],
+    ]);
+
+    it('MySql hashes names over the 64 character limit', function (): void {
+        $calls = [];
+        $pdo = plumberFakeLockServer('GET_LOCK', 1, $calls);
+        $name = str_repeat('x', 61);
+
+        new MySql('app', 'root', '')->tryLock($pdo, $name);
+
+        expect($calls[0][0])->toBe(sha1("app:{$name}"));
+    });
+
+    it('MySql releases with RELEASE_LOCK', function (): void {
+        $calls = [];
+        $pdo = plumberFakeLockServer('RELEASE_LOCK', 1, $calls);
+
+        new MySql('app', 'root', '')->unlock($pdo, 'job');
+
+        expect($calls)->toBe([['app:job']]);
+    });
+
+    it('Postgres takes and releases a hashed advisory lock', function (int $answer, bool $taken): void {
+        $hashed = [];
+        $locked = [];
+        $unlocked = [];
+        $pdo = plumberFakeLockServer('hashtextextended', 42, $hashed);
+        $pdo->createFunction('pg_try_advisory_lock', function (int $key) use ($answer, &$locked): int {
+            $locked[] = $key;
+
+            return $answer;
+        });
+        $pdo->createFunction('pg_advisory_unlock', function (int $key) use (&$unlocked): int {
+            $unlocked[] = $key;
+
+            return 1;
+        });
+        $driver = new Postgres('app', 'root', '');
+
+        expect($driver->tryLock($pdo, 'job'))->toBe($taken);
+        $driver->unlock($pdo, 'job');
+
+        expect($hashed)->toBe([['job', 0], ['job', 0]])
+            ->and($locked)->toBe([42])
+            ->and($unlocked)->toBe([42]);
+    })->with([
+        'taken' => [1, true],
+        'held elsewhere' => [0, false],
+    ]);
+
+    it('Sqlite locks per name and database across connections', function (): void {
+        $driver = new Sqlite();
+        $name = uniqid('job-', true);
+        $first = $driver->connect();
+        $second = $driver->connect();
+
+        expect($driver->tryLock($first, $name))->toBeTrue()
+            ->and($driver->tryLock($second, $name))->toBeFalse()
+            ->and($driver->tryLock($second, "{$name}-other"))->toBeTrue()
+            ->and(new Sqlite(sys_get_temp_dir() . '/other.db')->tryLock($second, $name))->toBeTrue();
+
+        $driver->unlock($first, $name);
+
+        expect($driver->tryLock($second, $name))->toBeTrue();
+    });
+
+    it('Sqlite releases the locks of a dropped connection', function (): void {
+        $driver = new Sqlite();
+        $name = uniqid('job-', true);
+        $pdo = $driver->connect();
+        $driver->tryLock($pdo, $name);
+
+        $pdo = null;
+
+        expect($driver->tryLock($driver->connect(), $name))->toBeTrue();
+    });
+
+    it('Sqlite ignores an unlock of a lock it does not hold', function (): void {
+        $driver = new Sqlite();
+
+        $driver->unlock($driver->connect(), 'never-taken');
+
+        expect(true)->toBeTrue();
     });
 });

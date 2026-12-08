@@ -21,10 +21,14 @@ $moved = $db->transaction(fn($db) => $db->execute(/* ... */));                  
 ```
 
 - **Drivers**: `MySql` (MySQL, MariaDB), `Postgres`, `Sqlite`. Any other PDO driver is one
-  `DriverInterface` away: `connect(): PDO` and `isConnectionLost(PDOException): bool`.
+  `DriverInterface` away: `connect(): PDO`, `isConnectionLost(PDOException): bool`, `tryLock()` and
+  `unlock()`.
 - **Long-lived workers**: a lost connection (server restart, idle timeout) is dropped, so the next
   query reconnects instead of failing until the worker restarts. A statement that may have run is
   never sent twice.
+- **Locks**: `$db->lock('nightly-report', fn($db) => ..., timeout: 5)` runs the work holding a named
+  advisory lock (MySQL `GET_LOCK`, Postgres `pg_try_advisory_lock`, SQLite `flock`), or returns
+  `Err(LockNotAcquired)`. The lock is released when the work ends, and with the connection if it dies.
 - **Configuration**: `fromEnvironment()` returns `Err(MissingSetting|InvalidSetting)` and refuses
   values that would inject DSN parameters.
 

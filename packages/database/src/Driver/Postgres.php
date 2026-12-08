@@ -115,6 +115,24 @@ final class Postgres implements DriverInterface
     }
 
     /**
+     * A session-level advisory lock, keyed by a 64-bit hash of $name (PostgreSQL 11+), scoped to the database.
+     */
+    #[Override]
+    public function tryLock(PDO $pdo, string $name): bool
+    {
+        $statement = $pdo->prepare('SELECT CAST(pg_try_advisory_lock(hashtextextended(?, 0)) AS integer)');
+        $statement->execute([$name]);
+
+        return (int) $statement->fetchColumn() === 1;
+    }
+
+    #[Override]
+    public function unlock(PDO $pdo, string $name): void
+    {
+        $pdo->prepare('SELECT pg_advisory_unlock(hashtextextended(?, 0))')->execute([$name]);
+    }
+
+    /**
      * @param array<string, string> $values
      *
      * @return string|null the name of the first value with an UNSAFE character

@@ -111,6 +111,32 @@ final class MySql implements DriverInterface
         );
     }
 
+    #[Override]
+    public function tryLock(PDO $pdo, string $name): bool
+    {
+        $statement = $pdo->prepare('SELECT GET_LOCK(?, 0)');
+        $statement->execute([$this->lockName($name)]);
+
+        // NULL on an error (the thread was killed)
+        return (int) $statement->fetchColumn() === 1;
+    }
+
+    #[Override]
+    public function unlock(PDO $pdo, string $name): void
+    {
+        $pdo->prepare('SELECT RELEASE_LOCK(?)')->execute([$this->lockName($name)]);
+    }
+
+    /**
+     * GET_LOCK names are server-wide and at most 64 characters: scope them to the database, and hash the long ones.
+     */
+    private function lockName(string $name): string
+    {
+        $scoped = "{$this->database}:{$name}";
+
+        return strlen($scoped) > 64 ? sha1($scoped) : $scoped;
+    }
+
     /**
      * @param array<string, string> $values
      *

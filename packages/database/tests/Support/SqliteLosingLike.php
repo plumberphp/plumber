@@ -18,17 +18,30 @@ final readonly class SqliteLosingLike implements DriverInterface
 {
     public function __construct(
         private DriverInterface $server,
+        private Sqlite $sqlite = new Sqlite(),
     ) {}
 
     #[Override]
     public function connect(): PDO
     {
-        return new Sqlite()->connect();
+        return $this->sqlite->connect();
     }
 
     #[Override]
     public function isConnectionLost(PDOException $e): bool
     {
         return $this->server->isConnectionLost($e);
+    }
+
+    #[Override]
+    public function tryLock(PDO $pdo, string $name): bool
+    {
+        return $this->sqlite->tryLock($pdo, $name);
+    }
+
+    #[Override]
+    public function unlock(PDO $pdo, string $name): void
+    {
+        $this->sqlite->unlock($pdo, $name);
     }
 }

@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use NandorDudas\Plumber\Database\Contract\DatabaseInterface;
+use NandorDudas\Plumber\Database\Contract\DriverInterface;
 use NandorDudas\Plumber\Database\Contract\RowsInterface;
 use NandorDudas\Plumber\Database\Database;
 use NandorDudas\Plumber\Database\Error\ConstraintViolation;
+use NandorDudas\Plumber\Database\Error\LockNotAcquired;
 use NandorDudas\Plumber\Database\Error\RowNotFound;
 use NandorDudas\Plumber\Database\Rows;
 use NandorDudas\Plumber\Database\Driver\MySql;
@@ -462,5 +465,116 @@ describe('lost connection', function (): void {
 
         expect(fn() => $db->transaction(fn() => ok(1)))->toThrow(PDOException::class, 'nope');
         expect($pdo->begins)->toBe(1);
+    });
+});
+
+describe('locks', function (): void {
+    it('runs the work holding the lock, then releases it', function (): void {
+        $name = uniqid('job-', true);
+        $db = new Database(new Sqlite());
+        $other = new Database(new Sqlite());
+
+        $result = $db->lock($name, function () use ($other, $name): mixed {
+            expect($other->lock($name, fn(): mixed => ok(null))->isErr())->toBeTrue();
+
+            return ok('done');
+        });
+
+        expect($result->unwrap())->toBe('done')
+            ->and($other->lock($name, fn(): mixed => ok('next'))->unwrap())->toBe('next');
+    });
+
+    it('passes an Err of the work through and releases the lock', function (): void {
+        $name = uniqid('job-', true);
+        $db = new Database(new Sqlite());
+
+        expect($db->lock($name, fn(): mixed => err('failed'))->unwrapErr())->toBe('failed')
+            ->and($db->lock($name, fn(): mixed => ok(true))->isOk())->toBeTrue();
+    });
+
+    it('returns Err(LockNotAcquired) after the timeout, never running the work', function (): void {
+        $name = uniqid('job-', true);
+        $holder = new Database(new Sqlite());
+        $ran = false;
+        $started = hrtime(true);
+
+        $error = $holder->lock($name, fn(): mixed => ok(
+            new Database(new Sqlite())->lock($name, function () use (&$ran): mixed {
+                $ran = true;
+
+                return ok(null);
+            }, timeout: 1)->unwrapErr(),
+        ))->unwrap();
+
+        expect($error)->toBeInstanceOf(LockNotAcquired::class)
+            ->and($error->name)->toBe($name)
+            ->and($error->timeout)->toBe(1)
+            ->and(hrtime(true) - $started)->toBeGreaterThanOrEqual(1_000_000_000)
+            ->and($ran)->toBeFalse();
+    });
+
+    it('releases the lock when the work throws', function (): void {
+        $name = uniqid('job-', true);
+        $db = new Database(new Sqlite());
+
+        expect(fn(): mixed => $db->lock($name, fn(): never => throw new RuntimeException('boom')))
+            ->toThrow(RuntimeException::class, 'boom');
+        expect(new Database(new Sqlite())->lock($name, fn(): mixed => ok(true))->isOk())->toBeTrue();
+    });
+
+    it('refuses to take a lock it already holds', function (): void {
+        $db = new Database(new Sqlite());
+
+        expect(fn(): mixed => $db->lock('job', fn(DatabaseInterface $db): mixed => $db->lock('job', fn(): mixed => ok(null))))
+            ->toThrow(LogicException::class, 'The lock job is already held.');
+    });
+
+    it('refuses a negative timeout', function (): void {
+        expect(fn(): mixed => new Database(new Sqlite())->lock('job', fn(): mixed => ok(null), timeout: -1))
+            ->toThrow(InvalidArgumentException::class);
+    });
+
+    it('never replaces a lost connection while holding a lock', function (): void {
+        $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
+        $pdo = new ScriptedPdo();
+        plumberInjectPdo($db, $pdo);
+
+        expect(fn(): mixed => $db->lock(uniqid('job-', true), function (DatabaseInterface $db) use ($pdo): mixed {
+            $pdo->prepareFailures = [ScriptedPdo::lost()];
+
+            return ok($db->fetchAll('SELECT 1'));
+        }))->toThrow(PDOException::class);
+
+        expect($pdo->prepares)->toBe(1)
+            ->and(plumberCurrentPdo($db))->toBeNull();
+    });
+
+    it('drops the connection when the unlock fails, keeping the work\'s own exception', function (): void {
+        $driver = new class implements DriverInterface {
+            public function connect(): PDO
+            {
+                return new PDO('sqlite::memory:');
+            }
+
+            public function isConnectionLost(PDOException $e): bool
+            {
+                return false;
+            }
+
+            public function tryLock(PDO $pdo, string $name): bool
+            {
+                return true;
+            }
+
+            public function unlock(PDO $pdo, string $name): void
+            {
+                throw new PDOException('gone');
+            }
+        };
+        $db = new Database($driver);
+
+        expect(fn(): mixed => $db->lock('job', fn(): never => throw new RuntimeException('boom')))
+            ->toThrow(RuntimeException::class, 'boom');
+        expect($db->isConnected)->toBeFalse();
     });
 });

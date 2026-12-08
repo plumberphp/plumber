@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace NandorDudas\Plumber\Database;
 
+use InvalidArgumentException;
 use LogicException;
 use NandorDudas\Plumber\Database\Contract\DatabaseInterface;
 use NandorDudas\Plumber\Database\Contract\DriverInterface;
 use NandorDudas\Plumber\Database\Contract\RowsInterface;
 use NandorDudas\Plumber\Database\Error\ConstraintViolation;
+use NandorDudas\Plumber\Database\Error\LockNotAcquired;
 use NandorDudas\Plumber\Database\Error\RowNotFound;
 use NandorDudas\Result\Result;
 use PDO;
@@ -31,7 +33,12 @@ final class Database implements DatabaseInterface
         PDO::ATTR_STRINGIFY_FETCHES => false,
     ];
 
+    private const int LOCK_POLL_MICROSECONDS = 50_000;
+
     private ?PDO $pdo = null;
+
+    /** @var array<string, true> names of the locks lock() holds */
+    private array $locks = [];
 
     #[\Override]
     public bool $isConnected {
@@ -143,6 +150,45 @@ final class Database implements DatabaseInterface
         }
     }
 
+    #[\Override]
+    #[\NoDiscard('an Err means the work never ran')]
+    public function lock(string $name, callable $work, int $timeout = 0): Result
+    {
+        if ($timeout < 0) {
+            throw new InvalidArgumentException('The lock timeout must not be negative.');
+        }
+
+        if (array_key_exists($name, $this->locks)) {
+            throw new LogicException("The lock {$name} is already held.");
+        }
+
+        $deadline = hrtime(true) + ($timeout * 1_000_000_000);
+        while (!$this->reconnecting(fn(): bool => $this->driver->tryLock($this->pdo(), $name))) {
+            if (hrtime(true) >= $deadline) {
+                return err(new LockNotAcquired($name, $timeout));
+            }
+
+            usleep(self::LOCK_POLL_MICROSECONDS);
+        }
+
+        $pdo = $this->pdo();
+        $this->locks[$name] = true;
+        try {
+            return $work($this);
+        } finally {
+            unset($this->locks[$name]);
+            // A new connection means the lock died with the old one.
+            if ($this->pdo === $pdo) {
+                try {
+                    $this->driver->unlock($pdo, $name);
+                } catch (PDOException) {
+                    // Dropping the connection releases the lock, and keeps the work's own exception (if any).
+                    $this->pdo = null;
+                }
+            }
+        }
+    }
+
     private function pdo(): PDO
     {
         $this->connect();
@@ -181,7 +227,8 @@ final class Database implements DatabaseInterface
     /**
      * Runs $work, and once more on a fresh connection if the server had dropped the old one: a long-lived process
      * (a worker) otherwise fails every query after the server's idle timeout or a restart. $work must be safe to
-     * repeat. Never inside a transaction: its earlier statements died with the connection.
+     * repeat. Never inside a transaction or while holding a lock: they died with the connection, and the work must
+     * not go on without them.
      *
      * @template T
      *
@@ -194,8 +241,8 @@ final class Database implements DatabaseInterface
         try {
             return $work();
         } catch (PDOException $e) {
-            $inTransaction = $this->pdo?->inTransaction() === true;
-            if (!$this->forgetLostConnection($e) || $inTransaction) {
+            $pinned = $this->pdo?->inTransaction() === true || $this->locks !== [];
+            if (!$this->forgetLostConnection($e) || $pinned) {
                 throw $e;
             }
 

@@ -9,6 +9,8 @@ use NandorDudas\Plumber\Database\Database;
 use Override;
 use PDO;
 use PDOException;
+use RuntimeException;
+use WeakMap;
 
 /**
  * SQLite, through pdo_sqlite: a file, or a private in-memory database (the default) for tests and scripts. Foreign
@@ -17,13 +19,22 @@ use PDOException;
 final readonly class Sqlite implements DriverInterface
 {
     /**
+     * Lock files held per connection: dropping the connection closes them, which releases the locks.
+     *
+     * @var WeakMap<PDO, array<string, resource>>
+     */
+    private WeakMap $locks;
+
+    /**
      * @param array<int, mixed> $options PDO attributes, merged over Database::PDO_DEFAULTS; PDO::ATTR_TIMEOUT is how
      * long a write waits for a lock
      */
     public function __construct(
         public string $path = ':memory:',
         public array $options = [],
-    ) {}
+    ) {
+        $this->locks = new WeakMap();
+    }
 
     #[Override]
     public function connect(): PDO
@@ -41,5 +52,48 @@ final readonly class Sqlite implements DriverInterface
     public function isConnectionLost(PDOException $e): bool
     {
         return false;
+    }
+
+    /**
+     * SQLite has no named locks: an flock() on a file in the temp directory, keyed by the database path and $name.
+     * Every ':memory:' database shares one key space.
+     *
+     * @throws RuntimeException when the lock file can't be opened
+     */
+    #[Override]
+    public function tryLock(PDO $pdo, string $name): bool
+    {
+        $database = realpath($this->path);
+        $database = $database === false ? $this->path : $database;
+        $path = sys_get_temp_dir() . '/plumber-sqlite-' . sha1("{$database}\0{$name}") . '.lock';
+        $file = fopen($path, mode: 'c');
+        if ($file === false) {
+            throw new RuntimeException("Can't open the lock file {$path}.");
+        }
+
+        if (!flock($file, LOCK_EX | LOCK_NB)) {
+            fclose($file);
+
+            return false;
+        }
+
+        // ArrayAccess can't write a nested key in place.
+        $held = $this->locks[$pdo] ?? [];
+        $held[$name] = $file;
+        $this->locks[$pdo] = $held;
+
+        return true;
+    }
+
+    #[Override]
+    public function unlock(PDO $pdo, string $name): void
+    {
+        $held = $this->locks[$pdo] ?? [];
+        $file = $held[$name] ?? null;
+        if ($file !== null) {
+            fclose($file); // releases the flock
+            unset($held[$name]);
+            $this->locks[$pdo] = $held;
+        }
     }
 }
