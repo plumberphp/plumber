@@ -54,7 +54,8 @@ final class PathCompiler
     private function __construct() {}
 
     /**
-     * @throws InvalidArgumentException on a duplicate parameter or an invalid constraint.
+     * @throws InvalidArgumentException on a duplicate or invalid parameter name, an invalid constraint, or text
+     *                                   outside the placeholders that a request path cannot carry.
      */
     public static function compile(string $path): CompiledPath
     {
@@ -65,12 +66,15 @@ final class PathCompiler
         $out->names = array_column($placeholders, 'name');
         foreach ($placeholders as $placeholder) {
             $name = $placeholder['name'];
+            PathSyntax::assertName($name, $path);
             if (in_array($name, $names, strict: true)) {
                 throw new InvalidArgumentException("Invalid route pattern {$path}: duplicate parameter {$name}.");
             }
 
             $names[] = $name;
-            $out->literal(substr($path, $offset, $placeholder['start'] - $offset));
+            $literal = substr($path, $offset, $placeholder['start'] - $offset);
+            PathSyntax::assertLiteral($literal, $path);
+            $out->literal($literal);
             $offset = $placeholder['start'] + $placeholder['length'];
             $constraint = $placeholder['pattern'] ?? self::SEGMENT;
             // A backtracking control verb such as (*ACCEPT) would also skip the (*MARK) that tags a combined route.
@@ -79,12 +83,14 @@ final class PathCompiler
                 && (
                     $constraint === self::SEGMENT
                     || !str_contains($constraint, '(*')
-                    && self::groupCount($constraint, $path) === 0
+                    && PathSyntax::groupCount($constraint, $path) === 0
                 );
             $out->placeholder($placeholder, $constraint);
         }
 
-        $out->literal(substr($path, $offset));
+        $literal = substr($path, $offset);
+        PathSyntax::assertLiteral($literal, $path);
+        $out->literal($literal);
         $out->flush();
 
         // D: a trailing "\n" must not satisfy "$".
@@ -219,29 +225,5 @@ final class PathCompiler
     private static function optional(string $group, bool $optional): string
     {
         return $optional ? "(?:{$group})?" : $group;
-    }
-
-    /**
-     * Capture groups inside a user constraint. Compiling it here also makes a broken constraint
-     * fail at registration, not on a request.
-     *
-     * @throws InvalidArgumentException on an invalid constraint.
-     */
-    private static function groupCount(string $constraint, string $path): int
-    {
-        $groups = [];
-        // "|" lets it match the empty subject, and UNMATCHED_AS_NULL then reports every group.
-        // @mago-expect lint:no-error-control-operator
-        $result = @preg_match(
-            self::DELIMITER . "(?:{$constraint})|" . self::DELIMITER,
-            subject: '',
-            matches: $groups,
-            flags: PREG_UNMATCHED_AS_NULL,
-        );
-        if ($result === false) {
-            throw new InvalidArgumentException("Invalid route pattern {$path}: " . preg_last_error_msg());
-        }
-
-        return count($groups) - 1;
     }
 }

@@ -46,8 +46,6 @@ final readonly class RoutingMiddleware implements MiddlewareInterface
 
     private static function allow(MethodNotAllowed $error): string
     {
-        $methods = array_map(static fn(Method $method): string => $method->value, $error->allowed);
-
-        return implode(', ', in_array('GET', $methods, strict: true) ? array_unique([...$methods, 'HEAD']) : $methods);
+        return implode(', ', array_map(static fn(Method $method): string => $method->value, $error->allowed));
     }
 }

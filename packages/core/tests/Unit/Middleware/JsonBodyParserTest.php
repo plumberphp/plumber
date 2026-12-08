@@ -199,14 +199,17 @@ describe('JsonBodyParser', function (): void {
             expect($seen->getParsedBody())->toBe(['n' => 1e300]);
         });
 
-        it('rejects a body whose declared size exceeds the limit with 413', function (): void {
+        it('rejects a body whose declared size exceeds the limit with 413, without reading it', function (): void {
             $parser = new JsonBodyParser(maxBytes: 10);
+            $body = new TestStream('{"a":"0123456789"}');
+            $request = plumberJsonRequest('')->withBody($body);
 
             plumberExpectHttp(
-                fn() => $parser->process(plumberJsonRequest('{"a":"0123456789"}'), new CallbackHandler()),
+                fn() => $parser->process($request, new CallbackHandler()),
                 413,
                 'The request body is too large.',
             );
+            expect($body->reads)->toBe([]);
         });
 
         it('accepts a body of exactly the limit', function (): void {
@@ -221,6 +224,8 @@ describe('JsonBodyParser', function (): void {
             $request = plumberJsonRequest('')->withBody($body);
 
             plumberExpectHttp(fn() => $parser->process($request, new CallbackHandler()), 413, 'The request body is too large.');
+            // The first chunk is already past the limit: nothing more is read, however long the body goes on.
+            expect($body->reads)->toHaveCount(1);
         })->with([false, true]);
 
         it('does not call the next handler when rejecting', function (): void {

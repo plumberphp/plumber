@@ -29,9 +29,12 @@ final readonly class CompiledPath
     /**
      * A path without placeholders, compiled without parsing: static routes are looked up by their text, and in
      * classic mode every request compiles every route again.
+     *
+     * @throws \InvalidArgumentException when the path can never occur in a request path.
      */
     public static function literal(string $path): self
     {
+        PathSyntax::assertLiteral($path, $path);
         $quoted = preg_quote($path, PathCompiler::DELIMITER);
 
         return new self(PathCompiler::DELIMITER . '^' . $quoted . '$' . PathCompiler::DELIMITER . 'D', $quoted, []);

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Plumber\Http\Message\Stream;
+use Plumber\Tests\Support\FailingStreamWrapper;
 use Psr\Http\Message\StreamInterface;
 
 beforeEach(function (): void {
@@ -40,6 +41,20 @@ describe('Stream construction', function (): void {
         fclose($r);
 
         expect(fn() => new Stream($r))->toThrow(InvalidArgumentException::class);
+    });
+
+    it('closes and is destroyed quietly once its resource was closed elsewhere', function (): void {
+        $closed = fopen('php://memory', 'r+');
+        $destroyed = fopen('php://memory', 'r+');
+        $stream = new Stream($closed);
+        $other = new Stream($destroyed);
+        fclose($closed);
+        fclose($destroyed);
+
+        $stream->close();
+        unset($other); // the destructor closes it again
+
+        expect($stream->getSize())->toBeNull();
     });
 
     it('creates from a string positioned at the start', function (): void {
@@ -318,5 +333,18 @@ describe('An empty stream before its first use', function (): void {
 
     it('rejects a negative read like any other stream', function (): void {
         expect(fn() => Stream::fromString()->read(-1))->toThrow(RuntimeException::class, 'negative');
+    });
+});
+
+describe('Stream on a resource that fails', function (): void {
+    it('throws a RuntimeException when a write or a read fails', function (): void {
+        $stream = new Stream(FailingStreamWrapper::open());
+
+        expect(static fn() => $stream->write('x'))->toThrow(RuntimeException::class, 'Cannot write to the stream.')
+            ->and(static fn() => $stream->read(10))->toThrow(RuntimeException::class, 'Cannot read from the stream.');
+    });
+
+    it('has no size when fstat() fails', function (): void {
+        expect(new Stream(FailingStreamWrapper::open())->getSize())->toBeNull();
     });
 });

@@ -101,12 +101,14 @@ describe('HttpFactory', function (): void {
         $a = $f->createUploadedFile($stream);
         $b = $f->createUploadedFile($stream, 99, UPLOAD_ERR_OK, 'n.txt', 'text/plain');
         $c = $f->createUploadedFile($stream, null, UPLOAD_ERR_PARTIAL);
+        $d = $f->createUploadedFile($stream, 0);
 
         expect($a)->toBeInstanceOf(UploadedFile::class)
             ->and($a->getSize())->toBe(5)
             ->and($a->getError())->toBe(UPLOAD_ERR_OK)
             ->and($a->getStream())->toBe($stream)
             ->and($b->getSize())->toBe(99)
+            ->and($d->getSize())->toBe(0)
             ->and($b->getClientFilename())->toBe('n.txt')
             ->and($b->getClientMediaType())->toBe('text/plain')
             ->and($c->getError())->toBe(UPLOAD_ERR_PARTIAL);

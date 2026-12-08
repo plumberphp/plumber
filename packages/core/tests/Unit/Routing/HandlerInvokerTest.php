@@ -43,19 +43,19 @@ final class MethodHandler
     public function broken(int $missing): void {}
 }
 
-function invoker(?Container $container = null): HandlerInvoker
+function plumberInvoker(?Container $container = null): HandlerInvoker
 {
     return new HandlerInvoker($container ?? new Container(), new Responder());
 }
 
-function request(): ServerRequest
+function plumberRequest(): ServerRequest
 {
     return new ServerRequest('GET', '/');
 }
 
 describe('HandlerInvoker', function (): void {
     it('turns the return value into a response', function (mixed $value, int $status, string $body): void {
-        $response = invoker()->invoke(static fn() => $value, request(), []);
+        $response = plumberInvoker()->invoke(static fn() => $value, plumberRequest(), []);
 
         expect($response->getStatusCode())->toBe($status)->and((string) $response->getBody())->toBe($body);
     })->with([
@@ -67,18 +67,18 @@ describe('HandlerInvoker', function (): void {
     it('passes a response through', function (): void {
         $response = new Responder()->text('x', 201);
 
-        expect(invoker()->invoke(static fn() => $response, request(), []))->toBe($response);
+        expect(plumberInvoker()->invoke(static fn() => $response, plumberRequest(), []))->toBe($response);
     });
 
     it('rejects a value it cannot turn into a response', function (): void {
-        expect(static fn() => invoker()->invoke(static fn() => 42, request(), []))
+        expect(static fn() => plumberInvoker()->invoke(static fn() => 42, plumberRequest(), []))
             ->toThrow(LogicException::class, 'Cannot turn a value of type int');
     });
 
     it('fills a parameter from the route parameter of that name, cast to its type', function (): void {
         $handler = static fn(int $id, string $slug, bool $flag, float $ratio): array => [$id, $slug, $flag, $ratio];
 
-        $response = invoker()->invoke($handler, request(), ['id' => '7', 'slug' => 'x', 'flag' => 'true', 'ratio' => '1.5']);
+        $response = plumberInvoker()->invoke($handler, plumberRequest(), ['id' => '7', 'slug' => 'x', 'flag' => 'true', 'ratio' => '1.5']);
 
         expect((string) $response->getBody())->toBe('[7,"x",true,1.5]');
     });
@@ -86,7 +86,7 @@ describe('HandlerInvoker', function (): void {
     it('answers 404 when a route parameter does not fit its type', function (): void {
         $caught = null;
         try {
-            invoker()->invoke(static fn(int $id) => 'x', request(), ['id' => '042']);
+            plumberInvoker()->invoke(static fn(int $id) => 'x', plumberRequest(), ['id' => '042']);
         } catch (HttpException $e) {
             $caught = $e;
         }
@@ -95,9 +95,9 @@ describe('HandlerInvoker', function (): void {
     });
 
     it('injects the request by type, concrete or interface', function (): void {
-        $request = request();
+        $request = plumberRequest();
         $seen = [];
-        invoker()->invoke(static function (ServerRequestInterface $a, ServerRequest $b) use (&$seen, $request): string {
+        plumberInvoker()->invoke(static function (ServerRequestInterface $a, ServerRequest $b) use (&$seen, $request): string {
             $seen = [$a === $request, $b === $request];
 
             return '';
@@ -107,9 +107,9 @@ describe('HandlerInvoker', function (): void {
     });
 
     it('prefers the request over a route parameter of the same name', function (): void {
-        $request = request();
+        $request = plumberRequest();
         $got = null;
-        invoker()->invoke(static function (ServerRequestInterface $request) use (&$got): string {
+        plumberInvoker()->invoke(static function (ServerRequestInterface $request) use (&$got): string {
             $got = $request;
 
             return '';
@@ -124,18 +124,18 @@ describe('HandlerInvoker', function (): void {
         $container->instance(Clock::class, $clock);
         $got = null;
 
-        invoker($container)->invoke(static function (Clock $clock) use (&$got): string {
+        plumberInvoker($container)->invoke(static function (Clock $clock) use (&$got): string {
             $got = $clock;
 
             return '';
-        }, request(), []);
+        }, plumberRequest(), []);
 
         expect($got)->toBe($clock);
     });
 
     it('falls back to the default value of a parameter nothing else provides', function (): void {
         $got = [];
-        invoker()->invoke(static function (
+        plumberInvoker()->invoke(static function (
             ?\Countable $unbound = null,
             int $withDefault = 5,
             ?string $nullable = 'kept',
@@ -144,64 +144,98 @@ describe('HandlerInvoker', function (): void {
             $got = [$unbound, $withDefault, $nullable, $nothing];
 
             return '';
-        }, request(), []);
+        }, plumberRequest(), []);
 
         expect($got)->toBe([null, 5, 'kept', null]);
     });
 
     it('passes null for a nullable parameter without default or binding', function (): void {
         $got = 'unset';
-        invoker()->invoke(static function (?int $x) use (&$got): string {
+        plumberInvoker()->invoke(static function (?int $x) use (&$got): string {
             $got = $x;
 
             return '';
-        }, request(), []);
+        }, plumberRequest(), []);
 
         expect($got)->toBeNull();
     });
 
     it('uses the default value of a parameter nothing provides', function (): void {
         $got = null;
-        invoker()->invoke(static function (int $x = 9) use (&$got): string {
+        plumberInvoker()->invoke(static function (int $x = 9) use (&$got): string {
             $got = $x;
 
             return '';
-        }, request(), []);
+        }, plumberRequest(), []);
 
         expect($got)->toBe(9);
     });
 
+    it('leaves an untyped route parameter a string', function (): void {
+        $response = plumberInvoker()->invoke(static fn($id) => get_debug_type($id) . ':' . $id, plumberRequest(), ['id' => '5']);
+
+        expect((string) $response->getBody())->toBe('string:5');
+    });
+
+    it('casts a union-typed route parameter to its narrowest fit', function (string $value, string $expected): void {
+        $response = plumberInvoker()->invoke(static fn(int|string $id) => get_debug_type($id), plumberRequest(), ['id' => $value]);
+
+        expect((string) $response->getBody())->toBe($expected);
+    })->with([
+        'integer' => ['5', 'int'],
+        'text' => ['abc', 'string'],
+    ]);
+
+    it('casts a nullable route parameter, and passes null without one', function (): void {
+        $handler = static fn(?int $id) => var_export($id, true);
+
+        expect((string) plumberInvoker()->invoke($handler, plumberRequest(), ['id' => '5'])->getBody())->toBe('5')
+            ->and((string) plumberInvoker()->invoke($handler, plumberRequest(), [])->getBody())->toBe('NULL');
+    });
+
+    it('cannot resolve a variadic parameter', function (): void {
+        expect(static fn() => plumberInvoker()->invoke(static fn(string ...$rest) => '', plumberRequest(), []))
+            ->toThrow(LogicException::class, 'Parameter $rest of ');
+    });
+
     it('cannot resolve a required parameter nothing provides', function (): void {
-        expect(static fn() => invoker()->invoke(static fn(int $x) => '', request(), []))
+        expect(static fn() => plumberInvoker()->invoke(static fn(int $x) => '', plumberRequest(), []))
             ->toThrow(LogicException::class, 'Parameter $x of ');
     });
 
+    it('says how to make a parameter resolvable', function (): void {
+        expect(static fn() => plumberInvoker()->invoke(static fn(int $x) => '', plumberRequest(), []))->toThrow(
+            LogicException::class,
+            'cannot be resolved. Name it after a route parameter ({x} in the path), bind its class in the container, or give it a default value.',
+        );
+    });
+
     it('cannot resolve a parameter of a class the container cannot build', function (): void {
-        expect(static fn() => invoker()->invoke(static fn(Closure $x) => '', request(), []))
+        expect(static fn() => plumberInvoker()->invoke(static fn(Closure $x) => '', plumberRequest(), []))
             ->toThrow(LogicException::class, 'cannot be resolved');
     });
 
     it('calls [class, method] handlers on a container-built instance', function (): void {
-        $response = invoker()->invoke([MethodHandler::class, 'show'], request(), ['id' => '3']);
+        $response = plumberInvoker()->invoke([MethodHandler::class, 'show'], plumberRequest(), ['id' => '3']);
 
         expect((string) $response->getBody())->toBe('{"id":3,"at":"noon"}');
     });
 
     it('calls a class-string handler through __invoke', function (): void {
-        $response = invoker()->invoke(InvokableHandler::class, request(), ['name' => 'bob']);
+        $response = plumberInvoker()->invoke(InvokableHandler::class, plumberRequest(), ['name' => 'bob']);
 
         expect((string) $response->getBody())->toBe('hello bob');
     });
 
     it('names the class and method of a parameter it cannot resolve', function (): void {
-        expect(static fn() => invoker()->invoke([MethodHandler::class, 'broken'], request(), []))
+        expect(static fn() => plumberInvoker()->invoke([MethodHandler::class, 'broken'], plumberRequest(), []))
             ->toThrow(LogicException::class, 'Parameter $missing of ' . MethodHandler::class . '::broken() cannot be resolved.');
     });
 
     it('rejects a handler method that does not exist', function (): void {
-        expect(static fn() => invoker()->invoke([Clock::class, 'nope'], request(), []))
+        expect(static fn() => plumberInvoker()->invoke([Clock::class, 'nope'], plumberRequest(), []))
             ->toThrow(LogicException::class, Clock::class . '::nope() does not exist.');
-        expect(static fn() => invoker()->invoke(Clock::class, request(), []))
+        expect(static fn() => plumberInvoker()->invoke(Clock::class, plumberRequest(), []))
             ->toThrow(LogicException::class, Clock::class . '::__invoke() does not exist.');
     });
 
@@ -209,16 +243,16 @@ describe('HandlerInvoker', function (): void {
         $container = new Container();
         $container->instance('scalar', 'text');
 
-        expect(static fn() => invoker($container)->invoke(['scalar', 'x'], request(), []))
+        expect(static fn() => plumberInvoker($container)->invoke(['scalar', 'x'], plumberRequest(), []))
             ->toThrow(LogicException::class, 'scalar::x() does not exist.');
     });
 
     it('lets the container fail for an unknown handler class', function (): void {
-        expect(static fn() => invoker()->invoke(['Missing\\Handler', 'x'], request(), []))
+        expect(static fn() => plumberInvoker()->invoke(['Missing\\Handler', 'x'], plumberRequest(), []))
             ->toThrow(NotFoundException::class);
     });
 
     it('returns a ResponseInterface', function (): void {
-        expect(invoker()->invoke(static fn() => 'x', request(), []))->toBeInstanceOf(ResponseInterface::class);
+        expect(plumberInvoker()->invoke(static fn() => 'x', plumberRequest(), []))->toBeInstanceOf(ResponseInterface::class);
     });
 });

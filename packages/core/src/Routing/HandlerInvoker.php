@@ -83,7 +83,10 @@ final readonly class HandlerInvoker
                 $class !== null && $this->container->has($class) => $this->container->get($class),
                 $parameter->isDefaultValueAvailable() => $parameter->getDefaultValue(),
                 $type?->allowsNull() === true => null,
-                default => throw new LogicException(self::describe($parameter) . ' cannot be resolved.'),
+                default => throw new LogicException(
+                    self::describe($parameter)
+                        . " cannot be resolved. Name it after a route parameter ({{$parameter->name}} in the path), bind its class in the container, or give it a default value.",
+                ),
             };
         }
 

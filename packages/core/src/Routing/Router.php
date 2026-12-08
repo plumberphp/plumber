@@ -6,6 +6,7 @@ namespace Plumber\Routing;
 
 use Closure;
 use InvalidArgumentException;
+use LogicException;
 use NandorDudas\Result\Result;
 use Override;
 use Plumber\Http\Enum\Method;
@@ -110,12 +111,16 @@ final class Router implements RouterInterface
      * Registers the #[Route] methods of the given controllers.
      *
      * @param class-string ...$controllers
+     *
+     * @throws LogicException when a controller has no #[Route] method: every other attribute is ignored.
      */
     public function controllers(string ...$controllers): void
     {
         foreach ($controllers as $controller) {
+            $registered = 0;
             foreach (new ReflectionClass($controller)->getMethods() as $method) {
                 foreach ($method->getAttributes(Attribute\Route::class) as $attribute) {
+                    ++$registered;
                     $spec = $attribute->newInstance();
                     /** @var non-empty-string $name */
                     $name = $method->name;
@@ -128,6 +133,14 @@ final class Router implements RouterInterface
                         $route->name($spec->name);
                     }
                 }
+            }
+
+            // Plumber\Routing\Route, the registered route, shares its short name with the attribute.
+            if ($registered === 0) {
+                throw new LogicException(
+                    "{$controller} has no #[Plumber\\Routing\\Attribute\\Route] method"
+                    . ' (did you import Plumber\\Routing\\Route by mistake?).',
+                );
             }
         }
     }

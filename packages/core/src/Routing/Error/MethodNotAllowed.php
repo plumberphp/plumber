@@ -12,7 +12,7 @@ use Plumber\Http\Enum\Method;
 final readonly class MethodNotAllowed
 {
     /**
-     * @param non-empty-list<Method> $allowed
+     * @param non-empty-list<Method> $allowed every method the path answers, HEAD included where GET is
      */
     public function __construct(
         public Method $method,

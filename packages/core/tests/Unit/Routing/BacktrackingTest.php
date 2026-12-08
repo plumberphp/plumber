@@ -12,7 +12,7 @@ use Plumber\Routing\Router;
  *
  * @return array{array<string, string>|null, array<string, string>|null, float}
  */
-function backtrackingProbe(string $pattern, string $path): array
+function plumberBacktrackingProbe(string $pattern, string $path): array
 {
     $router = new Router();
     $router->get($pattern, static fn() => null);
@@ -29,7 +29,7 @@ describe('linear matching of segments with several placeholders', function (): v
     it('neither throws nor hangs on a long run of separators', function (string $pattern, string $tail): void {
         $path = '/' . str_repeat('-', 20000) . $tail;
 
-        [$routed, $alone, $seconds] = backtrackingProbe($pattern, $path);
+        [$routed, $alone, $seconds] = plumberBacktrackingProbe($pattern, $path);
 
         expect($routed)->toBeNull()
             ->and($alone)->toBeNull()
@@ -43,7 +43,7 @@ describe('linear matching of segments with several placeholders', function (): v
     ]);
 
     it('finds the right split in a long run of separators', function (): void {
-        [$routed, $alone, $seconds] = backtrackingProbe('/{a}-{b?}', '/' . str_repeat('-', 20000) . '.jsox');
+        [$routed, $alone, $seconds] = plumberBacktrackingProbe('/{a}-{b?}', '/' . str_repeat('-', 20000) . '.jsox');
 
         expect($routed)->not->toBeNull()
             ->and($routed['a'])->toBe(str_repeat('-', 19999))
@@ -54,13 +54,13 @@ describe('linear matching of segments with several placeholders', function (): v
 
     it('matches a long run of dashes as a={n-1} dashes, b=one', function (): void {
         // "/-----": the first variable is as long as possible, the second needs one character.
-        [$routed, $alone] = backtrackingProbe('/{a}-{b}', '/' . str_repeat('-', 20000));
+        [$routed, $alone] = plumberBacktrackingProbe('/{a}-{b}', '/' . str_repeat('-', 20000));
 
         expect($routed)->toBe(['a' => str_repeat('-', 19998), 'b' => '-'])->and($alone)->toBe($routed);
     });
 
     it('matches {a}-{b}.{c} when the dashes come after the dot', function (): void {
-        [$routed, $alone, $seconds] = backtrackingProbe('/{a}-{b}.{c}', '/p-q.r' . str_repeat('-', 8000));
+        [$routed, $alone, $seconds] = plumberBacktrackingProbe('/{a}-{b}.{c}', '/p-q.r' . str_repeat('-', 8000));
 
         expect($routed)->toBe(['a' => 'p', 'b' => 'q', 'c' => 'r' . str_repeat('-', 8000)])
             ->and($alone)->toBe($routed)

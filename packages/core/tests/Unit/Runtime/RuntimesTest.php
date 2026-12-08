@@ -8,6 +8,7 @@ use Plumber\Runtime\LastResort;
 use Plumber\Runtime\SapiEmitter;
 use Plumber\Runtime\SapiRuntime;
 use Plumber\Tests\Support\CallbackHandler;
+use Plumber\Tests\Support\Cgi;
 use Plumber\Tests\Support\ErrorLog;
 use Plumber\Tests\Support\FakeEmitter;
 use Psr\Http\Message\ServerRequestInterface;
@@ -73,6 +74,19 @@ describe('LastResort', function (): void {
         });
 
         expect($log)->toContain('TypeError: wrong');
+    });
+
+    it('answers 500 when nothing has been sent yet', function (): void {
+        [$headers, $body] = Cgi::run(dirname(__DIR__, 2) . '/Support/fail.php');
+
+        expect($headers)->toContain('Status: 500 Internal Server Error')->and($body)->toBe('survived');
+    });
+
+    it('keeps the status once the response has started', function (): void {
+        [$headers, $body] = Cgi::run(dirname(__DIR__, 2) . '/Support/fail.php', ['EARLY_OUTPUT' => '1']);
+
+        expect(array_filter($headers, static fn(string $line): bool => str_starts_with($line, 'Status:')))->toBe([])
+            ->and($body)->toBe('early|survived');
     });
 
     it('leaves the response alone once headers are sent', function (): void {
