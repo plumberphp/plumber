@@ -1,3 +1,7 @@
+---
+description: "Route registration, path syntax, matching order, groups, attribute routes, named routes and URLs."
+---
+
 # Routing
 
 ## Registering routes

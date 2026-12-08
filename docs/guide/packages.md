@@ -1,3 +1,7 @@
+---
+description: "Core and its packages, extension points, writing a package, upgrading from 0.1."
+---
+
 # Packages
 
 Core is the HTTP framework and nothing else: routing, middleware, the container, events, logging and the
@@ -9,9 +13,11 @@ of its own ships as a package you add when you need it.
 | [`nandordudas/plumber-php`](https://packagist.org/packages/nandordudas/plumber-php) | the framework | PHP 8.5, `ext-uri`, PSR interfaces, result-php |
 | [`nandordudas/plumber-database`](https://packagist.org/packages/nandordudas/plumber-database) | [Database](./database): `Result`-based PDO layer, MySQL, PostgreSQL and SQLite drivers | `ext-pdo`, result-php (not core) |
 | [`nandordudas/plumber-frankenphp`](https://packagist.org/packages/nandordudas/plumber-frankenphp) | [`FrankenPhpWorkerRuntime`](./runtimes): boot once, serve many | core `^0.2` |
+| [`nandordudas/plumber-mcp`](https://packagist.org/packages/nandordudas/plumber-mcp) | [MCP server](./ai-agents#mcp-server) for coding agents: routes, container, requests of the running app | core `^0.2`, `mcp/sdk` (dev only) |
 
 ```sh
 composer require nandordudas/plumber-php nandordudas/plumber-database nandordudas/plumber-frankenphp
+composer require --dev nandordudas/plumber-mcp
 ```
 
 <ArchifyDiagram name="packages" title="Core, the packages, and where yours plug in" :height="640" />

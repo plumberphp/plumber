@@ -1,3 +1,7 @@
+---
+description: "PSR-15 middleware globally, per group or per route; writing one; JsonBodyParser."
+---
+
 # Middleware
 
 Middleware is plain PSR-15. Add it globally, to a group, or to one route, as an instance, a closure, or

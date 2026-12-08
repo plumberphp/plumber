@@ -1,3 +1,7 @@
+---
+description: "SapiRuntime and the FrankenPHP worker runtime, worker mode, emitters, writing your own runtime."
+---
+
 # Runtimes
 
 The app is a PSR-15 handler; a runtime feeds it requests and emits the responses. The entry script

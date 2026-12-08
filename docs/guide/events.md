@@ -1,3 +1,7 @@
+---
+description: "PSR-14 events: listeners by class, interface or callable, registration order, stoppable events."
+---
+
 # Events
 
 Events are plain PSR-14: an event is any object, a listener any callable taking it. Use them to keep

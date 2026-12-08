@@ -1,3 +1,7 @@
+---
+description: "How handler arguments are resolved, what return values become, Responder, and HttpException."
+---
+
 # Handlers and responses
 
 ## Arguments

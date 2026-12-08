@@ -1,3 +1,7 @@
+---
+description: "plumber-database: MySQL, PostgreSQL and SQLite drivers, Result-based queries, transactions, reconnects in workers."
+---
+
 # Database
 
 [`nandordudas/plumber-database`](https://github.com/nandordudas/plumber-database) follows the

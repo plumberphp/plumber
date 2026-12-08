@@ -18,6 +18,7 @@
     "@shikijs/magic-move": "^4.6.0",
     "reka-ui": "^2.12.0",
     "shiki": "^4.6.0",
-    "vitepress": "2.0.0-alpha.21"
+    "vitepress": "2.0.0-alpha.21",
+    "vitepress-plugin-llms": "^1.15.0"
   }
 }

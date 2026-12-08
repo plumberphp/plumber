@@ -1,3 +1,7 @@
+---
+description: "The PSR-11 container: set, factory, instance, autowiring rules, handler injection, and why there is no getInstance()."
+---
+
 # Container
 
 A small PSR-11 container with constructor autowiring. The composition root (`bootstrap.php` in the

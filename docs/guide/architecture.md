@@ -1,3 +1,7 @@
+---
+description: "The request pipeline, the modules of core, conventions, and the defaults the app registers."
+---
+
 # Architecture
 
 ## The request pipeline

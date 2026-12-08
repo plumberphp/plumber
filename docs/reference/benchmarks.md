@@ -1,3 +1,7 @@
+---
+description: "Measured cost per request for routing, the pipeline and a whole request, with methodology."
+---
+
 # Benchmarks
 
 Three layers, from the inside out: route matching alone, a whole request in-process, and HTTP through

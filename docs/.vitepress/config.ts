@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitepress'
+import llmstxt from 'vitepress-plugin-llms'
 
 import { cpuName, readBench, workerUs } from './bench'
 
@@ -36,6 +37,17 @@ export default defineConfig({
           .replace('{onCpu}', cpu === '' ? '' : ` on ${cpu}`)
       : tagline.replace(/, about \{workerUs\} µs of framework per request\{onCpu\}/, '')
   },
+  // llms.txt and llms-full.txt (https://llmstxt.org), plus a .md copy of every page, for coding agents.
+  vite: {
+    plugins: [
+      llmstxt({
+        domain: 'https://nandordudas.github.io',
+        // The home page's tagline has build-time placeholders (see transformPageData); this is the plain version.
+        description: 'A small, strictly typed PHP 8.5 micro-framework for JSON APIs: PSR-7/15/17/11/3/14, compiled routing, FrankenPHP worker mode.',
+        details: 'Coding agents: install the plumber-php skill (`npx skills add nandordudas/plumber-php`) and the plumber-mcp server, see the AI agents guide.',
+      }),
+    ],
+  },
   markdown: {
     theme: { light: 'github-light', dark: 'github-dark' },
     lineNumbers: true,
@@ -68,6 +80,7 @@ export default defineConfig({
           { text: 'Runtimes', link: '/guide/runtimes' },
           { text: 'Docker', link: '/guide/docker' },
           { text: 'Packages', link: '/guide/packages' },
+          { text: 'AI agents', link: '/guide/ai-agents' },
         ],
       },
       {

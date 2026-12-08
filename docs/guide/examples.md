@@ -1,3 +1,7 @@
+---
+description: "Recipes: health check, bearer tokens, CORS, input validation, timing, ETags, uploads, events."
+---
+
 # Examples
 
 Small, complete answers to common API problems. Each one runs as is on a fresh `App`; the imports are

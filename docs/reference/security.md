@@ -1,3 +1,7 @@
+---
+description: "Failure handling, input handling, logging, database and Docker hardening, and what is left to you."
+---
+
 # Security and failure handling
 
 The framework was reviewed for vulnerabilities and failure modes across the kernel, the HTTP layer, the
