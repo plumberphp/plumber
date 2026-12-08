@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Runtime;
+namespace Plumber\Runtime;
 
-use NandorDudas\Plumber\Runtime\Contract\EmitterInterface;
 use Override;
+use Plumber\Runtime\Contract\EmitterInterface;
 use Psr\Http\Message\ResponseInterface;
 use RuntimeException;
 

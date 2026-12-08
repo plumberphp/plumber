@@ -3,7 +3,7 @@
   "type": "module",
   "private": true,
   "packageManager": "pnpm@12.26.0",
-  "description": "VitePress site for nandordudas/plumber-php (GitHub Pages). Not part of the Composer package.",
+  "description": "VitePress site for plumberphp/core (GitHub Pages). Not part of the Composer package.",
   "scripts": {
     "dev": "vitepress dev",
     "build": "vitepress build",

@@ -9,16 +9,23 @@
          failOnDeprecation="true"
          failOnNotice="true">
     <testsuites>
-        <testsuite name="Unit">
-            <directory>tests/Unit</directory>
+        <testsuite name="core">
+            <directory>packages/core/tests/Unit</directory>
+            <directory>packages/core/tests/Feature</directory>
         </testsuite>
-        <testsuite name="Feature">
-            <directory>tests/Feature</directory>
+        <testsuite name="database">
+            <directory>packages/database/tests/Unit</directory>
+        </testsuite>
+        <testsuite name="frankenphp">
+            <directory>packages/frankenphp/tests/Unit</directory>
+        </testsuite>
+        <testsuite name="mcp">
+            <directory>packages/mcp/tests/Unit</directory>
         </testsuite>
     </testsuites>
     <source>
         <include>
-            <directory>src</directory>
+            <directory>packages/*/src</directory>
         </include>
     </source>
     <php>

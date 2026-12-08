@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Runtime;
+namespace Plumber\Runtime;
 
-use NandorDudas\Plumber\Http\ServerRequestCreator;
-use NandorDudas\Plumber\Runtime\Contract\EmitterInterface;
-use NandorDudas\Plumber\Runtime\Contract\RuntimeInterface;
 use Override;
+use Plumber\Http\ServerRequestCreator;
+use Plumber\Runtime\Contract\EmitterInterface;
+use Plumber\Runtime\Contract\RuntimeInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**

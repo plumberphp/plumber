@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Routing\Internal;
+namespace Plumber\Routing\Internal;
 
-use NandorDudas\Plumber\Routing\Route;
-use NandorDudas\Plumber\Routing\ValueObject\RouteMatch;
+use Plumber\Routing\Route;
+use Plumber\Routing\ValueObject\RouteMatch;
 
 /**
  * The routes of one HTTP method, indexed for lookup: static paths in a hash map, dynamic routes partitioned by

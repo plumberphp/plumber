@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Routing\Error\RouteNotFound;
-use NandorDudas\Plumber\Routing\Route;
-use NandorDudas\Plumber\Routing\Router;
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Error\RouteNotFound;
+use Plumber\Routing\Route;
+use Plumber\Routing\Router;
 
 /**
  * Matches through a Router (the combined regex) and through Route::matches (the route's own regex).

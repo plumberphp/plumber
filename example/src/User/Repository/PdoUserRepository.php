@@ -10,11 +10,11 @@ use App\User\Entity\User;
 use App\User\Error\EmailTaken;
 use App\User\Error\UserNotFound;
 use DateTimeImmutable;
-use NandorDudas\Plumber\Database\Contract\DatabaseInterface;
-use NandorDudas\Plumber\Database\Error\ConstraintViolation;
-use NandorDudas\Plumber\Database\Error\RowNotFound;
-use NandorDudas\Plumber\Database\ValueObject\Row;
 use NandorDudas\Result\Result;
+use Plumber\Database\Contract\DatabaseInterface;
+use Plumber\Database\Error\ConstraintViolation;
+use Plumber\Database\Error\RowNotFound;
+use Plumber\Database\ValueObject\Row;
 
 use function NandorDudas\Result\err;
 use function NandorDudas\Result\ok;

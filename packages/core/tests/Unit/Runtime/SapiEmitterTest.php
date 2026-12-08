@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Runtime\SapiEmitter;
-use NandorDudas\Plumber\Tests\Support\TestStream;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Runtime\SapiEmitter;
+use Plumber\Tests\Support\TestStream;
 use Psr\Http\Message\ResponseInterface;
 
 function plumberEmitted(ResponseInterface $response, ?SapiEmitter $emitter = null): string
@@ -121,15 +121,15 @@ describe('SapiEmitter headers already sent', function (): void {
             require $argv[1];
             echo 'early output';
             try {
-                (new NandorDudas\Plumber\Runtime\SapiEmitter())->emit(
-                    (new NandorDudas\Plumber\Http\Factory\HttpFactory())->createResponse(200),
+                (new Plumber\Runtime\SapiEmitter())->emit(
+                    (new Plumber\Http\Factory\HttpFactory())->createResponse(200),
                 );
             } catch (RuntimeException $e) {
                 echo "\nCAUGHT: " . $e->getMessage();
             }
             PHP;
 
-        $autoload = dirname(__DIR__, 3) . '/vendor/autoload.php';
+        $autoload = dirname(__DIR__, 5) . '/vendor/autoload.php';
         $process = proc_open([PHP_BINARY, '-d', 'output_buffering=0', '-r', $script, $autoload], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
         $out = (string) stream_get_contents($pipes[1]);
         stream_get_contents($pipes[2]);

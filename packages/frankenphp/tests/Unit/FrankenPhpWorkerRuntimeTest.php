@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\FrankenPhp\FrankenPhpWorkerRuntime;
-use NandorDudas\Plumber\FrankenPhp\Tests\Support\CallbackHandler;
-use NandorDudas\Plumber\FrankenPhp\Tests\Support\ErrorLog;
-use NandorDudas\Plumber\FrankenPhp\Tests\Support\FakeEmitter;
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Runtime\Contract\RuntimeInterface;
+use Plumber\FrankenPhp\FrankenPhpWorkerRuntime;
+use Plumber\FrankenPhp\Tests\Support\CallbackHandler;
+use Plumber\FrankenPhp\Tests\Support\ErrorLog;
+use Plumber\FrankenPhp\Tests\Support\FakeEmitter;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Runtime\Contract\RuntimeInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
 // Test double for the FrankenPHP SAPI function (see stubs/frankenphp.php): runs the callback while the budget
@@ -33,7 +33,7 @@ if (!function_exists('frankenphp_handle_request')) {
  * ErrorLog::capture() that also tolerates the CLI's "http_response_code() has no effect" warning: an earlier test's
  * emitter already called header('HTTP/...'), and the process keeps that status line. A real request has no such past.
  */
-function plumberCaptureServing(Closure $work): string
+function frankenphpCaptureServing(Closure $work): string
 {
     set_error_handler(
         static fn(int $no, string $message): bool => str_contains($message, 'http_response_code()'),
@@ -136,7 +136,7 @@ describe('FrankenPhpWorkerRuntime', function (): void {
             return new HttpFactory()->createResponse(200);
         });
 
-        $log = plumberCaptureServing(static function () use ($handler, $emitter): void {
+        $log = frankenphpCaptureServing(static function () use ($handler, $emitter): void {
             new FrankenPhpWorkerRuntime(emitter: $emitter)->run($handler);
         });
 

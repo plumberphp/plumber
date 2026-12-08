@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\App;
-use NandorDudas\Plumber\Container\Container;
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Http\Responder;
-use NandorDudas\Plumber\Log\ErrorLogger;
-use NandorDudas\Plumber\Routing\Contract\RouterInterface;
-use NandorDudas\Plumber\Routing\Router;
-use NandorDudas\Plumber\Tests\Support\RecordingLogger;
-use NandorDudas\Plumber\Tests\Support\Requests;
+use Plumber\App;
+use Plumber\Container\Container;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Responder;
+use Plumber\Log\ErrorLogger;
+use Plumber\Routing\Contract\RouterInterface;
+use Plumber\Routing\Router;
+use Plumber\Tests\Support\RecordingLogger;
+use Plumber\Tests\Support\Requests;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ServerRequestFactoryInterface;

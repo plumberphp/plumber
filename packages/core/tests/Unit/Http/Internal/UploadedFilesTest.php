@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Internal\UploadedFiles;
-use NandorDudas\Plumber\Http\Message\UploadedFile;
+use Plumber\Http\Internal\UploadedFiles;
+use Plumber\Http\Message\UploadedFile;
 
 describe('UploadedFiles::normalize', function (): void {
     it('returns an empty tree for no files', function (): void {

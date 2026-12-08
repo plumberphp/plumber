@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Mcp\Tests\Fixtures;
+namespace Plumber\Mcp\Tests\Fixtures;
 
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Routing\Attribute\Route;
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Attribute\Route;
 use Psr\Http\Message\ServerRequestInterface;
 
 final readonly class UserController

@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Container\Container;
-use NandorDudas\Plumber\Event\ListenerProvider;
-use NandorDudas\Plumber\Tests\Support\Fixture\Event\AuditableEvent;
-use NandorDudas\Plumber\Tests\Support\Fixture\Event\AuditTrail;
-use NandorDudas\Plumber\Tests\Support\Fixture\Event\Mailbox;
-use NandorDudas\Plumber\Tests\Support\Fixture\Event\NotAListener;
-use NandorDudas\Plumber\Tests\Support\Fixture\Event\SendWelcomeEmail;
-use NandorDudas\Plumber\Tests\Support\Fixture\Event\UserDeleted;
-use NandorDudas\Plumber\Tests\Support\Fixture\Event\UserEvent;
-use NandorDudas\Plumber\Tests\Support\Fixture\Event\UserRegistered;
+use Plumber\Container\Container;
+use Plumber\Event\ListenerProvider;
+use Plumber\Tests\Support\Fixture\Event\AuditableEvent;
+use Plumber\Tests\Support\Fixture\Event\AuditTrail;
+use Plumber\Tests\Support\Fixture\Event\Mailbox;
+use Plumber\Tests\Support\Fixture\Event\NotAListener;
+use Plumber\Tests\Support\Fixture\Event\SendWelcomeEmail;
+use Plumber\Tests\Support\Fixture\Event\UserDeleted;
+use Plumber\Tests\Support\Fixture\Event\UserEvent;
+use Plumber\Tests\Support\Fixture\Event\UserRegistered;
 
 /**
  * @return list<string> what each listener of $event reports when called

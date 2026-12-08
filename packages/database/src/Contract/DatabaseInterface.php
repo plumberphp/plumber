@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Database\Contract;
+namespace Plumber\Database\Contract;
 
 use InvalidArgumentException;
 use LogicException;
-use NandorDudas\Plumber\Database\Error\ConstraintViolation;
-use NandorDudas\Plumber\Database\Error\LockNotAcquired;
-use NandorDudas\Plumber\Database\Error\RowNotFound;
-use NandorDudas\Plumber\Database\ValueObject\Row;
 use NandorDudas\Result\Result;
+use Plumber\Database\Error\ConstraintViolation;
+use Plumber\Database\Error\LockNotAcquired;
+use Plumber\Database\Error\RowNotFound;
+use Plumber\Database\ValueObject\Row;
 
 /**
  * Parameters (`Params`) are a list for `?` placeholders, `[$id, $email]`, or keyed by name for `:name` ones,

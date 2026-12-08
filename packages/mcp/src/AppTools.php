@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Mcp;
+namespace Plumber\Mcp;
 
 use Closure;
 use Composer\InstalledVersions;
 use Mcp\Server\Exception\ToolCallException;
-use NandorDudas\Plumber\App;
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Routing\Error\MethodNotAllowed;
-use NandorDudas\Plumber\Routing\Route;
+use Plumber\App;
+use Plumber\Http\Enum\Method;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Routing\Error\MethodNotAllowed;
+use Plumber\Routing\Route;
 use Psr\Http\Message\ResponseInterface;
 use Throwable;
 
@@ -29,10 +29,10 @@ final readonly class AppTools
 
     /** The packages app_info reports, when installed. */
     private const array PACKAGES = [
-        'nandordudas/plumber-php',
-        'nandordudas/plumber-database',
-        'nandordudas/plumber-frankenphp',
-        'nandordudas/plumber-mcp',
+        'plumberphp/core',
+        'plumberphp/database',
+        'plumberphp/frankenphp',
+        'plumberphp/mcp',
         'nandordudas/result-php',
     ];
 

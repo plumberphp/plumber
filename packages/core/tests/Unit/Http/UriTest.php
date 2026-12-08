@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Message\Uri;
+use Plumber\Http\Message\Uri;
 use Psr\Http\Message\UriInterface;
 
 describe('Uri parsing', function (): void {

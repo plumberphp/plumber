@@ -1,12 +1,12 @@
 # plumber-mcp
 
-An [MCP](https://modelcontextprotocol.io) server for [plumber-php](https://github.com/nandordudas/plumber-php)
+An [MCP](https://modelcontextprotocol.io) server for [plumber-php](https://github.com/plumberphp/plumber)
 apps. It loads your app from `bootstrap.php` and lets a coding agent (Claude Code, Cursor, Codex, VS Code)
 ask the **running app** instead of guessing from source: which routes exist, which handler a request
 reaches, how the container builds a service, and what an endpoint answers.
 
 ```sh
-composer require --dev nandordudas/plumber-mcp
+composer require --dev plumberphp/mcp
 ```
 
 ## Tools
@@ -27,8 +27,8 @@ STDERR.
 ## Set up
 
 The server runs `vendor/bin/plumber-mcp [path/to/bootstrap.php]` (default: `bootstrap.php` in the current
-directory). The file must return the `NandorDudas\Plumber\App`, as the
-[example's](https://github.com/nandordudas/plumber-php/blob/main/example/bootstrap.php) does.
+directory). The file must return the `Plumber\App`, as the
+[example's](https://github.com/plumberphp/plumber/blob/main/example/bootstrap.php) does.
 
 **Claude Code**, shared with the team through `.mcp.json`:
 
@@ -56,7 +56,7 @@ Use it on a development database: `send_request` runs the real app.
 
 ## Requirements
 
-PHP 8.5, `nandordudas/plumber-php` ^0.2. Built on the official [MCP PHP SDK](https://github.com/modelcontextprotocol/php-sdk).
+PHP 8.5, `plumberphp/core` ^0.2. Built on the official [MCP PHP SDK](https://github.com/modelcontextprotocol/php-sdk).
 
 ## License
 

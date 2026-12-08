@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Runtime;
+namespace Plumber\Runtime;
 
 use Closure;
 use Throwable;

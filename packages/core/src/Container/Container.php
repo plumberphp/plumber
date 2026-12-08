@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Container;
+namespace Plumber\Container;
 
 use Closure;
-use NandorDudas\Plumber\Container\Exception\ContainerException;
-use NandorDudas\Plumber\Container\Exception\NotFoundException;
 use Override;
+use Plumber\Container\Exception\ContainerException;
+use Plumber\Container\Exception\NotFoundException;
 use Psr\Container\ContainerInterface;
 use ReflectionClass;
 use ReflectionNamedType;

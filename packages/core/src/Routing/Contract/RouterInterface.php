@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Routing\Contract;
+namespace Plumber\Routing\Contract;
 
 use InvalidArgumentException;
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Routing\Error\MethodNotAllowed;
-use NandorDudas\Plumber\Routing\Error\RouteNotFound;
-use NandorDudas\Plumber\Routing\ValueObject\RouteMatch;
 use NandorDudas\Result\Result;
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Error\MethodNotAllowed;
+use Plumber\Routing\Error\RouteNotFound;
+use Plumber\Routing\ValueObject\RouteMatch;
 
 /**
  * The seam between request routing and URL generation, and whatever holds the routes.

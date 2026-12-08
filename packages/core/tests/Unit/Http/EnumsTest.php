@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Http\Enum\Status;
-use NandorDudas\Plumber\Http\Exception\HttpException;
+use Plumber\Http\Enum\Method;
+use Plumber\Http\Enum\Status;
+use Plumber\Http\Exception\HttpException;
 
 describe('Status', function (): void {
     it('has a non-empty reason phrase for every case', function (Status $status): void {

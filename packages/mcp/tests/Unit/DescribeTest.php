@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Mcp\Describe;
-use NandorDudas\Plumber\Mcp\Tests\Fixtures\AddHeader;
-use NandorDudas\Plumber\Mcp\Tests\Fixtures\UserController;
+use Plumber\Mcp\Describe;
+use Plumber\Mcp\Tests\Fixtures\AddHeader;
+use Plumber\Mcp\Tests\Fixtures\UserController;
 
 it('names every kind of handler and middleware', function (): void {
     expect(Describe::callable(UserController::class))->toBe(UserController::class)

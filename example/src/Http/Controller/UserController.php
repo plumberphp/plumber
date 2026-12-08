@@ -10,11 +10,11 @@ use App\User\Error\EmailTaken;
 use App\User\Error\InvalidInput;
 use App\User\Error\UserNotFound;
 use App\User\UseCase\RegisterUser;
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Http\Exception\HttpException;
-use NandorDudas\Plumber\Http\Responder;
-use NandorDudas\Plumber\Routing\Attribute\Route;
-use NandorDudas\Plumber\Routing\Contract\RouterInterface;
+use Plumber\Http\Enum\Method;
+use Plumber\Http\Exception\HttpException;
+use Plumber\Http\Responder;
+use Plumber\Routing\Attribute\Route;
+use Plumber\Routing\Contract\RouterInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Internal\ServerHeaders;
+use Plumber\Http\Internal\ServerHeaders;
 
 describe('ServerHeaders::from', function (): void {
     it('is empty without headers', function (): void {

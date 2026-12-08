@@ -1,15 +1,15 @@
 # plumber-frankenphp
 
-[FrankenPHP](https://frankenphp.dev) worker runtime for [plumber-php](https://github.com/nandordudas/plumber-php):
+[FrankenPHP](https://frankenphp.dev) worker runtime for [plumber-php](https://github.com/plumberphp/plumber):
 the app boots once per worker and serves requests in a loop.
 
 ```bash
-composer require nandordudas/plumber-frankenphp
+composer require plumberphp/frankenphp
 ```
 
 ```php
 // worker.php, the script FrankenPHP runs as a worker
-use NandorDudas\Plumber\FrankenPhp\FrankenPhpWorkerRuntime;
+use Plumber\FrankenPhp\FrankenPhpWorkerRuntime;
 
 $app = require __DIR__ . '/bootstrap.php';
 
@@ -20,7 +20,7 @@ Each request is built from the superglobals FrankenPHP resets for it, handled, e
 garbage collection. One failing request is logged and answered with a 500 (core's `LastResort`); the worker
 keeps serving.
 
-Documentation: [plumber-php → Runtimes](https://nandordudas.github.io/plumber-php/guide/runtimes).
+Documentation: [plumber-php → Runtimes](https://plumberphp.dev/guide/runtimes).
 
 ## Development
 

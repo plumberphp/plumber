@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Routing\ValueObject;
+namespace Plumber\Routing\ValueObject;
 
-use NandorDudas\Plumber\Routing\Route;
+use Plumber\Routing\Route;
 
 final readonly class RouteMatch
 {

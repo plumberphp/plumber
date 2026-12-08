@@ -3,8 +3,8 @@ import llmstxt from 'vitepress-plugin-llms'
 
 import { cpuName, readBench, workerUs } from './bench'
 
-const repo = 'https://github.com/nandordudas/plumber-php'
-const base = '/plumber-php/' // GitHub Pages project site: https://nandordudas.github.io/plumber-php/
+const repo = 'https://github.com/plumberphp/plumber'
+const base = '/plumber-php/' // GitHub Pages project site: https://plumberphp.dev/
 
 export default defineConfig({
   title: 'plumber-php',
@@ -44,7 +44,7 @@ export default defineConfig({
         domain: 'https://nandordudas.github.io',
         // The home page's tagline has build-time placeholders (see transformPageData); this is the plain version.
         description: 'A small, strictly typed PHP 8.5 micro-framework for JSON APIs: PSR-7/15/17/11/3/14, compiled routing, FrankenPHP worker mode.',
-        details: 'Coding agents: install the plumber-php skill (`npx skills add nandordudas/plumber-php`) and the plumber-mcp server, see the AI agents guide.',
+        details: 'Coding agents: install the plumber-php skill (`npx skills add plumberphp/core`) and the plumber-mcp server, see the AI agents guide.',
       }),
     ],
   },
@@ -61,7 +61,7 @@ export default defineConfig({
       { text: 'Examples', link: '/guide/examples', activeMatch: '/guide/examples' },
       { text: 'Benchmarks', link: '/reference/benchmarks', activeMatch: '/reference/benchmarks' },
       { text: 'Security', link: '/reference/security', activeMatch: '/reference/security' },
-      { text: 'Packagist', link: 'https://packagist.org/packages/nandordudas/plumber-php' },
+      { text: 'Packagist', link: 'https://packagist.org/packages/plumberphp/core' },
       { text: 'result-php', link: 'https://nandordudas.github.io/result-php/' },
     ],
     sidebar: [

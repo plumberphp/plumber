@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Database\ValueObject;
+namespace Plumber\Database\ValueObject;
 
 use BackedEnum;
 use LogicException;

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Mcp;
+namespace Plumber\Mcp;
 
 use Composer\InstalledVersions;
 use Mcp\Schema\ToolAnnotations;
 use Mcp\Server\Server;
-use NandorDudas\Plumber\App;
+use Plumber\App;
 
 /**
  * The MCP server: AppTools' methods as tools, with instructions that tell the agent what the answers are.
@@ -31,9 +31,9 @@ final class McpServer
         return Server::builder()
             ->setServerInfo(
                 'plumber-php',
-                InstalledVersions::getPrettyVersion('nandordudas/plumber-mcp') ?? 'dev',
+                InstalledVersions::getPrettyVersion('plumberphp/mcp') ?? 'dev',
                 'Routes, container and requests of a plumber-php app',
-                websiteUrl: 'https://nandordudas.github.io/plumber-php/guide/ai-agents',
+                websiteUrl: 'https://plumberphp.dev/guide/ai-agents',
             )
             ->setInstructions(self::INSTRUCTIONS)
             ->addTool(

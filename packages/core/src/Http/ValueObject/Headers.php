@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Http\ValueObject;
+namespace Plumber\Http\ValueObject;
 
 use InvalidArgumentException;
 

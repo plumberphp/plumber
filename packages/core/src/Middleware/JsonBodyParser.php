@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Middleware;
+namespace Plumber\Middleware;
 
 use JsonException;
-use NandorDudas\Plumber\Http\Exception\HttpException;
 use Override;
+use Plumber\Http\Exception\HttpException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;

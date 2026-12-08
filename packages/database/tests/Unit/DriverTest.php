@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Database\Database;
-use NandorDudas\Plumber\Database\Driver\MySql;
-use NandorDudas\Plumber\Database\Driver\Postgres;
-use NandorDudas\Plumber\Database\Driver\Sqlite;
-use NandorDudas\Plumber\Database\Error\ConstraintViolation;
-use NandorDudas\Plumber\Database\Error\InvalidSetting;
-use NandorDudas\Plumber\Database\Error\MissingSetting;
+use Plumber\Database\Database;
+use Plumber\Database\Driver\MySql;
+use Plumber\Database\Driver\Postgres;
+use Plumber\Database\Driver\Sqlite;
+use Plumber\Database\Error\ConstraintViolation;
+use Plumber\Database\Error\InvalidSetting;
+use Plumber\Database\Error\MissingSetting;
 
 function plumberPdoError(string $sqlState, ?int $driverCode, string $message = 'failed'): PDOException
 {

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Tests\Unit\Routing;
+namespace Plumber\Tests\Unit\Routing;
 
 use DateTimeImmutable;
-use NandorDudas\Plumber\Http\Exception\HttpException;
-use NandorDudas\Plumber\Routing\Internal\ParameterCaster;
+use Plumber\Http\Exception\HttpException;
+use Plumber\Routing\Internal\ParameterCaster;
 use ReflectionFunction;
 use ReflectionType;
 

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Http\Message;
+namespace Plumber\Http\Message;
 
 use InvalidArgumentException;
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Http\ValueObject\Headers;
+use Plumber\Http\Enum\Method;
+use Plumber\Http\ValueObject\Headers;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UriInterface;

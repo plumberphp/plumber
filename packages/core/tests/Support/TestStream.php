@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Tests\Support;
+namespace Plumber\Tests\Support;
 
 use Override;
 use Psr\Http\Message\StreamInterface;

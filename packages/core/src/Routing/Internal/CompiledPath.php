@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Routing\Internal;
+namespace Plumber\Routing\Internal;
 
 /**
  * A route path compiled once, at registration.

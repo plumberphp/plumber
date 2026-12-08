@@ -43,7 +43,7 @@ keeps its size as `Content-Length`.
 | `Event` | PSR-14 `EventDispatcher` and `ListenerProvider` (see [Events](./events)) |
 
 The database layer and the FrankenPHP worker runtime are [packages](./packages) of their own:
-`NandorDudas\Plumber\Database` (plumber-database) and `NandorDudas\Plumber\FrankenPhp`
+`Plumber\Database` (plumber-database) and `Plumber\FrankenPhp`
 (plumber-frankenphp).
 
 <ArchifyDiagram name="packages" title="Core, the packages, and where yours plug in" :height="640" />

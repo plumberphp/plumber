@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Database;
+namespace Plumber\Database;
 
 use BackedEnum;
 use InvalidArgumentException;
-use NandorDudas\Plumber\Database\Contract\DatabaseInterface;
 use PDO;
 use PDOException;
 use PDOStatement;
+use Plumber\Database\Contract\DatabaseInterface;
 
 /**
  * Binds a statement's parameters with their PDO types, so an int is sent as an integer, a bool as a boolean and

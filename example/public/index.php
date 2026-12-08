@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Runtime\SapiRuntime;
+use Plumber\Runtime\SapiRuntime;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /** @var RequestHandlerInterface $app */

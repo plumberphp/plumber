@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Http\Enum;
+namespace Plumber\Http\Enum;
 
 /**
  * Registered HTTP status codes with their canonical reason phrases.

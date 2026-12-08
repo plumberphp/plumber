@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Database;
+namespace Plumber\Database;
 
 use InvalidArgumentException;
 use LogicException;
-use NandorDudas\Plumber\Database\Contract\DatabaseInterface;
-use NandorDudas\Plumber\Database\Contract\DriverInterface;
-use NandorDudas\Plumber\Database\Contract\RowsInterface;
-use NandorDudas\Plumber\Database\Error\ConstraintViolation;
-use NandorDudas\Plumber\Database\Error\LockNotAcquired;
-use NandorDudas\Plumber\Database\Error\RowNotFound;
 use NandorDudas\Result\Result;
 use PDO;
 use PDOException;
 use PDOStatement;
+use Plumber\Database\Contract\DatabaseInterface;
+use Plumber\Database\Contract\DriverInterface;
+use Plumber\Database\Contract\RowsInterface;
+use Plumber\Database\Error\ConstraintViolation;
+use Plumber\Database\Error\LockNotAcquired;
+use Plumber\Database\Error\RowNotFound;
 
 use function NandorDudas\Result\err;
 use function NandorDudas\Result\ok;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Http\Internal;
+namespace Plumber\Http\Internal;
 
 use Closure;
 use RuntimeException;

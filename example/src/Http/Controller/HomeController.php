@@ -7,8 +7,8 @@ namespace App\Http\Controller;
 use App\Http\Middleware\RequestId;
 use App\Shared\Contract\ClockInterface;
 use App\Shared\Enum\TimeFormat;
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Routing\Attribute\Route;
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Attribute\Route;
 use Psr\Http\Message\ServerRequestInterface;
 
 final readonly class HomeController

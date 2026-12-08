@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Http\Message\UploadedFile;
-use NandorDudas\Plumber\Http\ServerRequestCreator;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Message\UploadedFile;
+use Plumber\Http\ServerRequestCreator;
 use Psr\Http\Message\ServerRequestInterface;
 
 beforeEach(function (): void {

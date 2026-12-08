@@ -1,0 +1,6 @@
+# Read-only split of github.com/plumberphp/plumber (packages/<name>). Only runtime files ship in the dist archive.
+/.gitattributes export-ignore
+/docs           export-ignore
+/tests          export-ignore
+/stubs          export-ignore
+/example        export-ignore

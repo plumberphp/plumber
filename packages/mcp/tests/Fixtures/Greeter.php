@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Mcp\Tests\Fixtures;
+namespace Plumber\Mcp\Tests\Fixtures;
 
 interface Greeter
 {

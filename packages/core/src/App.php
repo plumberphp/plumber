@@ -2,27 +2,27 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber;
+namespace Plumber;
 
 use Closure;
 use LogicException;
-use NandorDudas\Plumber\Container\Container;
-use NandorDudas\Plumber\Event\EventDispatcher;
-use NandorDudas\Plumber\Event\ListenerProvider;
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Http\Message\Stream;
-use NandorDudas\Plumber\Http\Responder;
-use NandorDudas\Plumber\Log\ErrorLogger;
-use NandorDudas\Plumber\Middleware\ErrorMiddleware;
-use NandorDudas\Plumber\Middleware\Pipeline;
-use NandorDudas\Plumber\Middleware\RouteHandler;
-use NandorDudas\Plumber\Middleware\RoutingMiddleware;
-use NandorDudas\Plumber\Routing\Contract\RouterInterface;
-use NandorDudas\Plumber\Routing\HandlerInvoker;
-use NandorDudas\Plumber\Routing\Route;
-use NandorDudas\Plumber\Routing\Router;
 use Override;
+use Plumber\Container\Container;
+use Plumber\Event\EventDispatcher;
+use Plumber\Event\ListenerProvider;
+use Plumber\Http\Enum\Method;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Message\Stream;
+use Plumber\Http\Responder;
+use Plumber\Log\ErrorLogger;
+use Plumber\Middleware\ErrorMiddleware;
+use Plumber\Middleware\Pipeline;
+use Plumber\Middleware\RouteHandler;
+use Plumber\Middleware\RoutingMiddleware;
+use Plumber\Routing\Contract\RouterInterface;
+use Plumber\Routing\HandlerInvoker;
+use Plumber\Routing\Route;
+use Plumber\Routing\Router;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\EventDispatcher\ListenerProviderInterface;
 use Psr\Http\Message\RequestFactoryInterface;

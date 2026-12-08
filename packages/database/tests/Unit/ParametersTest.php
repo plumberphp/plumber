@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Database\Database;
-use NandorDudas\Plumber\Database\Driver\Sqlite;
-use NandorDudas\Plumber\Database\Tests\Support\ScriptedPdo;
+use Plumber\Database\Database;
+use Plumber\Database\Driver\Sqlite;
+use Plumber\Database\Tests\Support\ScriptedPdo;
 
 enum PlumberParamStatus: string
 {

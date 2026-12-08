@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\FrankenPhp\Tests\Support;
+namespace Plumber\FrankenPhp\Tests\Support;
 
 use Closure;
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Factory\HttpFactory;
 use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;

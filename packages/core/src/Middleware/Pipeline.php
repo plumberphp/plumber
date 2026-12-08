@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Middleware;
+namespace Plumber\Middleware;
 
 use Closure;
-use NandorDudas\Plumber\Routing\Route;
 use Override;
+use Plumber\Routing\Route;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;

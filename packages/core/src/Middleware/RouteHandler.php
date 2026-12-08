@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Middleware;
+namespace Plumber\Middleware;
 
 use LogicException;
-use NandorDudas\Plumber\Routing\HandlerInvoker;
-use NandorDudas\Plumber\Routing\ValueObject\RouteMatch;
 use Override;
+use Plumber\Routing\HandlerInvoker;
+use Plumber\Routing\ValueObject\RouteMatch;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;

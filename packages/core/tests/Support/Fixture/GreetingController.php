@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Tests\Support\Fixture;
+namespace Plumber\Tests\Support\Fixture;
 
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Http\Responder;
-use NandorDudas\Plumber\Routing\Attribute\Route;
+use Plumber\Http\Enum\Method;
+use Plumber\Http\Responder;
+use Plumber\Routing\Attribute\Route;
 use Psr\Http\Message\ResponseInterface;
 
 /** Controller with autowired dependencies and #[Route] attributes. */

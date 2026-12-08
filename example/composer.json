@@ -1,13 +1,13 @@
 {
-    "name": "nandordudas/plumber-example",
-    "description": "Example application for nandordudas/plumber-php",
+    "name": "plumberphp/example",
+    "description": "Example application for plumberphp/core",
     "license": "MIT",
     "type": "project",
     "require": {
         "php": "^8.5",
-        "nandordudas/plumber-php": "*@dev",
-        "nandordudas/plumber-database": "^0.1",
-        "nandordudas/plumber-frankenphp": "^0.1"
+        "plumberphp/core": "*@dev",
+        "plumberphp/database": "^0.1",
+        "plumberphp/frankenphp": "^0.1"
     },
     "repositories": [
         {
@@ -16,7 +16,7 @@
             "options": {
                 "symlink": true,
                 "versions": {
-                    "nandordudas/plumber-php": "0.2.x-dev"
+                    "plumberphp/core": "0.2.x-dev"
                 }
             }
         }

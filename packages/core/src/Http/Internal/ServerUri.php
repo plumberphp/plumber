@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Http\Internal;
+namespace Plumber\Http\Internal;
 
 use InvalidArgumentException;
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Http\Message\Uri;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Message\Uri;
 use Psr\Http\Message\UriInterface;
 
 use function is_string;

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Tests\Unit\Container;
+namespace Plumber\Tests\Unit\Container;
 
-use NandorDudas\Plumber\Container\Container;
-use NandorDudas\Plumber\Container\Exception\ContainerException;
-use NandorDudas\Plumber\Container\Exception\NotFoundException;
+use Plumber\Container\Container;
+use Plumber\Container\Exception\ContainerException;
+use Plumber\Container\Exception\NotFoundException;
 use Psr\Container\ContainerExceptionInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;

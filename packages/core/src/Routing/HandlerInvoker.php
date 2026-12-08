@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Routing;
+namespace Plumber\Routing;
 
 use Closure;
 use LogicException;
-use NandorDudas\Plumber\Http\Exception\HttpException;
-use NandorDudas\Plumber\Http\Responder;
-use NandorDudas\Plumber\Routing\Internal\ParameterCaster;
+use Plumber\Http\Exception\HttpException;
+use Plumber\Http\Responder;
+use Plumber\Routing\Internal\ParameterCaster;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;

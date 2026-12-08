@@ -10,8 +10,8 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Routing\Router;
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Router;
 
 require __DIR__ . '/../vendor/autoload.php';
 require __DIR__ . '/support.php';

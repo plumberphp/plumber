@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Routing\Internal;
+namespace Plumber\Routing\Internal;
 
-use NandorDudas\Plumber\Routing\Route;
-use NandorDudas\Plumber\Routing\ValueObject\RouteMatch;
+use Plumber\Routing\Route;
+use Plumber\Routing\ValueObject\RouteMatch;
 
 /**
  * Dynamic routes that can share one first path segment: combinable ones in a few alternation regexes tagged with

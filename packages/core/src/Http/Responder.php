@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Http;
+namespace Plumber\Http;
 
 use JsonSerializable;
 use LogicException;
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Factory\HttpFactory;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;

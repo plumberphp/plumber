@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Tests\Support;
+namespace Plumber\Tests\Support;
 
-use NandorDudas\Plumber\Runtime\Contract\EmitterInterface;
+use Plumber\Runtime\Contract\EmitterInterface;
 use Override;
 use Psr\Http\Message\ResponseInterface;
 

@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Http\Factory;
+namespace Plumber\Http\Factory;
 
 use InvalidArgumentException;
-use NandorDudas\Plumber\Http\Message\Request;
-use NandorDudas\Plumber\Http\Message\Response;
-use NandorDudas\Plumber\Http\Message\ServerRequest;
-use NandorDudas\Plumber\Http\Message\Stream;
-use NandorDudas\Plumber\Http\Message\UploadedFile;
-use NandorDudas\Plumber\Http\Message\Uri;
+use Plumber\Http\Message\Request;
+use Plumber\Http\Message\Response;
+use Plumber\Http\Message\ServerRequest;
+use Plumber\Http\Message\Stream;
+use Plumber\Http\Message\UploadedFile;
+use Plumber\Http\Message\Uri;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseFactoryInterface;

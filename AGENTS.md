@@ -1,6 +1,6 @@
 # AGENTS.md
 
-`nandordudas/plumber-php` is a strictly typed PHP 8.5 micro-framework for JSON APIs: its own PSR-7/17
+`plumberphp/core` is a strictly typed PHP 8.5 micro-framework for JSON APIs: its own PSR-7/17
 messages, PSR-15 middleware, a PSR-11 container, PSR-3 logging and PSR-14 events. The framework is `src/`.
 Everything else is the example app (`example/`), Docker, benchmarks (`bench/`), the docs site (`docs/`)
 and the agent skill (`skills/plumber-php`). Design rules live in `docs/guide/`.

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Database\Tests\Support;
+namespace Plumber\Database\Tests\Support;
 
 use PDOStatement;
 

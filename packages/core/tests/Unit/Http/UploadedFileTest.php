@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Message\Stream;
-use NandorDudas\Plumber\Http\Message\UploadedFile;
+use Plumber\Http\Message\Stream;
+use Plumber\Http\Message\UploadedFile;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UploadedFileInterface;
 

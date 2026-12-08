@@ -5,7 +5,7 @@ description: "Recipes: health check, bearer tokens, CORS, input validation, timi
 # Examples
 
 Small, complete answers to common API problems. Each one runs as is on a fresh `App`; the imports are
-left out. The [example app](https://github.com/nandordudas/plumber-php/tree/main/example) puts several
+left out. The [example app](https://github.com/plumberphp/plumber/tree/main/example) puts several
 of them together.
 
 [[toc]]
@@ -27,7 +27,7 @@ $app->get('/health', static function (DatabaseInterface $db, Responder $respond)
 ```
 
 `DatabaseInterface` comes from the container (and from the
-[plumber-database](https://github.com/nandordudas/plumber-database) package), so bind it once in the
+[plumber-database](https://github.com/plumberphp/plumber/tree/main/packages/database) package), so bind it once in the
 composition root (see [Database](/guide/database)). A lost connection is dropped, so the next probe reconnects.
 
 ## Bearer token on a group of routes

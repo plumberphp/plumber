@@ -10,14 +10,14 @@ of its own ships as a package you add when you need it.
 
 | Package | Adds | Requires |
 | --- | --- | --- |
-| [`nandordudas/plumber-php`](https://packagist.org/packages/nandordudas/plumber-php) | the framework | PHP 8.5, `ext-uri`, PSR interfaces, result-php |
-| [`nandordudas/plumber-database`](https://packagist.org/packages/nandordudas/plumber-database) | [Database](./database): `Result`-based PDO layer, MySQL, PostgreSQL and SQLite drivers | `ext-pdo`, result-php (not core) |
-| [`nandordudas/plumber-frankenphp`](https://packagist.org/packages/nandordudas/plumber-frankenphp) | [`FrankenPhpWorkerRuntime`](./runtimes): boot once, serve many | core `^0.2` |
-| [`nandordudas/plumber-mcp`](https://packagist.org/packages/nandordudas/plumber-mcp) | [MCP server](./ai-agents#mcp-server) for coding agents: routes, container, requests of the running app | core `^0.2`, `mcp/sdk` (dev only) |
+| [`plumberphp/core`](https://packagist.org/packages/plumberphp/core) | the framework | PHP 8.5, `ext-uri`, PSR interfaces, result-php |
+| [`plumberphp/database`](https://packagist.org/packages/plumberphp/database) | [Database](./database): `Result`-based PDO layer, MySQL, PostgreSQL and SQLite drivers | `ext-pdo`, result-php (not core) |
+| [`plumberphp/frankenphp`](https://packagist.org/packages/plumberphp/frankenphp) | [`FrankenPhpWorkerRuntime`](./runtimes): boot once, serve many | core `^0.2` |
+| [`plumberphp/mcp`](https://packagist.org/packages/plumberphp/mcp) | [MCP server](./ai-agents#mcp-server) for coding agents: routes, container, requests of the running app | core `^0.2`, `mcp/sdk` (dev only) |
 
 ```sh
-composer require nandordudas/plumber-php nandordudas/plumber-database nandordudas/plumber-frankenphp
-composer require --dev nandordudas/plumber-mcp
+composer require plumberphp/core plumberphp/database plumberphp/frankenphp
+composer require --dev plumberphp/mcp
 ```
 
 <ArchifyDiagram name="packages" title="Core, the packages, and where yours plug in" :height="640" />
@@ -39,8 +39,8 @@ for complete examples.
 
 ## Writing a package
 
-The first-party packages are small templates to copy: [plumber-database](https://github.com/nandordudas/plumber-database)
-and [plumber-frankenphp](https://github.com/nandordudas/plumber-frankenphp).
+The first-party packages are small templates to copy: [plumber-database](https://github.com/plumberphp/plumber/tree/main/packages/database)
+and [plumber-frankenphp](https://github.com/plumberphp/plumber/tree/main/packages/frankenphp).
 
 - **Depend on the narrowest thing.** plumber-database doesn't require core at all; plumber-frankenphp
   requires core because it implements `RuntimeInterface`. Interfaces and the public classes below are
@@ -62,9 +62,9 @@ and [plumber-frankenphp](https://github.com/nandordudas/plumber-frankenphp).
 
 | 0.1 | 0.2 |
 | --- | --- |
-| part of `nandordudas/plumber-php` | `composer require nandordudas/plumber-database` (same `NandorDudas\Plumber\Database` namespace) |
+| part of `plumberphp/core` | `composer require plumberphp/database` (same `Plumber\Database` namespace) |
 | `new Database(DatabaseConfig::mysqlFromEnvironment()->unwrap())` | `new Database(MySql::fromEnvironment()->unwrap())`; the error is now `MissingSetting\|InvalidSetting` |
 | `DatabaseConfig::sqliteInMemory()` | `new Sqlite()` |
 | `new DatabaseConfig($dsn, ...)` | a driver: `MySql`, `Postgres`, `Sqlite`, or your own `DriverInterface` |
-| `NandorDudas\Plumber\Runtime\FrankenPhpWorkerRuntime` | `composer require nandordudas/plumber-frankenphp`, then `NandorDudas\Plumber\FrankenPhp\FrankenPhpWorkerRuntime` |
+| `Plumber\Runtime\FrankenPhpWorkerRuntime` | `composer require plumberphp/frankenphp`, then `Plumber\FrankenPhp\FrankenPhpWorkerRuntime` |
 | `Runtime\Internal\LastResort` (internal) | `Runtime\LastResort`, public |

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Middleware;
+namespace Plumber\Middleware;
 
 use LogicException;
 use Override;

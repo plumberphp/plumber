@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Runtime\Contract;
+namespace Plumber\Runtime\Contract;
 
 use Psr\Http\Message\ResponseInterface;
 

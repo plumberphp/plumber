@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Mcp;
+namespace Plumber\Mcp;
 
 use Closure;
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Routing\Route;
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Route;
 use Psr\Http\Server\MiddlewareInterface;
 use ReflectionFunction;
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Internal\ServerHost;
+use Plumber\Http\Internal\ServerHost;
 
 describe('ServerHost::from', function (): void {
     it('picks a well-formed HTTP_HOST', function (array $server, array $expected): void {

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Http\Message;
+namespace Plumber\Http\Message;
 
 use InvalidArgumentException;
-use NandorDudas\Plumber\Http\Internal\StreamIo;
+use Plumber\Http\Internal\StreamIo;
 use Psr\Http\Message\StreamInterface;
 use ReflectionClass;
 use RuntimeException;

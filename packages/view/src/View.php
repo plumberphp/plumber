@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\View;
+namespace Plumber\View;
 
 use InvalidArgumentException;
 use Throwable;

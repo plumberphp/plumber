@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Database;
+namespace Plumber\Database;
 
 use Generator;
 use LogicException;
-use NandorDudas\Plumber\Database\Contract\RowsInterface;
-use NandorDudas\Plumber\Database\ValueObject\Row;
 use PDO;
 use PDOStatement;
+use Plumber\Database\Contract\RowsInterface;
+use Plumber\Database\ValueObject\Row;
 
 final class Rows implements RowsInterface
 {

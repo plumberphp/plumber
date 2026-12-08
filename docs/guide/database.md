@@ -4,14 +4,14 @@ description: "plumber-database: MySQL, PostgreSQL and SQLite drivers, Result-bas
 
 # Database
 
-[`nandordudas/plumber-database`](https://github.com/nandordudas/plumber-database) follows the
+[`plumberphp/database`](https://github.com/plumberphp/plumber/tree/main/packages/database) follows the
 [result-php database recipe](https://nandordudas.github.io/result-php/recipes/database): a thin PDO
 wrapper where **expected outcomes are `Result` values** (a missing row, a constraint violation) and
 **everything else throws** (bad SQL, a dead server). It is a package of its own, so an app without a
 database doesn't carry it, and it depends on PDO and result-php only: core isn't needed.
 
 ```sh
-composer require nandordudas/plumber-database
+composer require plumberphp/database
 ```
 
 ## Configure

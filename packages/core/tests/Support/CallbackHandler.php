@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Tests\Support;
+namespace Plumber\Tests\Support;
 
 use Closure;
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Factory\HttpFactory;
 use Override;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;

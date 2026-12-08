@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\ValueObject\Headers;
+use Plumber\Http\ValueObject\Headers;
 
 describe('Headers', function (): void {
     it('starts empty', function (): void {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Http\Message;
+namespace Plumber\Http\Message;
 
 use InvalidArgumentException;
 use Psr\Http\Message\StreamInterface;

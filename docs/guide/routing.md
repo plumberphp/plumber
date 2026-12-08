@@ -65,8 +65,8 @@ $app->group('/admin', static function (Router $routes): void {
 ## Attribute routes
 
 ```php
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Routing\Attribute\Route;
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Attribute\Route;
 
 final readonly class UserController
 {

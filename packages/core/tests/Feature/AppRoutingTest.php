@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\App;
-use NandorDudas\Plumber\Container\Container;
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Http\Responder;
-use NandorDudas\Plumber\Routing\Router;
-use NandorDudas\Plumber\Tests\Support\Fixture\Color;
-use NandorDudas\Plumber\Tests\Support\Fixture\Greeter;
-use NandorDudas\Plumber\Tests\Support\Fixture\GreetingController;
-use NandorDudas\Plumber\Tests\Support\Fixture\InvokableAction;
-use NandorDudas\Plumber\Tests\Support\Fixture\Payload;
-use NandorDudas\Plumber\Tests\Support\Fixture\Trace;
-use NandorDudas\Plumber\Tests\Support\Requests;
-use NandorDudas\Plumber\Tests\Support\TestApp;
-use NandorDudas\Plumber\Tests\Support\TestStream;
+use Plumber\App;
+use Plumber\Container\Container;
+use Plumber\Http\Enum\Method;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Responder;
+use Plumber\Routing\Router;
+use Plumber\Tests\Support\Fixture\Color;
+use Plumber\Tests\Support\Fixture\Greeter;
+use Plumber\Tests\Support\Fixture\GreetingController;
+use Plumber\Tests\Support\Fixture\InvokableAction;
+use Plumber\Tests\Support\Fixture\Payload;
+use Plumber\Tests\Support\Fixture\Trace;
+use Plumber\Tests\Support\Requests;
+use Plumber\Tests\Support\TestApp;
+use Plumber\Tests\Support\TestStream;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 

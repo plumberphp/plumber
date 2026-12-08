@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Log;
+namespace Plumber\Log;
 
 use DateTimeInterface;
 use Override;

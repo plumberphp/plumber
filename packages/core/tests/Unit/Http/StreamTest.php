@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Message\Stream;
+use Plumber\Http\Message\Stream;
 use Psr\Http\Message\StreamInterface;
 
 beforeEach(function (): void {

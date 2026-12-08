@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Database\Tests\Support;
+namespace Plumber\Database\Tests\Support;
 
-use NandorDudas\Plumber\Database\Contract\DriverInterface;
-use NandorDudas\Plumber\Database\Driver\Sqlite;
+use Plumber\Database\Contract\DriverInterface;
+use Plumber\Database\Driver\Sqlite;
 use Override;
 use PDO;
 use PDOException;

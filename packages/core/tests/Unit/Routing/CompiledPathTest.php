@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Routing\Internal\CompiledPath;
-use NandorDudas\Plumber\Routing\Internal\PathCompiler;
+use Plumber\Routing\Internal\CompiledPath;
+use Plumber\Routing\Internal\PathCompiler;
 
 describe('CompiledPath::literal', function (): void {
     it('compiles a static path exactly like the full compiler', function (string $path): void {

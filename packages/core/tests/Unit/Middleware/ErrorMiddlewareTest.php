@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Exception\HttpException;
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Http\Responder;
-use NandorDudas\Plumber\Middleware\ErrorMiddleware;
-use NandorDudas\Plumber\Tests\Support\CallbackHandler;
-use NandorDudas\Plumber\Tests\Support\ErrorLog;
-use NandorDudas\Plumber\Tests\Support\RecordingLogger;
-use NandorDudas\Plumber\Tests\Support\Requests;
+use Plumber\Http\Exception\HttpException;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Responder;
+use Plumber\Middleware\ErrorMiddleware;
+use Plumber\Tests\Support\CallbackHandler;
+use Plumber\Tests\Support\ErrorLog;
+use Plumber\Tests\Support\RecordingLogger;
+use Plumber\Tests\Support\Requests;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 

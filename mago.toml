@@ -2,8 +2,8 @@
 php-version = "8.5.0"
 
 [source]
-paths = ["src", "example/src", "example/bootstrap.php", "example/public"]
-includes = ["vendor"]
+paths = ["packages/core/src", "packages/database/src", "packages/frankenphp/src", "packages/mcp/src", "packages/view/src", "example/src", "example/bootstrap.php", "example/public"]
+includes = ["vendor", "packages/frankenphp/stubs"]
 
 [formatter]
 print-width = 120

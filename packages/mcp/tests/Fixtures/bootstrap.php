@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\App;
-use NandorDudas\Plumber\Container\Container;
-use NandorDudas\Plumber\Mcp\Tests\Fixtures\AddHeader;
-use NandorDudas\Plumber\Mcp\Tests\Fixtures\Greeter;
-use NandorDudas\Plumber\Mcp\Tests\Fixtures\PoliteGreeter;
-use NandorDudas\Plumber\Mcp\Tests\Fixtures\UserController;
-use NandorDudas\Plumber\Middleware\JsonBodyParser;
-use NandorDudas\Plumber\Routing\Router;
+use Plumber\App;
+use Plumber\Container\Container;
+use Plumber\Mcp\Tests\Fixtures\AddHeader;
+use Plumber\Mcp\Tests\Fixtures\Greeter;
+use Plumber\Mcp\Tests\Fixtures\PoliteGreeter;
+use Plumber\Mcp\Tests\Fixtures\UserController;
+use Plumber\Middleware\JsonBodyParser;
+use Plumber\Routing\Router;
 
 echo 'Output a bootstrap must not leak into the JSON-RPC stream.';
 

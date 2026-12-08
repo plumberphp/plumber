@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Routing\Internal\PathCompiler;
-use NandorDudas\Plumber\Routing\Internal\SplitSegment;
-use NandorDudas\Plumber\Routing\Route;
-use NandorDudas\Plumber\Routing\Router;
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Internal\PathCompiler;
+use Plumber\Routing\Internal\SplitSegment;
+use Plumber\Routing\Route;
+use Plumber\Routing\Router;
 
 /** @return array<string, string>|null */
 function matchRoute(string $pattern, string $path): ?array

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Http;
+namespace Plumber\Http;
 
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Http\Internal\ServerHeaders;
-use NandorDudas\Plumber\Http\Internal\ServerUri;
-use NandorDudas\Plumber\Http\Internal\UploadedFiles;
-use NandorDudas\Plumber\Http\Message\ServerRequest;
-use NandorDudas\Plumber\Http\ValueObject\Headers;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Internal\ServerHeaders;
+use Plumber\Http\Internal\ServerUri;
+use Plumber\Http\Internal\UploadedFiles;
+use Plumber\Http\Message\ServerRequest;
+use Plumber\Http\ValueObject\Headers;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;
 use Throwable;

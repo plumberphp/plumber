@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Mcp;
+namespace Plumber\Mcp;
 
 use Mcp\Server\Transport\StdioTransport;
-use NandorDudas\Plumber\App;
+use Plumber\App;
 
 /**
  * `plumber-mcp [bootstrap.php]`: loads the app the bootstrap file returns and serves it over MCP on STDIO.
@@ -13,7 +13,7 @@ use NandorDudas\Plumber\App;
  */
 final class Cli
 {
-    public const string USAGE = "Usage: plumber-mcp [path/to/bootstrap.php]\nThe file must return the NandorDudas\\Plumber\\App.\n";
+    public const string USAGE = "Usage: plumber-mcp [path/to/bootstrap.php]\nThe file must return the Plumber\\App.\n";
 
     /**
      * @param list<string> $argv
@@ -65,7 +65,7 @@ final class Cli
 
         if (!$app instanceof App) {
             fwrite($stderr, sprintf(
-                "plumber-mcp: %s returned %s; it must return the NandorDudas\\Plumber\\App.\n",
+                "plumber-mcp: %s returned %s; it must return the Plumber\\App.\n",
                 $path,
                 get_debug_type($app),
             ));

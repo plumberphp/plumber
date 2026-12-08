@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Tests\Support\Fixture\Event;
+namespace Plumber\Tests\Support\Fixture\Event;
 
 class UserEvent
 {

@@ -56,7 +56,7 @@ TLS, HSTS, request-size limits at the edge and rate limiting belong to the proxy
 ## Layout
 
 ```
-src/            framework (NandorDudas\Plumber\)
+src/            framework (Plumber\)
 example/        demo app (App\): bootstrap.php, public/index.php, worker.php, src/, database/
 bench/          router and dispatch benchmarks
 docker/         Caddy worker config, entrypoint hook, SPX ini

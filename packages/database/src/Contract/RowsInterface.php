@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Database\Contract;
+namespace Plumber\Database\Contract;
 
 use IteratorAggregate;
-use NandorDudas\Plumber\Database\ValueObject\Row;
+use Plumber\Database\ValueObject\Row;
 
 /**
  * A forward-only result set.

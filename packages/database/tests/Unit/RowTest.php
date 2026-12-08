@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Database\ValueObject\Row;
+use Plumber\Database\ValueObject\Row;
 
 enum PlumberRowStatus: string
 {

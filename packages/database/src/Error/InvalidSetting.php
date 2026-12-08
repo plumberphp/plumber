@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Database\Error;
+namespace Plumber\Database\Error;
 
 /**
  * A setting is present but unusable. $reason never quotes the value: it may be a secret.

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Routing\Internal\CompiledMatcher;
-use NandorDudas\Plumber\Routing\Internal\MethodTable;
-use NandorDudas\Plumber\Routing\Route;
-use NandorDudas\Plumber\Routing\Router;
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Internal\CompiledMatcher;
+use Plumber\Routing\Internal\MethodTable;
+use Plumber\Routing\Route;
+use Plumber\Routing\Router;
 
 function tableRoute(string $path, Method $method = Method::Get): Route
 {

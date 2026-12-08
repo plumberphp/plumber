@@ -1,6 +1,6 @@
 name: Docs
 
-# Builds the VitePress site in docs/ and deploys it to GitHub Pages: https://nandordudas.github.io/plumber-php/
+# Builds the VitePress site in docs/ and deploys it to GitHub Pages: https://plumberphp.dev/
 # The benchmark numbers on the site are measured here, on the deployed code, before every build; code changes
 # redeploy so they never go stale.
 on:

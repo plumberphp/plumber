@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Enum\Status;
-use NandorDudas\Plumber\Http\Message\Request;
-use NandorDudas\Plumber\Http\Message\Response;
-use NandorDudas\Plumber\Http\Message\ServerRequest;
-use NandorDudas\Plumber\Http\Message\Stream;
-use NandorDudas\Plumber\Http\Message\UploadedFile;
-use NandorDudas\Plumber\Http\Message\Uri;
-use NandorDudas\Plumber\Http\ValueObject\Headers;
+use Plumber\Http\Enum\Status;
+use Plumber\Http\Message\Request;
+use Plumber\Http\Message\Response;
+use Plumber\Http\Message\ServerRequest;
+use Plumber\Http\Message\Stream;
+use Plumber\Http\Message\UploadedFile;
+use Plumber\Http\Message\Uri;
+use Plumber\Http\ValueObject\Headers;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;

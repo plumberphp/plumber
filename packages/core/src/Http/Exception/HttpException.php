@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Http\Exception;
+namespace Plumber\Http\Exception;
 
 use RuntimeException;
 use Throwable;

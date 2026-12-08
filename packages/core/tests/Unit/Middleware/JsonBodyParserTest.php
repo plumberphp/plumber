@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Exception\HttpException;
-use NandorDudas\Plumber\Middleware\JsonBodyParser;
-use NandorDudas\Plumber\Tests\Support\CallbackHandler;
-use NandorDudas\Plumber\Tests\Support\Requests;
-use NandorDudas\Plumber\Tests\Support\TestStream;
+use Plumber\Http\Exception\HttpException;
+use Plumber\Middleware\JsonBodyParser;
+use Plumber\Tests\Support\CallbackHandler;
+use Plumber\Tests\Support\Requests;
+use Plumber\Tests\Support\TestStream;
 use Psr\Http\Message\ServerRequestInterface;
 
 /** @return array{ServerRequestInterface, CallbackHandler} */

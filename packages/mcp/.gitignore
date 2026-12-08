@@ -1,6 +1,0 @@
-/vendor/
-/composer.lock
-/.phpunit.cache/
-/coverage/
-.DS_Store
-/composer.local.*

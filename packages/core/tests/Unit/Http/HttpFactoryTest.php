@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Http\Message\Request;
-use NandorDudas\Plumber\Http\Message\Response;
-use NandorDudas\Plumber\Http\Message\ServerRequest;
-use NandorDudas\Plumber\Http\Message\Stream;
-use NandorDudas\Plumber\Http\Message\UploadedFile;
-use NandorDudas\Plumber\Http\Message\Uri;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Message\Request;
+use Plumber\Http\Message\Response;
+use Plumber\Http\Message\ServerRequest;
+use Plumber\Http\Message\Stream;
+use Plumber\Http\Message\UploadedFile;
+use Plumber\Http\Message\Uri;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ServerRequestFactoryInterface;

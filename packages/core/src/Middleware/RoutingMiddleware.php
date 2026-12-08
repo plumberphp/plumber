@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Middleware;
+namespace Plumber\Middleware;
 
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Http\Exception\HttpException;
-use NandorDudas\Plumber\Routing\Contract\RouterInterface;
-use NandorDudas\Plumber\Routing\Error\MethodNotAllowed;
-use NandorDudas\Plumber\Routing\Error\RouteNotFound;
-use NandorDudas\Plumber\Routing\ValueObject\RouteMatch;
 use Override;
+use Plumber\Http\Enum\Method;
+use Plumber\Http\Exception\HttpException;
+use Plumber\Routing\Contract\RouterInterface;
+use Plumber\Routing\Error\MethodNotAllowed;
+use Plumber\Routing\Error\RouteNotFound;
+use Plumber\Routing\ValueObject\RouteMatch;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;

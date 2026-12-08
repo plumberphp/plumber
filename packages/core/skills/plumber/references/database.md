@@ -1,8 +1,8 @@
 # plumber-database
 
-`composer require nandordudas/plumber-database`. Namespace `NandorDudas\Plumber\Database`. A thin PDO
+`composer require plumberphp/database`. Namespace `Plumber\Database`. A thin PDO
 wrapper: **expected outcomes are `Result` values** (a missing row, a constraint violation), everything
-else throws (bad SQL, a dead server). Guide: https://nandordudas.github.io/plumber-php/guide/database
+else throws (bad SQL, a dead server). Guide: https://plumberphp.dev/guide/database
 
 ## Bind it once
 

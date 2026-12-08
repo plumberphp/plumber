@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Container\Exception;
+namespace Plumber\Container\Exception;
 
 use LogicException;
 use Psr\Container\ContainerExceptionInterface;

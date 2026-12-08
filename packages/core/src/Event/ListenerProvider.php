@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Event;
+namespace Plumber\Event;
 
 use Closure;
 use InvalidArgumentException;

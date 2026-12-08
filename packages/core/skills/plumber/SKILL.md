@@ -1,6 +1,6 @@
 ---
 name: plumber-php
-description: Builds JSON APIs with the nandordudas/plumber-php micro-framework (PHP 8.5, PSR-7/11/14/15/17) and its packages plumber-database and plumber-frankenphp. Use when writing or reviewing a plumber-php app's bootstrap.php, routes, controllers, handlers, middleware, container bindings, events, database repositories or entry scripts; when adding a dependency to a class; or when code must be safe in FrankenPHP worker mode.
+description: Builds JSON APIs with the plumberphp/core micro-framework (PHP 8.5, PSR-7/11/14/15/17) and its packages plumber-database and plumber-frankenphp. Use when writing or reviewing a plumber-php app's bootstrap.php, routes, controllers, handlers, middleware, container bindings, events, database repositories or entry scripts; when adding a dependency to a class; or when code must be safe in FrankenPHP worker mode.
 metadata:
   author: Nandor Dudas
   version: '2026.12.08'
@@ -27,7 +27,7 @@ Read the references when the task needs them:
 
 ## Ask the running app
 
-When the `plumber` MCP server (package `nandordudas/plumber-mcp`) is connected, its answers come from the
+When the `plumber` MCP server (package `plumberphp/mcp`) is connected, its answers come from the
 app itself, so prefer them over reading source:
 
 - `list_routes` before adding or changing a route: the existing paths, names and matching order.

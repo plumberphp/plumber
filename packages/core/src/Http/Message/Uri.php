@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Http\Message;
+namespace Plumber\Http\Message;
 
 use InvalidArgumentException;
-use NandorDudas\Plumber\Http\Internal\UriSyntax;
+use Plumber\Http\Internal\UriSyntax;
 use Psr\Http\Message\UriInterface;
 
 use function ltrim;
@@ -68,7 +68,7 @@ final readonly class Uri implements UriInterface
      * {@see UriSyntax::isHost()} accepts, the port in range. Path and query are encoded as withPath() and
      * withQuery() would.
      *
-     * @internal for {@see \NandorDudas\Plumber\Http\Internal\ServerUri}, which validates the parts on the way in
+     * @internal for {@see \Plumber\Http\Internal\ServerUri}, which validates the parts on the way in
      */
     public static function fromValidParts(string $scheme, string $host, ?int $port, string $path, string $query): self
     {

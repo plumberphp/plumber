@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Http\Internal\ServerUri;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Internal\ServerUri;
 
 beforeEach(function (): void {
     $this->uri = fn(array $server): string => (string) (new ServerUri(new HttpFactory()))->from($server);

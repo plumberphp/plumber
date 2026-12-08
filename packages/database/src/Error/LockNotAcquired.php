@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Database\Error;
+namespace Plumber\Database\Error;
 
 /**
  * Another connection held the named lock for the whole timeout.

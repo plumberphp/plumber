@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Database\Contract\DatabaseInterface;
-use NandorDudas\Plumber\Database\Contract\DriverInterface;
-use NandorDudas\Plumber\Database\Contract\RowsInterface;
-use NandorDudas\Plumber\Database\Database;
-use NandorDudas\Plumber\Database\Error\ConstraintViolation;
-use NandorDudas\Plumber\Database\Error\LockNotAcquired;
-use NandorDudas\Plumber\Database\Error\RowNotFound;
-use NandorDudas\Plumber\Database\Rows;
-use NandorDudas\Plumber\Database\Driver\MySql;
-use NandorDudas\Plumber\Database\Driver\Sqlite;
-use NandorDudas\Plumber\Database\ValueObject\Row;
-use NandorDudas\Plumber\Database\Tests\Support\ScriptedPdo;
-use NandorDudas\Plumber\Database\Tests\Support\SqliteLosingLike;
+use Plumber\Database\Contract\DatabaseInterface;
+use Plumber\Database\Contract\DriverInterface;
+use Plumber\Database\Contract\RowsInterface;
+use Plumber\Database\Database;
+use Plumber\Database\Error\ConstraintViolation;
+use Plumber\Database\Error\LockNotAcquired;
+use Plumber\Database\Error\RowNotFound;
+use Plumber\Database\Rows;
+use Plumber\Database\Driver\MySql;
+use Plumber\Database\Driver\Sqlite;
+use Plumber\Database\ValueObject\Row;
+use Plumber\Database\Tests\Support\ScriptedPdo;
+use Plumber\Database\Tests\Support\SqliteLosingLike;
 
 use function NandorDudas\Result\err;
 use function NandorDudas\Result\ok;

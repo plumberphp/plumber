@@ -3,14 +3,14 @@
 declare(strict_types=1);
 
 use Mcp\Server\Exception\ToolCallException;
-use NandorDudas\Plumber\Container\Exception\ContainerException;
-use NandorDudas\Plumber\Container\Exception\NotFoundException;
-use NandorDudas\Plumber\Mcp\AppTools;
-use NandorDudas\Plumber\Mcp\Cli;
-use NandorDudas\Plumber\Mcp\Tests\Fixtures\AddHeader;
-use NandorDudas\Plumber\Mcp\Tests\Fixtures\Greeter;
-use NandorDudas\Plumber\Mcp\Tests\Fixtures\NeedsApiKey;
-use NandorDudas\Plumber\Mcp\Tests\Fixtures\UserController;
+use Plumber\Container\Exception\ContainerException;
+use Plumber\Container\Exception\NotFoundException;
+use Plumber\Mcp\AppTools;
+use Plumber\Mcp\Cli;
+use Plumber\Mcp\Tests\Fixtures\AddHeader;
+use Plumber\Mcp\Tests\Fixtures\Greeter;
+use Plumber\Mcp\Tests\Fixtures\NeedsApiKey;
+use Plumber\Mcp\Tests\Fixtures\UserController;
 
 function tools(): AppTools
 {
@@ -27,7 +27,7 @@ describe('app_info', function (): void {
             ->and($info['bootstrap'])->toEndWith('Fixtures/bootstrap.php')
             ->and($info['debug'])->toBeFalse()
             ->and($info['routes'])->toBe(4)
-            ->and($info['packages'])->toHaveKeys(['nandordudas/plumber-php', 'nandordudas/result-php']);
+            ->and($info['packages'])->toHaveKeys(['plumberphp/core', 'nandordudas/result-php']);
     });
 });
 
@@ -90,7 +90,7 @@ describe('resolve_service', function (): void {
         expect(tools()->resolveService(Greeter::class))->toBe([
             'id' => Greeter::class,
             'has' => true,
-            'type' => 'NandorDudas\Plumber\Mcp\Tests\Fixtures\PoliteGreeter',
+            'type' => 'Plumber\Mcp\Tests\Fixtures\PoliteGreeter',
         ]);
     });
 

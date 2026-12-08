@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Internal\StreamIo;
-use NandorDudas\Plumber\Http\Internal\UriSyntax;
+use Plumber\Http\Internal\StreamIo;
+use Plumber\Http\Internal\UriSyntax;
 
 describe('UriSyntax::encode', function (): void {
     it('encodes only what is illegal for the component', function (string $value, string $pattern, string $expected): void {

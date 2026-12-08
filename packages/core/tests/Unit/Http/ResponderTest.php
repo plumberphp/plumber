@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Http\Message\Response;
-use NandorDudas\Plumber\Http\Responder;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Message\Response;
+use Plumber\Http\Responder;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;

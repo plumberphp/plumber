@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Routing;
+namespace Plumber\Routing;
 
 use Closure;
 use InvalidArgumentException;
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Routing\Contract\RouterInterface;
-use NandorDudas\Plumber\Routing\Error\MethodNotAllowed;
-use NandorDudas\Plumber\Routing\Error\RouteNotFound;
-use NandorDudas\Plumber\Routing\Internal\CompiledMatcher;
 use NandorDudas\Result\Result;
 use Override;
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Contract\RouterInterface;
+use Plumber\Routing\Error\MethodNotAllowed;
+use Plumber\Routing\Error\RouteNotFound;
+use Plumber\Routing\Internal\CompiledMatcher;
 use ReflectionClass;
 
 use function NandorDudas\Result\err;

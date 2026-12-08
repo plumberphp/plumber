@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\App;
-use NandorDudas\Plumber\Mcp\Cli;
+use Plumber\App;
+use Plumber\Mcp\Cli;
 
 /**
  * @return array{int|array{App, string}|null, string}
@@ -39,7 +39,7 @@ it('fails for a bootstrap that does not return the App', function (): void {
         unlink($file);
     }
 
-    expect($loaded)->toBeNull()->and($out)->toContain('returned int; it must return the NandorDudas\Plumber\App');
+    expect($loaded)->toBeNull()->and($out)->toContain('returned int; it must return the Plumber\App');
 });
 
 it('loads the App and swallows what the bootstrap prints', function (): void {

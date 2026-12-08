@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Database\Contract;
+namespace Plumber\Database\Contract;
 
 use PDOException;
 

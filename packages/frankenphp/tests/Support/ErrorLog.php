@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\FrankenPhp\Tests\Support;
+namespace Plumber\FrankenPhp\Tests\Support;
 
 use Closure;
 

@@ -11,8 +11,8 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\App;
-use NandorDudas\Plumber\Runtime\SapiRuntime;
+use Plumber\App;
+use Plumber\Runtime\SapiRuntime;
 
 require __DIR__ . '/../vendor/autoload.php';
 require __DIR__ . '/support.php';

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Database\Error;
+namespace Plumber\Database\Error;
 
 final readonly class MissingSetting
 {

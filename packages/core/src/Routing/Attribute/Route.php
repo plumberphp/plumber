@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Routing\Attribute;
+namespace Plumber\Routing\Attribute;
 
 use Attribute;
-use NandorDudas\Plumber\Http\Enum\Method;
+use Plumber\Http\Enum\Method;
 use Psr\Http\Server\MiddlewareInterface;
 
 /**

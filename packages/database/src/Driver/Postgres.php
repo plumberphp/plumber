@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Database\Driver;
+namespace Plumber\Database\Driver;
 
 use InvalidArgumentException;
-use NandorDudas\Plumber\Database\Contract\DriverInterface;
-use NandorDudas\Plumber\Database\Database;
-use NandorDudas\Plumber\Database\Error\InvalidSetting;
-use NandorDudas\Plumber\Database\Error\MissingSetting;
 use NandorDudas\Result\Result;
 use Override;
 use PDO;
 use PDOException;
+use Plumber\Database\Contract\DriverInterface;
+use Plumber\Database\Database;
+use Plumber\Database\Error\InvalidSetting;
+use Plumber\Database\Error\MissingSetting;
 
 use function NandorDudas\Result\err;
 use function NandorDudas\Result\ok;

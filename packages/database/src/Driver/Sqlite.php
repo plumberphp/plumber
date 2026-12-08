@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Database\Driver;
+namespace Plumber\Database\Driver;
 
-use NandorDudas\Plumber\Database\Contract\DriverInterface;
-use NandorDudas\Plumber\Database\Database;
 use Override;
 use PDO;
 use PDOException;
+use Plumber\Database\Contract\DriverInterface;
+use Plumber\Database\Database;
 use RuntimeException;
 use WeakMap;
 

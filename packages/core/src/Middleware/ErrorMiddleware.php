@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Middleware;
+namespace Plumber\Middleware;
 
-use NandorDudas\Plumber\Http\Exception\HttpException;
-use NandorDudas\Plumber\Http\Message\Response;
-use NandorDudas\Plumber\Http\Message\Stream;
-use NandorDudas\Plumber\Http\Responder;
 use Override;
+use Plumber\Http\Exception\HttpException;
+use Plumber\Http\Message\Response;
+use Plumber\Http\Message\Stream;
+use Plumber\Http\Responder;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;

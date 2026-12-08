@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Event;
+namespace Plumber\Event;
 
 use Override;
 use Psr\EventDispatcher\EventDispatcherInterface;

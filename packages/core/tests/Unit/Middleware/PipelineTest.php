@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Middleware\CallableMiddleware;
-use NandorDudas\Plumber\Middleware\LazyMiddleware;
-use NandorDudas\Plumber\Middleware\Pipeline;
-use NandorDudas\Plumber\Tests\Support\ArrayContainer;
-use NandorDudas\Plumber\Tests\Support\CallbackHandler;
-use NandorDudas\Plumber\Tests\Support\Fixture\NotAMiddleware;
-use NandorDudas\Plumber\Tests\Support\Requests;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Middleware\CallableMiddleware;
+use Plumber\Middleware\LazyMiddleware;
+use Plumber\Middleware\Pipeline;
+use Plumber\Tests\Support\ArrayContainer;
+use Plumber\Tests\Support\CallbackHandler;
+use Plumber\Tests\Support\Fixture\NotAMiddleware;
+use Plumber\Tests\Support\Requests;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;

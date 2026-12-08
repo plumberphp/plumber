@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Runtime\Contract\RuntimeInterface;
-use NandorDudas\Plumber\Runtime\LastResort;
-use NandorDudas\Plumber\Runtime\SapiEmitter;
-use NandorDudas\Plumber\Runtime\SapiRuntime;
-use NandorDudas\Plumber\Tests\Support\CallbackHandler;
-use NandorDudas\Plumber\Tests\Support\ErrorLog;
-use NandorDudas\Plumber\Tests\Support\FakeEmitter;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Runtime\Contract\RuntimeInterface;
+use Plumber\Runtime\LastResort;
+use Plumber\Runtime\SapiEmitter;
+use Plumber\Runtime\SapiRuntime;
+use Plumber\Tests\Support\CallbackHandler;
+use Plumber\Tests\Support\ErrorLog;
+use Plumber\Tests\Support\FakeEmitter;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
@@ -79,10 +79,10 @@ describe('LastResort', function (): void {
         $script = <<<'PHP'
             require $argv[1];
             echo 'early output';
-            NandorDudas\Plumber\Runtime\LastResort::serve(static fn() => throw new RuntimeException('late'));
+            Plumber\Runtime\LastResort::serve(static fn() => throw new RuntimeException('late'));
             echo '|survived';
             PHP;
-        $autoload = dirname(__DIR__, 3) . '/vendor/autoload.php';
+        $autoload = dirname(__DIR__, 5) . '/vendor/autoload.php';
         $process = proc_open(
             [PHP_BINARY, '-d', 'output_buffering=0', '-d', 'display_errors=1', '-d', 'log_errors=0', '-r', $script, $autoload],
             [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
@@ -139,7 +139,7 @@ describe('SapiRuntime', function (): void {
     });
 
     it('survives a failing emitter', function (): void {
-        $emitter = new class implements NandorDudas\Plumber\Runtime\Contract\EmitterInterface {
+        $emitter = new class implements Plumber\Runtime\Contract\EmitterInterface {
             public function emit(Psr\Http\Message\ResponseInterface $response): void
             {
                 throw new RuntimeException('headers already sent');

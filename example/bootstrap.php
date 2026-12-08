@@ -13,15 +13,15 @@ use App\User\Event\UserRegistered;
 use App\User\Listener\LogRegistration;
 use App\User\Repository\InMemoryUserRepository;
 use App\User\Repository\PdoUserRepository;
-use NandorDudas\Plumber\App;
-use NandorDudas\Plumber\Container\Container;
-use NandorDudas\Plumber\Database\Contract\DatabaseInterface;
-use NandorDudas\Plumber\Database\Database;
-use NandorDudas\Plumber\Database\Driver\MySql;
-use NandorDudas\Plumber\Database\Error\InvalidSetting;
-use NandorDudas\Plumber\Database\Error\MissingSetting;
-use NandorDudas\Plumber\Middleware\JsonBodyParser;
-use NandorDudas\Plumber\Routing\Router;
+use Plumber\App;
+use Plumber\Container\Container;
+use Plumber\Database\Contract\DatabaseInterface;
+use Plumber\Database\Database;
+use Plumber\Database\Driver\MySql;
+use Plumber\Database\Error\InvalidSetting;
+use Plumber\Database\Error\MissingSetting;
+use Plumber\Middleware\JsonBodyParser;
+use Plumber\Routing\Router;
 
 require __DIR__ . '/vendor/autoload.php';
 

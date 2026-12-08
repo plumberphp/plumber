@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\App;
-use NandorDudas\Plumber\Container\Container;
-use NandorDudas\Plumber\Http\Exception\HttpException;
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Middleware\JsonBodyParser;
-use NandorDudas\Plumber\Routing\Router;
-use NandorDudas\Plumber\Tests\Support\Fixture\NotAMiddleware;
-use NandorDudas\Plumber\Tests\Support\Fixture\Trace;
-use NandorDudas\Plumber\Tests\Support\Fixture\TraceMiddleware;
-use NandorDudas\Plumber\Tests\Support\RecordingLogger;
-use NandorDudas\Plumber\Tests\Support\Requests;
-use NandorDudas\Plumber\Tests\Support\TestApp;
+use Plumber\App;
+use Plumber\Container\Container;
+use Plumber\Http\Exception\HttpException;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Middleware\JsonBodyParser;
+use Plumber\Routing\Router;
+use Plumber\Tests\Support\Fixture\NotAMiddleware;
+use Plumber\Tests\Support\Fixture\Trace;
+use Plumber\Tests\Support\Fixture\TraceMiddleware;
+use Plumber\Tests\Support\RecordingLogger;
+use Plumber\Tests\Support\Requests;
+use Plumber\Tests\Support\TestApp;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;

@@ -5,7 +5,7 @@ description: "Measured cost per request for routing, the pipeline and a whole re
 # Benchmarks
 
 Three layers, from the inside out: route matching alone, a whole request in-process, and HTTP through
-FrankenPHP in Docker. The first two are scripts in [`bench/`](https://github.com/nandordudas/plumber-php/tree/main/bench);
+FrankenPHP in Docker. The first two are scripts in [`bench/`](https://github.com/plumberphp/plumber/tree/main/bench);
 run them yourself, numbers move with hardware and machine load.
 
 <script setup>
@@ -47,7 +47,7 @@ this page, so they always describe the published code. Each row is the median of
 GitHub's hosted runners change CPU from one deploy to the next, and the numbers move with them (an
 AMD EPYC 7763 runs these about 1.7× slower than an Intel Xeon 6975P-C). Compare deploys only on the same CPU.
 To check whether a commit made requests faster, run the
-[Bench compare](https://github.com/nandordudas/plumber-php/actions/workflows/bench-compare.yml) workflow: it
+[Bench compare](https://github.com/plumberphp/plumber/actions/workflows/bench-compare.yml) workflow: it
 benchmarks two refs on one runner, alternating them, and reports the change per row.
 
 **The reference machine stays the same**, so its numbers compare from one release to the next. They are

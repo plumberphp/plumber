@@ -4,13 +4,13 @@
 
 # plumber-php
 
-**Docs:** [nandordudas.github.io/plumber-php](https://nandordudas.github.io/plumber-php/) ·
-[Benchmarks](https://nandordudas.github.io/plumber-php/reference/benchmarks) ·
-[Security](https://nandordudas.github.io/plumber-php/reference/security) ·
-[Packagist](https://packagist.org/packages/nandordudas/plumber-php)
+**Docs:** [plumberphp.dev](https://plumberphp.dev/) ·
+[Benchmarks](https://plumberphp.dev/reference/benchmarks) ·
+[Security](https://plumberphp.dev/reference/security) ·
+[Packagist](https://packagist.org/packages/plumberphp/core)
 
 ```sh
-composer require nandordudas/plumber-php
+composer require plumberphp/core
 ```
 
 A small, strictly typed PHP 8.5 micro-framework for JSON APIs, built on PSR standards: its own
@@ -19,9 +19,9 @@ Everything that needs an extension of its own ships as a separate package, so co
 
 | Package | Adds |
 |---|---|
-| [`nandordudas/plumber-database`](https://github.com/nandordudas/plumber-database) | a Result-based PDO layer with MySQL, PostgreSQL and SQLite drivers, worker-safe reconnects |
-| [`nandordudas/plumber-frankenphp`](https://github.com/nandordudas/plumber-frankenphp) | the FrankenPHP worker runtime: boot once, serve many requests |
-| [`nandordudas/plumber-mcp`](https://github.com/nandordudas/plumber-mcp) | an MCP server that lets coding agents read the running app's routes and container, and send it requests |
+| [`plumberphp/database`](https://github.com/plumberphp/plumber/tree/main/packages/database) | a Result-based PDO layer with MySQL, PostgreSQL and SQLite drivers, worker-safe reconnects |
+| [`plumberphp/frankenphp`](https://github.com/plumberphp/plumber/tree/main/packages/frankenphp) | the FrankenPHP worker runtime: boot once, serve many requests |
+| [`plumberphp/mcp`](https://github.com/plumberphp/plumber/tree/main/packages/mcp) | an MCP server that lets coding agents read the running app's routes and container, and send it requests |
 
 ```php
 $app = new App(new Container(), debug: true);
@@ -38,18 +38,18 @@ new FrankenPhpWorkerRuntime()->run($app);  // worker.php: boot once, serve many 
 
 plumber-php ships an agent skill (`skills/plumber-php`) that teaches coding agents (Claude Code, Cursor,
 Codex, GitHub Copilot) the framework's rules: the composition root, constructor injection, endpoints with
-typed `Result` errors, worker-mode safety, and a review checklist. [plumber-mcp](https://github.com/nandordudas/plumber-mcp)
+typed `Result` errors, worker-mode safety, and a review checklist. [plumber-mcp](https://github.com/plumberphp/plumber/tree/main/packages/mcp)
 lets the agent ask the running app instead of guessing, and the docs are published as
-[llms.txt](https://nandordudas.github.io/plumber-php/llms.txt).
+[llms.txt](https://plumberphp.dev/llms.txt).
 
 ```sh
-npx skills add nandordudas/plumber-php
-composer require --dev nandordudas/plumber-mcp
+npx skills add plumberphp/core
+composer require --dev plumberphp/mcp
 claude mcp add --scope project plumber -- php vendor/bin/plumber-mcp bootstrap.php
 ```
 
 More, including copy-paste prompts for starting a project with Claude Code:
-[AI agents](https://nandordudas.github.io/plumber-php/guide/ai-agents).
+[AI agents](https://plumberphp.dev/guide/ai-agents).
 
 ## Architecture
 
@@ -161,7 +161,7 @@ MariaDB applies `example/database/*.sql` on the first start of an empty volume.
 
 | Path | Contents |
 |---|---|
-| `src/` | the framework (`NandorDudas\Plumber`) |
+| `src/` | the framework (`Plumber`) |
 | `example/` | runnable API using it through a Composer path repository, with plumber-database and plumber-frankenphp from Packagist |
 | `packages/view/` | parked template renderer, not wired in (API/CLI scope for now) |
 | `docker/` | dev entrypoint script, Caddy worker snippet |

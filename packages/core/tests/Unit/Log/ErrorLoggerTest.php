@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Log\ErrorLogger;
-use NandorDudas\Plumber\Tests\Support\ErrorLog;
+use Plumber\Log\ErrorLogger;
+use Plumber\Tests\Support\ErrorLog;
 use Psr\Log\AbstractLogger;
 use Psr\Log\LoggerInterface;
 

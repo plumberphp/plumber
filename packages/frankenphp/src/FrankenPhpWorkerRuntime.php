@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\FrankenPhp;
+namespace Plumber\FrankenPhp;
 
-use NandorDudas\Plumber\Http\ServerRequestCreator;
-use NandorDudas\Plumber\Runtime\Contract\EmitterInterface;
-use NandorDudas\Plumber\Runtime\Contract\RuntimeInterface;
-use NandorDudas\Plumber\Runtime\LastResort;
-use NandorDudas\Plumber\Runtime\SapiEmitter;
 use Override;
+use Plumber\Http\ServerRequestCreator;
+use Plumber\Runtime\Contract\EmitterInterface;
+use Plumber\Runtime\Contract\RuntimeInterface;
+use Plumber\Runtime\LastResort;
+use Plumber\Runtime\SapiEmitter;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**

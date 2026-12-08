@@ -9,10 +9,10 @@ plumber-php is a framework for JSON APIs and CLI-adjacent services: no views, no
 
 ## Install
 
-Install it from [Packagist](https://packagist.org/packages/nandordudas/plumber-php):
+Install it from [Packagist](https://packagist.org/packages/plumberphp/core):
 
 ```sh
-composer require nandordudas/plumber-php
+composer require plumberphp/core
 ```
 
 Or clone the repository and run the bundled example with Docker, see [Docker](./docker).
@@ -24,10 +24,10 @@ Or clone the repository and run the bundled example with Docker, see [Docker](./
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\App;
-use NandorDudas\Plumber\Container\Container;
-use NandorDudas\Plumber\Middleware\JsonBodyParser;
-use NandorDudas\Plumber\Runtime\SapiRuntime;
+use Plumber\App;
+use Plumber\Container\Container;
+use Plumber\Middleware\JsonBodyParser;
+use Plumber\Runtime\SapiRuntime;
 use Psr\Http\Message\ServerRequestInterface;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
@@ -91,7 +91,7 @@ new SapiRuntime()->run($app);
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\FrankenPhp\FrankenPhpWorkerRuntime; // composer require nandordudas/plumber-frankenphp
+use Plumber\FrankenPhp\FrankenPhpWorkerRuntime; // composer require plumberphp/frankenphp
 
 $app = require __DIR__ . '/bootstrap.php';
 
@@ -100,7 +100,7 @@ new FrankenPhpWorkerRuntime()->run($app);
 
 :::
 
-That is exactly how the [example app](https://github.com/nandordudas/plumber-php/tree/main/example) is laid out.
+That is exactly how the [example app](https://github.com/plumberphp/plumber/tree/main/example) is laid out.
 
 ## A complete project
 

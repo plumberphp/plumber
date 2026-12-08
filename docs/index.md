@@ -17,10 +17,10 @@ hero:
       link: /reference/benchmarks
     - theme: alt
       text: GitHub
-      link: https://github.com/nandordudas/plumber-php
+      link: https://github.com/plumberphp/plumber
     - theme: alt
       text: Packagist
-      link: https://packagist.org/packages/nandordudas/plumber-php
+      link: https://packagist.org/packages/plumberphp/core
 
 features:
   - icon: 🔩
@@ -46,13 +46,13 @@ features:
 ## Thirty seconds of code
 
 ```sh
-composer require nandordudas/plumber-php
+composer require plumberphp/core
 ```
 
 ```php
-use NandorDudas\Plumber\App;
-use NandorDudas\Plumber\Middleware\JsonBodyParser;
-use NandorDudas\Plumber\Runtime\SapiRuntime;
+use Plumber\App;
+use Plumber\Middleware\JsonBodyParser;
+use Plumber\Runtime\SapiRuntime;
 
 $app = new App(debug: true);
 

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Routing\Internal;
+namespace Plumber\Routing\Internal;
 
 use BackedEnum;
-use NandorDudas\Plumber\Http\Exception\HttpException;
+use Plumber\Http\Exception\HttpException;
 use ReflectionEnum;
 use ReflectionNamedType;
 use ReflectionType;

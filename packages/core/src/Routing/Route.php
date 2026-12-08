@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Routing;
+namespace Plumber\Routing;
 
 use Closure;
 use InvalidArgumentException;
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Routing\Internal\CompiledPath;
-use NandorDudas\Plumber\Routing\Internal\PathCompiler;
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Internal\CompiledPath;
+use Plumber\Routing\Internal\PathCompiler;
 use Psr\Http\Server\MiddlewareInterface;
 
 /**

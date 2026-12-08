@@ -6,4 +6,4 @@ Only the latest release receives fixes.
 
 ## Reporting a vulnerability
 
-Report it privately through [GitHub's private vulnerability reporting](https://github.com/nandordudas/plumber-php/security/advisories/new), not in a public issue. You will get an answer within a week.
+Report it privately through [GitHub's private vulnerability reporting](https://github.com/plumberphp/plumber/security/advisories/new), not in a public issue. You will get an answer within a week.

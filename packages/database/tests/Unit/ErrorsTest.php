@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Database\Error\ConstraintViolation;
-use NandorDudas\Plumber\Database\Error\InvalidSetting;
-use NandorDudas\Plumber\Database\Error\MissingSetting;
-use NandorDudas\Plumber\Database\Error\RowNotFound;
+use Plumber\Database\Error\ConstraintViolation;
+use Plumber\Database\Error\InvalidSetting;
+use Plumber\Database\Error\MissingSetting;
+use Plumber\Database\Error\RowNotFound;
 
 describe('database errors', function (): void {
     it('carries the details', function (): void {

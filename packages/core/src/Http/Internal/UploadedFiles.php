@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Http\Internal;
+namespace Plumber\Http\Internal;
 
 use InvalidArgumentException;
-use NandorDudas\Plumber\Http\Message\UploadedFile;
+use Plumber\Http\Message\UploadedFile;
 use Psr\Http\Message\UploadedFileInterface;
 
 use function is_array;

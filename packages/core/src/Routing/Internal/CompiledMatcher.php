@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Routing\Internal;
+namespace Plumber\Routing\Internal;
 
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Routing\Route;
-use NandorDudas\Plumber\Routing\ValueObject\RouteMatch;
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Route;
+use Plumber\Routing\ValueObject\RouteMatch;
 
 /**
  * One lazily built MethodTable per HTTP method; in worker mode built once per worker.

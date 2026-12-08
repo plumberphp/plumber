@@ -2,16 +2,16 @@
 
 A thin PDO layer for PHP 8.5 where **expected outcomes are `Result` values** (a missing row, a constraint
 violation) and **everything else throws** (bad SQL, a dead server). Built for
-[plumber-php](https://github.com/nandordudas/plumber-php), usable anywhere: it depends on PDO and
+[plumber-php](https://github.com/plumberphp/plumber), usable anywhere: it depends on PDO and
 [result-php](https://github.com/nandordudas/result-php) only.
 
 ```bash
-composer require nandordudas/plumber-database
+composer require plumberphp/database
 ```
 
 ```php
-use NandorDudas\Plumber\Database\Database;
-use NandorDudas\Plumber\Database\Driver\Postgres;
+use Plumber\Database\Database;
+use Plumber\Database\Driver\Postgres;
 
 $db = new Database(Postgres::fromEnvironment()->unwrap()); // or new MySql(...), new Sqlite('app.db')
 
@@ -36,7 +36,7 @@ $moved = $db->transaction(fn($db) => $db->execute(/* ... */));                  
 - **Configuration**: `fromEnvironment()` returns `Err(MissingSetting|InvalidSetting)` and refuses
   values that would inject DSN parameters.
 
-Documentation: [plumber-php → Database](https://nandordudas.github.io/plumber-php/guide/database).
+Documentation: [plumber-php → Database](https://plumberphp.dev/guide/database).
 
 ## Development
 

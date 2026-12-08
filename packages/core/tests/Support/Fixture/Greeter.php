@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Tests\Support\Fixture;
+namespace Plumber\Tests\Support\Fixture;
 
 class Greeter
 {

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Routing\Internal\PathCompiler;
-use NandorDudas\Plumber\Routing\Route;
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Internal\PathCompiler;
+use Plumber\Routing\Route;
 
 function routeFor(string $path, Method|array $methods = Method::Get): Route
 {

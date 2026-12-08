@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\Event\EventDispatcher;
-use NandorDudas\Plumber\Event\ListenerProvider;
-use NandorDudas\Plumber\Tests\Support\Fixture\Event\UserRegistered;
-use NandorDudas\Plumber\Tests\Support\Fixture\Event\Vetoable;
+use Plumber\Event\EventDispatcher;
+use Plumber\Event\ListenerProvider;
+use Plumber\Tests\Support\Fixture\Event\UserRegistered;
+use Plumber\Tests\Support\Fixture\Event\Vetoable;
 use Psr\EventDispatcher\ListenerProviderInterface;
 
 describe('EventDispatcher', function (): void {

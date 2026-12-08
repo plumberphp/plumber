@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Http\Internal;
+namespace Plumber\Http\Internal;
 
 use InvalidArgumentException;
-use NandorDudas\Plumber\Http\Message\Uri;
+use Plumber\Http\Message\Uri;
 use Uri\Rfc3986\Uri as Rfc3986Uri;
 
 use function preg_match;

@@ -2,8 +2,8 @@
 
 Issues and pull requests are welcome. For a larger change, open an issue first so we can agree on the API.
 Core stays small: a feature that needs an extension or a dependency of its own (a database, a runtime)
-belongs in a package like [plumber-database](https://github.com/nandordudas/plumber-database) or
-[plumber-frankenphp](https://github.com/nandordudas/plumber-frankenphp).
+belongs in a package like [plumber-database](https://github.com/plumberphp/plumber/tree/main/packages/database) or
+[plumber-frankenphp](https://github.com/plumberphp/plumber/tree/main/packages/frankenphp).
 
 ## Development
 
@@ -16,7 +16,7 @@ composer check      # validate → mago format --check → mago lint → mago an
 composer coverage   # Pest with the 98% line-coverage floor CI enforces
 ```
 
-The example app runs in Docker (`docker compose up`, see the [Docker guide](https://nandordudas.github.io/plumber-php/guide/docker)).
+The example app runs in Docker (`docker compose up`, see the [Docker guide](https://plumberphp.dev/guide/docker)).
 The docs site is a separate pnpm project, and the benchmarks feed its numbers:
 
 ```sh

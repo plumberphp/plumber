@@ -8,9 +8,9 @@ plumber-php gives a coding agent three things, each answering a different questi
 
 | | Answers | Install |
 | --- | --- | --- |
-| [Agent skill](#agent-skill) | How plumber-php code is written: rules, API, review checklist | `npx skills add nandordudas/plumber-php` |
-| [MCP server](#mcp-server) | What *this* app is: its routes, its container, its responses | `composer require --dev nandordudas/plumber-mcp` |
-| [llms.txt](#docs-for-llms) | Everything else in these docs, as plain text | nothing: `https://nandordudas.github.io/plumber-php/llms.txt` |
+| [Agent skill](#agent-skill) | How plumber-php code is written: rules, API, review checklist | `npx skills add plumberphp/core` |
+| [MCP server](#mcp-server) | What *this* app is: its routes, its container, its responses | `composer require --dev plumberphp/mcp` |
+| [llms.txt](#docs-for-llms) | Everything else in these docs, as plain text | nothing: `https://plumberphp.dev/llms.txt` |
 
 ## Agent skill
 
@@ -22,14 +22,14 @@ composition root, routes, handlers, middleware, container bindings, events, repo
 
 ```sh [skills CLI]
 # from GitHub, for the agents you use (see `npx skills add --help`)
-npx skills add nandordudas/plumber-php
+npx skills add plumberphp/core
 npx skills add nandordudas/result-php # the Result library plumber-php's errors build on
 ```
 
 ```sh [Composer]
 # the skill is included in the package, so it matches the installed version
 mkdir -p .claude/skills
-ln -s ../../vendor/nandordudas/plumber-php/skills/plumber-php .claude/skills/plumber-php
+ln -s ../../vendor/plumberphp/core/skills/plumber-php .claude/skills/plumber-php
 ```
 
 :::
@@ -42,11 +42,11 @@ ln -s ../../vendor/nandordudas/plumber-php/skills/plumber-php .claude/skills/plu
 
 ## MCP server
 
-[plumber-mcp](https://github.com/nandordudas/plumber-mcp) loads your app from `bootstrap.php` and lets the
+[plumber-mcp](https://github.com/plumberphp/plumber/tree/main/packages/mcp) loads your app from `bootstrap.php` and lets the
 agent ask the **running app** instead of guessing from source.
 
 ```sh
-composer require --dev nandordudas/plumber-mcp
+composer require --dev plumberphp/mcp
 claude mcp add --scope project plumber -- php vendor/bin/plumber-mcp bootstrap.php
 ```
 
@@ -77,10 +77,10 @@ in Claude Code, then **Reconnect**. Point it at a development database: `send_re
 
 The site follows [llmstxt.org](https://llmstxt.org):
 
-- [`/llms.txt`](https://nandordudas.github.io/plumber-php/llms.txt): the page index, one line per page;
-- [`/llms-full.txt`](https://nandordudas.github.io/plumber-php/llms-full.txt): every page in one file;
+- [`/llms.txt`](https://plumberphp.dev/llms.txt): the page index, one line per page;
+- [`/llms-full.txt`](https://plumberphp.dev/llms-full.txt): every page in one file;
 - every page as Markdown: add `.md` to its URL, for example
-  [`/guide/container.md`](https://nandordudas.github.io/plumber-php/guide/container.md).
+  [`/guide/container.md`](https://plumberphp.dev/guide/container.md).
 
 ## Start a project with Claude Code
 
@@ -107,14 +107,14 @@ composer init --name acme/my-api --type project --no-interaction
 composer config allow-plugins.pestphp/pest-plugin true
 composer config allow-plugins.carthage-software/mago true
 composer config allow-plugins.php-http/discovery false   # pulled in by the MCP SDK; not needed
-composer require nandordudas/plumber-php
-composer require --dev nandordudas/plumber-mcp pestphp/pest carthage-software/mago
+composer require plumberphp/core
+composer require --dev plumberphp/mcp pestphp/pest carthage-software/mago
 ```
 
 ### 3. Skills
 
 ```sh
-npx skills add nandordudas/plumber-php
+npx skills add plumberphp/core
 npx skills add nandordudas/result-php
 ```
 
@@ -164,7 +164,7 @@ the routes with list_routes and every status with send_request. Done when compos
 **Prompt 3: database**
 
 ```md
-Store users in SQLite with nandordudas/plumber-database:
+Store users in SQLite with plumberphp/database:
 - bind DatabaseInterface in bootstrap.php to a file database from DB_PATH
   (default var/app.db)
 - database/001_users.sql with a unique email, applied by a composer script
@@ -188,9 +188,9 @@ Done when composer check passes.
 **Prompt 5: worker mode**
 
 ```md
-Add nandordudas/plumber-frankenphp: a worker.php running the app with
+Add plumberphp/frankenphp: a worker.php running the app with
 FrankenPhpWorkerRuntime, and a Dockerfile and compose.yaml following
-https://nandordudas.github.io/plumber-php/guide/docker.md.
+https://plumberphp.dev/guide/docker.md.
 Check every set() binding and middleware for per-request state, and explain
 each one you find. Done when docker compose up answers GET /up.
 ```

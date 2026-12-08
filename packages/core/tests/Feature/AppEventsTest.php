@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\App;
-use NandorDudas\Plumber\Container\Container;
-use NandorDudas\Plumber\Event\EventDispatcher;
-use NandorDudas\Plumber\Event\ListenerProvider;
-use NandorDudas\Plumber\Http\Factory\HttpFactory;
-use NandorDudas\Plumber\Tests\Support\Fixture\Event\AuditTrail;
-use NandorDudas\Plumber\Tests\Support\Fixture\Event\Mailbox;
-use NandorDudas\Plumber\Tests\Support\Fixture\Event\SendWelcomeEmail;
-use NandorDudas\Plumber\Tests\Support\Fixture\Event\UserEvent;
-use NandorDudas\Plumber\Tests\Support\Fixture\Event\UserRegistered;
+use Plumber\App;
+use Plumber\Container\Container;
+use Plumber\Event\EventDispatcher;
+use Plumber\Event\ListenerProvider;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Tests\Support\Fixture\Event\AuditTrail;
+use Plumber\Tests\Support\Fixture\Event\Mailbox;
+use Plumber\Tests\Support\Fixture\Event\SendWelcomeEmail;
+use Plumber\Tests\Support\Fixture\Event\UserEvent;
+use Plumber\Tests\Support\Fixture\Event\UserRegistered;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\EventDispatcher\ListenerProviderInterface;
 

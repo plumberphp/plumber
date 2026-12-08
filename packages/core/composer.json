@@ -1,81 +1,64 @@
 {
-    "name": "nandordudas/plumber-php",
-    "description": "A small, strictly typed PHP 8.5 micro-framework: attribute routing, middleware, autowiring, events, worker-ready",
-    "license": "MIT",
-    "type": "library",
-    "keywords": [
-        "micro-framework",
-        "router",
-        "middleware",
-        "frankenphp",
-        "worker",
-        "events"
-    ],
-    "authors": [
-        {
-            "name": "Nandor Dudas",
-            "homepage": "https://github.com/nandordudas"
-        }
-    ],
-    "require": {
-        "php": "^8.5",
-        "ext-uri": "*",
-        "nandordudas/result-php": "^1.1",
-        "psr/container": "^2.0",
-        "psr/event-dispatcher": "^1.0",
-        "psr/http-factory": "^1.1",
-        "psr/http-message": "^2.0",
-        "psr/http-server-handler": "^1.0",
-        "psr/http-server-middleware": "^1.0",
-        "psr/log": "^3.0"
-    },
-    "require-dev": {
-        "carthage-software/mago": "^1.65",
-        "nandordudas/plumber-database": "^0.1",
-        "pestphp/pest": "^5.4"
-    },
-    "provide": {
-        "psr/container-implementation": "2.0",
-        "psr/event-dispatcher-implementation": "1.0",
-        "psr/http-factory-implementation": "1.0",
-        "psr/http-message-implementation": "2.0"
-    },
-    "suggest": {
-        "nandordudas/plumber-database": "PDO database layer with Result values: MySQL, PostgreSQL and SQLite drivers",
-        "nandordudas/plumber-frankenphp": "FrankenPHP worker runtime: boot once, serve many requests",
-        "nandordudas/state-machine": "Finite state machines for workflow-heavy domains"
-    },
-    "minimum-stability": "stable",
-    "prefer-stable": true,
-    "autoload": {
-        "psr-4": {
-            "NandorDudas\\Plumber\\": "src/"
-        }
-    },
-    "autoload-dev": {
-        "psr-4": {
-            "NandorDudas\\Plumber\\Tests\\": "tests/"
-        }
-    },
-    "config": {
-        "allow-plugins": {
-            "carthage-software/mago": true,
-            "pestphp/pest-plugin": true
-        },
-        "sort-packages": true
-    },
-    "scripts": {
-        "fmt": "mago format",
-        "lint": "mago lint",
-        "analyze": "mago analyze",
-        "check": [
-            "@composer validate --strict",
-            "mago format --check",
-            "@lint",
-            "@analyze",
-            "@test"
-        ],
-        "test": "pest",
-        "coverage": "pest --coverage --min=98"
+  "name": "plumberphp/core",
+  "description": "A small, strictly typed PHP 8.5 micro-framework: attribute routing, middleware, autowiring, events, worker-ready",
+  "license": "MIT",
+  "type": "library",
+  "keywords": [
+    "micro-framework",
+    "router",
+    "middleware",
+    "frankenphp",
+    "worker",
+    "events"
+  ],
+  "authors": [
+    {
+      "name": "Nandor Dudas",
+      "homepage": "https://github.com/nandordudas"
     }
+  ],
+  "require": {
+    "php": "^8.5",
+    "ext-uri": "*",
+    "nandordudas/result-php": "^1.1",
+    "psr/container": "^2.0",
+    "psr/event-dispatcher": "^1.0",
+    "psr/http-factory": "^1.1",
+    "psr/http-message": "^2.0",
+    "psr/http-server-handler": "^1.0",
+    "psr/http-server-middleware": "^1.0",
+    "psr/log": "^3.0"
+  },
+  "provide": {
+    "psr/container-implementation": "2.0",
+    "psr/event-dispatcher-implementation": "1.0",
+    "psr/http-factory-implementation": "1.0",
+    "psr/http-message-implementation": "2.0"
+  },
+  "suggest": {
+    "plumberphp/database": "PDO database layer with Result values: MySQL, PostgreSQL and SQLite drivers",
+    "plumberphp/frankenphp": "FrankenPHP worker runtime: boot once, serve many requests",
+    "nandordudas/state-machine": "Finite state machines for workflow-heavy domains"
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true,
+  "autoload": {
+    "psr-4": {
+      "Plumber\\": "src/"
+    }
+  },
+  "config": {
+    "sort-packages": true
+  },
+  "extra": {
+    "branch-alias": {
+      "dev-main": "0.3.x-dev"
+    }
+  },
+  "homepage": "https://plumberphp.dev",
+  "support": {
+    "issues": "https://github.com/plumberphp/plumber/issues",
+    "source": "https://github.com/plumberphp/plumber",
+    "docs": "https://plumberphp.dev"
+  }
 }

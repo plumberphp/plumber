@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Plumber\FrankenPhp\FrankenPhpWorkerRuntime;
+use Plumber\FrankenPhp\FrankenPhpWorkerRuntime;
 use Psr\Http\Server\RequestHandlerInterface;
 
 // FrankenPHP worker entry: loaded once per worker (see docker/caddy/worker.caddyfile), never by a browser.

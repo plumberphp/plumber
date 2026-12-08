@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Tests\Support;
+namespace Plumber\Tests\Support;
 
-use NandorDudas\Plumber\App;
-use NandorDudas\Plumber\Container\Container;
+use Plumber\App;
+use Plumber\Container\Container;
 use Psr\Log\LoggerInterface;
 
 final class TestApp

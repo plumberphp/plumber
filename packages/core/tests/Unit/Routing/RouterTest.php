@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace NandorDudas\Plumber\Tests\Unit\Routing;
+namespace Plumber\Tests\Unit\Routing;
 
 use InvalidArgumentException;
-use NandorDudas\Plumber\Http\Enum\Method;
-use NandorDudas\Plumber\Routing\Attribute\Route as RouteAttribute;
-use NandorDudas\Plumber\Routing\Error\MethodNotAllowed;
-use NandorDudas\Plumber\Routing\Error\RouteNotFound;
-use NandorDudas\Plumber\Routing\Router;
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Attribute\Route as RouteAttribute;
+use Plumber\Routing\Error\MethodNotAllowed;
+use Plumber\Routing\Error\RouteNotFound;
+use Plumber\Routing\Router;
 use RuntimeException;
 
 final class UsersController
