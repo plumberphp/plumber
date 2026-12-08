@@ -1,0 +1,222 @@
+<?php
+
+declare(strict_types=1);
+
+use NandorDudas\Plumber\Database\Database;
+use NandorDudas\Plumber\Database\Driver\Sqlite;
+use NandorDudas\Plumber\Database\Tests\Support\ScriptedPdo;
+
+enum PlumberParamStatus: string
+{
+    case Active = 'active';
+}
+
+enum PlumberParamLevel: int
+{
+    case High = 3;
+}
+
+enum PlumberUnitEnum
+{
+    case One;
+}
+
+function plumberParamsDb(): Database
+{
+    return new Database(new Sqlite());
+}
+
+describe('binding', function (): void {
+    it('binds each value with its type', function (): void {
+        $row = plumberParamsDb()
+            ->fetchOne('SELECT typeof(?) AS i, typeof(?) AS f, typeof(?) AS s, typeof(?) AS b, typeof(?) AS n', [
+                42,
+                1.5,
+                'x',
+                false,
+                null,
+            ])
+            ->unwrap();
+
+        expect($row->columns)->toBe(['i' => 'integer', 'f' => 'text', 's' => 'text', 'b' => 'integer', 'n' => 'null']);
+    });
+
+    it('binds booleans as 1 and 0, not as text', function (): void {
+        $row = plumberParamsDb()->fetchOne('SELECT ? AS yes, ? AS no', [true, false])->unwrap();
+
+        expect($row->bool('yes'))->toBeTrue()
+            ->and($row->bool('no'))->toBeFalse();
+    });
+
+    it('binds a float in its shortest round-trip form, without rounding', function (float $value, string $sent): void {
+        $row = plumberParamsDb()->fetchOne('SELECT ? AS sent, CAST(? AS REAL) = ? AS same', [$value, $value, $value])->unwrap();
+
+        expect($row->string('sent'))->toBe($sent)
+            ->and($row->bool('same'))->toBeTrue();
+    })->with([
+        'no exact binary form' => [0.1 + 0.2, '0.30000000000000004'],
+        'short' => [0.1, '0.1'],
+        'whole' => [2.0, '2.0'],
+        'huge' => [1.0e25, '1.0E+25'],
+        'negative tiny' => [-1.5e-10, '-1.5E-10'],
+    ]);
+
+    it('binds a backed enum as its value', function (): void {
+        $row = plumberParamsDb()
+            ->fetchOne('SELECT :status AS status, typeof(:level) AS level', [
+                'status' => PlumberParamStatus::Active,
+                'level' => PlumberParamLevel::High,
+            ])
+            ->unwrap();
+
+        expect($row->columns)->toBe(['status' => 'active', 'level' => 'integer']);
+    });
+
+    it('binds by position or by name, with or without the colon', function (array $params): void {
+        expect(plumberParamsDb()->fetchOne('SELECT :a AS a, :b AS b', $params)->unwrap()->columns)
+            ->toBe(['a' => 1, 'b' => 'two']);
+    })->with([
+        'names' => [['a' => 1, 'b' => 'two']],
+        'colons' => [[':a' => 1, ':b' => 'two']],
+        'both styles of name' => [['a' => 1, ':b' => 'two']],
+        'named in any order' => [['b' => 'two', 'a' => 1]],
+    ]);
+
+    it('binds positional parameters in order', function (): void {
+        expect(plumberParamsDb()->fetchOne('SELECT ? AS a, ? AS b', [1, 'two'])->unwrap()->columns)
+            ->toBe(['a' => 1, 'b' => 'two']);
+    });
+
+    it('runs a statement without parameters', function (): void {
+        expect(plumberParamsDb()->fetchOne('SELECT 1 AS one')->unwrap()->int('one'))->toBe(1);
+    });
+
+    it('binds through execute(), query() and fetchAll() too', function (): void {
+        $db = plumberParamsDb();
+        $db->execute('CREATE TABLE flags (name TEXT NOT NULL, on_ INTEGER NOT NULL)')->unwrap();
+
+        expect($db->execute('INSERT INTO flags (name, on_) VALUES (:name, :on)', ['name' => 'beta', 'on' => true])->unwrap())
+            ->toBe(1)
+            ->and($db->fetchAll('SELECT on_ FROM flags WHERE on_ = ?', [true])[0]->bool('on_'))->toBeTrue()
+            ->and($db->query('SELECT name FROM flags WHERE on_ = :on', ['on' => true])->all()[0]->string('name'))
+            ->toBe('beta');
+    });
+});
+
+describe('refused parameters', function (): void {
+    it('refuses what could bind the wrong value, before sending anything', function (
+        string $sql,
+        array $params,
+        string $message,
+    ): void {
+        expect(fn() => plumberParamsDb()->fetchAll($sql, $params))->toThrow(InvalidArgumentException::class, $message);
+    })->with([
+        'mixed list and names' => [
+            'SELECT :a, ?',
+            ['a' => 1, 2],
+            'Parameters are either a list, for ? placeholders, or keyed by name, for :name placeholders; key 0 mixes the two.',
+        ],
+        'a list with a gap' => [
+            'SELECT ?, ?',
+            [0 => 1, 2 => 2],
+            'Parameters are either a list, for ? placeholders, or keyed by name, for :name placeholders; key 0 mixes the two.',
+        ],
+        'a name with a dash' => [
+            'SELECT 1',
+            ['user-id' => 1],
+            "Parameter name 'user-id' can't be a placeholder: use letters, digits and underscores, not starting with a digit.",
+        ],
+        'an empty name' => [
+            'SELECT 1',
+            ['' => 1],
+            "Parameter name '' can't be a placeholder",
+        ],
+        'a name given twice' => [
+            'SELECT :id',
+            ['id' => 1, ':id' => 2],
+            'Parameter :id is given twice (with and without its colon).',
+        ],
+        'an array value' => [
+            'SELECT ?',
+            [[1, 2]],
+            'Parameter #1 is array; bind an int, float, string, bool, backed enum or null.',
+        ],
+        'an object value' => [
+            'SELECT :at',
+            ['at' => new DateTimeImmutable('2026-01-01')],
+            'Parameter :at is DateTimeImmutable; bind an int, float, string, bool, backed enum or null.',
+        ],
+        'NAN' => [
+            'SELECT ?',
+            [NAN],
+            'Parameter #1 is NAN, which SQL has no portable form for.',
+        ],
+        'INF' => [
+            'SELECT :x',
+            ['x' => -INF],
+            'Parameter :x is -INF, which SQL has no portable form for.',
+        ],
+        'a unit enum' => [
+            'SELECT ?',
+            [PlumberUnitEnum::One],
+            'Parameter #1 is PlumberUnitEnum; bind',
+        ],
+        'a name the statement lacks' => [
+            'SELECT :id',
+            ['id' => 1, 'extra' => 2],
+            "The parameters don't match the placeholders (given: :id, :extra) of: SELECT :id",
+        ],
+        'a position the statement lacks' => [
+            'SELECT ?',
+            [1, 2],
+            "The parameters don't match the placeholders (given: #1, #2) of: SELECT ?",
+        ],
+        'names for ? placeholders' => [
+            'SELECT ?',
+            ['id' => 1],
+            "The parameters don't match the placeholders (given: :id) of: SELECT ?",
+        ],
+    ]);
+
+    it('explains a mismatch MySQL or PostgreSQL report (HY093), at bind or execute', function (
+        string $stage,
+        array $params,
+        string $given,
+    ): void {
+        $db = plumberParamsDb();
+        $pdo = new ScriptedPdo();
+        $pdo->{$stage} = ScriptedPdo::invalidParameterNumber();
+        new ReflectionProperty(Database::class, 'pdo')->setValue($db, $pdo);
+
+        expect(fn() => $db->fetchAll('SELECT :a AS a, :b AS b', $params))->toThrow(
+            InvalidArgumentException::class,
+            "The parameters don't match the placeholders (given: {$given}) of: SELECT :a AS a, :b AS b",
+        )
+            ->and($db->isConnected)->toBeTrue();
+    })->with([
+        'missing value at execute' => ['executeFailure', ['a' => 1], ':a'],
+        'no values at execute' => ['executeFailure', [], 'none'],
+        'unknown name at bind' => ['bindFailure', ['a' => 1, 'c' => 3], ':a, :c'],
+    ]);
+
+    it('passes other bind failures through unchanged', function (): void {
+        $db = plumberParamsDb();
+        $pdo = new ScriptedPdo();
+        $pdo->bindFailure = ScriptedPdo::lost();
+        new ReflectionProperty(Database::class, 'pdo')->setValue($db, $pdo);
+
+        expect(fn() => $db->fetchAll('SELECT ?', [1]))->toThrow(PDOException::class, 'MySQL server has gone away');
+    });
+
+    it('keeps the driver\'s exception as the cause', function (): void {
+        try {
+            (void) plumberParamsDb()->fetchAll('SELECT :id', ['id' => 1, 'extra' => 2]);
+        } catch (InvalidArgumentException $e) {
+            expect($e->getPrevious())->toBeInstanceOf(PDOException::class);
+
+            return;
+        }
+
+        throw new LogicException('Expected an InvalidArgumentException.');
+    });
+});

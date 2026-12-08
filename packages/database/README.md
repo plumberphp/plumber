@@ -1,0 +1,48 @@
+# plumber-database
+
+A thin PDO layer for PHP 8.5 where **expected outcomes are `Result` values** (a missing row, a constraint
+violation) and **everything else throws** (bad SQL, a dead server). Built for
+[plumber-php](https://github.com/nandordudas/plumber-php), usable anywhere: it depends on PDO and
+[result-php](https://github.com/nandordudas/result-php) only.
+
+```bash
+composer require nandordudas/plumber-database
+```
+
+```php
+use NandorDudas\Plumber\Database\Database;
+use NandorDudas\Plumber\Database\Driver\Postgres;
+
+$db = new Database(Postgres::fromEnvironment()->unwrap()); // or new MySql(...), new Sqlite('app.db')
+
+$user = $db->fetchOne('SELECT id, name FROM users WHERE id = ?', [$id]);          // Ok(Row) | Err(RowNotFound)
+$added = $db->execute('INSERT INTO users (email) VALUES (?)', [$email]);         // Ok(int) | Err(ConstraintViolation)
+$moved = $db->transaction(fn($db) => $db->execute(/* ... */));                  // commits only an Ok
+```
+
+- **Drivers**: `MySql` (MySQL, MariaDB), `Postgres`, `Sqlite`. Any other PDO driver is one
+  `DriverInterface` away: `connect(): PDO`, `isConnectionLost(PDOException): bool`, `tryLock()` and
+  `unlock()`.
+- **Long-lived workers**: a lost connection (server restart, idle timeout) is dropped, so the next
+  query reconnects instead of failing until the worker restarts. A statement that may have run is
+  never sent twice.
+- **Typed parameters**: `[$id]` for `?`, `['id' => $id]` for `:id`. Ints, bools, nulls, floats (never
+  rounded) and backed enums bind with their type; mixed keys, unknown names and other mistakes that would
+  bind the wrong value throw before the query runs. `Row` reads them back: `int()`, `bool()`, `float()`,
+  `enum()`, `isNull()`.
+- **Locks**: `$db->lock('nightly-report', fn($db) => ..., timeout: 5)` runs the work holding a named
+  advisory lock (MySQL `GET_LOCK`, Postgres `pg_try_advisory_lock`, SQLite `flock`), or returns
+  `Err(LockNotAcquired)`. The lock is released when the work ends, and with the connection if it dies.
+- **Configuration**: `fromEnvironment()` returns `Err(MissingSetting|InvalidSetting)` and refuses
+  values that would inject DSN parameters.
+
+Documentation: [plumber-php → Database](https://nandordudas.github.io/plumber-php/guide/database).
+
+## Development
+
+```bash
+composer install
+composer check   # validate, format, lint, analyze, test
+```
+
+MIT licensed.
