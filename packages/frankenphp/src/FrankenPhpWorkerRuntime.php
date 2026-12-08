@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Plumber\FrankenPhp;
 
+use InvalidArgumentException;
 use Override;
 use Plumber\Http\ServerRequestCreator;
 use Plumber\Runtime\Contract\EmitterInterface;
@@ -23,12 +24,18 @@ final readonly class FrankenPhpWorkerRuntime implements RuntimeInterface
 {
     /**
      * @param int $maxRequests restart the worker after this many requests (0 = until FrankenPHP stops it)
+     *
+     * @throws InvalidArgumentException when $maxRequests is negative
      */
     public function __construct(
         private int $maxRequests = 0,
         private ServerRequestCreator $requests = new ServerRequestCreator(),
         private EmitterInterface $emitter = new SapiEmitter(),
-    ) {}
+    ) {
+        if ($maxRequests < 0) {
+            throw new InvalidArgumentException('maxRequests must be 0 (no limit) or a positive number of requests.');
+        }
+    }
 
     #[Override]
     public function run(RequestHandlerInterface $handler): void
@@ -45,6 +52,6 @@ final readonly class FrankenPhpWorkerRuntime implements RuntimeInterface
         do {
             $running = frankenphp_handle_request($serve);
             gc_collect_cycles();
-        } while ($running && ($this->maxRequests <= 0 || ++$handled < $this->maxRequests));
+        } while ($running && ($this->maxRequests === 0 || ++$handled < $this->maxRequests));
     }
 }
