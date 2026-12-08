@@ -1,8 +1,9 @@
 name: Split
 
 # Publishes every packages/<name> to its read-only repository github.com/plumberphp/<name>: the branch on
-# each push to main, the tag on each v* tag. Packagist reads those repositories. Needs SPLIT_TOKEN: a
-# fine-grained token (or GitHub App token) with contents:write on the split repositories only.
+# each push to main, the tag on each v* tag. Packagist reads those repositories. Each split repository has a
+# write deploy key; its private half is this repository's secret SPLIT_KEY_<NAME>, so a key can push to one
+# split only.
 on:
   push:
     branches: [main]
@@ -24,7 +25,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [core, database, frankenphp, mcp]
+        include:
+          - { package: core, key: SPLIT_KEY_CORE }
+          - { package: database, key: SPLIT_KEY_DATABASE }
+          - { package: frankenphp, key: SPLIT_KEY_FRANKENPHP }
+          - { package: mcp, key: SPLIT_KEY_MCP }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,12 +40,19 @@ jobs:
           PACKAGE: ${{ matrix.package }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
-          SPLIT_TOKEN: ${{ secrets.SPLIT_TOKEN }}
+          SPLIT_KEY: ${{ secrets[matrix.key] }}
         run: |
+          key="$RUNNER_TEMP/split_key"
+          printf '%s\n' "$SPLIT_KEY" > "$key" && chmod 600 "$key"
+          # GitHub's published host key (api.github.com/meta), pinned instead of trusted on first use.
+          echo 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl' > "$RUNNER_TEMP/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $key -o IdentitiesOnly=yes -o UserKnownHostsFile=$RUNNER_TEMP/known_hosts"
+
           sha=$(git subtree split --prefix="packages/$PACKAGE")
-          remote="https://x-access-token:${SPLIT_TOKEN}@github.com/plumberphp/${PACKAGE}.git"
+          remote="git@github.com:plumberphp/${PACKAGE}.git"
           if [ "$REF_TYPE" = tag ]; then
             git push "$remote" "$sha:refs/tags/$REF_NAME"
           else
             git push "$remote" "$sha:refs/heads/main"
           fi
+          rm -f "$key"

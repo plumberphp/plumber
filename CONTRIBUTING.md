@@ -27,6 +27,7 @@ pnpm bench                            # measure, never hand-type benchmark numbe
 ## Releases
 
 - `tests.yml` runs the checks and the coverage floor on every push to `main` and every pull request.
+- `split.yml` pushes each `packages/<name>` to its read-only repository `plumberphp/<name>` (branch on `main`, tags on `v*`).
 - `release.yml` runs when a `v*` tag is pushed: the checks again, then a GitHub release with notes generated from the conventional commits.
 - Packagist reads tags from GitHub, so there is no publish step.
 
