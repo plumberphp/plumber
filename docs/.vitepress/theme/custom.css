@@ -9,6 +9,22 @@
   --vp-home-hero-name-background: linear-gradient(120deg, #3c5272 20%, #2994d2 80%);
   --vp-home-hero-image-background-image: linear-gradient(-45deg, #2994d255 50%, #b0743c44 50%);
   --vp-home-hero-image-filter: blur(64px);
+
+  /* Self-hosted via Fontsource (index.ts), VitePress's stack as fallback. */
+  --vp-font-family-mono:
+    'Maple Mono', ui-monospace, 'Menlo', 'Monaco', 'Consolas', 'Liberation Mono', 'Courier New', monospace;
+}
+
+/*
+ * Maple Mono ships its ligatures (=>, ===, !==, ?->, //, …) in the contextual alternates feature, not `liga`.
+ * VitePress resets code to `font-feature-settings: normal`; turn `calt` on explicitly so it survives.
+ */
+code,
+kbd,
+samp,
+pre {
+  font-variant-ligatures: contextual;
+  font-feature-settings: 'calt' 1;
 }
 
 .dark {

@@ -5,7 +5,7 @@
 import type { Router } from 'vitepress'
 import { nextTick } from 'vue'
 
-type Kind = 'page' | 'theme'
+type Kind = 'page' | 'theme' | 'expand'
 
 let mounted = false
 let latest = 0

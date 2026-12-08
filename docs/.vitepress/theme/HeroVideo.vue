@@ -144,10 +144,19 @@ onBeforeUnmount(() => {
 
 <style scoped>
 /* The track's height is the scroll distance the clip plays over. */
+/*
+ * The stage is viewport-tall with the clip centred, so before it pins the clip sits half the spare height
+ * below the hero: a blank band on tall screens. Pull the track up by that spare half, keeping --lead between
+ * the hero and the clip; pinned, the clip stays centred. Clip height: the frame's width at 16:9, plus the
+ * stage's gap and the 3px bar.
+ */
 .hero-video {
   --progress: 0;
+  --clip: calc(min(100vw - 48px, 960px) * 9 / 16 + 23px);
+  --lead: clamp(24px, 5svh, 64px);
   position: relative;
   height: 260svh;
+  margin-top: calc(-1 * max(0px, (100svh - var(--vp-nav-height) - var(--clip)) / 2 - var(--lead)));
 }
 
 .stage {
@@ -159,6 +168,7 @@ onBeforeUnmount(() => {
   gap: 20px;
   height: calc(100svh - var(--vp-nav-height));
   padding: 0 24px;
+  pointer-events: none; /* its empty top overlaps the hero's buttons (see .hero-video's margin) */
   overflow: hidden;
   isolation: isolate;
 }
@@ -218,6 +228,7 @@ video,
 @media (prefers-reduced-motion: reduce) {
   .hero-video {
     height: auto;
+    margin-top: 0;
   }
 
   .stage {

@@ -39,6 +39,8 @@ export default defineConfig({
   markdown: {
     theme: { light: 'github-light', dark: 'github-dark' },
     lineNumbers: true,
+    // Shiki has no Caddyfile grammar; nginx's (brace blocks, `directive value`, # comments) is the closest.
+    languageAlias: { caddyfile: 'nginx' },
   },
   themeConfig: {
     logo: { src: '/logo-mark.png', alt: 'plumber-php mascot' },

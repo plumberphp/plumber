@@ -98,6 +98,17 @@ new FrankenPhpWorkerRuntime()->run($app);
 
 That is exactly how the [example app](https://github.com/nandordudas/plumber-php/tree/main/example) is laid out.
 
+## A complete project
+
+The repository's example is a whole deployable API: the app, both entry scripts, the Docker image, the
+Compose files and the database schema. Pick a file to read it; every file shown is the real one from
+the repository, read when the docs are built.
+
+<ProjectTree />
+
+`docker compose up` runs it on `http://127.0.0.1:8080` in classic mode; the production target serves
+the same app from `example/worker.php` (see [Docker](./docker)).
+
 ## Next
 
 - [Routing](./routing): paths, constraints, groups, attribute routes

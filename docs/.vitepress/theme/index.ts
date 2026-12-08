@@ -1,11 +1,14 @@
 import type { Theme } from 'vitepress'
 import { inBrowser } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
+import { defineAsyncComponent } from 'vue'
 
 import ArchifyDiagram from './ArchifyDiagram.vue'
 import Layout from './Layout.vue'
-import MagicMove from './MagicMove.vue'
 import { transitionPages } from './view-transitions'
+import '@fontsource/maple-mono/400.css'
+import '@fontsource/maple-mono/400-italic.css'
+import '@fontsource/maple-mono/700.css'
 import './custom.css'
 
 export default {
@@ -13,7 +16,9 @@ export default {
   Layout,
   enhanceApp({ app, router }) {
     app.component('ArchifyDiagram', ArchifyDiagram)
-    app.component('MagicMove', MagicMove)
+    // Lazy: their build-time data (highlighted code) loads only on the pages that use them.
+    app.component('MagicMove', defineAsyncComponent(() => import('./MagicMove.vue')))
+    app.component('ProjectTree', defineAsyncComponent(() => import('./ProjectTree.vue')))
     if (inBrowser) {
       transitionPages(router)
     }

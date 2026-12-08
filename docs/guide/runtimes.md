@@ -40,7 +40,7 @@ container, is logged and answered with a bare 500, and in worker mode never take
 
 Which script FrankenPHP runs as a worker is a deployment decision. The production image sets:
 
-```txt
+```caddyfile
 # docker/caddy/worker.caddyfile, imported inside php_server {}
 worker {
     file /var/www/html/example/worker.php
