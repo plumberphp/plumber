@@ -65,6 +65,18 @@ pre {
   border-radius: 50%;
 }
 
+/* Mobile nav: the logo alone; the name stays readable to screen readers (and the home hero shows it). */
+@media (max-width: 767px) {
+  .VPNavBarTitle .title span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 /* View transitions (view-transitions.ts sets html[data-transition] for their duration). */
 
 /* Page navigation: the nav and an unchanged sidebar stay put, the rest fades out and rises back in. Their
