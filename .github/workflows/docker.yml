@@ -1,0 +1,51 @@
+name: Docker
+
+# Builds the production image and starts it the way compose.production.yaml does (read-only, no capabilities, no new
+# privileges), so a .dockerignore or Dockerfile change that breaks it fails here instead of at the first deploy.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - Dockerfile
+      - .dockerignore
+      - compose*.yaml
+      - docker/**
+      - example/**
+      - packages/*/composer.json
+      - packages/*/src/**
+      - .github/workflows/docker.yml
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: docker-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  production:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --target production --tag plumber:ci .
+      - name: Start the image hardened
+        run: |
+          docker run --detach --name plumber --read-only --tmpfs /tmp --tmpfs /config --tmpfs /data \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            --env USER_STORAGE=memory --env API_KEY=ci --publish 8080:8080 plumber:ci
+      - name: Check /up and an unknown path
+        run: |
+          for _ in $(seq 1 30); do
+            [ "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/up)" = 200 ] && break
+            sleep 1
+          done
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/up)" = 200
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/nope)" = 404
+      - name: Container log
+        if: failure()
+        run: docker logs plumber
