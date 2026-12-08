@@ -12,6 +12,9 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * Global middleware: propagates a well-formed incoming X-Request-Id, or generates one, and
  * exposes it to handlers as the `request_id` attribute.
+ *
+ * The header goes on the responses the handler chain returns. The framework renders errors (404, 405, 401,
+ * 400 and the 500s) around every global middleware, so those responses carry no id.
  */
 final readonly class RequestId implements MiddlewareInterface
 {

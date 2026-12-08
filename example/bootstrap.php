@@ -34,10 +34,7 @@ $container = new Container();
 $container->set(
     DatabaseInterface::class,
     static fn(): DatabaseInterface => new Database(MySql::fromEnvironment()->unwrapOrElse(
-        static fn(MissingSetting|InvalidSetting $e): never => throw new LogicException(match (true) {
-            $e instanceof MissingSetting => "Set the {$e->name} environment variable.",
-            default => "The {$e->name} environment variable {$e->reason}.",
-        }),
+        static fn(MissingSetting|InvalidSetting $e): never => throw new LogicException($e->message),
     )),
 );
 $container->set(ClockInterface::class, static fn(): ClockInterface => new SystemClock());
