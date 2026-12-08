@@ -37,6 +37,12 @@ foreach ($steps as $n) {
         'no-match' => '/nope/x',
     ];
     foreach ($cases as $case => $path) {
+        // A lookup that misses early looks like a speed-up: every case but 'no-match' must find its route.
+        if ($router->match(Method::Get, $path)->isOk() !== ($case !== 'no-match')) {
+            fwrite(STDERR, "bench: {$case} ({$path}) " . ($case === 'no-match' ? 'matched' : 'did not match') . "\n");
+            exit(1);
+        }
+
         $ns = bench_ns(static function () use ($router, $path): void {
             (void) $router->match(Method::Get, $path);
         }, $iterations, warmup: 2_000);

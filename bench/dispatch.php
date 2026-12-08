@@ -31,11 +31,13 @@ $boot = static function (): App {
 
 $runtime = new SapiRuntime();
 $iterations = 50_000;
+// What each path must answer: a row that times a 404 or a 500 under a 200 label is worse than no row.
+$statuses = ['/hello' => 200, '/users/42' => 200, '/static/19' => 200, '/nope' => 404];
 
 // Nothing may reach stdout before the emitter runs (headers_sent() would refuse), so rows print at the end.
 $rows = [];
 foreach (['worker', 'classic'] as $mode) {
-    foreach (['/hello', '/users/42', '/static/19', '/nope'] as $path) {
+    foreach ($statuses as $path => $status) {
         $_SERVER = [
             'REQUEST_METHOD' => 'GET',
             'REQUEST_URI' => $path,
@@ -44,6 +46,16 @@ foreach (['worker', 'classic'] as $mode) {
             'HTTP_ACCEPT' => 'application/json',
         ];
         $app = $boot();
+
+        ob_start();
+        $runtime->run($app);
+        ob_end_clean();
+        $answered = http_response_code();
+        if ($answered !== $status) {
+            fwrite(STDERR, 'bench: GET ' . $path . ' answered ' . var_export($answered, true) . ", expected {$status}\n");
+            exit(1);
+        }
+
         $ns = bench_ns(static function () use ($mode, $app, $boot, $runtime): void {
             ob_start();
             $runtime->run($mode === 'worker' ? $app : $boot());
