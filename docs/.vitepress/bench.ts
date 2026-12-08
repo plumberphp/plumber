@@ -28,7 +28,7 @@ export interface Bench {
 export interface Machines {
   deploy: Bench | null
   reference: Bench | null
-  /** true when src/ or bench/ changed after the reference commit; null when git cannot tell */
+  /** true when packages/core/src/ or bench/ changed after the reference commit; null when git cannot tell */
   referenceStale: boolean | null
   /** machineLabel() of each, for pages, which cannot import this Node-only module */
   labels: { deploy: string | null; reference: string | null }
@@ -61,7 +61,7 @@ function stale(commit: string | undefined): boolean | null {
   }
 
   try {
-    const changed = execFileSync('git', ['diff', '--name-only', commit, 'HEAD', '--', 'src', 'bench'], {
+    const changed = execFileSync('git', ['diff', '--name-only', commit, 'HEAD', '--', 'packages/core/src', 'bench'], {
       cwd: fileURLToPath(new URL('../..', import.meta.url)),
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
