@@ -3,23 +3,27 @@
 A small PSR-11 container with constructor autowiring. The composition root (`bootstrap.php` in the
 example) is the only place that names concrete classes; everything else asks for interfaces.
 
+Step through a composition root as it grows, from nothing bound to a test that swaps two bindings:
+
+<MagicMove set="container" label="Growing a composition root" />
+
+## Registering
+
 ```php
 $container = new Container();
 
 // Shared: built once, on first get().
-$container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new Database(new Sqlite('/var/lib/app/app.db')));
+$container->set(DatabaseInterface::class,
+    static fn(): DatabaseInterface =>
+        new Database(new Sqlite('app.db')));
 
 // Built anew on every get().
-$container->factory(ReportBuilder::class, static fn(Container $c): ReportBuilder => new ReportBuilder($c->get(ClockInterface::class)));
+$container->factory(ReportBuilder::class,
+    static fn(Container $c): ReportBuilder =>
+        new ReportBuilder($c->make(ClockInterface::class)));
 
 // An existing value.
 $container->instance('config.page_size', 50);
-
-// Choose an implementation at boot.
-$container->set(UserRepositoryInterface::class, static fn(Container $c): UserRepositoryInterface => match (getenv('USER_STORAGE')) {
-    'memory' => new InMemoryUserRepository(),
-    default => $c->make(PdoUserRepository::class), // autowired: its DatabaseInterface comes from the binding above
-});
 ```
 
 | Method | Meaning |
@@ -31,13 +35,191 @@ $container->set(UserRepositoryInterface::class, static fn(Container $c): UserRep
 | `get($id)` | PSR-11 lookup; unregistered concrete classes are autowired fresh |
 | `make(Foo::class)` | `get()` typed as `Foo` for static analysis |
 
+The latest registration of an id wins, whatever its kind, and drops a value already built for it: a test
+can load the real bootstrap and replace what it needs (the last step above).
+
+Ids are strings, so a value that isn't a class can have a name of its own; a factory reads it like any
+other service:
+
+```php
+$container->instance('config.page_size', 50);
+$container->set(UserListing::class,
+    static fn(Container $c): UserListing => new UserListing(
+        $c->make(UserRepositoryInterface::class),
+        (int) $c->get('config.page_size'),
+    ));
+```
+
+## How `get()` resolves
+
+<ArchifyDiagram name="container-resolve" title="How Container::get() resolves an id" :height="640" />
+
 **Autowiring** builds a concrete class from its constructor: class and interface parameters come from
 the container, others use their default value. Interfaces, abstract classes and enums need a binding.
 A nullable class parameter without a default (`?AuthorizerInterface $auth`) still needs one: a missing
 binding is an error, not a silent `null`; write `= null` to make the dependency optional. Circular
 dependencies are reported with the full chain.
 
+```php
+final readonly class Mailer
+{
+    public function __construct(
+        // Needs a binding.
+        private TransportInterface $transport,
+        // A nullable builtin without a default: null.
+        private ?int $retries,
+        // The binding if there is one, else null.
+        private ?LoggerInterface $logger = null,
+        // Not a class: the default.
+        private string $from = 'noreply@example.com',
+    ) {}
+}
+```
+
+::: warning A class with a default is still autowired
+For a class-typed parameter the container comes first, and any concrete class counts as "the container
+has it". `DateTimeZone $zone = new DateTimeZone('UTC')` is not left to its default: the container tries to
+build a `DateTimeZone`, which needs a string, and throws. Bind such a class with a factory, as
+`bootstrap.php` does for `SystemClock`.
+:::
+
+What goes wrong, and what the exception says:
+
+| Mistake | Exception |
+|---|---|
+| An interface with no binding, or a typo in an id | `NotFoundException` |
+| An abstract class or an enum with no binding | `ContainerException`: `Foo is not instantiable; register a binding for it.` |
+| A parameter nothing can fill | `ContainerException`: `Cannot autowire Foo::__construct(): parameter $key (string) is not a class and has no default value.` |
+| A loop | `ContainerException`: `Circular dependency: A -> B -> A.` |
+| `make(Foo::class)` returning something else | `ContainerException`: `Service "Foo" resolved to Bar.` |
+
+## Handlers get services too
+
+Controllers are built through the container, so their constructors are autowired. Handler parameters
+are filled per call, in this order: the route parameter of that name, the request by type, a class or
+interface the container has, the default value, then `null`.
+
+```php
+final readonly class UserController
+{
+    // Built through the container on every request that reaches it.
+    public function __construct(
+        private UserRepositoryInterface $users,
+        private Responder $respond,
+        private RouterInterface $router,
+    ) {}
+
+    // The request by type, RegisterUser autowired for this call only.
+    // A {id} in the path would fill an `int $id` parameter.
+    #[Route(Method::Post, '/users', name: 'users.store')]
+    public function store(
+        ServerRequestInterface $request,
+        RegisterUser $register,
+    ): ResponseInterface {
+        // ...
+    }
+}
+
+// Closures work the same way.
+$app->get('/time', static fn(ClockInterface $clock): array =>
+    ['now' => $clock->now()->format(DATE_ATOM)]);
+```
+
+[Handlers and responses](/guide/handlers) has the full rules, including how route parameters are cast.
+
+## Getting the container
+
+There is no `Container::getInstance()`, and no need for one: everything you write is built by the
+container already, so asking for a service is always one parameter away.
+
+| Your code | How it gets services |
+|---|---|
+| `bootstrap.php` | holds `$container` |
+| Controllers, middleware, listeners, use cases | constructor parameters |
+| Route handlers, methods and closures | handler parameters |
+| Code that turns class names into objects | `ContainerInterface`, see below |
+
+A global would hide what a class needs, and tests that boot many apps in one process would have to reset
+it and share it. The same goes for injecting the container to pull services out of it later:
+
+::: code-group
+
+```php [Avoid: service locator]
+// The constructor says nothing about a mailer;
+// a test has to build a container to give it one.
+final readonly class SendWelcome
+{
+    public function __construct(
+        private ContainerInterface $container,
+    ) {}
+
+    public function __invoke(UserRegistered $event): void
+    {
+        $mailer = $this->container->get(MailerInterface::class);
+        $mailer->send($event->user->email, 'Welcome!');
+    }
+}
+```
+
+```php [Prefer: constructor injection]
+// The constructor is the list of what it needs;
+// a test passes a fake mailer.
+final readonly class SendWelcome
+{
+    public function __construct(private MailerInterface $mailer) {}
+
+    public function __invoke(UserRegistered $event): void
+    {
+        $this->mailer->send($event->user->email, 'Welcome!');
+    }
+}
+```
+
+:::
+
+What you might want the container for, and what to use instead:
+
+| You want to… | Use |
+|---|---|
+| use a service only if it is bound | `?MailerInterface $mailer = null`: the binding if there is one, else `null` |
+| pick an implementation by configuration | a `match` in the binding, in `bootstrap.php` (step 3 above) |
+| build something expensive only when it is needed | a small factory class of your own, injected like any service |
+| look inside in a test or while debugging | `$app->container->has(...)`, `$app->container->get(...)` from outside |
+
+**When injecting the container is right:** code whose job is turning class names into objects, such as a
+plugin loader or your own dispatcher. Core does the same: `ListenerProvider` takes `ContainerInterface`
+to build a listener only when its event is dispatched. Ask for PSR-11's `ContainerInterface`, not
+`Container`, so the code works with any container.
+
+## What `App` registers
+
+`new App($container)` binds `App`, `Router` and `RouterInterface`, and registers defaults for
+`LoggerInterface`, the six PSR-17 factory interfaces and PSR-14's `ListenerProviderInterface` and
+`EventDispatcherInterface`, each only if the id isn't registered yet. Replace any of them before or after
+`new App()`, as long as it is before the first request:
+
+```php
+$container = new Container();
+$container->set(LoggerInterface::class,
+    static fn(): LoggerInterface => new JsonLogger('php://stderr'));
+
+// Keeps your logger instead of its ErrorLogger.
+$app = new App($container);
+```
+
 ::: warning Worker mode
 `set()` services live as long as the worker. Never register per-request state as shared; put it on the
 request instead.
+
+```php
+// Wrong: the first request's user is every later request's user.
+$container->set(CurrentUser::class, static fn(): CurrentUser =>
+    CurrentUser::fromToken($_SERVER['HTTP_AUTHORIZATION']));
+
+// Right: middleware puts it on the request, the handler reads it from there.
+$request = $request->withAttribute(
+    CurrentUser::class,
+    CurrentUser::fromToken($token),
+);
+```
 :::
