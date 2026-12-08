@@ -12,9 +12,9 @@ of its own ships as a package you add when you need it.
 | --- | --- | --- |
 | [`plumberphp/core`](https://packagist.org/packages/plumberphp/core) | the framework | PHP 8.5, `ext-uri`, PSR interfaces, result-php |
 | [`plumberphp/database`](https://packagist.org/packages/plumberphp/database) | [Database](/database/): `Result`-based PDO layer, MySQL, PostgreSQL and SQLite drivers | `ext-pdo`, result-php (not core) |
-| [`plumberphp/events`](https://packagist.org/packages/plumberphp/events) | [Events](/events/): PSR-14 dispatcher and listener provider, listeners from the container | core `^0.4`, `psr/event-dispatcher` |
-| [`plumberphp/frankenphp`](https://packagist.org/packages/plumberphp/frankenphp) | [`FrankenPhpWorkerRuntime`](/frankenphp/): boot once, serve many | core `^0.4` |
-| [`plumberphp/mcp`](https://packagist.org/packages/plumberphp/mcp) | [MCP server](/mcp/) for coding agents: routes, container, requests of the running app | core `^0.4`, `mcp/sdk` (dev only) |
+| [`plumberphp/events`](https://packagist.org/packages/plumberphp/events) | [Events](/events/): PSR-14 dispatcher and listener provider, listeners from the container | core `^0.5`, `psr/event-dispatcher` |
+| [`plumberphp/frankenphp`](https://packagist.org/packages/plumberphp/frankenphp) | [`FrankenPhpWorkerRuntime`](/frankenphp/): boot once, serve many | core `^0.5` |
+| [`plumberphp/mcp`](https://packagist.org/packages/plumberphp/mcp) | [MCP server](/mcp/) for coding agents: routes, container, requests of the running app | core `^0.5`, `mcp/sdk` (dev only) |
 
 ```sh
 composer require plumberphp/core plumberphp/events plumberphp/database plumberphp/frankenphp
@@ -58,7 +58,7 @@ packages/database/
 
 Each package is published from a read-only copy of its folder (`github.com/plumberphp/<name>`), so
 Packagist and `composer require` see an ordinary package. All packages share one version: a release tags
-them together, and `^0.4` of one works with `^0.4` of the others.
+them together, and `^0.5` of one works with `^0.5` of the others.
 
 ## Writing a package
 
@@ -78,6 +78,19 @@ and [frankenphp](https://github.com/plumberphp/plumber/tree/main/packages/franke
 | `Runtime\SapiEmitter` | sending a PSR-7 response through the SAPI |
 | `Http\ServerRequestCreator` | building the request from the superglobals, lenient with client input |
 | `Http\Factory\HttpFactory` | all six PSR-17 factories |
+
+## Upgrading to 0.5
+
+The database drivers are ready for production: TLS with a verified server certificate, a connect
+timeout that custom options keep, and a password nothing can read back. See the
+[production checklist](/database/#production-checklist).
+
+| 0.4 | 0.5 |
+| --- | --- |
+| `$driver->password` (`MySql`, `Postgres`) | not readable: held in a `SensitiveParameterValue` |
+| `$driver->options` defaults to `[PDO::ATTR_TIMEOUT => 10]`; passing `options` dropped the timeout | defaults to `[]`; the 10-second timeout applies unless `options` sets one. `$driver->attributes` is what PDO gets |
+| no TLS settings | `DB_SSL_CA` / `sslCa:` (MySQL); `DB_SSLMODE`, `DB_SSL_CA` / `sslMode: SslMode::VerifyFull`, `sslRootCert:` (PostgreSQL) |
+| a query after a lost connection inside `transaction()` / `lock()` reconnected (fixed in 0.4.1) | fails on the dead connection until the work returns |
 
 ## Upgrading to 0.4
 

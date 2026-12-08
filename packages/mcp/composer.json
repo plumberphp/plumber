@@ -19,7 +19,7 @@
   "require": {
     "php": "^8.5",
     "mcp/sdk": "^0.10",
-    "plumberphp/core": "^0.4"
+    "plumberphp/core": "^0.5"
   },
   "minimum-stability": "stable",
   "prefer-stable": true,
@@ -36,7 +36,7 @@
   },
   "extra": {
     "branch-alias": {
-      "dev-main": "0.4.x-dev"
+      "dev-main": "0.5.x-dev"
     }
   },
   "homepage": "https://plumberphp.dev",

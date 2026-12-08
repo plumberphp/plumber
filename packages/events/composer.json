@@ -23,7 +23,7 @@
   },
   "require": {
     "php": "^8.5",
-    "plumberphp/core": "^0.4",
+    "plumberphp/core": "^0.5",
     "psr/container": "^2.0",
     "psr/event-dispatcher": "^1.0"
   },
@@ -42,7 +42,7 @@
   },
   "extra": {
     "branch-alias": {
-      "dev-main": "0.4.x-dev"
+      "dev-main": "0.5.x-dev"
     }
   }
 }
