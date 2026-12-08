@@ -1,0 +1,61 @@
+# TLS-only MariaDB and PostgreSQL for packages/database/tests/Tls. Certificates come from ./certs.sh; see README.md.
+# Ports bind to loopback, away from the example app's: 13306 (MariaDB) and 15432 (PostgreSQL).
+name: plumber-database-tls
+
+services:
+  mariadb:
+    image: mariadb:11.8
+    environment:
+      MARIADB_DATABASE: app
+      MARIADB_USER: app
+      MARIADB_PASSWORD: secret
+      MARIADB_RANDOM_ROOT_PASSWORD: 'yes'
+    command:
+      - --ssl-ca=/certs/ca.crt
+      - --ssl-cert=/certs/mariadb.crt
+      - --ssl-key=/certs/mariadb.key
+      # every TCP connection must use TLS; the healthcheck's Unix socket counts as secure
+      - --require-secure-transport=ON
+    volumes:
+      - ./certs:/certs:ro
+    ports:
+      - 127.0.0.1:13306:3306
+      - "[::1]:13306:3306"
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    tmpfs:
+      - /var/lib/mysql
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: secret
+    # PostgreSQL refuses a key other users can read: copy it in as postgres, mode 600, then start as usual.
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        install -o postgres -g postgres -m 600 /certs/postgres.key /var/lib/postgresql/server.key &&
+        exec docker-entrypoint.sh postgres
+        -c ssl=on
+        -c ssl_cert_file=/certs/postgres.crt
+        -c ssl_key_file=/var/lib/postgresql/server.key
+        -c hba_file=/etc/postgresql/pg_hba.conf
+    volumes:
+      - ./certs:/certs:ro
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+    ports:
+      - 127.0.0.1:15432:5432
+    healthcheck:
+      # TCP, so it only passes once the real server (not initdb's socket-only one) is up
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, app, -d, app]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    tmpfs:
+      - /var/lib/postgresql/data

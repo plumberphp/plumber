@@ -16,6 +16,10 @@ composer check      # validate → mago format --check → mago lint → mago an
 composer coverage   # Pest with the 98% line-coverage floor CI enforces
 ```
 
+The database drivers' TLS is tested against real TLS-only MariaDB and PostgreSQL containers, outside
+`composer check`: `packages/database/tests/Tls/run.sh` (certificates from OpenSSL, steps in
+[its README](packages/database/tests/Tls/README.md)).
+
 The example app runs in Docker (`docker compose up`, see the [Docker guide](https://plumberphp.dev/guide/docker)).
 The docs site is a pnpm project at the root, and the benchmarks feed its numbers:
 
