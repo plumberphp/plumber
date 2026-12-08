@@ -141,6 +141,24 @@ describe('server drivers', function (): void {
         expect(fn() => new $driver('app', 'root', '', host: '127.0.0.1', port: 1)->connect())
             ->toThrow(PDOException::class);
     })->with('server drivers');
+
+    it('never puts the password in the exception of a failed connection, even with arguments in traces', function (
+        string $driver,
+    ): void {
+        $previous = ini_set('zend.exception_ignore_args', '0');
+
+        try {
+            new $driver('app', 'root', 'hunter2', host: '127.0.0.1', port: 1)->connect();
+            $failure = null;
+        } catch (PDOException $e) {
+            $failure = $e;
+        } finally {
+            ini_set('zend.exception_ignore_args', $previous === false ? '1' : $previous);
+        }
+
+        expect($failure)->toBeInstanceOf(PDOException::class)
+            ->and((string) $failure)->not->toContain('hunter2');
+    })->with('server drivers');
 });
 
 describe('MySql', function (): void {
