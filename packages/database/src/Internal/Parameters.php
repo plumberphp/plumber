@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Database;
+namespace Plumber\Database\Internal;
 
 use BackedEnum;
 use InvalidArgumentException;
@@ -16,7 +16,7 @@ use Plumber\Database\Contract\DatabaseInterface;
  * null as NULL, where PDOStatement::execute($params) would send every value as a string (`false` as `''`).
  *
  * Parameters are a list for `?` placeholders or keyed by name for `:name` ones (the colon is optional). Anything
- * that could bind the wrong value is refused before the query is sent: mixed keys, a name that can't be a
+ * that could bind the wrong value is refused before the statement is executed: mixed keys, a name that can't be a
  * placeholder, the same name twice, a value of another type.
  *
  * @internal used by Database

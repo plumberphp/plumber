@@ -9,17 +9,18 @@ use Plumber\Database\Database;
 use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\LockNotAcquired;
 use Plumber\Database\Error\RowNotFound;
-use Plumber\Database\Rows;
+use Plumber\Database\Internal\Rows;
 use Plumber\Database\Driver\MySql;
 use Plumber\Database\Driver\Sqlite;
 use Plumber\Database\ValueObject\Row;
+use Plumber\Database\Tests\Support\ScriptedDriver;
 use Plumber\Database\Tests\Support\ScriptedPdo;
 use Plumber\Database\Tests\Support\SqliteLosingLike;
 
 use function NandorDudas\Result\err;
 use function NandorDudas\Result\ok;
 
-function plumberMemoryDb(): Database
+function databaseMemoryDb(): Database
 {
     $db = new Database(new Sqlite());
     $db->execute('CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, age INTEGER)')
@@ -28,12 +29,12 @@ function plumberMemoryDb(): Database
     return $db;
 }
 
-function plumberInjectPdo(Database $db, ?PDO $pdo): void
+function databaseInjectPdo(Database $db, ?PDO $pdo): void
 {
     new ReflectionProperty(Database::class, 'pdo')->setValue($db, $pdo);
 }
 
-function plumberCurrentPdo(Database $db): ?PDO
+function databaseCurrentPdo(Database $db): ?PDO
 {
     return new ReflectionProperty(Database::class, 'pdo')->getValue($db);
 }
@@ -47,9 +48,9 @@ describe('connection lifecycle', function (): void {
         $db->connect();
         expect($db->isConnected)->toBeTrue();
 
-        $pdo = plumberCurrentPdo($db);
+        $pdo = databaseCurrentPdo($db);
         $db->connect(); // idempotent
-        expect(plumberCurrentPdo($db))->toBe($pdo);
+        expect(databaseCurrentPdo($db))->toBe($pdo);
 
         $db->disconnect();
         expect($db->isConnected)->toBeFalse();
@@ -70,8 +71,8 @@ describe('connection lifecycle', function (): void {
     });
 
     it('rolls an open transaction back on disconnect', function (): void {
-        $db = plumberMemoryDb();
-        $pdo = plumberCurrentPdo($db);
+        $db = databaseMemoryDb();
+        $pdo = databaseCurrentPdo($db);
         $pdo->beginTransaction();
         $db->execute('INSERT INTO users (email) VALUES (?)', ['a@b.c'])->unwrap();
 
@@ -86,7 +87,7 @@ describe('connection lifecycle', function (): void {
         $pdo = new ScriptedPdo();
         $pdo->beginTransaction();
         $pdo->rollBackFailure = ScriptedPdo::lost();
-        plumberInjectPdo($db, $pdo);
+        databaseInjectPdo($db, $pdo);
 
         $db->disconnect();
 
@@ -100,14 +101,14 @@ describe('connection lifecycle', function (): void {
         ]));
         $db->connect();
 
-        expect(plumberCurrentPdo($db)->getAttribute(PDO::ATTR_DEFAULT_FETCH_MODE))->toBe(PDO::FETCH_NUM)
-            ->and(plumberCurrentPdo($db)->getAttribute(PDO::ATTR_ERRMODE))->toBe(PDO::ERRMODE_EXCEPTION);
+        expect(databaseCurrentPdo($db)->getAttribute(PDO::ATTR_DEFAULT_FETCH_MODE))->toBe(PDO::FETCH_NUM)
+            ->and(databaseCurrentPdo($db)->getAttribute(PDO::ATTR_ERRMODE))->toBe(PDO::ERRMODE_EXCEPTION);
     });
 });
 
 describe('queries', function (): void {
     it('executes statements and reports the affected rows', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
 
         $result = $db->execute('INSERT INTO users (email, age) VALUES (?, ?), (?, ?)', ['a@x.io', 30, 'b@x.io', 40]);
         expect($result->isOk())->toBeTrue()
@@ -118,7 +119,7 @@ describe('queries', function (): void {
     });
 
     it('fetches all rows as Row objects', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
         $db->execute('INSERT INTO users (email, age) VALUES (?, ?), (?, ?)', ['a@x.io', 30, 'b@x.io', null])->unwrap();
 
         $rows = $db->fetchAll('SELECT id, email, age FROM users ORDER BY id');
@@ -133,7 +134,7 @@ describe('queries', function (): void {
     });
 
     it('fetches one row or Err(RowNotFound)', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
         $db->execute('INSERT INTO users (email) VALUES (?)', ['a@x.io'])->unwrap();
 
         $found = $db->fetchOne('SELECT email FROM users WHERE email = ?', ['a@x.io']);
@@ -148,7 +149,7 @@ describe('queries', function (): void {
     });
 
     it('streams rows lazily through Rows', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
         $db->execute('INSERT INTO users (email) VALUES (?), (?), (?)', ['a', 'b', 'c'])->unwrap();
 
         $rows = $db->query('SELECT email FROM users ORDER BY id');
@@ -165,7 +166,7 @@ describe('queries', function (): void {
     });
 
     it('steps through rows with next() and close()', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
         $db->execute('INSERT INTO users (email) VALUES (?), (?)', ['a', 'b'])->unwrap();
 
         $rows = $db->query('SELECT email FROM users ORDER BY id');
@@ -179,7 +180,7 @@ describe('queries', function (): void {
     });
 
     it('closes the cursor when iteration is abandoned', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
         $db->execute('INSERT INTO users (email) VALUES (?), (?)', ['a', 'b'])->unwrap();
 
         $rows = $db->query('SELECT email FROM users');
@@ -194,34 +195,70 @@ describe('queries', function (): void {
     });
 
     it('all() closes the result set', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
         $rows = $db->query('SELECT 1 AS one');
 
         expect($rows->all())->toHaveCount(1)
             ->and(fn() => $rows->next())->toThrow(LogicException::class);
     });
 
-    it('Rows closes itself on destruct', function (): void {
-        $statement = plumberStatement();
-        $rows = new Rows($statement);
-        unset($rows); // must not throw
+    it('Rows closes the cursor when it is destroyed, once', function (): void {
+        $pdo = new ScriptedPdo();
+        $rows = new Rows($pdo->query('SELECT 1'));
 
-        expect(true)->toBeTrue();
+        expect($pdo->closes)->toBe(0);
+
+        unset($rows);
+
+        expect($pdo->closes)->toBe(1);
+    });
+
+    it('Rows does not close the cursor again when it was closed', function (): void {
+        $pdo = new ScriptedPdo();
+        $rows = new Rows($pdo->query('SELECT 1'));
+
+        $rows->close();
+        $rows->close();
+        unset($rows);
+
+        expect($pdo->closes)->toBe(1);
+    });
+
+    it('fetchOne() leaves the cursor closed', function (): void {
+        $db = new Database(new Sqlite());
+        $pdo = new ScriptedPdo();
+        databaseInjectPdo($db, $pdo);
+
+        expect($db->fetchOne('SELECT 1 AS one')->unwrap()->int('one'))->toBe(1)
+            ->and($pdo->closes)->toBe(1)
+            ->and($db->fetchOne('SELECT 1 AS one WHERE 0')->isErr())->toBeTrue()
+            ->and($pdo->closes)->toBe(2);
     });
 
     it('reports the last insert id', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
         $db->execute('INSERT INTO users (email) VALUES (?)', ['a'])->unwrap();
         $db->execute('INSERT INTO users (email) VALUES (?)', ['b'])->unwrap();
 
         expect($db->lastInsertId())->toBe('2');
     });
 
+    it('asks the driver for the sequence it was given', function (): void {
+        $db = new Database(new Sqlite());
+        $pdo = new ScriptedPdo();
+        databaseInjectPdo($db, $pdo);
+
+        expect($db->lastInsertId('users_id_seq'))->toBe('0')
+            ->and($pdo->lastInsertIdName)->toBe('users_id_seq')
+            ->and($db->lastInsertId())->toBe('0')
+            ->and($pdo->lastInsertIdName)->toBeNull();
+    });
+
     it('throws when the driver reports no insert id', function (): void {
         $db = new Database(new Sqlite());
         $pdo = new ScriptedPdo();
         $pdo->lastInsertIdReturnsFalse = true;
-        plumberInjectPdo($db, $pdo);
+        databaseInjectPdo($db, $pdo);
 
         expect(fn() => $db->lastInsertId())->toThrow(LogicException::class, 'The driver reported no insert ID.');
     });
@@ -230,20 +267,15 @@ describe('queries', function (): void {
         $db = new Database(new Sqlite());
         $pdo = new ScriptedPdo();
         $pdo->prepareReturnsFalse = true;
-        plumberInjectPdo($db, $pdo);
+        databaseInjectPdo($db, $pdo);
 
         expect(fn() => $db->fetchAll('SELECT 1'))->toThrow(LogicException::class, "Can't prepare: SELECT 1");
     });
 });
 
-function plumberStatement(): PDOStatement
-{
-    return new PDO('sqlite::memory:')->query('SELECT 1');
-}
-
 describe('constraint violations', function (): void {
     it('turns a UNIQUE violation into Err(ConstraintViolation) with SQLSTATE 23', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
         $db->execute('INSERT INTO users (email) VALUES (?)', ['dup@x.io'])->unwrap();
 
         $result = $db->execute('INSERT INTO users (email) VALUES (?)', ['dup@x.io']);
@@ -256,13 +288,13 @@ describe('constraint violations', function (): void {
     });
 
     it('also covers NOT NULL', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
 
         expect($db->execute('INSERT INTO users (email) VALUES (NULL)')->unwrapErr())->toBeInstanceOf(ConstraintViolation::class);
     });
 
     it('rethrows other database errors from execute()', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
 
         expect(fn() => $db->execute('INSERT INTO nope (x) VALUES (1)'))->toThrow(PDOException::class);
     });
@@ -274,7 +306,7 @@ describe('constraint violations', function (): void {
 
 describe('transactions', function (): void {
     it('commits when the work returns Ok', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
 
         $result = $db->transaction(function (Database $db) {
             $db->execute('INSERT INTO users (email) VALUES (?)', ['a'])->unwrap();
@@ -287,7 +319,7 @@ describe('transactions', function (): void {
     });
 
     it('rolls back when the work returns Err', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
 
         $result = $db->transaction(function (Database $db) {
             $db->execute('INSERT INTO users (email) VALUES (?)', ['a'])->unwrap();
@@ -300,7 +332,7 @@ describe('transactions', function (): void {
     });
 
     it('rolls back and rethrows when the work throws', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
 
         expect(fn() => $db->transaction(function (Database $db) {
             $db->execute('INSERT INTO users (email) VALUES (?)', ['a'])->unwrap();
@@ -309,21 +341,21 @@ describe('transactions', function (): void {
         }))->toThrow(DomainException::class, 'boom');
 
         expect($db->fetchAll('SELECT * FROM users'))->toBe([])
-            ->and(plumberCurrentPdo($db)->inTransaction())->toBeFalse();
+            ->and(databaseCurrentPdo($db)->inTransaction())->toBeFalse();
     });
 
     it('refuses nested transactions', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
 
         $result = fn() => $db->transaction(fn(Database $db) => $db->transaction(fn() => ok(1)));
 
         expect($result)->toThrow(LogicException::class, 'Transactions cannot be nested.');
         // the outer one was rolled back
-        expect(plumberCurrentPdo($db)->inTransaction())->toBeFalse();
+        expect(databaseCurrentPdo($db)->inTransaction())->toBeFalse();
     });
 
     it('tolerates work that ended the transaction itself', function (): void {
-        $db = plumberMemoryDb();
+        $db = databaseMemoryDb();
 
         $result = $db->transaction(function (Database $db) {
             $db->execute('INSERT INTO users (email) VALUES (?)', ['a'])->unwrap();
@@ -340,7 +372,7 @@ describe('transactions', function (): void {
         $db = new Database(new Sqlite());
         $pdo = new ScriptedPdo();
         $pdo->rollBackFailure = ScriptedPdo::lost();
-        plumberInjectPdo($db, $pdo);
+        databaseInjectPdo($db, $pdo);
 
         expect(fn() => $db->transaction(fn() => throw new DomainException('work failed')))
             ->toThrow(DomainException::class, 'work failed');
@@ -351,7 +383,7 @@ describe('transactions', function (): void {
         $db = new Database(new Sqlite());
         $pdo = new ScriptedPdo();
         $pdo->rollBackFailure = ScriptedPdo::lost();
-        plumberInjectPdo($db, $pdo);
+        databaseInjectPdo($db, $pdo);
 
         $result = $db->transaction(fn() => err('x'));
 
@@ -382,13 +414,13 @@ describe('lost connection', function (): void {
         $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $stale = new ScriptedPdo();
         $stale->prepareFailures = [$failure];
-        plumberInjectPdo($db, $stale);
+        databaseInjectPdo($db, $stale);
 
         $rows = $db->fetchAll('SELECT 1 AS one');
 
         expect($rows[0]->int('one'))->toBe(1)
             ->and($stale->prepares)->toBe(1)
-            ->and(plumberCurrentPdo($db))->not->toBe($stale)
+            ->and(databaseCurrentPdo($db))->not->toBe($stale)
             ->and($db->isConnected)->toBeTrue();
     })->with('lost connections');
 
@@ -397,16 +429,22 @@ describe('lost connection', function (): void {
         $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $stale = new ScriptedPdo();
         $stale->prepareFailures = [ScriptedPdo::lost()];
-        plumberInjectPdo($db, $stale);
+        databaseInjectPdo($db, $stale);
 
-        expect(fn() => $db->fetchAll('SELECT * FROM missing_table'))->toThrow(PDOException::class);
+        // the message is the fresh connection's: the stale one only says "gone away"
+        expect(fn() => $db->fetchAll('SELECT * FROM missing_table'))->toThrow(PDOException::class, 'no such table');
+
+        expect($stale->prepares)->toBe(1)
+            ->and(databaseCurrentPdo($db))->not->toBe($stale)
+            ->and($db->isConnected)->toBeTrue()
+            ->and($db->fetchAll('SELECT 3 AS three')[0]->int('three'))->toBe(3);
     });
 
     it('rethrows a failed execute, never re-sends it, and drops the connection', function (PDOException $failure): void {
         $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $stale = new ScriptedPdo();
         $stale->executeFailure = $failure;
-        plumberInjectPdo($db, $stale);
+        databaseInjectPdo($db, $stale);
 
         expect(fn() => $db->execute('SELECT 1'))->toThrow(PDOException::class, 'MySQL server has gone away');
 
@@ -422,19 +460,19 @@ describe('lost connection', function (): void {
         $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $pdo = new ScriptedPdo();
         $pdo->prepareFailures = [$failure];
-        plumberInjectPdo($db, $pdo);
+        databaseInjectPdo($db, $pdo);
 
         expect(fn() => $db->fetchAll('SELECT 1'))->toThrow(PDOException::class);
 
         expect($pdo->prepares)->toBe(1)
-            ->and(plumberCurrentPdo($db))->toBe($pdo);
+            ->and(databaseCurrentPdo($db))->toBe($pdo);
     })->with('other failures');
 
     it('keeps the connection when execute fails for another reason', function (PDOException $failure): void {
         $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $pdo = new ScriptedPdo();
         $pdo->executeFailure = $failure;
-        plumberInjectPdo($db, $pdo);
+        databaseInjectPdo($db, $pdo);
 
         expect(fn() => $db->execute('SELECT 1'))->toThrow(PDOException::class);
 
@@ -445,7 +483,7 @@ describe('lost connection', function (): void {
         $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $stale = new ScriptedPdo();
         $stale->rollBackFailure = ScriptedPdo::lost(); // as on the real dead connection
-        plumberInjectPdo($db, $stale);
+        databaseInjectPdo($db, $stale);
 
         expect(fn() => $db->transaction(function (Database $db) use ($stale) {
             $stale->prepareFailures = [ScriptedPdo::lost()];
@@ -461,7 +499,7 @@ describe('lost connection', function (): void {
         $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $stale = new ScriptedPdo();
         $stale->rollBackFailure = ScriptedPdo::lost();
-        plumberInjectPdo($db, $stale);
+        databaseInjectPdo($db, $stale);
 
         expect(fn() => $db->transaction(function (Database $db) use ($stale) {
             $stale->executeFailure = ScriptedPdo::lost();
@@ -471,7 +509,7 @@ describe('lost connection', function (): void {
                 // swallowed: a write after it would autocommit on a new connection
             }
 
-            expect(plumberCurrentPdo($db))->toBe($stale);
+            expect(databaseCurrentPdo($db))->toBe($stale);
 
             return $db->execute('CREATE TABLE autocommitted (id INTEGER)');
         }))->toThrow(PDOException::class, 'MySQL server has gone away');
@@ -485,20 +523,20 @@ describe('lost connection', function (): void {
         $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $stale = new ScriptedPdo();
         $stale->beginFailures = [ScriptedPdo::lost()];
-        plumberInjectPdo($db, $stale);
+        databaseInjectPdo($db, $stale);
 
         $result = $db->transaction(fn(Database $db) => ok($db->fetchAll('SELECT 1 AS one')[0]->int('one')));
 
         expect($result->unwrap())->toBe(1)
             ->and($stale->begins)->toBe(1)
-            ->and(plumberCurrentPdo($db))->not->toBe($stale);
+            ->and(databaseCurrentPdo($db))->not->toBe($stale);
     });
 
     it('does not retry a BEGIN that failed for another reason', function (): void {
         $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $pdo = new ScriptedPdo();
         $pdo->beginFailures = [new PDOException('nope')];
-        plumberInjectPdo($db, $pdo);
+        databaseInjectPdo($db, $pdo);
 
         expect(fn() => $db->transaction(fn() => ok(1)))->toThrow(PDOException::class, 'nope');
         expect($pdo->begins)->toBe(1);
@@ -547,7 +585,79 @@ describe('locks', function (): void {
             ->and($error->name)->toBe($name)
             ->and($error->timeout)->toBe(1)
             ->and(hrtime(true) - $started)->toBeGreaterThanOrEqual(1_000_000_000)
+            ->and(hrtime(true) - $started)->toBeLessThan(5_000_000_000)
             ->and($ran)->toBeFalse();
+    });
+
+    it('waits for a lock that is busy for a while, polling', function (): void {
+        $driver = new ScriptedDriver();
+        $driver->answers = [false, false];
+        $db = new Database($driver);
+        $started = hrtime(true);
+
+        $result = $db->lock('job', fn(): mixed => ok('done'), timeout: 1);
+        $waited = hrtime(true) - $started;
+
+        // two misses, each followed by a pause of 50 ms
+        expect($result->unwrap())->toBe('done')
+            ->and($driver->tryLocks)->toBe(3)
+            ->and($waited)->toBeGreaterThanOrEqual(90_000_000)
+            ->and($waited)->toBeLessThan(900_000_000)
+            ->and($driver->unlocked)->toHaveCount(1);
+    });
+
+    it('tries once, without waiting, when the timeout is 0', function (): void {
+        $driver = new ScriptedDriver();
+        $driver->answers = [false]; // a second try would be granted
+        $db = new Database($driver);
+        $ran = false;
+
+        $error = $db->lock('job', function () use (&$ran): mixed {
+            $ran = true;
+
+            return ok(null);
+        })->unwrapErr();
+
+        expect($error)->toBeInstanceOf(LockNotAcquired::class)
+            ->and($driver->tryLocks)->toBe(1)
+            ->and($ran)->toBeFalse()
+            ->and($driver->unlocked)->toBe([]);
+    });
+
+    it('reconnects when the connection is lost as the lock is taken', function (): void {
+        $driver = new ScriptedDriver();
+        $driver->answers = [ScriptedPdo::lost()];
+        $db = new Database($driver);
+        $ran = false;
+
+        $result = $db->lock('job', function () use (&$ran): mixed {
+            $ran = true;
+
+            return ok('done');
+        });
+
+        expect($result->unwrap())->toBe('done')
+            ->and($ran)->toBeTrue()
+            ->and($driver->connects)->toBe(2)
+            ->and($driver->tryLocks)->toBe(2)
+            ->and($driver->unlocked)->toBe([databaseCurrentPdo($db)]);
+    });
+
+    it('does not release a lock on a connection that replaced the one that took it', function (): void {
+        $driver = new ScriptedDriver();
+        $db = new Database($driver);
+
+        $result = $db->lock('job', function (DatabaseInterface $db): mixed {
+            $db->disconnect(); // the lock died with the old connection
+            $one = $db->fetchAll('SELECT 1 AS one')[0]->int('one'); // reconnects
+
+            return ok($one);
+        });
+
+        expect($result->unwrap())->toBe(1)
+            ->and($driver->connects)->toBe(2)
+            ->and($driver->unlocked)->toBe([])
+            ->and($db->isConnected)->toBeTrue();
     });
 
     it('releases the lock when the work throws', function (): void {
@@ -574,7 +684,7 @@ describe('locks', function (): void {
     it('never replaces a lost connection while holding a lock', function (): void {
         $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $pdo = new ScriptedPdo();
-        plumberInjectPdo($db, $pdo);
+        databaseInjectPdo($db, $pdo);
 
         expect(fn(): mixed => $db->lock(uniqid('job-', true), function (DatabaseInterface $db) use ($pdo): mixed {
             $pdo->prepareFailures = [ScriptedPdo::lost()];
@@ -583,13 +693,13 @@ describe('locks', function (): void {
         }))->toThrow(PDOException::class);
 
         expect($pdo->prepares)->toBe(1)
-            ->and(plumberCurrentPdo($db))->toBe($pdo);
+            ->and(databaseCurrentPdo($db))->toBe($pdo);
     });
 
     it('keeps failing on the lost connection for the rest of the work holding a lock', function (): void {
         $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $pdo = new ScriptedPdo();
-        plumberInjectPdo($db, $pdo);
+        databaseInjectPdo($db, $pdo);
 
         expect(fn(): mixed => $db->lock(uniqid('job-', true), function (DatabaseInterface $db) use ($pdo): mixed {
             $pdo->executeFailure = ScriptedPdo::lost();
