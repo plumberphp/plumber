@@ -1,0 +1,65 @@
+{
+    "name": "nandordudas/plumber-mcp",
+    "description": "MCP server for nandordudas/plumber-php apps: lets coding agents read routes, match paths, build URLs, resolve services and send requests to the real app",
+    "license": "MIT",
+    "type": "library",
+    "keywords": [
+        "mcp",
+        "model-context-protocol",
+        "ai",
+        "agents",
+        "plumber"
+    ],
+    "authors": [
+        {
+            "name": "Nandor Dudas",
+            "homepage": "https://github.com/nandordudas"
+        }
+    ],
+    "require": {
+        "php": "^8.5",
+        "mcp/sdk": "^0.10",
+        "nandordudas/plumber-php": "^0.2"
+    },
+    "require-dev": {
+        "carthage-software/mago": "^1.65",
+        "pestphp/pest": "^5.4"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "autoload": {
+        "psr-4": {
+            "NandorDudas\\Plumber\\Mcp\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "NandorDudas\\Plumber\\Mcp\\Tests\\": "tests/"
+        }
+    },
+    "bin": [
+        "bin/plumber-mcp"
+    ],
+    "config": {
+        "allow-plugins": {
+            "carthage-software/mago": true,
+            "pestphp/pest-plugin": true,
+            "php-http/discovery": false
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "fmt": "mago format",
+        "lint": "mago lint",
+        "analyze": "mago analyze",
+        "check": [
+            "@composer validate --strict",
+            "mago format --check",
+            "@lint",
+            "@analyze",
+            "@test"
+        ],
+        "test": "pest",
+        "coverage": "pest --coverage --min=98"
+    }
+}

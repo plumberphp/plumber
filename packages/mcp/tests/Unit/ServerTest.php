@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Starts bin/plumber-mcp on the fixture app and talks JSON-RPC to it over STDIO, as an MCP client does.
+ *
+ * @param list<array<string, mixed>> $messages
+ *
+ * @return array<int, array<string, mixed>> responses by request id
+ */
+function converse(array $messages): array
+{
+    $process = proc_open(
+        [PHP_BINARY, __DIR__ . '/../../bin/plumber-mcp', __DIR__ . '/../Fixtures/bootstrap.php'],
+        [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $pipes,
+    );
+    if (!is_resource($process)) {
+        throw new LogicException('plumber-mcp did not start.');
+    }
+
+    foreach ($messages as $message) {
+        fwrite($pipes[0], json_encode($message, JSON_THROW_ON_ERROR) . "\n");
+    }
+    fclose($pipes[0]);
+
+    $responses = [];
+    while (($line = fgets($pipes[1])) !== false) {
+        /** @var array<string, mixed> $response */
+        $response = json_decode($line, true, flags: JSON_THROW_ON_ERROR);
+        if (isset($response['id']) && is_int($response['id'])) {
+            $responses[$response['id']] = $response;
+        }
+    }
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    proc_close($process);
+
+    return $responses;
+}
+
+/**
+ * @param array<string, mixed> $arguments
+ *
+ * @return array<string, mixed>
+ */
+function call(int $id, string $tool, array $arguments = []): array
+{
+    return ['jsonrpc' => '2.0', 'id' => $id, 'method' => 'tools/call', 'params' => ['name' => $tool, 'arguments' => (object) $arguments]];
+}
+
+it('serves the app over MCP on STDIO', function (): void {
+    $responses = converse([
+        ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => [
+            'protocolVersion' => '2025-06-18',
+            'capabilities' => (object) [],
+            'clientInfo' => ['name' => 'test', 'version' => '1.0'],
+        ]],
+        ['jsonrpc' => '2.0', 'method' => 'notifications/initialized'],
+        ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'],
+        call(3, 'match_route', ['method' => 'GET', 'path' => '/users/42']),
+        call(4, 'send_request', ['method' => 'POST', 'uri' => '/users', 'headers' => ['content-type' => 'application/json'], 'body' => '{"a":1}']),
+        call(5, 'route_url', ['name' => 'nope']),
+    ]);
+
+    expect($responses[1]['result']['serverInfo']['name'] ?? null)->toBe('plumber-php')
+        ->and($responses[1]['result']['instructions'] ?? '')->toContain('send_request runs the real app');
+
+    $tools = array_column($responses[2]['result']['tools'] ?? [], null, 'name');
+    expect(array_keys($tools))->toEqualCanonicalizing(['app_info', 'list_routes', 'match_route', 'route_url', 'resolve_service', 'send_request'])
+        ->and($tools['send_request']['annotations']['destructiveHint'] ?? null)->toBeTrue()
+        ->and($tools['list_routes']['annotations']['readOnlyHint'] ?? null)->toBeTrue()
+        ->and($tools['send_request']['inputSchema']['required'] ?? [])->toBe(['method', 'uri'])
+        ->and($tools['send_request']['inputSchema']['properties']['headers']['type'] ?? null)->toBe('object');
+
+    $match = json_decode($responses[3]['result']['content'][0]['text'] ?? '', true);
+    expect($match['route']['name'] ?? null)->toBe('users.show')->and($match['params'] ?? null)->toBe(['id' => '42']);
+
+    $sent = json_decode($responses[4]['result']['content'][0]['text'] ?? '', true);
+    expect($sent['status'] ?? null)->toBe(200)->and($sent['body'] ?? null)->toBe('{"a":1}');
+
+    expect($responses[5]['result']['isError'] ?? null)->toBeTrue()
+        ->and($responses[5]['result']['content'][0]['text'] ?? '')->toBe('No route is named nope.');
+});
