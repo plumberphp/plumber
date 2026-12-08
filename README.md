@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/public/logo.png" alt="Plumber PHP mascot, a plumber holding a wrench and a pipe" width="180">
+  <img src="docs/public/logo.png" alt="The Plumber PHP plumber, bearded, smiling, hands on his hips" width="180">
 </p>
 
 # Plumber PHP

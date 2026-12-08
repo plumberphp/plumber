@@ -6,8 +6,8 @@ hero:
   text: Fits the pipes, then gets out of the way.
   tagline: A small, strictly typed PHP 8.5 micro-framework for JSON APIs. PSR all the way down, compiled routing, FrankenPHP worker mode, about {workerUs} µs of framework per request{onCpu}.
   image:
-    src: /hero.webp
-    alt: The Plumber PHP plumbers, one bearded with his hands on his hips, one in a cap with a wrench and a pipe
+    src: /logo.png
+    alt: The Plumber PHP plumber, bearded, smiling, hands on his hips
   actions:
     - theme: brand
       text: Get started

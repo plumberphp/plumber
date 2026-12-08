@@ -1,4 +1,4 @@
-/* Brand: the mascot's shirt logo blue and shirt navy; the hero glow picks up the cap. */
+/* Brand: the plumber's shirt blue and navy; the hero glow picks up the beard. */
 :root {
   --vp-c-brand-1: #1f74b0;
   --vp-c-brand-2: #2994d2;
@@ -34,10 +34,10 @@ pre {
   --vp-home-hero-name-background: linear-gradient(120deg, #8fb3e0 20%, #2994d2 80%);
 }
 
-/* The two plumbers: wider than tall, so width leads. */
+/* The plumber is a tall figure: give him height instead of the default square box. */
 .VPHero .image-src {
-  max-width: 320px;
-  max-height: 284px;
+  max-width: 220px;
+  max-height: 300px;
 }
 
 /* Below 960px VitePress pulls the image 3rem into the text, which only clears its small square default. */
@@ -49,15 +49,15 @@ pre {
 
 @media (min-width: 640px) {
   .VPHero .image-src {
-    max-width: 380px;
-    max-height: 336px;
+    max-width: 260px;
+    max-height: 360px;
   }
 }
 
 @media (min-width: 960px) {
   .VPHero .image-src {
-    max-width: 460px;
-    max-height: 408px;
+    max-width: 300px;
+    max-height: 420px;
   }
 }
 

@@ -20,7 +20,7 @@ magick poster.png -resize 1280x720 -quality 85 ../../public/media/tour-poster.we
 ```
 
 Scenes, text and code are in `src/plumber.hd`. Fonts: Figtree and JetBrains Mono (SIL OFL, licenses
-beside them). `assets/guy.png` and `assets/duo.png` come from the intro scripts below.
+beside them). `assets/guy.png` comes from the intro scripts below.
 
 ## `intro/`: edits to the AI-made intro clip (`docs/public/media/intro.mp4`)
 
@@ -35,5 +35,5 @@ the top of each script are where it last ran: point them at your frames.
 3. `render_title.py` (`SRC`/`DST` env vars): replaces the baked-in title with "Plumber PHP".
 4. Encode all-keyframe, which the scroll-driven player needs to seek:
    `ffmpeg -framerate 24 -i out/%03d.png -c:v libx264 -pix_fmt yuv420p -crf 30 -g 1 -bf 0 -an intro.mp4`
-5. `cut.py`: the bearded plumber cut out of the last frame (`guy.png`); `duo.py`: him next to the mascot,
-   the home hero (`docs/public/hero.webp` via `magick hero.png -quality 90 hero.webp`).
+5. `cut.py`: the plumber cut out of the last frame (`guy.png`, also `docs/public/logo.png`: the hero and
+   the social image); `face.py`: his head for the nav logo, the favicon and the touch icon.

@@ -62,7 +62,6 @@ pub fn fonts() -> FontSet:
 
 struct Art:
     guy: Still
-    duo: Still
 
 ## A spring from 0 to 1 that starts `delay` into the clip.
 fn pop(delay: Time) -> f64 $ Drawing:
@@ -121,10 +120,10 @@ fn features(art: Art) -> Child $ Drawing:
         shown.translate(130.0, 220.0)
         art.guy.draw(height=780.0).opacity(fade(0ms, 400ms)).translate(1470.0, 300.0)
 
-## Scene 4: both plumbers, the install line and the site.
+## Scene 4: the plumber, the install line and the site.
 fn outro(art: Art) -> Child $ Drawing:
     shown := column(gap=40.0, align=.Center):
-        art.duo.draw(height=600.0).scale(0.9 + 0.1 * pop(0ms)).opacity(fade(0ms, 400ms))
+        art.guy.draw(height=560.0).scale(0.9 + 0.1 * pop(0ms)).opacity(fade(0ms, 400ms))
         code(INSTALL, "sh", CodeStyle::dark(size=52.0)).opacity(fade(600ms, 1100ms))
         text("plumberphp.dev", size=92.0, weight=800.0, font=FONT, color=hex(BLUE))
             .opacity(fade(1200ms, 1800ms))
@@ -132,7 +131,7 @@ fn outro(art: Art) -> Child $ Drawing:
     shown.center_in(1920.0, 1080.0)
 
 fn build!() -> Result[List[Video], PrepareError] $ Preparing:
-    art := Art { guy: prepare_image!("assets/guy.png")?, duo: prepare_image!("assets/duo.png")? }
+    art := Art { guy: prepare_image!("assets/guy.png")? }
     timeline := series(
         [
             Clip::from_view(4sec, fn(): intro(art)),
@@ -145,7 +144,7 @@ fn build!() -> Result[List[Video], PrepareError] $ Preparing:
     )
     video := Video::new(Target::landscape_1080p(), Rate::new(30, 1), timeline.duration, hex(INK), fonts())
         .picture(timeline)
-        .images([art.guy, art.duo])
+        .images([art.guy])
         .verify([Check::no_missing_glyphs(), Check::text_inside_safe_area()])
     .Ok([video])
 

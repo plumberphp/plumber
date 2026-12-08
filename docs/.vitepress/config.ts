@@ -74,7 +74,7 @@ export default defineConfig({
     languageAlias: { caddyfile: 'nginx' },
   },
   themeConfig: {
-    logo: { src: '/logo-mark.png', alt: 'Plumber PHP mascot' },
+    logo: { src: '/logo-mark.png', alt: 'Plumber PHP' },
     nav: [
       { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/(?!examples)' },
       { text: 'Examples', link: '/guide/examples', activeMatch: '/guide/examples' },
