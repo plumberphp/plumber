@@ -222,20 +222,18 @@ describe('ListenerProvider', function (): void {
     });
 
     it('collects the listeners of an event class once, until the next listen()', function (): void {
-        $resolved = static fn(ListenerProvider $provider): array => array_keys(new ReflectionProperty(
-            $provider,
-            'resolved',
-        )->getValue($provider));
+        // Seed the cache with a sentinel: a second dispatch returns it only if the cached list is reused, not
+        // collected again.
+        $sentinel = static fn() => null;
         $provider = new ListenerProvider()->listen(stdClass::class, static fn() => null);
 
-        expect($resolved($provider))->toBe([]);
-
         $provider->getListenersForEvent(new stdClass());
+        new ReflectionProperty($provider, 'resolved')->setValue($provider, [stdClass::class => [$sentinel]]);
 
-        expect($resolved($provider))->toBe([stdClass::class]);
+        expect($provider->getListenersForEvent(new stdClass()))->toBe([$sentinel]);
 
         $provider->listen(stdClass::class, static fn() => null);
 
-        expect($resolved($provider))->toBe([]);
+        expect($provider->getListenersForEvent(new stdClass()))->toHaveCount(2)->not->toContain($sentinel);
     });
 });
