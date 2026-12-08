@@ -7,16 +7,18 @@ use NandorDudas\Plumber\Database\Database;
 use NandorDudas\Plumber\Database\Error\ConstraintViolation;
 use NandorDudas\Plumber\Database\Error\RowNotFound;
 use NandorDudas\Plumber\Database\Rows;
-use NandorDudas\Plumber\Database\ValueObject\DatabaseConfig;
+use NandorDudas\Plumber\Database\Driver\MySql;
+use NandorDudas\Plumber\Database\Driver\Sqlite;
 use NandorDudas\Plumber\Database\ValueObject\Row;
 use NandorDudas\Plumber\Tests\Support\ScriptedPdo;
+use NandorDudas\Plumber\Tests\Support\SqliteLosingLike;
 
 use function NandorDudas\Result\err;
 use function NandorDudas\Result\ok;
 
 function plumberMemoryDb(): Database
 {
-    $db = new Database(DatabaseConfig::sqliteInMemory());
+    $db = new Database(new Sqlite());
     $db->execute('CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, age INTEGER)')
         ->unwrap();
 
@@ -35,7 +37,7 @@ function plumberCurrentPdo(Database $db): ?PDO
 
 describe('connection lifecycle', function (): void {
     it('connects lazily and reports the state', function (): void {
-        $db = new Database(DatabaseConfig::sqliteInMemory());
+        $db = new Database(new Sqlite());
 
         expect($db->isConnected)->toBeFalse();
 
@@ -51,14 +53,14 @@ describe('connection lifecycle', function (): void {
     });
 
     it('connects on the first query', function (): void {
-        $db = new Database(DatabaseConfig::sqliteInMemory());
+        $db = new Database(new Sqlite());
 
         expect($db->fetchAll('SELECT 1 AS one'))->toHaveCount(1)
             ->and($db->isConnected)->toBeTrue();
     });
 
     it('disconnect is a no-op when never connected', function (): void {
-        $db = new Database(DatabaseConfig::sqliteInMemory());
+        $db = new Database(new Sqlite());
         $db->disconnect();
 
         expect($db->isConnected)->toBeFalse();
@@ -76,8 +78,11 @@ describe('connection lifecycle', function (): void {
             ->and($db->isConnected)->toBeFalse();
     });
 
-    it('lets config options override the defaults', function (): void {
-        $db = new Database(new DatabaseConfig('sqlite::memory:', options: [PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_NUM]));
+    it('lets driver options override the defaults, except exceptions', function (): void {
+        $db = new Database(new Sqlite(options: [
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_NUM,
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT,
+        ]));
         $db->connect();
 
         expect(plumberCurrentPdo($db)->getAttribute(PDO::ATTR_DEFAULT_FETCH_MODE))->toBe(PDO::FETCH_NUM)
@@ -198,7 +203,7 @@ describe('queries', function (): void {
     });
 
     it('throws when the driver reports no insert id', function (): void {
-        $db = new Database(DatabaseConfig::sqliteInMemory());
+        $db = new Database(new Sqlite());
         $pdo = new ScriptedPdo();
         $pdo->lastInsertIdReturnsFalse = true;
         plumberInjectPdo($db, $pdo);
@@ -207,7 +212,7 @@ describe('queries', function (): void {
     });
 
     it('throws when prepare() returns false', function (): void {
-        $db = new Database(DatabaseConfig::sqliteInMemory());
+        $db = new Database(new Sqlite());
         $pdo = new ScriptedPdo();
         $pdo->prepareReturnsFalse = true;
         plumberInjectPdo($db, $pdo);
@@ -317,7 +322,7 @@ describe('transactions', function (): void {
     });
 
     it('drops the connection when the rollback itself fails, keeping the work\'s own exception', function (): void {
-        $db = new Database(DatabaseConfig::sqliteInMemory());
+        $db = new Database(new Sqlite());
         $pdo = new ScriptedPdo();
         $pdo->rollBackFailure = ScriptedPdo::lost();
         plumberInjectPdo($db, $pdo);
@@ -328,7 +333,7 @@ describe('transactions', function (): void {
     });
 
     it('drops the connection when the rollback of an Err fails', function (): void {
-        $db = new Database(DatabaseConfig::sqliteInMemory());
+        $db = new Database(new Sqlite());
         $pdo = new ScriptedPdo();
         $pdo->rollBackFailure = ScriptedPdo::lost();
         plumberInjectPdo($db, $pdo);
@@ -359,7 +364,7 @@ describe('lost connection', function (): void {
     ]);
 
     it('drops the connection and retries only the prepare once', function (PDOException $failure): void {
-        $db = new Database(DatabaseConfig::sqliteInMemory());
+        $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $stale = new ScriptedPdo();
         $stale->prepareFailures = [$failure];
         plumberInjectPdo($db, $stale);
@@ -374,7 +379,7 @@ describe('lost connection', function (): void {
 
     it('gives up when the retried prepare fails too', function (): void {
         // a second failure can't happen on a real fresh connection, so make the retry fail with a bad statement
-        $db = new Database(DatabaseConfig::sqliteInMemory());
+        $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $stale = new ScriptedPdo();
         $stale->prepareFailures = [ScriptedPdo::lost()];
         plumberInjectPdo($db, $stale);
@@ -383,7 +388,7 @@ describe('lost connection', function (): void {
     });
 
     it('rethrows a failed execute, never re-sends it, and drops the connection', function (PDOException $failure): void {
-        $db = new Database(DatabaseConfig::sqliteInMemory());
+        $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $stale = new ScriptedPdo();
         $stale->executeFailure = $failure;
         plumberInjectPdo($db, $stale);
@@ -399,7 +404,7 @@ describe('lost connection', function (): void {
     })->with('lost connections');
 
     it('keeps the connection on failures that are not a lost connection', function (PDOException $failure): void {
-        $db = new Database(DatabaseConfig::sqliteInMemory());
+        $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $pdo = new ScriptedPdo();
         $pdo->prepareFailures = [$failure];
         plumberInjectPdo($db, $pdo);
@@ -411,7 +416,7 @@ describe('lost connection', function (): void {
     })->with('other failures');
 
     it('keeps the connection when execute fails for another reason', function (PDOException $failure): void {
-        $db = new Database(DatabaseConfig::sqliteInMemory());
+        $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $pdo = new ScriptedPdo();
         $pdo->executeFailure = $failure;
         plumberInjectPdo($db, $pdo);
@@ -422,7 +427,7 @@ describe('lost connection', function (): void {
     })->with('other failures');
 
     it('retries nothing inside a transaction', function (): void {
-        $db = new Database(DatabaseConfig::sqliteInMemory());
+        $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $stale = new ScriptedPdo();
         plumberInjectPdo($db, $stale);
 
@@ -437,7 +442,7 @@ describe('lost connection', function (): void {
     });
 
     it('retries the BEGIN of a transaction on a fresh connection', function (): void {
-        $db = new Database(DatabaseConfig::sqliteInMemory());
+        $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $stale = new ScriptedPdo();
         $stale->beginFailures = [ScriptedPdo::lost()];
         plumberInjectPdo($db, $stale);
@@ -450,7 +455,7 @@ describe('lost connection', function (): void {
     });
 
     it('does not retry a BEGIN that failed for another reason', function (): void {
-        $db = new Database(DatabaseConfig::sqliteInMemory());
+        $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $pdo = new ScriptedPdo();
         $pdo->beginFailures = [new PDOException('nope')];
         plumberInjectPdo($db, $pdo);

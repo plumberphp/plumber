@@ -49,8 +49,9 @@ Every query in the framework and the example is a prepared statement with bound 
 emulated prepares off. A constraint violation is a `Result` error you handle; other SQL errors throw.
 A `ConstraintViolation`'s message is the driver's and quotes the offending value; a `RowNotFound`
 carries the query's parameters. Both are for logs: map them to errors of your own before answering.
-`DatabaseConfig::mysqlFromEnvironment()` refuses a `;` in `DB_HOST`, `DB_DATABASE` or `DB_CHARSET`,
-which would add DSN parameters.
+The `MySql` driver refuses a `;` in the host, database or charset, and the `Postgres` driver a `;`,
+whitespace, a quote or a backslash in the host or database: either would add connection parameters.
+`fromEnvironment()` reports these as `Err(InvalidSetting)` naming the variable, never its value.
 
 ## Docker
 

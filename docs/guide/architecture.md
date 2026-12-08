@@ -35,7 +35,7 @@ keeps its size as `Content-Length`.
 | `Middleware` | `Pipeline`, `ErrorMiddleware`, `RoutingMiddleware`, `RouteHandler`, `JsonBodyParser`, `CallableMiddleware`, `LazyMiddleware` |
 | `Container` | PSR-11 `Container` with autowiring |
 | `Runtime` | `SapiRuntime`, `FrankenPhpWorkerRuntime`, `SapiEmitter` |
-| `Database` | the [result-php database recipe](https://nandordudas.github.io/result-php/recipes/database): `Database`, `Rows`, `DatabaseConfig` |
+| `Database` | the [result-php database recipe](https://nandordudas.github.io/result-php/recipes/database): `Database`, `Rows`, drivers (`Driver\MySql`, `Driver\Postgres`, `Driver\Sqlite`) behind `DriverInterface` |
 | `Log` | `ErrorLogger`, a PSR-3 logger writing through `error_log()` (stderr in Docker) |
 | `Event` | PSR-14 `EventDispatcher` and `ListenerProvider` (see [Events](./events)) |
 

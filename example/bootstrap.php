@@ -17,8 +17,9 @@ use NandorDudas\Plumber\App;
 use NandorDudas\Plumber\Container\Container;
 use NandorDudas\Plumber\Database\Contract\DatabaseInterface;
 use NandorDudas\Plumber\Database\Database;
+use NandorDudas\Plumber\Database\Driver\MySql;
+use NandorDudas\Plumber\Database\Error\InvalidSetting;
 use NandorDudas\Plumber\Database\Error\MissingSetting;
-use NandorDudas\Plumber\Database\ValueObject\DatabaseConfig;
 use NandorDudas\Plumber\Middleware\JsonBodyParser;
 use NandorDudas\Plumber\Routing\Router;
 
@@ -31,10 +32,11 @@ $container = new Container();
 
 $container->set(
     DatabaseInterface::class,
-    static fn(): DatabaseInterface => new Database(DatabaseConfig::mysqlFromEnvironment()->unwrapOrElse(
-        static fn(MissingSetting $missing): never => throw new LogicException(
-            "Set the {$missing->name} environment variable.",
-        ),
+    static fn(): DatabaseInterface => new Database(MySql::fromEnvironment()->unwrapOrElse(
+        static fn(MissingSetting|InvalidSetting $e): never => throw new LogicException(match (true) {
+            $e instanceof MissingSetting => "Set the {$e->name} environment variable.",
+            default => "The {$e->name} environment variable {$e->reason}.",
+        }),
     )),
 );
 $container->set(ClockInterface::class, static fn(): ClockInterface => new SystemClock());

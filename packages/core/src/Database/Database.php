@@ -6,10 +6,10 @@ namespace NandorDudas\Plumber\Database;
 
 use LogicException;
 use NandorDudas\Plumber\Database\Contract\DatabaseInterface;
+use NandorDudas\Plumber\Database\Contract\DriverInterface;
 use NandorDudas\Plumber\Database\Contract\RowsInterface;
 use NandorDudas\Plumber\Database\Error\ConstraintViolation;
 use NandorDudas\Plumber\Database\Error\RowNotFound;
-use NandorDudas\Plumber\Database\ValueObject\DatabaseConfig;
 use NandorDudas\Result\Result;
 use PDO;
 use PDOException;
@@ -19,19 +19,17 @@ use function NandorDudas\Result\err;
 use function NandorDudas\Result\ok;
 
 /**
- * Connects lazily, on the first query.
+ * Connects lazily, on the first query, through any driver: MySql, Postgres, Sqlite, or your own DriverInterface.
  */
 final class Database implements DatabaseInterface
 {
-    private const array DEFAULT_OPTIONS = [
+    /** Drivers merge their options over these: native prepares, typed fetches. */
+    public const array PDO_DEFAULTS = [
         PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
         PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
         PDO::ATTR_EMULATE_PREPARES => false,
         PDO::ATTR_STRINGIFY_FETCHES => false,
     ];
-
-    // MySQL/MariaDB: server has gone away, lost connection during query, disconnected for inactivity.
-    private const array CONNECTION_LOST = [2006, 2013, 4031];
 
     private ?PDO $pdo = null;
 
@@ -41,18 +39,17 @@ final class Database implements DatabaseInterface
     }
 
     public function __construct(
-        private readonly DatabaseConfig $config,
+        private readonly DriverInterface $driver,
     ) {}
 
     #[\Override]
     public function connect(): void
     {
-        $this->pdo ??= new PDO(
-            $this->config->dsn,
-            $this->config->username,
-            $this->config->password,
-            $this->config->options + self::DEFAULT_OPTIONS,
-        );
+        if ($this->pdo === null) {
+            $pdo = $this->driver->connect();
+            $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); // everything below relies on it
+            $this->pdo = $pdo;
+        }
     }
 
     #[\Override]
@@ -214,10 +211,7 @@ final class Database implements DatabaseInterface
      */
     private function forgetLostConnection(PDOException $e): bool
     {
-        $driverCode = $e->errorInfo[1] ?? null;
-        $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
-        // SQLSTATE class 08: connection exception (PostgreSQL and others).
-        $lost = in_array($driverCode, self::CONNECTION_LOST, strict: true) || str_starts_with($sqlState, '08');
+        $lost = $this->driver->isConnectionLost($e);
         if ($lost) {
             $this->pdo = null;
         }

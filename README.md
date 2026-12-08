@@ -41,7 +41,7 @@ new FrankenPhpWorkerRuntime()->run($app);  // worker.php: boot once, serve many
 | `Middleware` | PSR-15: `Pipeline`, `ErrorMiddleware`, `RoutingMiddleware`, `RouteHandler`, `JsonBodyParser`, `CallableMiddleware`, `LazyMiddleware` |
 | `Container` · `Container\Exception` | PSR-11 `Container` (`set`, `factory`, `instance`, typed `make`, autowiring) · `ContainerException`, `NotFoundException` |
 | `Runtime` · `Runtime\Contract` | `SapiRuntime`, `FrankenPhpWorkerRuntime`, `SapiEmitter` · `RuntimeInterface`, `EmitterInterface` |
-| `Database` · `Contract` · `Error` · `ValueObject` | the [result-php database recipe](https://nandordudas.github.io/result-php/recipes/database): `Database`, `Rows` · `DatabaseInterface`, `ConnectionInterface`, `RowsInterface` · `ConstraintViolation`, `MissingSetting`, `RowNotFound` · `DatabaseConfig`, `Row` |
+| `Database` · `Contract` · `Driver` · `Error` · `ValueObject` | the [result-php database recipe](https://nandordudas.github.io/result-php/recipes/database): `Database`, `Rows` · `DatabaseInterface`, `ConnectionInterface`, `DriverInterface`, `RowsInterface` · `MySql`, `Postgres`, `Sqlite` · `ConstraintViolation`, `MissingSetting`, `RowNotFound` · `Row` |
 | `Log` | `ErrorLogger`, a PSR-3 logger writing to `error_log` (stderr in Docker) |
 | `Event` | PSR-14: `EventDispatcher`, `ListenerProvider` (listeners by class, parent or interface; lazy class listeners) |
 

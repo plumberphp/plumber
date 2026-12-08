@@ -3,16 +3,20 @@
 declare(strict_types=1);
 
 use NandorDudas\Plumber\Database\Error\ConstraintViolation;
+use NandorDudas\Plumber\Database\Error\InvalidSetting;
 use NandorDudas\Plumber\Database\Error\MissingSetting;
 use NandorDudas\Plumber\Database\Error\RowNotFound;
 
 describe('database errors', function (): void {
     it('carries the details', function (): void {
         $missing = new MissingSetting('DB_HOST');
+        $invalid = new InvalidSetting('DB_PORT', 'must be a port number');
         $notFound = new RowNotFound('SELECT 1', ['a', 1, null]);
         $violation = new ConstraintViolation('23000', 'dup');
 
         expect($missing->name)->toBe('DB_HOST')
+            ->and($invalid->name)->toBe('DB_PORT')
+            ->and($invalid->reason)->toBe('must be a port number')
             ->and($notFound->sql)->toBe('SELECT 1')
             ->and($notFound->params)->toBe(['a', 1, null])
             ->and($violation->sqlState)->toBe('23000')
