@@ -218,6 +218,19 @@ describe('registration', function (): void {
         expect($container->get('id'))->toBe('set again');
     });
 
+    it('replaces an instance and a resolved service with set()', function (): void {
+        $container = new Container();
+
+        $container->instance('instance', 'A');
+        $container->set('instance', static fn(): string => 'B');
+
+        $container->set('resolved', static fn(): string => 'first');
+        expect($container->get('resolved'))->toBe('first');
+        $container->set('resolved', static fn(): string => 'second');
+
+        expect($container->get('instance'))->toBe('B')->and($container->get('resolved'))->toBe('second');
+    });
+
     it('binds an interface to an implementation', function (): void {
         $container = new Container();
         $container->set(Contract::class, static fn(): Contract => new ContractImpl());

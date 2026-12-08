@@ -8,22 +8,22 @@ use Plumber\Routing\Internal\MethodTable;
 use Plumber\Routing\Route;
 use Plumber\Routing\Router;
 
-function tableRoute(string $path, Method $method = Method::Get): Route
+function plumberTableRoute(string $path, Method $method = Method::Get): Route
 {
     return new Route([$method], $path, static fn() => null);
 }
 
 describe('MethodTable', function (): void {
     it('is not confused by a route set that is all static or empty', function (): void {
-        $table = MethodTable::of([0 => tableRoute('/a')]);
+        $table = MethodTable::of([0 => plumberTableRoute('/a')]);
 
         expect($table->find('/a')?->route->path)->toBe('/a')
             ->and(MethodTable::of([])->find('/a'))->toBeNull();
     });
 
     it('serves static routes from a map, first registered wins', function (): void {
-        $first = tableRoute('/s');
-        $table = MethodTable::of([0 => tableRoute('/dyn/{x}'), 1 => $first, 2 => tableRoute('/s')]);
+        $first = plumberTableRoute('/s');
+        $table = MethodTable::of([0 => plumberTableRoute('/dyn/{x}'), 1 => $first, 2 => plumberTableRoute('/s')]);
 
         expect($table->find('/s')?->route)->toBe($first)
             ->and($table->find('/s')?->params)->toBe([])
@@ -31,16 +31,16 @@ describe('MethodTable', function (): void {
     });
 
     it('keys by the registration index it was given', function (): void {
-        $late = tableRoute('/x/{id}');
+        $late = plumberTableRoute('/x/{id}');
         $table = MethodTable::of([7 => $late]);
 
         expect($table->find('/x/1')?->route)->toBe($late);
     });
 
     it('resolves numeric literal prefixes', function (): void {
-        $slug = tableRoute('/2024/{slug}');
-        $zero = tableRoute('/0/{x}');
-        $deep = tableRoute('/2024/05/{day}');
+        $slug = plumberTableRoute('/2024/{slug}');
+        $zero = plumberTableRoute('/0/{x}');
+        $deep = plumberTableRoute('/2024/05/{day}');
         $table = MethodTable::of([0 => $slug, 1 => $zero, 2 => $deep]);
 
         expect($table->find('/2024/hello')?->route)->toBe($slug)
@@ -58,8 +58,8 @@ describe('MethodTable', function (): void {
     });
 
     it('resolves a path with a trailing slash and the root', function (): void {
-        $root = tableRoute('/{slug}');
-        $table = MethodTable::of([0 => $root, 1 => tableRoute('/a/b/{c}')]);
+        $root = plumberTableRoute('/{slug}');
+        $table = MethodTable::of([0 => $root, 1 => plumberTableRoute('/a/b/{c}')]);
 
         expect($table->find('/x')?->route)->toBe($root)
             ->and($table->find('/'))->toBeNull()
@@ -68,8 +68,8 @@ describe('MethodTable', function (): void {
     });
 
     it('tries every prefix up to the deepest partition, and no deeper', function (): void {
-        $shallow = tableRoute('/{x}/{y}/{z}');
-        $deep = tableRoute('/a/b/c/{d}');
+        $shallow = plumberTableRoute('/{x}/{y}/{z}');
+        $deep = plumberTableRoute('/a/b/c/{d}');
         $table = MethodTable::of([0 => $shallow, 1 => $deep]);
 
         expect($table->find('/a/b/c/d')?->route)->toBe($deep)
@@ -106,8 +106,8 @@ describe('MethodTable', function (): void {
 
 describe('CompiledMatcher', function (): void {
     it('builds one table per method and answers any()', function (): void {
-        $get = tableRoute('/g/{id}');
-        $post = tableRoute('/p/{id}', Method::Post);
+        $get = plumberTableRoute('/g/{id}');
+        $post = plumberTableRoute('/p/{id}', Method::Post);
         $matcher = new CompiledMatcher([$get, $post]);
 
         expect($matcher->find(Method::Get, '/g/1')?->route)->toBe($get)

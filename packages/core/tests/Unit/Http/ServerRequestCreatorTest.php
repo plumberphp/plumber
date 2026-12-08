@@ -2,10 +2,30 @@
 
 declare(strict_types=1);
 
-use Plumber\Http\Factory\HttpFactory;
 use Plumber\Http\Message\UploadedFile;
 use Plumber\Http\ServerRequestCreator;
+use Plumber\Tests\Support\Cgi;
 use Psr\Http\Message\ServerRequestInterface;
+
+/**
+ * Serves a POST under php-cgi, the way a web server hands over a request body: on stdin, announced by CONTENT_LENGTH.
+ *
+ * @return array{list<string>, string} the response headers and what Support/serve.php printed
+ */
+function plumberServeUnderCgi(string $body): array
+{
+    $script = dirname(__DIR__, 2) . '/Support/serve.php';
+
+    return Cgi::run($script, [
+        'REQUEST_METHOD' => 'POST',
+        'REQUEST_URI' => '/',
+        'CONTENT_TYPE' => 'application/json',
+        'CONTENT_LENGTH' => (string) strlen($body),
+        // php-cgi runs the script of the environment, not the one of its arguments, once there is a request.
+        'SCRIPT_FILENAME' => $script,
+        'REDIRECT_STATUS' => '200',
+    ], $body);
+}
 
 beforeEach(function (): void {
     $this->saved = [$_SERVER, $_GET, $_POST, $_COOKIE, $_FILES];
@@ -43,11 +63,14 @@ describe('ServerRequestCreator basics', function (): void {
             ->and((string) $r->getBody())->toBe('');
     });
 
-    it('accepts an injected factory', function (): void {
-        $r = (new ServerRequestCreator(new HttpFactory()))->fromGlobals();
+    it('reads the body of the request from php://input', function (string $body): void {
+        [, $content] = plumberServeUnderCgi($body);
 
-        expect($r->getMethod())->toBe('GET');
-    });
+        expect($content)->toBe("POST\n{$body}");
+    })->with([
+        'JSON' => ['{"name":"plumber"}'],
+        'longer than one read' => [str_repeat('0123456789', 3000)],
+    ]);
 
     it('defaults the method to GET', function (): void {
         unset($_SERVER['REQUEST_METHOD']);

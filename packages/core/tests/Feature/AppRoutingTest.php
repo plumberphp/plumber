@@ -149,6 +149,15 @@ describe('route parameters', function (): void {
             ->and((string) plumberCall($app, 'GET', '/s/ann')->getBody())->toBe('ann');
     });
 
+    it('keeps a parameter whose value is "0"', function (): void {
+        $app = TestApp::make();
+        $app->get('/users/{id}', static fn(int $id) => ['id' => $id]);
+        $app->get('/items/{id}/x', static fn(string $id) => $id);
+
+        expect(Requests::decode(plumberCall($app, 'GET', '/users/0')))->toBe(['id' => 0])
+            ->and((string) plumberCall($app, 'GET', '/items/0/x')->getBody())->toBe('0');
+    });
+
     it('answers 404 when a parameter does not fit its type', function (string $uri): void {
         $app = TestApp::make();
         $app->get('/n/{n}', static fn(int $n) => (string) $n);
@@ -290,6 +299,13 @@ describe('HEAD', function (): void {
             ->and($head->getHeaderLine('Content-Type'))->toBe('application/json')
             ->and($head->getHeaderLine('Content-Length'))->toBe((string) strlen((string) $get->getBody()))
             ->and($get->hasHeader('Content-Length'))->toBeFalse();
+    });
+
+    it('keeps the size of a one-byte body', function (): void {
+        $app = TestApp::make();
+        $app->get('/one', static fn(Responder $respond) => $respond->text('x'));
+
+        expect(plumberCall($app, 'HEAD', '/one')->getHeaderLine('Content-Length'))->toBe('1');
     });
 
     it('keeps a Content-Length the handler set itself', function (): void {

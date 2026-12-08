@@ -124,7 +124,8 @@ final class Stream implements StreamInterface
     {
         $this->pending = false; // nothing was opened, so nothing to close
         $resource = $this->detach();
-        if ($resource !== null) {
+        // Closed elsewhere, a resource would make fclose() throw, and __destruct() with it.
+        if (is_resource($resource)) {
             fclose($resource);
         }
     }

@@ -78,6 +78,15 @@ describe('App construction', function (): void {
         expect($container->get(LoggerInterface::class))->toBe($logger);
     });
 
+    it('lets set() override a default after construction', function (): void {
+        $app = new App();
+        $logger = new RecordingLogger();
+
+        $app->container->set(LoggerInterface::class, static fn() => $logger);
+
+        expect($app->container->get(LoggerInterface::class))->toBe($logger);
+    });
+
     it('always uses its own router for RouterInterface', function (): void {
         $container = new Container();
         $container->instance(RouterInterface::class, new Router());

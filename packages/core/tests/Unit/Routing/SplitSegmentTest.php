@@ -9,13 +9,13 @@ use Plumber\Routing\Route;
 use Plumber\Routing\Router;
 
 /** @return array<string, string>|null */
-function matchRoute(string $pattern, string $path): ?array
+function plumberMatchRoute(string $pattern, string $path): ?array
 {
     return new Route([Method::Get], $pattern, static fn() => null)->matches($path);
 }
 
 /** @return array<string, string>|null params of the route found through a Router (the combined Partition regexes) */
-function matchRouted(string $pattern, string $path): ?array
+function plumberMatchRouted(string $pattern, string $path): ?array
 {
     $router = new Router();
     $router->get($pattern, static fn() => null);
@@ -48,16 +48,16 @@ describe('split segments', function (): void {
     ];
 
     it('equals greedy per-placeholder matching', function (string $pattern, string $path, array $expected) use ($cases): void {
-        expect(matchRoute($pattern, $path))->toBe($expected);
+        expect(plumberMatchRoute($pattern, $path))->toBe($expected);
     })->with($cases);
 
     it('gives the same parameters through a Router (combined in a Partition)', function (string $pattern, string $path, array $expected): void {
-        expect(matchRouted($pattern, $path))->toBe($expected);
+        expect(plumberMatchRouted($pattern, $path))->toBe($expected);
     })->with($cases);
 
     it('does not match what the segment cannot hold', function (string $pattern, string $path): void {
-        expect(matchRoute($pattern, $path))->toBeNull()
-            ->and(matchRouted($pattern, $path))->toBeNull();
+        expect(plumberMatchRoute($pattern, $path))->toBeNull()
+            ->and(plumberMatchRouted($pattern, $path))->toBeNull();
     })->with([
         'no literal' => ['/{name}.{ext}', '/archive'],
         'empty first' => ['/{name}.{ext}', '/.gz'],
@@ -70,22 +70,22 @@ describe('split segments', function (): void {
     ]);
 
     it('decodes percent-encoded split values', function (): void {
-        expect(matchRoute('/{a}-{b}', '/a%20b-c%2Fd'))->toBe(['a' => 'a b', 'b' => 'c/d'])
-            ->and(matchRouted('/{a}-{b}', '/%C3%A9-%E2%82%AC'))->toBe(['a' => 'é', 'b' => '€']);
+        expect(plumberMatchRoute('/{a}-{b}', '/a%20b-c%2Fd'))->toBe(['a' => 'a b', 'b' => 'c/d'])
+            ->and(plumberMatchRouted('/{a}-{b}', '/%C3%A9-%E2%82%AC'))->toBe(['a' => 'é', 'b' => '€']);
     });
 
     it('does not mistake a percent-encoded literal for the separator', function (): void {
         // The split runs on the raw path: "%2D" is not "-".
-        expect(matchRoute('/{a}-{b}', '/x%2Dy-z'))->toBe(['a' => 'x-y', 'b' => 'z']);
+        expect(plumberMatchRoute('/{a}-{b}', '/x%2Dy-z'))->toBe(['a' => 'x-y', 'b' => 'z']);
     });
 
     it('takes a group name that no parameter uses', function (): void {
         $compiled = PathCompiler::compile('/{segment0}-{b}');
 
         expect($compiled->regex)->toContain('(?P<segment0_>')
-            ->and(matchRoute('/{segment0}-{b}', '/x-y'))->toBe(['segment0' => 'x', 'b' => 'y'])
-            ->and(matchRouted('/{segment0}-{b}', '/x-y'))->toBe(['segment0' => 'x', 'b' => 'y'])
-            ->and(matchRoute('/{segment0}-{segment0_}', '/x-y'))->toBe(['segment0' => 'x', 'segment0_' => 'y']);
+            ->and(plumberMatchRoute('/{segment0}-{b}', '/x-y'))->toBe(['segment0' => 'x', 'b' => 'y'])
+            ->and(plumberMatchRouted('/{segment0}-{b}', '/x-y'))->toBe(['segment0' => 'x', 'b' => 'y'])
+            ->and(plumberMatchRoute('/{segment0}-{segment0_}', '/x-y'))->toBe(['segment0' => 'x', 'segment0_' => 'y']);
     });
 
     it('numbers the group of a second split segment by position', function (): void {
@@ -98,9 +98,9 @@ describe('split segments', function (): void {
         $compiled = PathCompiler::compile('/{x:(a|b)}/{p}-{q}');
 
         expect($compiled->pattern)->toBeNull()
-            ->and(matchRoute('/{x:(a|b)}/{p}-{q}', '/a/1-2'))->toBe(['x' => 'a', 'p' => '1', 'q' => '2'])
-            ->and(matchRouted('/{x:(a|b)}/{p}-{q}', '/b/1-2-3'))->toBe(['x' => 'b', 'p' => '1-2', 'q' => '3'])
-            ->and(matchRouted('/{x:(a|b)}/{p}-{q}', '/c/1-2'))->toBeNull();
+            ->and(plumberMatchRoute('/{x:(a|b)}/{p}-{q}', '/a/1-2'))->toBe(['x' => 'a', 'p' => '1', 'q' => '2'])
+            ->and(plumberMatchRouted('/{x:(a|b)}/{p}-{q}', '/b/1-2-3'))->toBe(['x' => 'b', 'p' => '1-2', 'q' => '3'])
+            ->and(plumberMatchRouted('/{x:(a|b)}/{p}-{q}', '/c/1-2'))->toBeNull();
     });
 
     it('is combined (has a positional pattern) when constraints are group-free', function (): void {
@@ -115,9 +115,9 @@ describe('split segments', function (): void {
     });
 
     it('splits a segment closed by an optional slash only when the next segment is mandatory', function (): void {
-        expect(matchRoute('/{a}-{b}/{c}', '/1-2/3'))->toBe(['a' => '1', 'b' => '2', 'c' => '3'])
-            ->and(matchRoute('/{a}-{b}/{c?}', '/1-2'))->toBe(['a' => '1', 'b' => '2'])
-            ->and(matchRoute('/{a}-{b}/{c?}', '/1-2/3'))->toBe(['a' => '1', 'b' => '2', 'c' => '3']);
+        expect(plumberMatchRoute('/{a}-{b}/{c}', '/1-2/3'))->toBe(['a' => '1', 'b' => '2', 'c' => '3'])
+            ->and(plumberMatchRoute('/{a}-{b}/{c?}', '/1-2'))->toBe(['a' => '1', 'b' => '2'])
+            ->and(plumberMatchRoute('/{a}-{b}/{c?}', '/1-2/3'))->toBe(['a' => '1', 'b' => '2', 'c' => '3']);
     });
 
     it('lets two routes combined in one Partition each keep their own split', function (): void {

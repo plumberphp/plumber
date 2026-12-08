@@ -6,7 +6,7 @@ use Plumber\Http\Enum\Method;
 use Plumber\Routing\Internal\PathCompiler;
 use Plumber\Routing\Route;
 
-function routeFor(string $path, Method|array $methods = Method::Get): Route
+function plumberRouteFor(string $path, Method|array $methods = Method::Get): Route
 {
     return new Route(is_array($methods) ? $methods : [$methods], $path, static fn() => null);
 }
@@ -24,7 +24,7 @@ describe('Route', function (): void {
     });
 
     it('names itself fluently', function (): void {
-        $route = routeFor('/x');
+        $route = plumberRouteFor('/x');
 
         expect($route->name('home'))->toBe($route)->and($route->name)->toBe('home');
     });
@@ -40,7 +40,7 @@ describe('Route', function (): void {
 
     describe('allows()', function (): void {
         it('follows the registered methods', function (Method $registered, Method $requested, bool $allowed): void {
-            expect(routeFor('/x', $registered)->allows($requested))->toBe($allowed);
+            expect(plumberRouteFor('/x', $registered)->allows($requested))->toBe($allowed);
         })->with([
             'same' => [Method::Post, Method::Post, true],
             'other' => [Method::Post, Method::Get, false],
@@ -52,7 +52,7 @@ describe('Route', function (): void {
         ]);
 
         it('accepts any of several methods', function (): void {
-            $route = routeFor('/x', [Method::Put, Method::Patch]);
+            $route = plumberRouteFor('/x', [Method::Put, Method::Patch]);
 
             expect($route->allows(Method::Put))->toBeTrue()
                 ->and($route->allows(Method::Patch))->toBeTrue()
@@ -62,7 +62,7 @@ describe('Route', function (): void {
 
     describe('matches()', function (): void {
         it('matches paths and extracts decoded parameters', function (string $pattern, string $path, ?array $expected): void {
-            expect(routeFor($pattern)->matches($path))->toBe($expected);
+            expect(plumberRouteFor($pattern)->matches($path))->toBe($expected);
         })->with([
             'static' => ['/about', '/about', []],
             'static miss' => ['/about', '/other', null],
@@ -87,6 +87,13 @@ describe('Route', function (): void {
             'only optional, root' => ['/{page?}', '/', []],
             'only optional, present' => ['/{page?}', '/2', ['page' => '2']],
             'two optional, root' => ['/{a?}/{b?}', '/', []],
+            'optional before required, absent' => ['/{a?}/{b}', '/x', ['b' => 'x']],
+            'optional before required, present' => ['/{a?}/{b}', '/1/x', ['a' => '1', 'b' => 'x']],
+            'optional before two required, absent' => ['/{a?}/{b}/{c}', '/1/x', ['b' => '1', 'c' => 'x']],
+            'zero is a value' => ['/users/{id}', '/users/0', ['id' => '0']],
+            'zero is a value, in a constrained group' => ['/s/{id:(\d+)}', '/s/0', ['id' => '0']],
+            'zero is a value, in a split segment' => ['/f/{name}.{ext}', '/f/0.0', ['name' => '0', 'ext' => '0']],
+            'zero is a value, optional' => ['/posts/{slug?}', '/posts/0', ['slug' => '0']],
             'mixed segment' => ['/file-{id}.txt', '/file-9.txt', ['id' => '9']],
             'regex characters in literals are literal' => ['/a.b+c', '/a.b+c', []],
             'regex characters in literals do not wildcard' => ['/a.b', '/axb', null],
@@ -96,11 +103,11 @@ describe('Route', function (): void {
         ]);
 
         it('treats a trailing newline as a different path', function (): void {
-            expect(routeFor('/about')->matches("/about\n"))->toBeNull();
+            expect(plumberRouteFor('/about')->matches("/about\n"))->toBeNull();
         });
 
         it('fails loudly, not with null, on a PCRE error', function (): void {
-            $route = routeFor('/{a:(?:a|aa)+}b');
+            $route = plumberRouteFor('/{a:(?:a|aa)+}b');
 
             expect(static fn() => $route->matches('/' . str_repeat('a', 40) . 'bc'))
                 ->toThrow(RuntimeException::class, 'Route matching failed');
@@ -109,30 +116,85 @@ describe('Route', function (): void {
 
     describe('invalid patterns', function (): void {
         it('rejects a duplicate parameter', function (): void {
-            expect(static fn() => routeFor('/{a}/{a}'))
+            expect(static fn() => plumberRouteFor('/{a}/{a}'))
                 ->toThrow(InvalidArgumentException::class, 'Invalid route pattern /{a}/{a}: duplicate parameter a.');
         });
 
-        it('rejects a broken constraint at registration', function (): void {
-            // PathCompiler probes the constraint with a silenced preg_match(); PHPUnit still reports that warning.
-            set_error_handler(static fn(): bool => true);
+        it('rejects a broken constraint at registration, saying what PCRE found wrong', function (string $path, string $reason): void {
+            expect(static fn() => plumberRouteFor($path))
+                ->toThrow(InvalidArgumentException::class, "Invalid route pattern {$path}: {$reason}");
+        })->with([
+            'class' => ['/{a:[}', 'missing terminating ] for character class'],
+            'group' => ['/{a:(}', 'missing closing parenthesis'],
+            'closing' => ['/{a:\\d+)}', 'unmatched closing parenthesis'],
+        ]);
 
-            try {
-                expect(static fn() => routeFor('/{a:(}'))->toThrow(InvalidArgumentException::class, 'Invalid route pattern');
-                expect(static fn() => routeFor('/{a:[}'))->toThrow(InvalidArgumentException::class, 'Invalid route pattern');
-            } finally {
-                restore_error_handler();
-            }
+        it('rejects a parameter name PCRE cannot use as a group name', function (string $path, string $name): void {
+            expect(static fn() => plumberRouteFor($path))
+                ->toThrow(InvalidArgumentException::class, "Invalid route pattern {$path}: invalid parameter name {$name}.");
+        })->with([
+            'digit first, with a group in the constraint' => ['/y/{1a:(a|b)}', '1a'],
+            'digit first' => ['/x/{1a}', '1a'],
+            'digits only' => ['/x/{1}', '1'],
+            'optional' => ['/x/{1a?}', '1a'],
+            'nested brace read as a placeholder' => ['/x/{id:\\d{2}', '2'],
+        ]);
+
+        it('keeps a name starting with a letter or an underscore', function (string $path, string $name): void {
+            expect(plumberRouteFor($path)->compiled->parameters)->toBe([$name]);
+        })->with([
+            'letter' => ['/x/{a1}', 'a1'],
+            'underscore' => ['/x/{_a}', '_a'],
+            'upper case' => ['/x/{UserId:(a|b)}', 'UserId'],
+        ]);
+
+        it('rejects a brace that does not belong to a placeholder', function (string $path): void {
+            expect(static fn() => plumberRouteFor($path))
+                ->toThrow(InvalidArgumentException::class, "Invalid route pattern {$path}: unbalanced or malformed '{' or '}'");
+        })->with([
+            'unclosed' => ['/x/{id'],
+            'unclosed with a constraint' => ['/x/{id:\\d+'],
+            'closing only' => ['/x/id}'],
+            'empty' => ['/x/{}'],
+            'extra closing' => ['/x/{id}}'],
+            'unnamed constraint' => ['/x/{:\\d+}'],
+            'space in the name' => ['/x/{ id }'],
+            'dash in the name' => ['/x/{a-b}'],
+            'after a placeholder' => ['/{a}/b}'],
+        ]);
+
+        it('rejects a literal that a request path never contains as written', function (string $path, string $literal, string $encoded): void {
+            expect(static fn() => plumberRouteFor($path))->toThrow(
+                InvalidArgumentException::class,
+                "Invalid route pattern {$path}: write \"{$literal}\" percent-encoded as \"{$encoded}\"",
+            );
+        })->with([
+            'non-ASCII, static' => ['/café', '/café', '/caf%C3%A9'],
+            'non-ASCII, dynamic' => ['/café/{id}', '/café', '/caf%C3%A9'],
+            'non-ASCII after a placeholder' => ['/{id}/ü', '/ü', '/%C3%BC'],
+            'non-ASCII, trailing' => ['/{id}/ü/x', '/ü/x', '/%C3%BC/x'],
+            'space' => ['/a b', '/a b', '/a%20b'],
+            'stray percent' => ['/100%', '/100%', '/100%25'],
+            'quote' => ['/a"b', '/a"b', '/a%22b'],
+            'bracket' => ['/a[0]', '/a[0]', '/a%5B0%5D'],
+            'query' => ['/a?b', '/a?b', '/a%3Fb'],
+            'fragment' => ['/a#b', '/a#b', '/a%23b'],
+        ]);
+
+        it('matches a literal written percent-encoded, as a request path carries it', function (): void {
+            expect(plumberRouteFor('/caf%C3%A9')->matches('/caf%C3%A9'))->toBe([])
+                ->and(plumberRouteFor('/caf%C3%A9/{id}')->matches('/caf%C3%A9/7'))->toBe(['id' => '7'])
+                ->and(plumberRouteFor("/a-._~!\$&'()*+,;=:@")->matches("/a-._~!\$&'()*+,;=:@"))->toBe([]);
         });
     });
 
     describe('url()', function (): void {
         it('builds a static path', function (): void {
-            expect(routeFor('/about')->url())->toBe('/about');
+            expect(plumberRouteFor('/about')->url())->toBe('/about');
         });
 
         it('fills parameters, encoding them', function (string $pattern, array $params, string $expected): void {
-            expect(routeFor($pattern)->url($params))->toBe($expected);
+            expect(plumberRouteFor($pattern)->url($params))->toBe($expected);
         })->with([
             'one' => ['/users/{id}', ['id' => 42], '/users/42'],
             'string' => ['/users/{id}', ['id' => 'abc'], '/users/abc'],
@@ -142,6 +204,12 @@ describe('Route', function (): void {
             'float' => ['/p/{n}', ['n' => 1.5], '/p/1.5'],
             'bool' => ['/p/{n}', ['n' => true], '/p/1'],
             'mixed segment' => ['/file-{id}.txt', ['id' => 9], '/file-9.txt'],
+            'dot segment' => ['/users/{id}', ['id' => '..'], '/users/%2E%2E'],
+            'single dot segment' => ['/users/{id}', ['id' => '.'], '/users/%2E'],
+            'dots inside a value stay' => ['/files/{name}', ['name' => 'a..b'], '/files/a..b'],
+            'optional dot segment' => ['/f/{name?}', ['name' => '..'], '/f/%2E%2E'],
+            'catch-all dot segments' => ['/a/{p:.+}', ['p' => '../x y/z?'], '/a/%2E%2E/x%20y/z%3F'],
+            'catch-all dot segment in the middle' => ['/a/{p:.+}', ['p' => 'x/./../y'], '/a/x/%2E/%2E%2E/y'],
             'catch-all keeps slashes' => ['/files/{path:.+}', ['path' => 'a b/c/d'], '/files/a%20b/c/d'],
             'constraint' => ['/users/{id:\d+}', ['id' => 7], '/users/7'],
             'optional omitted' => ['/posts/{slug?}', [], '/posts'],
@@ -151,13 +219,19 @@ describe('Route', function (): void {
             'optional in the middle omitted' => ['/a/{b?}/c', [], '/a/c'],
         ]);
 
+        it('builds a URL the route matches back to the same values', function (string $value): void {
+            $route = plumberRouteFor('/a/{p:.+}');
+
+            expect($route->matches($route->url(['p' => $value])))->toBe(['p' => $value]);
+        })->with(['../x y/z?', '..', 'x/./../y', 'é/ü']);
+
         it('turns unknown parameters into the query string', function (): void {
-            $route = routeFor('/users/{id}');
+            $route = plumberRouteFor('/users/{id}');
 
             expect($route->url(['id' => 1, 'page' => 2]))->toBe('/users/1?page=2')
                 ->and($route->url(['id' => 1, 'q' => 'a b', 'tags' => ['x', 'y']]))->toBe('/users/1?q=a%20b&tags%5B0%5D=x&tags%5B1%5D=y')
-                ->and(routeFor('/search')->url(['q' => 'x']))->toBe('/search?q=x')
-                ->and(routeFor('/{page?}')->url(['q' => 'x']))->toBe('/?q=x');
+                ->and(plumberRouteFor('/search')->url(['q' => 'x']))->toBe('/search?q=x')
+                ->and(plumberRouteFor('/{page?}')->url(['q' => 'x']))->toBe('/?q=x');
         });
 
         it('uses Stringable values', function (): void {
@@ -168,16 +242,16 @@ describe('Route', function (): void {
                 }
             };
 
-            expect(routeFor('/x/{v}')->url(['v' => $value]))->toBe('/x/str');
+            expect(plumberRouteFor('/x/{v}')->url(['v' => $value]))->toBe('/x/str');
         });
 
         it('rejects a missing required parameter', function (): void {
-            expect(static fn() => routeFor('/users/{id}')->url())
+            expect(static fn() => plumberRouteFor('/users/{id}')->url())
                 ->toThrow(InvalidArgumentException::class, 'Missing route parameter id.');
         });
 
         it('rejects an empty required parameter', function (): void {
-            expect(static fn() => routeFor('/users/{id}')->url(['id' => '']))
+            expect(static fn() => plumberRouteFor('/users/{id}')->url(['id' => '']))
                 ->toThrow(InvalidArgumentException::class, 'Route parameter id must not be empty.');
         });
     });

@@ -25,6 +25,7 @@ final class Route
     /** @var list<MiddlewareSpec> */
     public private(set) array $middleware;
 
+    /** @internal for Routing\Internal\MethodTable and Partition; its type is not public API */
     public readonly CompiledPath $compiled;
 
     /**
@@ -113,8 +114,8 @@ final class Route
                 $placeholder['slash']
                 . (
                     $placeholder['pattern'] === null
-                        ? rawurlencode($value)
-                        : implode('/', array_map(rawurlencode(...), explode('/', $value)))
+                        ? self::encode($value)
+                        : implode('/', array_map(self::encode(...), explode('/', $value)))
                 );
             unset($params[$name]);
         }
@@ -125,5 +126,18 @@ final class Route
         }
 
         return $params === [] ? $url : $url . '?' . http_build_query($params, encoding_type: PHP_QUERY_RFC3986);
+    }
+
+    /**
+     * One path segment, encoded. A dot segment is encoded too: "/a/../b" resolves to "/b" wherever the URL goes,
+     * while "%2E%2E" stays a value (the router decodes it back).
+     */
+    private static function encode(string $value): string
+    {
+        return match ($value) {
+            '.' => '%2E',
+            '..' => '%2E%2E',
+            default => rawurlencode($value),
+        };
     }
 }

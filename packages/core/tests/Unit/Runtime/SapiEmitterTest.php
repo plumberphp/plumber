@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Plumber\Http\Factory\HttpFactory;
 use Plumber\Runtime\SapiEmitter;
+use Plumber\Tests\Support\Cgi;
 use Plumber\Tests\Support\TestStream;
 use Psr\Http\Message\ResponseInterface;
 
@@ -36,25 +37,9 @@ function plumberResponse(int $status = 200, string $body = ''): ResponseInterfac
  */
 function plumberEmitUnderCgi(int $status, array $headers = [], string $body = '', array $extra = []): array
 {
-    $cgi = dirname(PHP_BINARY) . '/php-cgi';
-    if (!is_executable($cgi)) {
-        test()->markTestSkipped('php-cgi is not available.');
-    }
-
     $spec = ['status' => $status, 'headers' => $headers, 'body' => $body] + $extra;
-    $process = proc_open(
-        [$cgi, dirname(__DIR__, 2) . '/Support/emit.php'],
-        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-        $pipes,
-        env_vars: ['EMIT_SPEC' => json_encode($spec), 'PATH' => (string) getenv('PATH')],
-    );
-    $out = (string) stream_get_contents($pipes[1]);
-    stream_get_contents($pipes[2]);
-    proc_close($process);
 
-    [$head, $content] = explode("\r\n\r\n", $out, 2) + ['', ''];
-
-    return [array_values(array_filter(explode("\r\n", $head))), $content];
+    return Cgi::run(dirname(__DIR__, 2) . '/Support/emit.php', ['EMIT_SPEC' => json_encode($spec)]);
 }
 
 describe('SapiEmitter body', function (): void {
@@ -161,10 +146,22 @@ describe('SapiEmitter headers (under php-cgi)', function (): void {
             ->and($headers)->toContain('Set-Cookie: b=2; HttpOnly');
     });
 
-    it('sends repeated values of other headers as separate lines, the first replacing', function (): void {
+    it('sends repeated values of other headers as separate lines', function (): void {
         [$headers] = plumberEmitUnderCgi(200, ['Vary' => ['Accept', 'Origin']]);
 
         expect($headers)->toContain('Vary: Accept')->and($headers)->toContain('Vary: Origin');
+    });
+
+    it('lets the first value of a header replace one already set, the next ones adding', function (): void {
+        [$headers] = plumberEmitUnderCgi(
+            200,
+            ['X-Thing' => ['mine', 'more']],
+            extra: ['preset' => ['X-Thing: preset', 'X-Other: kept']],
+        );
+
+        expect(array_values(array_filter($headers, static fn(string $line): bool => str_starts_with($line, 'X-Thing'))))
+            ->toBe(['X-Thing: mine', 'X-Thing: more'])
+            ->and($headers)->toContain('X-Other: kept');
     });
 
     it('drops Transfer-Encoding, the server frames the message', function (): void {
