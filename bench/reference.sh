@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/usr/bin/env sh
 # Measures the reference machine for the docs: the same two benchmarks the deploy runs, written to
 # docs/.vitepress/bench-reference/, which is committed. The page shows these next to the deploy's numbers, with
 # the machine and the commit they describe.
