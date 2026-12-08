@@ -24,7 +24,7 @@ final readonly class JsonBodyParser implements MiddlewareInterface
 
     /**
      * @param positive-int $maxBytes the largest body decoded
-     * @param positive-int $maxDepth the deepest nesting accepted
+     * @param positive-int $maxDepth json_decode's depth: arrays nested this many levels deep or more are rejected
      */
     public function __construct(
         private int $maxBytes = 1_048_576,
