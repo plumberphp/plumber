@@ -69,7 +69,7 @@ final class McpServer
             ->addTool(
                 $tools->sendRequest(...),
                 'send_request',
-                description: 'Sends one HTTP request through the app in-process (middleware, routing, error handling) and returns status, headers and body. Side effects are real.',
+                description: 'Sends one HTTP request through the app in-process (middleware, routing, error handling) and returns status, headers and body (base64 when it is not text). Side effects are real.',
                 annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, openWorldHint: true),
             )
             ->build();

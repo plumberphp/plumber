@@ -3,37 +3,52 @@
 declare(strict_types=1);
 
 use Mcp\Server\Exception\ToolCallException;
+use Plumber\App;
+use Plumber\Container\Container;
 use Plumber\Container\Exception\ContainerException;
 use Plumber\Container\Exception\NotFoundException;
+use Plumber\Http\Message\Response;
 use Plumber\Mcp\AppTools;
 use Plumber\Mcp\Cli;
 use Plumber\Mcp\Tests\Fixtures\AddHeader;
 use Plumber\Mcp\Tests\Fixtures\Greeter;
 use Plumber\Mcp\Tests\Fixtures\NeedsApiKey;
 use Plumber\Mcp\Tests\Fixtures\UserController;
+use Psr\Http\Message\ServerRequestInterface;
 
-function tools(): AppTools
+/**
+ * @param ?Closure(App): void $configure adds what a test needs to the fixture app
+ */
+function mcpTools(?Closure $configure = null): AppTools
 {
     $loaded = Cli::load(__DIR__ . '/../Fixtures/bootstrap.php') ?? throw new LogicException('The fixture app did not load.');
+    if ($configure !== null) {
+        $configure($loaded[0]);
+    }
 
     return new AppTools(...$loaded);
 }
 
 describe('app_info', function (): void {
     it('reports the runtime, the app and the installed plumber packages', function (): void {
-        $info = tools()->appInfo();
+        $info = mcpTools()->appInfo();
 
         expect($info['php'])->toBe(PHP_VERSION)
             ->and($info['bootstrap'])->toEndWith('Fixtures/bootstrap.php')
             ->and($info['debug'])->toBeFalse()
             ->and($info['routes'])->toBe(4)
-            ->and($info['packages'])->toHaveKeys(['plumberphp/core', 'nandordudas/result-php']);
+            ->and($info['packages'])->toHaveKeys(['plumberphp/core', 'nandordudas/result-php'])
+            ->and(array_filter($info['packages'], static fn(string $version): bool => $version === ''))->toBe([]);
+    });
+
+    it('reports a debug app as debug', function (): void {
+        expect(new AppTools(new App(new Container(), debug: true), 'bootstrap.php')->appInfo()['debug'])->toBeTrue();
     });
 });
 
 describe('list_routes', function (): void {
     it('lists every route in registration order with its handler and middleware', function (): void {
-        $routes = tools()->listRoutes();
+        $routes = mcpTools()->listRoutes();
 
         expect(array_column($routes, 'path'))->toBe(['/up', '/users/{id:\d+}', '/users', '/admin/users/{id:\d+}'])
             ->and($routes[0]['handler'])->toStartWith('Closure at ')->toContain('bootstrap.php:')
@@ -44,24 +59,36 @@ describe('list_routes', function (): void {
                 'handler' => UserController::class . '::show',
                 'middleware' => [],
             ])
+            ->and($routes[2])->toBe([
+                'methods' => ['POST'],
+                'path' => '/users',
+                'name' => null,
+                'handler' => UserController::class . '::store',
+                'middleware' => [],
+            ])
             ->and($routes[3]['middleware'])->toBe([AddHeader::class]);
     });
 
     it('filters by method, case-insensitively, and by text in the path', function (): void {
-        expect(array_column(tools()->listRoutes(method: 'post'), 'path'))->toBe(['/users'])
-            ->and(array_column(tools()->listRoutes(path: '/admin'), 'name'))->toBe(['admin.users.destroy'])
-            ->and(tools()->listRoutes(method: 'GET', path: '/nothing'))->toBe([]);
+        expect(array_column(mcpTools()->listRoutes(method: 'post'), 'path'))->toBe(['/users'])
+            ->and(array_column(mcpTools()->listRoutes(path: '/admin'), 'name'))->toBe(['admin.users.destroy'])
+            ->and(mcpTools()->listRoutes(method: 'GET', path: '/nothing'))->toBe([]);
+    });
+
+    it('lists a GET route under HEAD too, as the router answers it', function (): void {
+        expect(array_column(mcpTools()->listRoutes(method: 'GET'), 'path'))->toBe(['/up', '/users/{id:\d+}'])
+            ->and(array_column(mcpTools()->listRoutes(method: 'HEAD'), 'path'))->toBe(['/up', '/users/{id:\d+}']);
     });
 
     it('rejects an unknown method with the valid ones', function (): void {
-        expect(static fn() => tools()->listRoutes(method: 'FETCH'))
+        expect(static fn() => mcpTools()->listRoutes(method: 'FETCH'))
             ->toThrow(ToolCallException::class, 'Unknown method "FETCH"; use one of GET, HEAD, POST');
     });
 });
 
 describe('match_route', function (): void {
     it('gives the route and its parameters', function (): void {
-        $match = tools()->matchRoute('get', '/users/42');
+        $match = mcpTools()->matchRoute('get', '/users/42');
 
         expect($match['status'])->toBe(200)
             ->and($match['route']['name'] ?? null)->toBe('users.show')
@@ -69,25 +96,33 @@ describe('match_route', function (): void {
     });
 
     it('gives 405 with the allowed methods, and 404 for an unknown path', function (): void {
-        expect(tools()->matchRoute('PUT', '/users'))->toBe(['status' => 405, 'allowed' => ['POST']])
-            ->and(tools()->matchRoute('GET', '/users/abc'))->toBe(['status' => 404]);
+        expect(mcpTools()->matchRoute('PUT', '/users'))->toBe(['status' => 405, 'allowed' => ['POST']])
+            ->and(mcpTools()->matchRoute('GET', '/users/abc'))->toBe(['status' => 404]);
+    });
+
+    it('treats an empty path as the app does, as /', function (): void {
+        $tools = mcpTools(static function (App $app): void {
+            $app->get('/', static fn(): array => ['home' => true]);
+        });
+
+        expect($tools->matchRoute('GET', '')['status'])->toBe(200)->and($tools->matchRoute('GET', '/')['status'])->toBe(200);
     });
 });
 
 describe('route_url', function (): void {
     it('builds a named route with extra values as the query string', function (): void {
-        expect(tools()->routeUrl('users.show', ['id' => 7, 'tab' => 'posts']))->toBe('/users/7?tab=posts');
+        expect(mcpTools()->routeUrl('users.show', ['id' => 7, 'tab' => 'posts']))->toBe('/users/7?tab=posts');
     });
 
     it('reports an unknown name to the agent', function (): void {
-        expect(static fn() => tools()->routeUrl('users.missing'))
+        expect(static fn() => mcpTools()->routeUrl('users.missing'))
             ->toThrow(ToolCallException::class, 'No route is named users.missing.');
     });
 });
 
 describe('resolve_service', function (): void {
     it('gives the type a binding resolves to', function (): void {
-        expect(tools()->resolveService(Greeter::class))->toBe([
+        expect(mcpTools()->resolveService(Greeter::class))->toBe([
             'id' => Greeter::class,
             'has' => true,
             'type' => 'Plumber\Mcp\Tests\Fixtures\PoliteGreeter',
@@ -95,7 +130,7 @@ describe('resolve_service', function (): void {
     });
 
     it('explains why a class cannot be autowired', function (): void {
-        $result = tools()->resolveService(NeedsApiKey::class);
+        $result = mcpTools()->resolveService(NeedsApiKey::class);
 
         expect($result['has'])->toBeTrue()
             ->and($result['error'] ?? null)->toBe(ContainerException::class)
@@ -103,40 +138,187 @@ describe('resolve_service', function (): void {
     });
 
     it('reports an unknown id', function (): void {
-        $result = tools()->resolveService('Missing\Thing');
+        $result = mcpTools()->resolveService('Missing\Thing');
 
         expect($result['has'])->toBeFalse()->and($result['error'] ?? null)->toBe(NotFoundException::class);
+    });
+
+    it('drops what a factory prints, whether it returns or throws, so STDOUT stays JSON-RPC', function (): void {
+        $tools = mcpTools(static function (App $app): void {
+            $app->container->set('noisy', static function (): string {
+                echo 'FACTORY NOISE';
+
+                return 'built';
+            });
+            $app->container->set('noisy.broken', static function (): never {
+                echo 'FACTORY NOISE BEFORE THROW';
+
+                throw new RuntimeException('no');
+            });
+        });
+        $level = ob_get_level();
+
+        ob_start();
+        $built = $tools->resolveService('noisy');
+        $broken = $tools->resolveService('noisy.broken');
+        $leaked = ob_get_clean();
+
+        expect($leaked)->toBe('')
+            ->and($built['type'] ?? null)->toBe('string')
+            ->and($broken['error'] ?? null)->toBe(RuntimeException::class)
+            ->and(ob_get_level())->toBe($level);
     });
 });
 
 describe('send_request', function (): void {
     it('runs a request through routing, the controller and the container', function (): void {
-        expect(tools()->sendRequest('GET', '/users/7'))->toMatchArray([
+        expect(mcpTools()->sendRequest('GET', '/users/7'))->toMatchArray([
             'status' => 200,
             'body' => '{"id":7,"greeting":"Hello, user 7."}',
+            'encoding' => 'utf-8',
             'truncated' => false,
         ]);
     });
 
     it('sends headers and a body through the global middleware', function (): void {
-        $response = tools()->sendRequest('POST', '/users', ['content-type' => 'application/json'], '{"name":"Ada"}');
+        $response = mcpTools()->sendRequest('POST', '/users', ['content-type' => 'application/json'], '{"name":"Ada"}');
 
         expect($response['status'])->toBe(200)
-            ->and($response['headers']['Content-Type'] ?? null)->toBe('application/json')
+            ->and($response['headers']['Content-Type'] ?? null)->toBe(['application/json'])
             ->and($response['body'])->toBe('{"name":"Ada"}');
     });
 
     it('applies group middleware and answers errors as the app does', function (): void {
-        expect(tools()->sendRequest('DELETE', '/admin/users/3')['headers']['x-admin'] ?? null)->toBe('yes')
-            ->and(tools()->sendRequest('GET', '/nowhere')['status'])->toBe(404)
-            ->and(tools()->sendRequest('PUT', '/users')['headers']['Allow'] ?? null)->toBe('POST');
+        expect(mcpTools()->sendRequest('DELETE', '/admin/users/3')['headers']['x-admin'] ?? null)->toBe(['yes'])
+            ->and(mcpTools()->sendRequest('GET', '/nowhere')['status'])->toBe(404)
+            ->and(mcpTools()->sendRequest('PUT', '/users')['headers']['Allow'] ?? null)->toBe(['POST'])
+            ->and(mcpTools()->sendRequest('FETCH', '/up')['status'])->toBe(501);
     });
 
-    it('cuts a long body and says so', function (): void {
-        $loaded = Cli::load(__DIR__ . '/../Fixtures/bootstrap.php') ?? throw new LogicException();
-        $loaded[0]->get('/big', static fn(): string => str_repeat('x', AppTools::MAX_BODY + 1));
-        $response = new AppTools(...$loaded)->sendRequest('GET', '/big');
+    describe('the request the handler sees', function (): void {
+        $echo = static fn(): AppTools => mcpTools(static function (App $app): void {
+            $app->any('/echo', static fn(ServerRequestInterface $request): array => [
+                'query' => $request->getQueryParams(),
+                'cookies' => $request->getCookieParams(),
+                'form' => $request->getParsedBody(),
+            ]);
+        });
 
-        expect(strlen($response['body']))->toBe(AppTools::MAX_BODY)->and($response['truncated'])->toBeTrue();
+        /** @return array{query: array<string, mixed>, cookies: array<string, string>, form: mixed} */
+        $seen = static function (array $response): array {
+            /** @var array{query: array<string, mixed>, cookies: array<string, string>, form: mixed} */
+            return json_decode($response['body'], true, flags: JSON_THROW_ON_ERROR);
+        };
+
+        it('carries the query string as query parameters, as PHP parses it', function () use ($echo, $seen): void {
+            $response = $echo()->sendRequest('GET', '/echo?after=50&tag[]=a&tag[]=b&a.b=c');
+
+            expect($seen($response)['query'])->toBe(['after' => '50', 'tag' => ['a', 'b'], 'a_b' => 'c']);
+        });
+
+        it('carries the Cookie header as cookies', function () use ($echo, $seen): void {
+            $response = $echo()->sendRequest('GET', '/echo', ['Cookie' => 'a=b; c=d%20e; a=ignored; =x; flag']);
+
+            expect($seen($response)['cookies'])->toBe(['a' => 'b', 'c' => 'd e', 'flag' => '']);
+        });
+
+        it('parses an urlencoded POST body, and only a POST', function () use ($echo, $seen): void {
+            $form = ['content-type' => 'application/x-www-form-urlencoded; charset=UTF-8'];
+
+            expect($seen($echo()->sendRequest('POST', '/echo', $form, 'a=1&b[]=2'))['form'])->toBe(['a' => '1', 'b' => ['2']])
+                ->and($seen($echo()->sendRequest('GET', '/echo', $form, 'a=1'))['form'])->toBeNull()
+                ->and($seen($echo()->sendRequest('POST', '/echo', [], 'a=1'))['form'])->toBeNull();
+        });
+    });
+
+    it('reports a request it cannot build as the agent\'s mistake, with the reason', function (): void {
+        $tools = mcpTools();
+
+        expect(static fn() => $tools->sendRequest('GE T', '/up'))->toThrow(ToolCallException::class, 'Invalid HTTP method')
+            ->and(static fn() => $tools->sendRequest('GET', 'http://[bad'))->toThrow(ToolCallException::class, 'Unable to parse URI')
+            ->and(static fn() => $tools->sendRequest('GET', '/up', ['bad name' => 'x']))->toThrow(ToolCallException::class, 'Invalid header name');
+    });
+
+    it('reports repeated response headers one by one, so two cookies stay two', function (): void {
+        $tools = mcpTools(static function (App $app): void {
+            $app->get('/login', static fn(): Response => new Response(headers: [
+                'Set-Cookie' => ['a=1; Path=/', 'b=2; Expires=Wed, 21 Oct 2026 07:28:00 GMT'],
+                'Vary' => ['Accept', 'Origin'],
+            ]));
+        });
+
+        $headers = $tools->sendRequest('GET', '/login')['headers'];
+
+        expect($headers['Set-Cookie'] ?? null)->toBe(['a=1; Path=/', 'b=2; Expires=Wed, 21 Oct 2026 07:28:00 GMT'])
+            ->and($headers['Vary'] ?? null)->toBe(['Accept', 'Origin']);
+    });
+
+    describe('the body', function (): void {
+        $body = static fn(string $content): array => mcpTools(static function (App $app) use ($content): void {
+            $app->get('/body', static fn(): string => $content);
+        })->sendRequest('GET', '/body');
+
+        it('is returned whole up to the limit', function () use ($body): void {
+            $response = $body(str_repeat('x', AppTools::MAX_BODY));
+
+            expect(strlen($response['body']))->toBe(AppTools::MAX_BODY)->and($response['truncated'])->toBeFalse();
+        });
+
+        it('is cut at the limit, and the response says so', function () use ($body): void {
+            $response = $body(str_repeat('x', AppTools::MAX_BODY + 1));
+
+            expect(strlen($response['body']))->toBe(AppTools::MAX_BODY)
+                ->and($response['encoding'])->toBe('utf-8')
+                ->and($response['truncated'])->toBeTrue();
+        });
+
+        it('is cut between characters, never inside one', function (string $character) use ($body): void {
+            foreach (range(1, strlen($character) - 1) as $included) { // bytes of the character before the limit
+                $filler = str_repeat('a', AppTools::MAX_BODY - $included);
+                $response = $body($filler . $character);
+
+                expect($response['body'])->toBe($filler)
+                    ->and($response['encoding'])->toBe('utf-8')
+                    ->and($response['truncated'])->toBeTrue()
+                    ->and(json_encode($response, JSON_THROW_ON_ERROR))->toBeString();
+            }
+        })->with(['2 bytes' => ['é'], '3 bytes' => ['€'], '4 bytes' => ['😀']]);
+
+        it('is base64 when it is not text, so the response still reaches the agent', function () use ($body): void {
+            $png = "\x89PNG\r\n\x1a\n\xff\xfe\x00";
+            $response = $body($png);
+
+            expect($response['encoding'])->toBe('base64')
+                ->and(base64_decode($response['body'], strict: true))->toBe($png)
+                ->and($response['truncated'])->toBeFalse()
+                ->and(json_encode($response, JSON_THROW_ON_ERROR))->toBeString();
+        });
+
+        it('is the first limit bytes, base64, when a long body is not text', function () use ($body): void {
+            $response = $body(str_repeat("\xff", AppTools::MAX_BODY + 1));
+
+            expect(base64_decode($response['body'], strict: true))->toBe(str_repeat("\xff", AppTools::MAX_BODY))
+                ->and($response['encoding'])->toBe('base64')
+                ->and($response['truncated'])->toBeTrue();
+        });
+    });
+
+    it('drops what a handler prints, so STDOUT stays JSON-RPC', function (): void {
+        $tools = mcpTools(static function (App $app): void {
+            $app->get('/noisy', static function (): array {
+                echo 'ROUTE NOISE';
+
+                return ['ok' => true];
+            });
+        });
+        $level = ob_get_level();
+
+        ob_start();
+        $response = $tools->sendRequest('GET', '/noisy');
+        $leaked = ob_get_clean();
+
+        expect($leaked)->toBe('')
+            ->and($response['body'])->toBe('{"ok":true}')
+            ->and(ob_get_level())->toBe($level);
     });
 });

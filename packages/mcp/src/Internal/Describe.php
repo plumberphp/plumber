@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Mcp;
+namespace Plumber\Mcp\Internal;
 
 use Closure;
 use Plumber\Http\Enum\Method;
@@ -13,6 +13,8 @@ use ReflectionFunction;
 /**
  * Routes, handlers and middleware as plain values an agent can read: a class handler by name, a closure by the file
  * and line it was written on.
+ *
+ * @internal used by AppTools
  *
  * @phpstan-type RouteInfo array{methods: list<string>, path: string, name: ?string, handler: string, middleware: list<string>}
  */

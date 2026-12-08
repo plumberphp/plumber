@@ -6,13 +6,16 @@ namespace Plumber\Mcp;
 
 use Closure;
 use Composer\InstalledVersions;
+use InvalidArgumentException;
 use Mcp\Server\Exception\ToolCallException;
 use Plumber\App;
 use Plumber\Http\Enum\Method;
 use Plumber\Http\Factory\HttpFactory;
+use Plumber\Mcp\Internal\Describe;
 use Plumber\Routing\Error\MethodNotAllowed;
 use Plumber\Routing\Route;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 use Throwable;
 
 /**
@@ -95,7 +98,7 @@ final readonly class AppTools
      */
     public function matchRoute(string $method, string $path): array
     {
-        $result = $this->app->router->match(self::method($method), $path);
+        $result = $this->app->router->match(self::method($method), $path === '' ? '/' : $path);
         if ($result->isOk()) {
             return [
                 'status' => 200,
@@ -153,38 +156,116 @@ final readonly class AppTools
 
     /**
      * Runs one request through the app in this process, with its middleware, error handling and side effects (a
-     * POST that writes to the database writes to it).
+     * POST that writes to the database writes to it). The handler sees what a real request carries: the query
+     * string, the Cookie header as cookies and, for an urlencoded POST, the form fields.
+     *
+     * The body is the first MAX_BODY bytes, cut between characters. When that is not UTF-8 text (an image, a gzip)
+     * it is base64 and `encoding` says so.
      *
      * @param string $method the HTTP method, e.g. POST
      * @param string $uri the path with an optional query string, e.g. /users?after=50
      * @param array<string, string> $headers request headers, e.g. {"content-type": "application/json"}
      * @param string $body the raw request body
      *
-     * @return array{status: int, headers: array<string, string>, body: string, truncated: bool}
+     * @return array{
+     *     status: int,
+     *     headers: array<string, list<string>>,
+     *     body: string,
+     *     encoding: 'utf-8'|'base64',
+     *     truncated: bool,
+     * }
      */
     public function sendRequest(string $method, string $uri, array $headers = [], string $body = ''): array
     {
-        $factory = new HttpFactory();
-        $request = $factory->createServerRequest(strtoupper($method), $uri);
-        foreach ($headers as $name => $value) {
-            $request = $request->withHeader($name, $value);
-        }
-
-        $request = $request->withBody($factory->createStream($body));
+        $request = self::request(strtoupper($method), $uri, $headers, $body);
         $response = self::quietly(fn(): ResponseInterface => $this->app->handle($request));
         $content = (string) $response->getBody();
 
         $responseHeaders = [];
         foreach ($response->getHeaders() as $name => $values) {
-            $responseHeaders[(string) $name] = implode(', ', $values);
+            $responseHeaders[(string) $name] = array_values($values);
         }
 
         return [
             'status' => $response->getStatusCode(),
             'headers' => $responseHeaders,
-            'body' => substr($content, offset: 0, length: self::MAX_BODY),
+            ...self::text($content),
             'truncated' => strlen($content) > self::MAX_BODY,
         ];
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    private static function request(string $method, string $uri, array $headers, string $body): ServerRequestInterface
+    {
+        $factory = new HttpFactory();
+        try {
+            $request = $factory->createServerRequest($method, $uri);
+            foreach ($headers as $name => $value) {
+                $request = $request->withHeader($name, $value);
+            }
+        } catch (InvalidArgumentException $e) {
+            throw new ToolCallException($e->getMessage(), previous: $e);
+        }
+
+        $query = [];
+        parse_str($request->getUri()->getQuery(), $query);
+        $request = $request
+            ->withQueryParams($query)
+            ->withCookieParams(self::cookies($request->getHeaderLine('Cookie')))
+            ->withBody($factory->createStream($body));
+
+        $isForm = preg_match('#^application/x-www-form-urlencoded\b#i', $request->getHeaderLine('Content-Type')) === 1;
+        if ($method === 'POST' && $isForm) {
+            $form = [];
+            parse_str($body, $form);
+            $request = $request->withParsedBody($form);
+        }
+
+        return $request;
+    }
+
+    /**
+     * What PHP puts in $_COOKIE for the common cases: the first value of a name wins, values are percent-decoded.
+     *
+     * @return array<string, string>
+     */
+    private static function cookies(string $header): array
+    {
+        $cookies = [];
+        foreach (explode(';', $header) as $pair) {
+            [$name, $value] = [...explode('=', $pair, limit: 2), ''];
+            $name = trim($name);
+            if ($name !== '') {
+                $cookies[$name] ??= rawurldecode(trim($value));
+            }
+        }
+
+        return $cookies;
+    }
+
+    /**
+     * The first MAX_BODY bytes of a body as JSON can carry them: text cut before a character the limit would split,
+     * or, when that is not UTF-8, the raw bytes in base64.
+     *
+     * @return array{body: string, encoding: 'utf-8'|'base64'}
+     */
+    private static function text(string $content): array
+    {
+        $text = substr($content, offset: 0, length: self::MAX_BODY);
+        if (strlen($content) > self::MAX_BODY) {
+            // A UTF-8 character is at most 4 bytes: stepping back over at most 3 continuation bytes reaches its start.
+            for ($i = 0; $i < 3 && (ord($content[strlen($text)]) & 0xC0) === 0x80; $i++) {
+                $text = substr($text, offset: 0, length: -1);
+            }
+        }
+
+        return (
+            preg_match('//u', $text) === 1
+                ? ['body' => $text, 'encoding' => 'utf-8']
+                : ['body' => base64_encode(substr($content, offset: 0, length: self::MAX_BODY)), 'encoding' => 'base64']
+        );
     }
 
     private static function method(string $method): Method

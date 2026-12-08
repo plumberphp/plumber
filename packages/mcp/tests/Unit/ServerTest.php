@@ -9,7 +9,7 @@ declare(strict_types=1);
  *
  * @return array<int, array<string, mixed>> responses by request id
  */
-function converse(array $messages): array
+function mcpConverse(array $messages): array
 {
     $process = proc_open(
         [PHP_BINARY, __DIR__ . '/../../bin/plumber-mcp', __DIR__ . '/../Fixtures/bootstrap.php'],
@@ -45,13 +45,13 @@ function converse(array $messages): array
  *
  * @return array<string, mixed>
  */
-function call(int $id, string $tool, array $arguments = []): array
+function mcpCall(int $id, string $tool, array $arguments = []): array
 {
     return ['jsonrpc' => '2.0', 'id' => $id, 'method' => 'tools/call', 'params' => ['name' => $tool, 'arguments' => (object) $arguments]];
 }
 
 it('serves the app over MCP on STDIO', function (): void {
-    $responses = converse([
+    $responses = mcpConverse([
         ['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => [
             'protocolVersion' => '2025-06-18',
             'capabilities' => (object) [],
@@ -59,9 +59,9 @@ it('serves the app over MCP on STDIO', function (): void {
         ]],
         ['jsonrpc' => '2.0', 'method' => 'notifications/initialized'],
         ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'],
-        call(3, 'match_route', ['method' => 'GET', 'path' => '/users/42']),
-        call(4, 'send_request', ['method' => 'POST', 'uri' => '/users', 'headers' => ['content-type' => 'application/json'], 'body' => '{"a":1}']),
-        call(5, 'route_url', ['name' => 'nope']),
+        mcpCall(3, 'match_route', ['method' => 'GET', 'path' => '/users/42']),
+        mcpCall(4, 'send_request', ['method' => 'POST', 'uri' => '/users', 'headers' => ['content-type' => 'application/json'], 'body' => '{"a":1}']),
+        mcpCall(5, 'route_url', ['name' => 'nope']),
     ]);
 
     expect($responses[1]['result']['serverInfo']['name'] ?? null)->toBe('plumber-php')
@@ -69,8 +69,15 @@ it('serves the app over MCP on STDIO', function (): void {
 
     $tools = array_column($responses[2]['result']['tools'] ?? [], null, 'name');
     expect(array_keys($tools))->toEqualCanonicalizing(['app_info', 'list_routes', 'match_route', 'route_url', 'resolve_service', 'send_request'])
-        ->and($tools['send_request']['annotations']['destructiveHint'] ?? null)->toBeTrue()
-        ->and($tools['list_routes']['annotations']['readOnlyHint'] ?? null)->toBeTrue()
+        ->and(array_map(static fn(array $tool): mixed => $tool['annotations'] ?? null, $tools))->toEqual([
+            'app_info' => ['readOnlyHint' => true, 'openWorldHint' => false],
+            'list_routes' => ['readOnlyHint' => true, 'openWorldHint' => false],
+            'match_route' => ['readOnlyHint' => true, 'openWorldHint' => false],
+            'route_url' => ['readOnlyHint' => true, 'openWorldHint' => false],
+            // runs the binding's factory: a client must not take it for read-only
+            'resolve_service' => ['readOnlyHint' => false, 'destructiveHint' => false, 'openWorldHint' => false],
+            'send_request' => ['readOnlyHint' => false, 'destructiveHint' => true, 'openWorldHint' => true],
+        ])
         ->and($tools['send_request']['inputSchema']['required'] ?? [])->toBe(['method', 'uri'])
         ->and($tools['send_request']['inputSchema']['properties']['headers']['type'] ?? null)->toBe('object');
 

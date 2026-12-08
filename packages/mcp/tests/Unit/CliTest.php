@@ -8,7 +8,7 @@ use Plumber\Mcp\Cli;
 /**
  * @return array{int|array{App, string}|null, string}
  */
-function withStderr(Closure $run): array
+function mcpWithStderr(Closure $run): array
 {
     $stderr = fopen('php://memory', 'w+') ?: throw new LogicException();
     $result = $run($stderr);
@@ -17,14 +17,30 @@ function withStderr(Closure $run): array
     return [$result, (string) stream_get_contents($stderr)];
 }
 
-it('prints usage for --help', function (): void {
-    [$status, $out] = withStderr(static fn($stderr): int => Cli::main(['plumber-mcp', '--help'], stderr: $stderr));
+it('prints usage for -h and --help', function (string $flag): void {
+    [$status, $out] = mcpWithStderr(static fn($stderr): int => Cli::main(['plumber-mcp', $flag], stderr: $stderr));
 
     expect($status)->toBe(0)->and($out)->toContain('Usage: plumber-mcp [path/to/bootstrap.php]');
+})->with(['-h', '--help']);
+
+it('says it looked for bootstrap.php when the current directory has none', function (): void {
+    $previous = getcwd() ?: throw new LogicException();
+    $empty = sys_get_temp_dir() . '/plumber-mcp-' . bin2hex(random_bytes(4));
+    mkdir($empty);
+
+    chdir($empty);
+    try {
+        [$status, $out] = mcpWithStderr(static fn($stderr): int => Cli::main(['plumber-mcp'], stderr: $stderr));
+    } finally {
+        chdir($previous);
+        rmdir($empty);
+    }
+
+    expect($status)->toBe(1)->and($out)->toContain('plumber-mcp: bootstrap.php not found');
 });
 
 it('fails for a missing bootstrap file', function (): void {
-    [$status, $out] = withStderr(static fn($stderr): int => Cli::main(['plumber-mcp', '/no/such/bootstrap.php'], stderr: $stderr));
+    [$status, $out] = mcpWithStderr(static fn($stderr): int => Cli::main(['plumber-mcp', '/no/such/bootstrap.php'], stderr: $stderr));
 
     expect($status)->toBe(1)->and($out)->toContain('/no/such/bootstrap.php not found');
 });
@@ -34,7 +50,7 @@ it('fails for a bootstrap that does not return the App', function (): void {
     file_put_contents($file, '<?php return 42;');
 
     try {
-        [$loaded, $out] = withStderr(static fn($stderr): ?array => Cli::load($file, $stderr));
+        [$loaded, $out] = mcpWithStderr(static fn($stderr): ?array => Cli::load($file, $stderr));
     } finally {
         unlink($file);
     }
