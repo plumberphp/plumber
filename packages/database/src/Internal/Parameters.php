@@ -56,12 +56,19 @@ final class Parameters
     }
 
     /**
-     * HY093 (invalid parameter number) from PDO, MySQL and PostgreSQL; SQLITE_RANGE (25) from SQLite, which only
-     * notices a value without a placeholder.
+     * HY093 (invalid parameter number) from PDO and MySQL; SQLITE_RANGE (25) from SQLite, which only notices a value
+     * without a placeholder. PostgreSQL reports a placeholder left without a value as 08P01, a protocol violation of
+     * any kind: only its message (in the server's language) tells this one apart.
      */
     private static function isMismatch(PDOException $e): bool
     {
-        return $e->getCode() === 'HY093' || ($e->errorInfo[0] ?? null) === 'HY000' && ($e->errorInfo[1] ?? null) === 25;
+        return (
+            $e->getCode() === 'HY093'
+            || ($e->errorInfo[0] ?? null) === 'HY000'
+            && ($e->errorInfo[1] ?? null) === 25
+            || ($e->errorInfo[0] ?? null) === '08P01'
+            && str_contains($e->getMessage(), 'bind message supplies')
+        );
     }
 
     /** @param array<int|non-empty-string, mixed> $normalized */

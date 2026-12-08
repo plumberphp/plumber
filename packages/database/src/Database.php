@@ -42,6 +42,12 @@ final class Database implements DatabaseInterface
     /** @var array<string, true> names of the locks lock() holds */
     private array $locks = [];
 
+    /**
+     * Whether transaction() is running its work. Not PDO::inTransaction(): pdo_pgsql reports a dead connection as
+     * inside a transaction, which would keep it from being dropped and replaced.
+     */
+    private bool $transacting = false;
+
     #[\Override]
     public bool $isConnected {
         get => $this->pdo !== null;
@@ -122,13 +128,13 @@ final class Database implements DatabaseInterface
     #[\NoDiscard('an Err rolled the transaction back')]
     public function transaction(callable $work): Result
     {
-        $pdo = $this->pdo();
-        if ($pdo->inTransaction()) {
+        if ($this->transacting) {
             throw new LogicException('Transactions cannot be nested.');
         }
 
         $this->reconnecting(fn(): bool => $this->pdo()->beginTransaction());
         $pdo = $this->pdo();
+        $this->transacting = true;
         $committed = false;
         try {
             $result = $work($this);
@@ -139,6 +145,7 @@ final class Database implements DatabaseInterface
 
             return $result;
         } finally {
+            $this->transacting = false;
             // The work may have ended the transaction itself (MySQL commits implicitly on DDL).
             if (!$committed && $this->pdo?->inTransaction() === true) {
                 try {
@@ -260,7 +267,7 @@ final class Database implements DatabaseInterface
 
     /**
      * Drops the connection when $e says it is gone, so it is not reused: a worker would otherwise fail every query
-     * until it restarts. Not inside a transaction or while holding a lock: they died with the connection, and a new
+     * until it restarts. Not inside transaction() or while holding a lock: they died with the connection, and a new
      * one would let the work go on without them. The dead connection stays, so every later query of the work fails
      * too, and is dropped when the transaction or the lock ends.
      *
@@ -268,7 +275,7 @@ final class Database implements DatabaseInterface
      */
     private function forgetLostConnection(PDOException $e): bool
     {
-        $pinned = $this->locks !== [] || $this->pdo?->inTransaction() === true;
+        $pinned = $this->locks !== [] || $this->transacting;
         if ($pinned || !$this->driver->isConnectionLost($e)) {
             return false;
         }

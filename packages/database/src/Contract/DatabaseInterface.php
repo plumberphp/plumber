@@ -7,6 +7,7 @@ namespace Plumber\Database\Contract;
 use InvalidArgumentException;
 use LogicException;
 use NandorDudas\Result\Result;
+use PDOException;
 use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\LockNotAcquired;
 use Plumber\Database\Error\RowNotFound;
@@ -72,7 +73,9 @@ interface DatabaseInterface extends ConnectionInterface
     /**
      * Runs `$work` in a transaction. Only an Ok commits; an Err rolls back. An exception
      * rolls back and propagates unchanged. A lost connection is not replaced while the work runs: every query
-     * after it fails too, instead of running outside the transaction.
+     * after it fails too, instead of running outside the transaction. A failing COMMIT (a deferred constraint, a
+     * dead connection) throws its PDOException, never an Err: the transaction is rolled back first, or the
+     * connection dropped when that fails too.
      *
      * @template T
      * @template E
@@ -82,6 +85,7 @@ interface DatabaseInterface extends ConnectionInterface
      * @return Result<T, E>
      *
      * @throws LogicException when a transaction is already open.
+     * @throws PDOException when the COMMIT fails.
      */
     #[\NoDiscard('an Err rolled the transaction back')]
     public function transaction(callable $work): Result;

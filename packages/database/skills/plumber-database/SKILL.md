@@ -149,7 +149,8 @@ public function rename(int $id, string $name): Result // Result<null, UserNotFou
 ## Transactions
 
 Only an `Ok` commits. An `Err` rolls back and is returned; an exception rolls back and propagates.
-Nested transactions are refused.
+Nested transactions are refused. A failing `COMMIT` (a deferred constraint, a dead connection) throws the
+`PDOException`, never an `Err`: the transaction is rolled back first, or the connection dropped.
 
 ```php
 $db->transaction(static fn(DatabaseInterface $db): Result => $db
