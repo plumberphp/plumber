@@ -1,14 +1,14 @@
 ---
-description: "The plumber-php agent skills, the plumberphp/mcp server, llms.txt, and copy-paste prompts for starting a project with Claude Code."
+description: "The Plumber PHP agent skills, the plumberphp/mcp server, llms.txt, and copy-paste prompts for starting a project with Claude Code."
 ---
 
 # AI agents
 
-plumber-php gives a coding agent three things, each answering a different question:
+Plumber PHP gives a coding agent three things, each answering a different question:
 
 | | Answers | Install |
 | --- | --- | --- |
-| [Agent skills](#agent-skills) | How plumber-php code is written: rules, API, review checklist | `npx skills add plumberphp/plumber` |
+| [Agent skills](#agent-skills) | How Plumber PHP code is written: rules, API, review checklist | `npx skills add plumberphp/plumber` |
 | [MCP server](#mcp-server) | What *this* app is: its routes, its container, its responses | `composer require --dev plumberphp/mcp` |
 | [llms.txt](#docs-for-llms) | Everything else in these docs, as plain text | nothing: `https://plumberphp.dev/llms.txt` |
 
@@ -29,7 +29,7 @@ Cursor, Codex, OpenCode and GitHub Copilot. Install the ones for the packages yo
 ```sh [skills CLI]
 # from GitHub, for the agents you use; pick the skills (see `npx skills add --help`)
 npx skills add plumberphp/plumber
-npx skills add nandordudas/result-php # the Result library plumber-php's errors build on
+npx skills add nandordudas/result-php # the Result library Plumber PHP's errors build on
 ```
 
 ```sh [Composer]

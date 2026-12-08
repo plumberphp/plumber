@@ -28,7 +28,7 @@ Every seam is an interface, so a package of yours plugs in the same way the firs
 
 | To add | Implement | Register |
 | --- | --- | --- |
-| a database server | `Database\Contract\DriverInterface` (plumber-database) | `new Database(new YourDriver(...))` in the container |
+| a database server | `Database\Contract\DriverInterface` (plumberphp/database) | `new Database(new YourDriver(...))` in the container |
 | a server runtime | `Runtime\Contract\RuntimeInterface`, around `LastResort` | your entry script: `new YourRuntime()->run($app)` |
 | request handling | PSR-15 `MiddlewareInterface` | `$app->middleware(...)`, a group or a route |
 | a service | any class; PSR-11 bindings for interfaces | `$container->set(...)` |

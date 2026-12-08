@@ -24,7 +24,7 @@ The runtime feeds requests in and emits responses (see [Runtimes](./runtimes)). 
 touches globals or output. A `HEAD` request is routed like a `GET`; `App` drops the response body and
 keeps its size as `Content-Length`.
 
-<ArchifyDiagram name="request-lifecycle" title="A request through plumber-php, in worker mode" :height="560" />
+<ArchifyDiagram name="request-lifecycle" title="A request through Plumber PHP, in worker mode" :height="560" />
 
 ## Modules
 
@@ -43,8 +43,8 @@ keeps its size as `Content-Length`.
 | `Event` | PSR-14 `EventDispatcher` and `ListenerProvider` (see [Events](./events)) |
 
 The database layer and the FrankenPHP worker runtime are [packages](./packages) of their own:
-`Plumber\Database` (plumber-database) and `Plumber\FrankenPhp`
-(plumber-frankenphp).
+`Plumber\Database` (plumberphp/database) and `Plumber\FrankenPhp`
+(plumberphp/frankenphp).
 
 <ArchifyDiagram name="packages" title="Core, the packages, and where yours plug in" :height="640" />
 

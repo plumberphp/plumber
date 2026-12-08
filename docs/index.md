@@ -2,12 +2,12 @@
 layout: home
 
 hero:
-  name: plumber-php
+  name: Plumber PHP
   text: Fits the pipes, then gets out of the way.
   tagline: A small, strictly typed PHP 8.5 micro-framework for JSON APIs. PSR all the way down, compiled routing, FrankenPHP worker mode, about {workerUs} µs of framework per request{onCpu}.
   image:
     src: /logo.png
-    alt: plumber-php mascot, a plumber holding a wrench and a pipe
+    alt: Plumber PHP mascot, a plumber holding a wrench and a pipe
   actions:
     - theme: brand
       text: Get started
@@ -37,7 +37,7 @@ features:
     details: Route parameters are cast to the declared int, float, bool or backed enum; services come from the container by type; return an array, a string, null or a response.
   - icon: 🛡️
     title: Fails closed
-    details: Every failure becomes a JSON response, PCRE limits are errors rather than silent 404s, logs can't be forged, bodies are capped, and plumber-database reconnects after "server has gone away".
+    details: Every failure becomes a JSON response, PCRE limits are errors rather than silent 404s, logs can't be forged, bodies are capped, and plumberphp/database reconnects after "server has gone away".
   - icon: 🐳
     title: Production Docker included
     details: FrankenPHP on serversideup/php, worker mode wired in Caddy, a read-only container with no capabilities, MariaDB, and a profiler and load generator for development.

@@ -2,8 +2,8 @@
 
 Issues and pull requests are welcome. For a larger change, open an issue first so we can agree on the API.
 Core stays small: a feature that needs an extension or a dependency of its own (a database, a runtime)
-belongs in a package like [plumber-database](https://github.com/plumberphp/plumber/tree/main/packages/database) or
-[plumber-frankenphp](https://github.com/plumberphp/plumber/tree/main/packages/frankenphp).
+belongs in a package like [plumberphp/database](https://github.com/plumberphp/plumber/tree/main/packages/database) or
+[plumberphp/frankenphp](https://github.com/plumberphp/plumber/tree/main/packages/frankenphp).
 
 ## Development
 

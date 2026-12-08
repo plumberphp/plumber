@@ -1,6 +1,6 @@
 ---
 name: plumber-mcp
-description: Uses the plumber MCP server (plumberphp/mcp) to ask a running plumber-php app about itself. Use when the plumber MCP tools (app_info, list_routes, match_route, route_url, resolve_service, send_request) are available and the task adds or changes a route, debugs a 404/405 or a container error, or tries an endpoint; also when setting the server up.
+description: Uses the plumber MCP server (plumberphp/mcp) to ask a running Plumber PHP app about itself. Use when the plumber MCP tools (app_info, list_routes, match_route, route_url, resolve_service, send_request) are available and the task adds or changes a route, debugs a 404/405 or a container error, or tries an endpoint; also when setting the server up.
 metadata:
   author: Nandor Dudas
   version: '2026.12.08'

@@ -4,7 +4,7 @@ description: "plumberphp/mcp: an MCP server that lets coding agents read routes,
 
 # MCP server
 
-[plumber-mcp](https://github.com/plumberphp/plumber/tree/main/packages/mcp) loads your app from `bootstrap.php` and lets the
+[plumberphp/mcp](https://github.com/plumberphp/plumber/tree/main/packages/mcp) loads your app from `bootstrap.php` and lets the
 agent ask the **running app** instead of guessing from source.
 
 ```sh

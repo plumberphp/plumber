@@ -18,7 +18,7 @@ const packages = [
 ]
 
 export default defineConfig({
-  title: 'plumber-php',
+  title: 'Plumber PHP',
   // The whole repository is the source: the site's own pages in docs/, each package's in packages/<id>/docs/.
   srcDir: '..',
   srcExclude: ['**/vendor/**', '**/node_modules/**', '*.md', 'bench/**', 'example/**', 'packages/*/*.md', 'packages/*/skills/**', 'packages/*/src/**', 'packages/*/tests/**', '.claude/**', '.github/**'],
@@ -33,7 +33,7 @@ export default defineConfig({
     ['link', { rel: 'icon', type: 'image/png', href: `${base}favicon.png` }],
     ['link', { rel: 'apple-touch-icon', href: `${base}apple-touch-icon.png` }],
     ['meta', { name: 'theme-color', content: '#2994d2' }],
-    ['meta', { property: 'og:title', content: 'plumber-php' }],
+    ['meta', { property: 'og:title', content: 'Plumber PHP' }],
     ['meta', { property: 'og:description', content: 'A small, strictly typed PHP 8.5 micro-framework for JSON APIs' }],
     ['meta', { property: 'og:image', content: `${site}/logo.png` }],
   ],
@@ -73,7 +73,7 @@ export default defineConfig({
     languageAlias: { caddyfile: 'nginx' },
   },
   themeConfig: {
-    logo: { src: '/logo-mark.png', alt: 'plumber-php mascot' },
+    logo: { src: '/logo-mark.png', alt: 'Plumber PHP mascot' },
     nav: [
       { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/(?!examples)' },
       { text: 'Examples', link: '/guide/examples', activeMatch: '/guide/examples' },

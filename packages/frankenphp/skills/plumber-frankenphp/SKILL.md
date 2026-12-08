@@ -1,6 +1,6 @@
 ---
 name: plumber-frankenphp
-description: Runs plumber-php apps as FrankenPHP workers with plumberphp/frankenphp (boot once, serve many). Use when writing worker.php or the Caddy worker config, choosing maxRequests, or reviewing whether services, middleware, statics and caches are safe across requests in worker mode.
+description: Runs Plumber PHP apps as FrankenPHP workers with plumberphp/frankenphp (boot once, serve many). Use when writing worker.php or the Caddy worker config, choosing maxRequests, or reviewing whether services, middleware, statics and caches are safe across requests in worker mode.
 metadata:
   author: Nandor Dudas
   version: '2026.12.08'
@@ -35,7 +35,7 @@ once is **long-lived**:
   the handler.
 - Properties of long-lived objects hold configuration and collaborators, never request data.
 - Static properties and caches grow for the worker's lifetime: bound them by keys from code.
-- Database connections persist; plumber-database reconnects after a lost connection (see the plumber-database
+- Database connections persist; plumberphp/database reconnects after a lost connection (see the plumberphp/database
   skill).
 
 Guide: https://plumberphp.dev/frankenphp/

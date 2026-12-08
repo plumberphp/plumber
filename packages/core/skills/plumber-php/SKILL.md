@@ -1,6 +1,6 @@
 ---
 name: plumber-php
-description: Builds JSON APIs with the plumberphp/core micro-framework (PHP 8.5, PSR-7/11/14/15/17). Use when writing or reviewing a plumber-php app's bootstrap.php, routes, controllers, handlers, middleware, container bindings, events or entry scripts; or when adding a dependency to a class. Each installed plumberphp/* package ships its own skill (plumber-database, plumber-frankenphp, plumber-mcp).
+description: Builds JSON APIs with the plumberphp/core micro-framework (PHP 8.5, PSR-7/11/14/15/17). Use when writing or reviewing a Plumber PHP app's bootstrap.php, routes, controllers, handlers, middleware, container bindings, events or entry scripts; or when adding a dependency to a class. Each installed plumberphp/* package ships its own skill (plumberphp/database, plumberphp/frankenphp, plumberphp/mcp).
 metadata:
   author: Nandor Dudas
   version: '2026.12.08'
@@ -8,7 +8,7 @@ metadata:
 
 # plumber-php
 
-A plumber-php app is a **composition root** plus small classes that ask for what they need:
+A Plumber PHP app is a **composition root** plus small classes that ask for what they need:
 
 - `bootstrap.php` is the only file that names concrete classes. It creates the `Container` and the `App`,
   binds interfaces, registers middleware, routes and listeners, and returns `$app`.
@@ -22,7 +22,7 @@ Read the references when the task needs them:
 - [references/api.md](references/api.md): App, routing syntax, handler arguments and return values,
   Responder, HttpException, middleware, container, events, runtimes. Read it before using an API you
   haven't used in this session.
-- Packages: the plumber-database, plumber-frankenphp and plumber-mcp skills, shipped in each package's
+- Packages: the plumberphp/database, plumberphp/frankenphp and plumber-mcp skills, shipped in each package's
   `skills/` folder.
 
 ## Ask the running app

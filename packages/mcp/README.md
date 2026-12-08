@@ -1,6 +1,6 @@
 # plumber-mcp
 
-An [MCP](https://modelcontextprotocol.io) server for [plumber-php](https://github.com/plumberphp/plumber)
+An [MCP](https://modelcontextprotocol.io) server for [Plumber PHP](https://github.com/plumberphp/plumber)
 apps. It loads your app from `bootstrap.php` and lets a coding agent (Claude Code, Cursor, Codex, VS Code)
 ask the **running app** instead of guessing from source: which routes exist, which handler a request
 reaches, how the container builds a service, and what an endpoint answers.

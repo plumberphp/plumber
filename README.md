@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/public/logo.png" alt="plumber-php mascot, a plumber holding a wrench and a pipe" width="180">
+  <img src="docs/public/logo.png" alt="Plumber PHP mascot, a plumber holding a wrench and a pipe" width="180">
 </p>
 
-# plumber-php
+# Plumber PHP
 
 **Docs:** [plumberphp.dev](https://plumberphp.dev/) ·
 [Benchmarks](https://plumberphp.dev/reference/benchmarks) ·
@@ -38,7 +38,7 @@ new FrankenPhpWorkerRuntime()->run($app);  // worker.php: boot once, serve many 
 
 Every package ships an agent skill (`packages/*/skills/`); core's `plumber-php` teaches coding agents (Claude Code, Cursor,
 Codex, GitHub Copilot) the framework's rules: the composition root, constructor injection, endpoints with
-typed `Result` errors, worker-mode safety, and a review checklist. [plumber-mcp](https://plumberphp.dev/mcp/)
+typed `Result` errors, worker-mode safety, and a review checklist. [plumberphp/mcp](https://plumberphp.dev/mcp/)
 lets the agent ask the running app instead of guessing, and the docs are published as
 [llms.txt](https://plumberphp.dev/llms.txt).
 
@@ -122,7 +122,7 @@ validate them before touching the filesystem.
 knows concrete classes.
 
 - `User\Contract\UserRepositoryInterface` → `User\Repository\PdoUserRepository` or `InMemoryUserRepository` (`USER_STORAGE=memory`)
-- `Shared\Contract\ClockInterface` → `SystemClock`; `DatabaseInterface` → `Database` over the `MySql` driver (plumber-database)
+- `Shared\Contract\ClockInterface` → `SystemClock`; `DatabaseInterface` → `Database` over the `MySql` driver (plumberphp/database)
 - `User\UseCase\RegisterUser` (validates into `User\Dto\NewUser`, stores a `User\Entity\User`, fails with `User\Error\*`) injected into a controller method
 - `RequestId` global middleware, `RequireApiKey` group middleware built by an explicit factory
   (configuration can't be autowired)

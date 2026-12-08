@@ -1,10 +1,10 @@
 ---
-description: "Install plumber-php, write the first routes, and tour a complete example project."
+description: "Install Plumber PHP, write the first routes, and tour a complete example project."
 ---
 
 # Getting started
 
-plumber-php is a framework for JSON APIs and CLI-adjacent services: no views, no sessions, no ORM. It needs
+Plumber PHP is a framework for JSON APIs and CLI-adjacent services: no views, no sessions, no ORM. It needs
 **PHP 8.5** with the `uri` and `pdo` extensions.
 
 ## Install

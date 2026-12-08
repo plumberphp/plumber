@@ -126,7 +126,7 @@ onBeforeUnmount(() => {
           width="1280"
           height="720"
           :poster="withBase('/media/intro-start.webp')"
-          aria-label="Animation: a plumber fixes red failing code into green passing code, then presents plumber-php: Fast. Easy. Stable."
+          aria-label="Animation: a plumber fixes red failing code into green passing code, then presents Plumber PHP: Fast. Easy. Stable."
         />
         <img
           class="still"
@@ -134,7 +134,7 @@ onBeforeUnmount(() => {
           :src="withBase('/media/intro-poster.webp')"
           width="1280"
           height="720"
-          alt="A plumber presents plumber-php: Fast. Easy. Stable."
+          alt="A plumber presents Plumber PHP: Fast. Easy. Stable."
         />
       </div>
       <div class="bar" aria-hidden="true" />

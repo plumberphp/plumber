@@ -1,5 +1,5 @@
 ---
-description: "plumber-database: MySQL, PostgreSQL and SQLite drivers, Result-based queries, transactions, reconnects in workers."
+description: "plumberphp/database: MySQL, PostgreSQL and SQLite drivers, Result-based queries, transactions, reconnects in workers."
 ---
 
 # Database
