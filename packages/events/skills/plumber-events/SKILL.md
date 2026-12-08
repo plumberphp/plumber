@@ -16,11 +16,15 @@ $events->listen(UserRegistered::class, SendWelcomeEmail::class);
 ```
 
 PSR-14, synchronous. `$app->extend($events = new Events())` at boot, then
-`$events->listen(Event::class, $listener)`; dispatch through an injected `EventDispatcherInterface`.
+`$events->listen(Event::class, $listener)`; dispatch through an injected
+`Psr\EventDispatcher\EventDispatcherInterface` (the id the dispatcher is bound under).
 
 - A listener is a closure, any callable, an invokable class name, or `[Class::class, 'method']`. Class
-  listeners come from the container on every dispatch.
+  listeners come from the container on every dispatch; a `[Class::class, 'staticMethod']` is called as it is.
+  A malformed listener fails at `listen()`, a class the container cannot build fails at dispatch.
 - Registered for a class: hears that class and its subclasses. For an interface: every event implementing it.
 - Listeners run in registration order. `StoppableEventInterface` is asked before every listener.
+- A listener's exception propagates out of `dispatch()` and the remaining listeners don't run; catch it around
+  `dispatch()` when a failing side effect must not fail the request.
 
 Guide: https://plumberphp.dev/events/
