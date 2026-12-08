@@ -21,6 +21,7 @@ Everything that needs an extension of its own ships as a separate package, so co
 |---|---|
 | [`nandordudas/plumber-database`](https://github.com/nandordudas/plumber-database) | a Result-based PDO layer with MySQL, PostgreSQL and SQLite drivers, worker-safe reconnects |
 | [`nandordudas/plumber-frankenphp`](https://github.com/nandordudas/plumber-frankenphp) | the FrankenPHP worker runtime: boot once, serve many requests |
+| [`nandordudas/plumber-mcp`](https://github.com/nandordudas/plumber-mcp) | an MCP server that lets coding agents read the running app's routes and container, and send it requests |
 
 ```php
 $app = new App(new Container(), debug: true);
@@ -32,6 +33,23 @@ $app->controllers(UserController::class);
 new SapiRuntime()->run($app);              // public/index.php: one request per script
 new FrankenPhpWorkerRuntime()->run($app);  // worker.php: boot once, serve many (plumber-frankenphp)
 ```
+
+## AI agents
+
+plumber-php ships an agent skill (`skills/plumber-php`) that teaches coding agents (Claude Code, Cursor,
+Codex, GitHub Copilot) the framework's rules: the composition root, constructor injection, endpoints with
+typed `Result` errors, worker-mode safety, and a review checklist. [plumber-mcp](https://github.com/nandordudas/plumber-mcp)
+lets the agent ask the running app instead of guessing, and the docs are published as
+[llms.txt](https://nandordudas.github.io/plumber-php/llms.txt).
+
+```sh
+npx skills add nandordudas/plumber-php
+composer require --dev nandordudas/plumber-mcp
+claude mcp add --scope project plumber -- php vendor/bin/plumber-mcp bootstrap.php
+```
+
+More, including copy-paste prompts for starting a project with Claude Code:
+[AI agents](https://nandordudas.github.io/plumber-php/guide/ai-agents).
 
 ## Architecture
 

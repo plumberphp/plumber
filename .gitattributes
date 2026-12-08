@@ -1,4 +1,7 @@
-# Kept out of the Composer dist archive: only src/, composer.json and the README ship.
+# Kept out of the Composer dist archive: src/, skills/ (the agent skill), composer.json, README and LICENSE ship.
+/.claude            export-ignore
+/AGENTS.md          export-ignore
+/CLAUDE.md          export-ignore
 /.dockerignore      export-ignore
 /.env.example       export-ignore
 /.gitattributes     export-ignore
