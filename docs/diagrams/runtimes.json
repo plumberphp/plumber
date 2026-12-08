@@ -1,0 +1,287 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Classic vs worker runtime",
+    "locale": "en",
+    "output": "docs/public/diagrams/runtimes.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/nandordudas/plumber-php",
+      "provider": "github",
+      "revision": "24b4b2ad7bfa1d03b784a5ccf87956da68237b9d"
+    },
+    "legend": {
+      "entries": {
+        "external": {
+          "label": "Request"
+        },
+        "backend": {
+          "label": "Framework step"
+        },
+        "messagebus": {
+          "label": "Worker loop"
+        },
+        "security": {
+          "label": "End of process"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "classic",
+      "label": "Classic: SapiRuntime (php-fpm, built-in server)"
+    },
+    {
+      "id": "worker",
+      "label": "Worker: FrankenPhpWorkerRuntime (package plumber-frankenphp)"
+    }
+  ],
+  "mainPath": [
+    "wboot",
+    "wwait",
+    "whandle",
+    "wemit",
+    "wgc"
+  ],
+  "nodes": [
+    {
+      "id": "creq",
+      "lane": "classic",
+      "col": 0,
+      "type": "external",
+      "label": "Request",
+      "sublabel": "starts a script"
+    },
+    {
+      "id": "cboot",
+      "lane": "classic",
+      "col": 1,
+      "type": "backend",
+      "label": "public/index.php",
+      "sublabel": "bootstrap.php every time",
+      "explanation": "Each request runs the entry script, which requires bootstrap.php: container bindings, middleware and routes are rebuilt per request.",
+      "sources": [
+        {
+          "path": "example/public/index.php",
+          "line": 8,
+          "end_line": 11
+        },
+        {
+          "path": "example/bootstrap.php",
+          "line": 28,
+          "end_line": 31
+        }
+      ]
+    },
+    {
+      "id": "chandle",
+      "lane": "classic",
+      "col": 2,
+      "type": "backend",
+      "label": "App::handle",
+      "sublabel": "builds pipeline + tables",
+      "tag": "LastResort guard",
+      "sources": [
+        {
+          "path": "src/Runtime/SapiRuntime.php",
+          "line": 24,
+          "end_line": 30
+        },
+        {
+          "path": "src/App.php",
+          "line": 134,
+          "end_line": 136
+        }
+      ],
+      "explanation": "Same guard as the worker: LastResort (src/Runtime/LastResort.php, public API) logs a Throwable that escapes the app and answers a bare 500."
+    },
+    {
+      "id": "cemit",
+      "lane": "classic",
+      "col": 3,
+      "type": "backend",
+      "label": "SapiEmitter::emit",
+      "sublabel": "status, headers, body",
+      "sources": [
+        {
+          "path": "src/Runtime/SapiEmitter.php",
+          "line": 24,
+          "end_line": 50
+        }
+      ]
+    },
+    {
+      "id": "cend",
+      "lane": "classic",
+      "col": 4,
+      "type": "security",
+      "label": "Script ends",
+      "sublabel": "all state discarded"
+    },
+    {
+      "id": "wboot",
+      "lane": "worker",
+      "col": 0,
+      "type": "backend",
+      "label": "worker.php",
+      "sublabel": "bootstrap.php once",
+      "explanation": "Caddy starts the worker script once per worker thread (worker.caddyfile); the app object, container and routes live across requests.",
+      "sources": [
+        {
+          "path": "example/worker.php",
+          "line": 8,
+          "end_line": 12
+        },
+        {
+          "path": "docker/caddy/worker.caddyfile",
+          "line": 1,
+          "end_line": 7
+        }
+      ]
+    },
+    {
+      "id": "wwait",
+      "lane": "worker",
+      "col": 1,
+      "type": "messagebus",
+      "label": "Wait for request",
+      "sublabel": "frankenphp_handle_request",
+      "explanation": "FrankenPhpWorkerRuntime, from the nandordudas/plumber-frankenphp package (src/FrankenPhpWorkerRuntime.php in https://github.com/nandordudas/plumber-frankenphp), blocks in frankenphp_handle_request() until the next request arrives."
+    },
+    {
+      "id": "whandle",
+      "lane": "worker",
+      "col": 2,
+      "type": "backend",
+      "label": "App::handle",
+      "sublabel": "pipeline + tables reused",
+      "tag": "LastResort guard",
+      "explanation": "One bad request can't take the worker down: the runtime wraps each request in core's LastResort (src/Runtime/LastResort.php), which logs the Throwable and answers a bare 500.",
+      "sources": [
+        {
+          "path": "src/Runtime/LastResort.php",
+          "line": 20,
+          "end_line": 36
+        }
+      ]
+    },
+    {
+      "id": "wemit",
+      "lane": "worker",
+      "col": 3,
+      "type": "backend",
+      "label": "SapiEmitter::emit",
+      "sublabel": "core emitter, same as classic",
+      "sources": [
+        {
+          "path": "src/Runtime/SapiEmitter.php",
+          "line": 24,
+          "end_line": 50
+        }
+      ]
+    },
+    {
+      "id": "wgc",
+      "lane": "worker",
+      "col": 4,
+      "type": "messagebus",
+      "label": "gc_collect_cycles",
+      "sublabel": "between requests",
+      "explanation": "The loop in plumber-frankenphp calls gc_collect_cycles() after every request."
+    },
+    {
+      "id": "wstop",
+      "lane": "worker",
+      "col": 5,
+      "type": "security",
+      "label": "Worker exits",
+      "sublabel": "server stop or maxRequests",
+      "explanation": "The loop ends when frankenphp_handle_request returns false (server stop) or after maxRequests requests (plumber-frankenphp)."
+    }
+  ],
+  "edges": [
+    {
+      "id": "c1",
+      "from": "creq",
+      "to": "cboot"
+    },
+    {
+      "id": "c2",
+      "from": "cboot",
+      "to": "chandle",
+      "label": "boot"
+    },
+    {
+      "id": "c3",
+      "from": "chandle",
+      "to": "cemit",
+      "label": "response"
+    },
+    {
+      "id": "c4",
+      "from": "cemit",
+      "to": "cend"
+    },
+    {
+      "id": "w1",
+      "from": "wboot",
+      "to": "wwait",
+      "label": "boot once",
+      "variant": "emphasis"
+    },
+    {
+      "id": "w2",
+      "from": "wwait",
+      "to": "whandle",
+      "label": "request",
+      "variant": "emphasis"
+    },
+    {
+      "id": "w3",
+      "from": "whandle",
+      "to": "wemit",
+      "label": "response",
+      "variant": "emphasis"
+    },
+    {
+      "id": "w4",
+      "from": "wemit",
+      "to": "wgc"
+    },
+    {
+      "id": "w5",
+      "from": "wgc",
+      "to": "wwait",
+      "label": "next request",
+      "role": "return",
+      "variant": "dashed"
+    },
+    {
+      "id": "w6",
+      "from": "wgc",
+      "to": "wstop",
+      "label": "stop",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Same app, two entry scripts",
+      "items": [
+        "The entry script picks the runtime",
+        "The app never inspects its environment"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Worker mode pays once",
+      "items": [
+        "About 13 µs per dispatch vs 38 µs classic",
+        "Keep per-request state out of shared services"
+      ]
+    }
+  ]
+}

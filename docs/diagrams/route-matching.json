@@ -1,0 +1,332 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "How the router finds a route",
+    "locale": "en",
+    "output": "docs/public/diagrams/route-matching.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/nandordudas/plumber-php",
+      "provider": "github",
+      "revision": "2183ca39bfe0557773cdb3c350471a487963e9d7"
+    },
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "Lookup step"
+        },
+        "database": {
+          "label": "Compiled index"
+        },
+        "security": {
+          "label": "Error answer"
+        },
+        "frontend": {
+          "label": "Result"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "router",
+      "label": "Router"
+    },
+    {
+      "id": "table",
+      "label": "Method table (one per HTTP method)"
+    },
+    {
+      "id": "partition",
+      "label": "Partition (one per literal prefix)"
+    },
+    {
+      "id": "nomatch",
+      "label": "No match for this method",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "match",
+    "table",
+    "static",
+    "prefixes",
+    "combined",
+    "standalone",
+    "found"
+  ],
+  "nodes": [
+    {
+      "id": "match",
+      "lane": "router",
+      "col": 0,
+      "type": "backend",
+      "label": "Router::match",
+      "sublabel": "method + path",
+      "sources": [
+        {
+          "path": "src/Routing/Router.php",
+          "line": 135,
+          "end_line": 159
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "lane": "table",
+      "col": 1,
+      "type": "database",
+      "label": "Method table",
+      "sublabel": "built on first lookup",
+      "tag": "cached per worker",
+      "explanation": "CompiledMatcher builds one MethodTable per HTTP method the first time it is asked, from the routes that allow it (GET routes also answer HEAD).",
+      "sources": [
+        {
+          "path": "src/Routing/Internal/CompiledMatcher.php",
+          "line": 28,
+          "end_line": 36
+        },
+        {
+          "path": "src/Routing/Internal/MethodTable.php",
+          "line": 37,
+          "end_line": 53
+        }
+      ]
+    },
+    {
+      "id": "static",
+      "lane": "table",
+      "col": 2,
+      "type": "database",
+      "label": "Static paths",
+      "sublabel": "hash map, exact path",
+      "explanation": "Routes without placeholders sit in a hash map keyed by path. A hit is the best match so far; a dynamic route registered earlier can still win.",
+      "sources": [
+        {
+          "path": "src/Routing/Internal/MethodTable.php",
+          "line": 55,
+          "end_line": 62
+        }
+      ]
+    },
+    {
+      "id": "prefixes",
+      "lane": "table",
+      "col": 3,
+      "type": "backend",
+      "label": "Path prefixes",
+      "sublabel": "'', a, a/b — no deeper than any route",
+      "explanation": "Dynamic routes are partitioned by the literal segments before their first placeholder. A lookup only visits the partitions of the request path's own prefixes, and stops at the deepest prefix any route has: a 64 KiB path of '/a/a/a…' costs a few lookups, not a copy of every prefix.",
+      "sources": [
+        {
+          "path": "src/Routing/Internal/MethodTable.php",
+          "line": 55,
+          "end_line": 71
+        },
+        {
+          "path": "src/Routing/Internal/MethodTable.php",
+          "line": 91,
+          "end_line": 118
+        }
+      ]
+    },
+    {
+      "id": "combined",
+      "lane": "partition",
+      "col": 4,
+      "type": "database",
+      "label": "Combined regexes",
+      "sublabel": "64 routes each, (*MARK)",
+      "explanation": "Routes whose constraints have no capture groups are joined into one (?|...) alternation per 64 routes; the (*MARK) name says which route matched. A segment with several default placeholders ('/{name}.{ext}') is matched whole in linear time and split afterwards, so it can't backtrack.",
+      "sources": [
+        {
+          "path": "src/Routing/Internal/Partition.php",
+          "line": 36,
+          "end_line": 48
+        },
+        {
+          "path": "src/Routing/Internal/Partition.php",
+          "line": 104,
+          "end_line": 119
+        },
+        {
+          "path": "src/Routing/Internal/SplitSegment.php",
+          "line": 78,
+          "end_line": 119
+        }
+      ]
+    },
+    {
+      "id": "standalone",
+      "lane": "partition",
+      "col": 5,
+      "type": "backend",
+      "label": "Standalone routes",
+      "sublabel": "constraints with groups",
+      "explanation": "Routes that can't be combined are tried one by one, only while their registration index is below the best match found so far.",
+      "sources": [
+        {
+          "path": "src/Routing/Internal/Partition.php",
+          "line": 53,
+          "end_line": 71
+        }
+      ]
+    },
+    {
+      "id": "found",
+      "lane": "router",
+      "col": 5,
+      "type": "frontend",
+      "label": "RouteMatch",
+      "sublabel": "lowest index wins",
+      "sources": [
+        {
+          "path": "src/Routing/Internal/MethodTable.php",
+          "line": 10,
+          "end_line": 16
+        }
+      ]
+    },
+    {
+      "id": "others",
+      "lane": "nomatch",
+      "col": 3,
+      "type": "backend",
+      "label": "Any method?",
+      "sublabel": "one lookup, all routes",
+      "sources": [
+        {
+          "path": "src/Routing/Internal/CompiledMatcher.php",
+          "line": 38,
+          "end_line": 47
+        },
+        {
+          "path": "src/Routing/Router.php",
+          "line": 146,
+          "end_line": 158
+        }
+      ],
+      "explanation": "One lookup in a table of every route, whatever its method, rules a 405 out for most unmatched paths. Only when some route matches the path are the other methods' tables asked, to fill the Allow header."
+    },
+    {
+      "id": "r405",
+      "lane": "nomatch",
+      "col": 4,
+      "type": "security",
+      "label": "405 + Allow",
+      "sublabel": "MethodNotAllowed",
+      "sources": [
+        {
+          "path": "src/Middleware/RoutingMiddleware.php",
+          "line": 30,
+          "end_line": 45
+        }
+      ]
+    },
+    {
+      "id": "r404",
+      "lane": "nomatch",
+      "col": 5,
+      "type": "security",
+      "label": "404",
+      "sublabel": "RouteNotFound",
+      "sources": [
+        {
+          "path": "src/Middleware/RoutingMiddleware.php",
+          "line": 30,
+          "end_line": 45
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-table",
+      "from": "match",
+      "to": "table",
+      "label": "per method",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-static",
+      "from": "table",
+      "to": "static",
+      "label": "lookup"
+    },
+    {
+      "id": "e-prefixes",
+      "from": "static",
+      "to": "prefixes",
+      "label": "best so far"
+    },
+    {
+      "id": "e-combined",
+      "from": "prefixes",
+      "to": "combined",
+      "label": "each prefix",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-standalone",
+      "from": "combined",
+      "to": "standalone",
+      "label": "below best"
+    },
+    {
+      "id": "e-found",
+      "from": "standalone",
+      "to": "found",
+      "label": "match",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-miss",
+      "from": "prefixes",
+      "to": "others",
+      "label": "nothing matched",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "e-405",
+      "from": "others",
+      "to": "r405",
+      "label": "a route matches",
+      "variant": "security"
+    },
+    {
+      "id": "e-404",
+      "from": "others",
+      "to": "r404",
+      "label": "none",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Cost stays flat",
+      "items": [
+        "A lookup touches one hash entry and the partitions of its own prefixes",
+        "About 1 µs from 20 to 1,000 routes"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Order still wins",
+      "items": [
+        "Every step keeps the lowest registration index",
+        "Same answer as trying routes one by one in order"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Linear, and loud",
+      "items": [
+        "Multi-placeholder segments and deep paths stay linear in the path",
+        "A PCRE error throws: a logged 500, never a silent 404"
+      ]
+    }
+  ]
+}

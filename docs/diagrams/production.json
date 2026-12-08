@@ -1,0 +1,226 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Production deployment (Docker Compose)",
+    "locale": "en",
+    "output": "docs/public/diagrams/production.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/nandordudas/plumber-php",
+      "provider": "github",
+      "revision": "e00f166bf9d0db8035b998608fd8da6b3ea783b6"
+    }
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "API client",
+      "sublabel": "curl, app, proxy",
+      "pos": [
+        40,
+        190
+      ],
+      "size": [
+        130,
+        60
+      ]
+    },
+    {
+      "id": "caddy",
+      "type": "cloud",
+      "label": "Caddy (FrankenPHP)",
+      "sublabel": ":8080, TRUSTED_PROXY=off",
+      "explanation": "Client addresses come from the TCP peer, never X-Forwarded-For. Behind a real proxy, set TRUSTED_PROXY to it.",
+      "sources": [
+        {
+          "path": "Dockerfile",
+          "line": 10,
+          "end_line": 17
+        },
+        {
+          "path": "compose.yaml",
+          "line": 12,
+          "end_line": 14
+        }
+      ],
+      "pos": [
+        270,
+        190
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "worker",
+      "type": "backend",
+      "label": "PHP worker",
+      "sublabel": "example/worker.php, boots once",
+      "explanation": "Every path that is not a static file goes to the worker script. Code and vendor are baked in, root-owned and read-only; Composer is removed from the image.",
+      "sources": [
+        {
+          "path": "docker/caddy/worker.caddyfile",
+          "line": 1,
+          "end_line": 7
+        },
+        {
+          "path": "Dockerfile",
+          "line": 47,
+          "end_line": 72
+        }
+      ],
+      "pos": [
+        620,
+        190
+      ],
+      "size": [
+        200,
+        60
+      ]
+    },
+    {
+      "id": "tmpfs",
+      "type": "database",
+      "label": "tmpfs",
+      "sublabel": "/tmp, /config, /data",
+      "explanation": "The root filesystem is read-only; only Caddy's state and temp files are writable, in memory.",
+      "sources": [
+        {
+          "path": "compose.production.yaml",
+          "line": 12,
+          "end_line": 17
+        }
+      ],
+      "pos": [
+        270,
+        340
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "MariaDB 11.8",
+      "sublabel": "named volume db",
+      "sources": [
+        {
+          "path": "compose.yaml",
+          "line": 36,
+          "end_line": 51
+        },
+        {
+          "path": "compose.production.yaml",
+          "line": 21,
+          "end_line": 23
+        }
+      ],
+      "pos": [
+        1000,
+        190
+      ],
+      "size": [
+        150,
+        60
+      ]
+    },
+    {
+      "id": "secrets",
+      "type": "security",
+      "label": ".env secrets",
+      "sublabel": "API_KEY, DB_PASSWORD",
+      "explanation": "compose.production.yaml uses ${VAR:?}: the stack refuses to start without them.",
+      "sources": [
+        {
+          "path": "compose.production.yaml",
+          "line": 9,
+          "end_line": 11
+        }
+      ],
+      "pos": [
+        620,
+        40
+      ],
+      "size": [
+        200,
+        60
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "docker compose: production target",
+      "wraps": [
+        "caddy",
+        "worker",
+        "tmpfs",
+        "db"
+      ]
+    },
+    {
+      "kind": "security-group",
+      "label": "app container: read_only, cap_drop ALL, no-new-privileges",
+      "wraps": [
+        "caddy",
+        "worker",
+        "tmpfs"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "from": "client",
+      "to": "caddy",
+      "label": "HTTP :8080",
+      "variant": "emphasis"
+    },
+    {
+      "from": "caddy",
+      "to": "worker",
+      "label": "every non-static path",
+      "variant": "emphasis"
+    },
+    {
+      "from": "worker",
+      "to": "db",
+      "label": "PDO, reconnect on 2006"
+    },
+    {
+      "from": "caddy",
+      "to": "tmpfs",
+      "label": "state + temp",
+      "variant": "dashed"
+    },
+    {
+      "from": "secrets",
+      "to": "worker",
+      "label": "env, required",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Hardening",
+      "items": [
+        "No capabilities: the FrankenPHP binary is copied to drop its file capability",
+        "The port binds to 127.0.0.1 unless APP_BIND says otherwise",
+        "/admin routes need the API_KEY bearer token"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Database",
+      "items": [
+        "One reconnect after 'server has gone away' (2006)",
+        "Never inside a transaction"
+      ]
+    }
+  ]
+}

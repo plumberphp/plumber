@@ -1,0 +1,267 @@
+{
+  "schema_version": 3,
+  "diagram_type": "lifecycle",
+  "meta": {
+    "title": "Life of Database::transaction()",
+    "locale": "en",
+    "output": "docs/public/diagrams/database-transaction.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/nandordudas/plumber-database",
+      "provider": "github",
+      "revision": "afae57578ec4d989f57782c8570e76a0c1aef574"
+    }
+  },
+  "mainPath": [
+    "called",
+    "begun",
+    "working",
+    "committed"
+  ],
+  "states": [
+    {
+      "id": "called",
+      "type": "start",
+      "label": "transaction(work)",
+      "sublabel": "nesting check",
+      "tag": "entry",
+      "sources": [
+        {
+          "path": "src/Database.php",
+          "line": 112,
+          "end_line": 119
+        }
+      ]
+    },
+    {
+      "id": "refused",
+      "type": "failure",
+      "label": "LogicException",
+      "sublabel": "already in a transaction",
+      "tag": "terminal",
+      "explanation": "A transaction is open on the connection, so nesting is refused before anything is sent; the open transaction is left alone.",
+      "sources": [
+        {
+          "path": "src/Database.php",
+          "line": 116,
+          "end_line": 119
+        }
+      ]
+    },
+    {
+      "id": "begun",
+      "type": "active",
+      "label": "BEGIN",
+      "sublabel": "through reconnecting()",
+      "tag": "retry-safe",
+      "explanation": "beginTransaction() runs inside reconnecting(): a lost connection is replaced and the begin tried once more, since nothing has been written yet.",
+      "sources": [
+        {
+          "path": "src/Database.php",
+          "line": 121,
+          "end_line": 122
+        },
+        {
+          "path": "src/Database.php",
+          "line": 182,
+          "end_line": 204
+        }
+      ]
+    },
+    {
+      "id": "working",
+      "type": "decision",
+      "label": "work($this)",
+      "sublabel": "your callable",
+      "tag": "outcome?",
+      "sources": [
+        {
+          "path": "src/Database.php",
+          "line": 124,
+          "end_line": 131
+        }
+      ]
+    },
+    {
+      "id": "committed",
+      "type": "success",
+      "label": "Committed",
+      "sublabel": "Ok returned",
+      "tag": "terminal",
+      "sources": [
+        {
+          "path": "src/Database.php",
+          "line": 126,
+          "end_line": 131
+        }
+      ]
+    },
+    {
+      "id": "cleanup",
+      "type": "decision",
+      "label": "finally: still open?",
+      "sublabel": "not committed",
+      "tag": "cleanup",
+      "explanation": "Reached for an Err result, an exception from the work, or a commit() that failed.",
+      "sources": [
+        {
+          "path": "src/Database.php",
+          "line": 132,
+          "end_line": 143
+        }
+      ]
+    },
+    {
+      "id": "rolled",
+      "type": "active",
+      "label": "rollBack()",
+      "sublabel": "PDO::inTransaction() true",
+      "tag": "undo",
+      "sources": [
+        {
+          "path": "src/Database.php",
+          "line": 134,
+          "end_line": 136
+        }
+      ]
+    },
+    {
+      "id": "ended",
+      "type": "neutral",
+      "label": "Already ended",
+      "sublabel": "MySQL commits DDL implicitly",
+      "tag": "skip",
+      "explanation": "The work may have ended the transaction itself, so there is nothing to roll back and rollBack() is not called.",
+      "sources": [
+        {
+          "path": "src/Database.php",
+          "line": 133,
+          "end_line": 134
+        }
+      ]
+    },
+    {
+      "id": "dropped",
+      "type": "failure",
+      "label": "Connection dropped",
+      "sublabel": "rollBack() threw: pdo = null",
+      "tag": "reconnect next",
+      "explanation": "The connection died with the transaction, so there is nothing left to roll back. The next query reconnects. The rollBack failure is swallowed.",
+      "sources": [
+        {
+          "path": "src/Database.php",
+          "line": 137,
+          "end_line": 141
+        }
+      ]
+    },
+    {
+      "id": "outcome",
+      "type": "neutral",
+      "label": "The work's own outcome",
+      "sublabel": "Err returned, or exception rethrown",
+      "tag": "terminal",
+      "explanation": "The original Err or exception is what the caller sees, never the rollBack failure.",
+      "sources": [
+        {
+          "path": "src/Database.php",
+          "line": 131,
+          "end_line": 143
+        }
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "id": "t-begin",
+      "from": "called",
+      "to": "begun",
+      "label": "not nested"
+    },
+    {
+      "id": "t-work",
+      "from": "begun",
+      "to": "working",
+      "label": "begun",
+      "variant": "emphasis"
+    },
+    {
+      "id": "t-commit",
+      "from": "working",
+      "to": "committed",
+      "label": "Ok: commit()",
+      "variant": "emphasis"
+    },
+    {
+      "id": "t-refuse",
+      "from": "called",
+      "to": "refused",
+      "label": "nested",
+      "variant": "security"
+    },
+    {
+      "id": "t-clean",
+      "from": "working",
+      "to": "cleanup",
+      "label": "Err, throws, or commit fails",
+      "variant": "security"
+    },
+    {
+      "id": "t-rb",
+      "from": "cleanup",
+      "to": "rolled",
+      "label": "in transaction"
+    },
+    {
+      "id": "t-ddl",
+      "from": "cleanup",
+      "to": "ended",
+      "label": "DDL ended it"
+    },
+    {
+      "id": "t-drop",
+      "from": "rolled",
+      "to": "dropped",
+      "label": "rollBack throws",
+      "variant": "security"
+    },
+    {
+      "id": "t-out1",
+      "from": "rolled",
+      "to": "outcome",
+      "label": "rolled back"
+    },
+    {
+      "id": "t-out2",
+      "from": "ended",
+      "to": "outcome",
+      "label": "nothing to undo"
+    },
+    {
+      "id": "t-out3",
+      "from": "dropped",
+      "to": "outcome",
+      "label": "original kept"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Three exits, one rule",
+      "items": [
+        "Ok commits and returns Ok",
+        "Err rolls back and returns the same Err",
+        "An exception rolls back and is rethrown"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Safe cleanup",
+      "items": [
+        "Only a transaction still open is rolled back",
+        "A dead connection is dropped, not retried",
+        "The caller never sees the rollBack error"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,392 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "How Container::get() resolves an id",
+    "locale": "en",
+    "output": "docs/public/diagrams/container-resolve.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/nandordudas/plumber-php",
+      "provider": "github",
+      "revision": "412f36babef9c087593f4377f92b80e5247b8ea3"
+    },
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "Container step"
+        },
+        "cloud": {
+          "label": "Decision"
+        },
+        "security": {
+          "label": "Exception"
+        },
+        "frontend": {
+          "label": "Result"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "main",
+      "label": "Container::get(id)"
+    },
+    {
+      "id": "auto",
+      "label": "Not registered: autowire(class)"
+    },
+    {
+      "id": "err",
+      "label": "What the caller sees on failure",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "get",
+    "stored",
+    "guard",
+    "defined",
+    "factory",
+    "done"
+  ],
+  "nodes": [
+    {
+      "id": "get",
+      "lane": "main",
+      "col": 0,
+      "type": "backend",
+      "label": "get(id)",
+      "sublabel": "make() adds a type check",
+      "explanation": "get() is the PSR-11 lookup. make() calls it and throws a ContainerException unless the value is an instance of the requested class, so static analysis knows the type.",
+      "sources": [
+        {
+          "path": "src/Container/Container.php",
+          "line": 96,
+          "end_line": 129
+        },
+        {
+          "path": "src/Container/Container.php",
+          "line": 141,
+          "end_line": 149
+        }
+      ]
+    },
+    {
+      "id": "stored",
+      "lane": "main",
+      "col": 1,
+      "type": "cloud",
+      "label": "Instance stored?",
+      "sublabel": "instance(), or set() built",
+      "explanation": "The constructor stores the container itself under Container and ContainerInterface. App stores its router, a logger and the PSR-17 and PSR-14 defaults the same way, unless you registered them first.",
+      "sources": [
+        {
+          "path": "src/Container/Container.php",
+          "line": 42,
+          "end_line": 46
+        },
+        {
+          "path": "src/Container/Container.php",
+          "line": 98,
+          "end_line": 100
+        },
+        {
+          "path": "src/App.php",
+          "line": 66,
+          "end_line": 99
+        }
+      ]
+    },
+    {
+      "id": "guard",
+      "lane": "main",
+      "col": 2,
+      "type": "cloud",
+      "label": "Already resolving id?",
+      "sublabel": "the chain being built",
+      "explanation": "Every id being built is remembered in order until its build ends, successfully or not, so a cycle is reported with its whole chain and a failed build doesn't leave a stale entry behind.",
+      "sources": [
+        {
+          "path": "src/Container/Container.php",
+          "line": 102,
+          "end_line": 110
+        },
+        {
+          "path": "src/Container/Container.php",
+          "line": 126,
+          "end_line": 128
+        }
+      ]
+    },
+    {
+      "id": "defined",
+      "lane": "main",
+      "col": 3,
+      "type": "cloud",
+      "label": "Definition?",
+      "sublabel": "set() or factory()",
+      "sources": [
+        {
+          "path": "src/Container/Container.php",
+          "line": 113,
+          "end_line": 114
+        }
+      ]
+    },
+    {
+      "id": "factory",
+      "lane": "main",
+      "col": 4,
+      "type": "backend",
+      "label": "run the factory",
+      "sublabel": "set() keeps the value",
+      "sources": [
+        {
+          "path": "src/Container/Container.php",
+          "line": 114,
+          "end_line": 116
+        },
+        {
+          "path": "src/Container/Container.php",
+          "line": 118,
+          "end_line": 122
+        },
+        {
+          "path": "src/Container/Container.php",
+          "line": 48,
+          "end_line": 68
+        }
+      ],
+      "explanation": "A set() value lives as long as the container: in worker mode, as long as the worker. Never keep per-request state in one."
+    },
+    {
+      "id": "done",
+      "lane": "main",
+      "col": 5,
+      "type": "frontend",
+      "label": "The service",
+      "sublabel": "returned to the caller"
+    },
+    {
+      "id": "plan",
+      "lane": "auto",
+      "col": 3,
+      "type": "backend",
+      "label": "plan(class)",
+      "sublabel": "reflection, once per class",
+      "explanation": "The constructor's parameters are read once per class and kept: name, class type, default, nullability. Bindings are looked up on every build, so a class whose dependency was bound later still builds.",
+      "sources": [
+        {
+          "path": "src/Container/Container.php",
+          "line": 159,
+          "end_line": 159
+        },
+        {
+          "path": "src/Container/Container.php",
+          "line": 193,
+          "end_line": 223
+        }
+      ]
+    },
+    {
+      "id": "param",
+      "lane": "auto",
+      "col": 4,
+      "type": "cloud",
+      "label": "Each parameter",
+      "sublabel": "class: get(), recursively",
+      "explanation": "A class or interface type the container has is resolved with get(), recursively. Otherwise a default value is left to PHP (so = new Clock() is a fresh object every build), a nullable builtin type gets null, and anything else is an error. A nullable class type with no binding and no default is an error too: write = null to make it optional.",
+      "sources": [
+        {
+          "path": "src/Container/Container.php",
+          "line": 156,
+          "end_line": 180
+        }
+      ]
+    },
+    {
+      "id": "build",
+      "lane": "auto",
+      "col": 5,
+      "type": "backend",
+      "label": "new class(...args)",
+      "sublabel": "fresh on every get()",
+      "explanation": "Autowired classes are never kept: controllers, use cases and middleware are built per call. Bind one with set() to share it.",
+      "sources": [
+        {
+          "path": "src/Container/Container.php",
+          "line": 182,
+          "end_line": 185
+        }
+      ]
+    },
+    {
+      "id": "circular",
+      "lane": "err",
+      "col": 2,
+      "type": "security",
+      "label": "ContainerException",
+      "sublabel": "Circular dependency: A -> B -> A",
+      "sources": [
+        {
+          "path": "src/Container/Container.php",
+          "line": 102,
+          "end_line": 108
+        }
+      ]
+    },
+    {
+      "id": "noclass",
+      "lane": "err",
+      "col": 3,
+      "type": "security",
+      "label": "Can't be built",
+      "sublabel": "NotFound, or not instantiable",
+      "explanation": "An id that isn't a class (an unbound interface, a typo) is a NotFoundException. An abstract class, an enum or a private constructor is a ContainerException that asks for a binding.",
+      "sources": [
+        {
+          "path": "src/Container/Container.php",
+          "line": 195,
+          "end_line": 203
+        }
+      ]
+    },
+    {
+      "id": "noarg",
+      "lane": "err",
+      "col": 4,
+      "type": "security",
+      "label": "ContainerException",
+      "sublabel": "Cannot autowire Foo::__construct(): $x",
+      "sources": [
+        {
+          "path": "src/Container/Container.php",
+          "line": 169,
+          "end_line": 179
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-stored",
+      "from": "get",
+      "to": "stored",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-guard",
+      "from": "stored",
+      "to": "guard",
+      "label": "no",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-hit",
+      "from": "stored",
+      "to": "done",
+      "label": "yes: same object",
+      "role": "branch"
+    },
+    {
+      "id": "e-defined",
+      "from": "guard",
+      "to": "defined",
+      "label": "no",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-cycle",
+      "from": "guard",
+      "to": "circular",
+      "label": "yes",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "e-factory",
+      "from": "defined",
+      "to": "factory",
+      "label": "yes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-done",
+      "from": "factory",
+      "to": "done",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-auto",
+      "from": "defined",
+      "to": "plan",
+      "label": "no",
+      "role": "branch"
+    },
+    {
+      "id": "e-noclass",
+      "from": "plan",
+      "to": "noclass",
+      "label": "not a concrete class",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "e-param",
+      "from": "plan",
+      "to": "param"
+    },
+    {
+      "id": "e-noarg",
+      "from": "param",
+      "to": "noarg",
+      "label": "nothing fits",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "e-build",
+      "from": "param",
+      "to": "build",
+      "label": "all resolved"
+    },
+    {
+      "id": "e-built",
+      "from": "build",
+      "to": "done"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Lifetimes",
+      "items": [
+        "set(): one per container, so one per worker",
+        "factory(): a new one on every get()",
+        "Autowired, unregistered: a new one on every get()",
+        "instance(): the value you gave"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Parameter order",
+      "items": [
+        "A class type the container has: get() it",
+        "A default value: PHP's, evaluated per build",
+        "A nullable builtin (?int): null",
+        "Otherwise: ContainerException"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Registered for you",
+      "items": [
+        "Container, ContainerInterface: the container",
+        "App: Router, RouterInterface, LoggerInterface",
+        "App: PSR-17 factories, PSR-14 provider and dispatcher, unless already registered"
+      ]
+    }
+  ]
+}

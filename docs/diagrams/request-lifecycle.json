@@ -1,0 +1,340 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "A request through plumber-php (worker mode)",
+    "locale": "en",
+    "output": "docs/public/diagrams/request-lifecycle.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/nandordudas/plumber-php",
+      "provider": "github",
+      "revision": "24b4b2ad7bfa1d03b784a5ccf87956da68237b9d"
+    }
+  },
+  "participants": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "Client",
+      "sublabel": "HTTP"
+    },
+    {
+      "id": "caddy",
+      "type": "cloud",
+      "label": "FrankenPHP",
+      "sublabel": "Caddy :8080",
+      "explanation": "Caddy serves static files from example/public; every other path goes to the worker script.",
+      "sources": [
+        {
+          "path": "docker/caddy/worker.caddyfile",
+          "line": 1,
+          "end_line": 7
+        },
+        {
+          "path": "Dockerfile",
+          "line": 49,
+          "end_line": 51
+        }
+      ]
+    },
+    {
+      "id": "runtime",
+      "type": "backend",
+      "label": "Runtime",
+      "sublabel": "plumber-frankenphp",
+      "explanation": "FrankenPhpWorkerRuntime comes from the nandordudas/plumber-frankenphp package (src/FrankenPhpWorkerRuntime.php in https://github.com/nandordudas/plumber-frankenphp). It builds the PSR-7 request from globals, passes it to the app and emits the response, all inside core's LastResort (src/Runtime/LastResort.php), which answers a bare 500 if anything escapes.",
+      "sources": [
+        {
+          "path": "src/Runtime/LastResort.php",
+          "line": 10,
+          "end_line": 38
+        }
+      ]
+    },
+    {
+      "id": "errors",
+      "type": "security",
+      "label": "ErrorMiddleware",
+      "sublabel": "outermost",
+      "explanation": "Wraps the whole pipeline in try/catch. An HttpException keeps its status and headers, anything else becomes a 500; real failures are logged through PSR-3.",
+      "sources": [
+        {
+          "path": "src/Middleware/ErrorMiddleware.php",
+          "line": 23,
+          "end_line": 83
+        },
+        {
+          "path": "src/App.php",
+          "line": 224,
+          "end_line": 245
+        }
+      ]
+    },
+    {
+      "id": "global",
+      "type": "backend",
+      "label": "Global middleware",
+      "sublabel": "app->middleware()",
+      "explanation": "The example registers RequestId and JsonBodyParser. JsonBodyParser answers 413 over 1 MiB and 400 on malformed or too deep JSON.",
+      "sources": [
+        {
+          "path": "example/bootstrap.php",
+          "line": 55
+        },
+        {
+          "path": "src/Middleware/JsonBodyParser.php",
+          "line": 17,
+          "end_line": 35
+        }
+      ]
+    },
+    {
+      "id": "routing",
+      "type": "backend",
+      "label": "RoutingMiddleware",
+      "sublabel": "Router::match",
+      "explanation": "Matches method and path. Unknown method 501, no route 404, wrong method 405 with an Allow header; the match is stored as a request attribute.",
+      "sources": [
+        {
+          "path": "src/Middleware/RoutingMiddleware.php",
+          "line": 30,
+          "end_line": 45
+        },
+        {
+          "path": "src/Routing/Router.php",
+          "line": 135,
+          "end_line": 154
+        }
+      ]
+    },
+    {
+      "id": "dispatch",
+      "type": "backend",
+      "label": "RouteHandler",
+      "sublabel": "route middleware",
+      "explanation": "Runs the matched route's own middleware, then HandlerInvoker resolves the handler and its arguments.",
+      "sources": [
+        {
+          "path": "src/Middleware/RouteHandler.php",
+          "line": 27,
+          "end_line": 43
+        },
+        {
+          "path": "src/Routing/HandlerInvoker.php",
+          "line": 41,
+          "end_line": 91
+        }
+      ]
+    },
+    {
+      "id": "handler",
+      "type": "frontend",
+      "label": "Your handler",
+      "sublabel": "closure / controller",
+      "explanation": "Arguments come from route parameters (cast to the declared type), the request, the container, defaults, then null.",
+      "sources": [
+        {
+          "path": "example/src/Http/Controller/UserController.php",
+          "line": 59,
+          "end_line": 70
+        },
+        {
+          "path": "src/Http/Responder.php",
+          "line": 79
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 155,
+      "to": 285,
+      "label": "Into the app"
+    },
+    {
+      "from": 292,
+      "to": 415,
+      "label": "Middleware + routing"
+    },
+    {
+      "from": 420,
+      "to": 525,
+      "label": "Handler"
+    },
+    {
+      "from": 530,
+      "to": 690,
+      "label": "Back out"
+    }
+  ],
+  "messages": [
+    {
+      "id": "http-in",
+      "from": "client",
+      "to": "caddy",
+      "y": 170,
+      "label": "HTTP request",
+      "variant": "emphasis"
+    },
+    {
+      "id": "to-worker",
+      "from": "caddy",
+      "to": "runtime",
+      "y": 200,
+      "label": "frankenphp_handle_request()",
+      "note": "the app booted once; classic mode runs index.php per request"
+    },
+    {
+      "id": "app-handle",
+      "from": "runtime",
+      "to": "errors",
+      "y": 255,
+      "label": "App::handle(request)",
+      "variant": "emphasis",
+      "note": "ServerRequestCreator::fromGlobals()"
+    },
+    {
+      "id": "try-next",
+      "from": "errors",
+      "to": "global",
+      "y": 300,
+      "label": "next, inside try"
+    },
+    {
+      "id": "global-next",
+      "from": "global",
+      "to": "routing",
+      "y": 330,
+      "label": "next",
+      "note": "RequestId, JsonBodyParser: 413 / 400 on bad bodies"
+    },
+    {
+      "id": "matched",
+      "from": "routing",
+      "to": "dispatch",
+      "y": 375,
+      "label": "request + RouteMatch",
+      "variant": "emphasis",
+      "note": "no route: 404; wrong method: 405 + Allow"
+    },
+    {
+      "id": "invoke",
+      "from": "dispatch",
+      "to": "handler",
+      "y": 425,
+      "label": "invoke(handler, params)",
+      "variant": "emphasis",
+      "note": "typed params; a misfit is 404"
+    },
+    {
+      "id": "returned",
+      "from": "handler",
+      "to": "dispatch",
+      "y": 485,
+      "label": "array | string | null | Response",
+      "variant": "return",
+      "note": "Responder::from() makes the response; listeners of events it dispatched have run"
+    },
+    {
+      "id": "resp-up",
+      "from": "dispatch",
+      "to": "errors",
+      "y": 535,
+      "label": "PSR-7 response",
+      "variant": "return",
+      "note": "a Throwable becomes JSON {error} here; 5xx is logged"
+    },
+    {
+      "id": "resp-out",
+      "from": "errors",
+      "to": "runtime",
+      "y": 565,
+      "label": "response",
+      "variant": "return",
+      "note": "HEAD: body dropped, its size kept as Content-Length"
+    },
+    {
+      "id": "emit",
+      "from": "runtime",
+      "to": "caddy",
+      "y": 615,
+      "label": "SapiEmitter::emit()",
+      "variant": "return",
+      "note": "core's LastResort: bare 500 if even this fails"
+    },
+    {
+      "id": "http-out",
+      "from": "caddy",
+      "to": "client",
+      "y": 665,
+      "label": "HTTP response",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "caddy",
+      "from": 165,
+      "to": 670,
+      "type": "cloud"
+    },
+    {
+      "participant": "runtime",
+      "from": 195,
+      "to": 620,
+      "type": "backend"
+    },
+    {
+      "participant": "errors",
+      "from": 250,
+      "to": 570,
+      "type": "security"
+    },
+    {
+      "participant": "global",
+      "from": 295,
+      "to": 540,
+      "type": "backend"
+    },
+    {
+      "participant": "routing",
+      "from": 325,
+      "to": 540,
+      "type": "backend"
+    },
+    {
+      "participant": "dispatch",
+      "from": 370,
+      "to": 540,
+      "type": "backend"
+    },
+    {
+      "participant": "handler",
+      "from": 420,
+      "to": 490,
+      "type": "frontend"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "One place for errors",
+      "items": [
+        "ErrorMiddleware is always outermost",
+        "404, 405, 413 and handler failures all leave as JSON",
+        "Only unexpected 5xx failures are logged",
+        "A listener that throws fails the request like its handler"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Built once per worker",
+      "items": [
+        "The pipeline is built on the first request",
+        "Route tables compile lazily, per method",
+        "Later requests reuse both"
+      ]
+    }
+  ]
+}
