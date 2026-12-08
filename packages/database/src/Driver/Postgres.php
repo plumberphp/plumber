@@ -11,6 +11,7 @@ use PDO;
 use PDOException;
 use Plumber\Database\Contract\DriverInterface;
 use Plumber\Database\Database;
+use Plumber\Database\Enum\SslMode;
 use Plumber\Database\Error\InvalidSetting;
 use Plumber\Database\Error\MissingSetting;
 
@@ -18,10 +19,14 @@ use function NandorDudas\Result\err;
 use function NandorDudas\Result\ok;
 
 /**
- * PostgreSQL, through pdo_pgsql. lastInsertId() needs no sequence name: it returns LASTVAL().
+ * PostgreSQL, through pdo_pgsql. lastInsertId() needs no sequence name: it returns LASTVAL(). The password is kept
+ * in a SensitiveParameterValue, so dumping, logging or serializing the driver never shows it.
  */
 final class Postgres implements DriverInterface
 {
+    // libpq's connect_timeout in seconds, unless $options sets PDO::ATTR_TIMEOUT: without one libpq waits forever.
+    private const int CONNECT_TIMEOUT = 10;
+
     // admin_shutdown (pg_terminate_backend), crash_shutdown, cannot_connect_now (starting up or shutting down),
     // idle_session_timeout
     private const array CONNECTION_LOST = ['57P01', '57P02', '57P03', '57P05'];
@@ -37,34 +42,54 @@ final class Postgres implements DriverInterface
     private const string UNSAFE_REASON = 'must not contain ";", whitespace, quotes or backslashes';
 
     public string $dsn {
-        get => "pgsql:host={$this->host};port={$this->port};dbname={$this->database}";
+        get => "pgsql:host={$this->host};port={$this->port};dbname={$this->database}"
+            . ($this->sslMode === null ? '' : ";sslmode={$this->sslMode->value}")
+            . ($this->sslRootCert === null ? '' : ";sslrootcert={$this->sslRootCert}");
     }
 
     /**
-     * @param array<int, mixed> $options PDO attributes, merged over Database::PDO_DEFAULTS; PDO::ATTR_TIMEOUT is
-     * libpq's connect_timeout
+     * The PDO attributes connect() passes: $options over the connect timeout and Database::PDO_DEFAULTS.
      *
-     * @throws InvalidArgumentException when $host or $database holds a ";", whitespace, a quote or a backslash, which
-     * would add a connection parameter of its own (pdo_pgsql turns ";" into a space for libpq)
+     * @var array<int, mixed>
+     */
+    public array $attributes {
+        get => $this->options + [PDO::ATTR_TIMEOUT => self::CONNECT_TIMEOUT] + Database::PDO_DEFAULTS;
+    }
+
+    private \SensitiveParameterValue $password;
+
+    /**
+     * @param array<int, mixed> $options PDO attributes, merged over a 10-second connect timeout (PDO::ATTR_TIMEOUT,
+     * libpq's connect_timeout) and Database::PDO_DEFAULTS
+     * @param ?SslMode $sslMode null leaves it to libpq: PGSSLMODE, else `prefer` (TLS when offered, unverified)
+     * @param ?string $sslRootCert path to the CA bundle that signed the server's certificate (verify-ca,
+     * verify-full); null leaves it to libpq: PGSSLROOTCERT, else ~/.postgresql/root.crt
+     *
+     * @throws InvalidArgumentException when $host, $database or $sslRootCert holds a ";", whitespace, a quote or a
+     * backslash, which would add a connection parameter of its own (pdo_pgsql turns ";" into a space for libpq)
      */
     public function __construct(
         public readonly string $database,
         public readonly string $username,
         #[\SensitiveParameter]
-        public readonly string $password,
+        string $password,
         public readonly string $host = 'localhost',
         public readonly int $port = 5432,
-        public readonly array $options = [PDO::ATTR_TIMEOUT => 10],
+        public readonly array $options = [],
+        public readonly ?SslMode $sslMode = null,
+        public readonly ?string $sslRootCert = null,
     ) {
-        $unsafe = self::firstUnsafe(['host' => $host, 'database' => $database]);
+        $this->password = new \SensitiveParameterValue($password);
+        $unsafe = self::firstUnsafe(['host' => $host, 'database' => $database, 'sslRootCert' => $sslRootCert ?? '']);
         if ($unsafe !== null) {
             throw new InvalidArgumentException("{$unsafe} " . self::UNSAFE_REASON . '.');
         }
     }
 
     /**
-     * Reads DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME and DB_PASSWORD. An empty password is allowed; a missing one
-     * isn't.
+     * Reads DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD, DB_SSLMODE (libpq's sslmode) and DB_SSL_CA
+     * (the CA bundle, libpq's sslrootcert). An empty password is allowed; a missing one isn't. An unset or empty
+     * DB_SSLMODE or DB_SSL_CA leaves it to libpq.
      *
      * @param array<string, string>|null $env defaults to getenv()
      *
@@ -80,7 +105,12 @@ final class Postgres implements DriverInterface
         }
 
         $host = $env['DB_HOST'] ?? 'localhost';
-        $unsafe = self::firstUnsafe(['DB_HOST' => $host, 'DB_DATABASE' => $env['DB_DATABASE']]);
+        $sslRootCert = ($env['DB_SSL_CA'] ?? '') === '' ? null : $env['DB_SSL_CA'];
+        $unsafe = self::firstUnsafe([
+            'DB_HOST' => $host,
+            'DB_DATABASE' => $env['DB_DATABASE'],
+            'DB_SSL_CA' => $sslRootCert ?? '',
+        ]);
         if ($unsafe !== null) {
             return err(new InvalidSetting($unsafe, self::UNSAFE_REASON));
         }
@@ -92,13 +122,33 @@ final class Postgres implements DriverInterface
             return err(new InvalidSetting('DB_PORT', 'must be a port number, 1 to 65535'));
         }
 
-        return ok(new self($env['DB_DATABASE'], $env['DB_USERNAME'], $env['DB_PASSWORD'], $host, $port));
+        $sslMode = ($env['DB_SSLMODE'] ?? '') === '' ? null : SslMode::tryFrom($env['DB_SSLMODE']);
+        if ($sslMode === null && ($env['DB_SSLMODE'] ?? '') !== '') {
+            return err(
+                new InvalidSetting(
+                    'DB_SSLMODE',
+                    'must be one of ' . implode(', ', array_column(SslMode::cases(), 'value')),
+                ),
+            );
+        }
+
+        return ok(
+            new self(
+                $env['DB_DATABASE'],
+                $env['DB_USERNAME'],
+                $env['DB_PASSWORD'],
+                $host,
+                $port,
+                sslMode: $sslMode,
+                sslRootCert: $sslRootCert,
+            ),
+        );
     }
 
     #[Override]
     public function connect(): PDO
     {
-        return new PDO($this->dsn, $this->username, $this->password, $this->options + Database::PDO_DEFAULTS);
+        return new PDO($this->dsn, $this->username, (string) $this->password->getValue(), $this->attributes);
     }
 
     #[Override]

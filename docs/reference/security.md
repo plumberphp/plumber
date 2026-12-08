@@ -56,6 +56,10 @@ carries the query's parameters. Both are for logs: map them to errors of your ow
 The `MySql` driver refuses a `;` in the host, database or charset, and the `Postgres` driver a `;`,
 whitespace, a quote or a backslash in the host or database: either would add connection parameters.
 `fromEnvironment()` reports these as `Err(InvalidSetting)` naming the variable, never its value.
+The drivers hold the password in a `SensitiveParameterValue`, so a dumped, logged or serialized driver
+never shows it, and connect over TLS with the server certificate verified when given a CA bundle
+(`DB_SSL_CA`; PostgreSQL also `DB_SSLMODE=verify-full`). See the
+[production checklist](/database/#production-checklist).
 
 ## Docker
 

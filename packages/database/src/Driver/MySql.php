@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use NandorDudas\Result\Result;
 use Override;
 use PDO;
+use Pdo\Mysql as PdoMysql;
 use PDOException;
 use Plumber\Database\Contract\DriverInterface;
 use Plumber\Database\Database;
@@ -18,10 +19,14 @@ use function NandorDudas\Result\err;
 use function NandorDudas\Result\ok;
 
 /**
- * MySQL and MariaDB, through pdo_mysql.
+ * MySQL and MariaDB, through pdo_mysql. The password is kept in a SensitiveParameterValue, so dumping, logging or
+ * serializing the driver never shows it.
  */
 final class MySql implements DriverInterface
 {
+    // Seconds to wait for the server to accept the connection, unless $options sets PDO::ATTR_TIMEOUT.
+    private const int CONNECT_TIMEOUT = 10;
+
     // Server has gone away, lost connection during query, disconnected for inactivity (MariaDB).
     private const array CONNECTION_LOST = [2006, 2013, 4031];
 
@@ -35,7 +40,22 @@ final class MySql implements DriverInterface
     }
 
     /**
-     * @param array<int, mixed> $options PDO attributes, merged over Database::PDO_DEFAULTS
+     * The PDO attributes connect() passes: $options over the TLS settings, the connect timeout and
+     * Database::PDO_DEFAULTS.
+     *
+     * @var array<int, mixed>
+     */
+    public array $attributes {
+        get => $this->options + $this->tls() + [PDO::ATTR_TIMEOUT => self::CONNECT_TIMEOUT] + Database::PDO_DEFAULTS;
+    }
+
+    private \SensitiveParameterValue $password;
+
+    /**
+     * @param ?string $sslCa path to the CA bundle that signed the server's certificate: connects over TLS and
+     * verifies the certificate. Null connects without TLS.
+     * @param array<int, mixed> $options PDO attributes, merged over the TLS settings, a 10-second connect timeout
+     * (PDO::ATTR_TIMEOUT) and Database::PDO_DEFAULTS
      *
      * @throws InvalidArgumentException when $host, $database or $charset holds a ";", which would add a DSN
      * parameter of its own
@@ -44,12 +64,14 @@ final class MySql implements DriverInterface
         public readonly string $database,
         public readonly string $username,
         #[\SensitiveParameter]
-        public readonly string $password,
+        string $password,
         public readonly string $host = 'localhost',
         public readonly int $port = 3306,
         public readonly string $charset = 'utf8mb4',
-        public readonly array $options = [PDO::ATTR_TIMEOUT => 10],
+        public readonly array $options = [],
+        public readonly ?string $sslCa = null,
     ) {
+        $this->password = new \SensitiveParameterValue($password);
         $unsafe = self::firstUnsafe(['host' => $host, 'database' => $database, 'charset' => $charset]);
         if ($unsafe !== null) {
             throw new InvalidArgumentException("{$unsafe} " . self::UNSAFE_REASON . '.');
@@ -57,8 +79,9 @@ final class MySql implements DriverInterface
     }
 
     /**
-     * Reads DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD and DB_CHARSET. An empty password is allowed; a
-     * missing one isn't.
+     * Reads DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD, DB_CHARSET and DB_SSL_CA (a CA bundle: TLS
+     * with a verified server certificate; unset or empty: no TLS). An empty password is allowed; a missing one
+     * isn't.
      *
      * @param array<string, string>|null $env defaults to getenv()
      *
@@ -91,13 +114,39 @@ final class MySql implements DriverInterface
             return err(new InvalidSetting('DB_PORT', 'must be a port number, 1 to 65535'));
         }
 
-        return ok(new self($env['DB_DATABASE'], $env['DB_USERNAME'], $env['DB_PASSWORD'], $host, $port, $charset));
+        return ok(
+            new self(
+                $env['DB_DATABASE'],
+                $env['DB_USERNAME'],
+                $env['DB_PASSWORD'],
+                $host,
+                $port,
+                $charset,
+                sslCa: ($env['DB_SSL_CA'] ?? '') === '' ? null : $env['DB_SSL_CA'],
+            ),
+        );
     }
 
     #[Override]
     public function connect(): PDO
     {
-        return new PDO($this->dsn, $this->username, $this->password, $this->options + Database::PDO_DEFAULTS);
+        return new PDO($this->dsn, $this->username, (string) $this->password->getValue(), $this->attributes);
+    }
+
+    /**
+     * @return array<int, mixed>
+     */
+    private function tls(): array
+    {
+        if ($this->sslCa === null) {
+            return [];
+        }
+
+        // Two steps: Mago's stubs give both constants the same value, and would report a duplicate key.
+        $tls = [PdoMysql::ATTR_SSL_CA => $this->sslCa];
+        $tls[PdoMysql::ATTR_SSL_VERIFY_SERVER_CERT] = true;
+
+        return $tls;
     }
 
     #[Override]

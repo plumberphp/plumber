@@ -24,15 +24,20 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
 
 | Driver (`Driver\…`) | Server | Extension | Construct |
 | --- | --- | --- | --- |
-| `MySql` | MySQL, MariaDB | `pdo_mysql` | `fromEnvironment()`: `DB_HOST`, `DB_PORT` (3306), `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_CHARSET` (`utf8mb4`) |
-| `Postgres` | PostgreSQL | `pdo_pgsql` | same variables but `DB_CHARSET`, port 5432 |
+| `MySql` | MySQL, MariaDB | `pdo_mysql` | `fromEnvironment()`: `DB_HOST`, `DB_PORT` (3306), `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_CHARSET` (`utf8mb4`), `DB_SSL_CA` |
+| `Postgres` | PostgreSQL | `pdo_pgsql` | same variables but `DB_CHARSET`, port 5432, plus `DB_SSLMODE` |
 | `Sqlite` | SQLite | `pdo_sqlite` | `new Sqlite('/path/app.db')`; `new Sqlite()` is in-memory, for tests |
 
 - `fromEnvironment(?array $env = null)` returns `Err(MissingSetting)` (`$name`) or `Err(InvalidSetting)`
   (`$name`, `$reason`). Constructors take the same values and throw `InvalidArgumentException` for an
   unusable one.
-- PDO options in the constructor's `options` merge over `Database::PDO_DEFAULTS`: exceptions, associative
-  fetches, native prepares, no stringified numbers.
+- PDO options in the constructor's `options` merge over a 10 s connect timeout and
+  `Database::PDO_DEFAULTS`: exceptions, associative fetches, native prepares, no stringified numbers.
+  `$driver->attributes` is what `connect()` passes.
+- TLS: `DB_SSL_CA` / `new MySql(…, sslCa: $path)` verifies the server certificate. PostgreSQL:
+  `DB_SSLMODE` + `DB_SSL_CA` / `new Postgres(…, sslMode: SslMode::VerifyFull, sslRootCert: $path)`
+  (`Enum\SslMode`); unset leaves it to libpq (`PGSSLMODE`, else `prefer`). Use them in production.
+- The password is a `SensitiveParameterValue`: never readable from the driver, dumps or logs.
 - The connection opens on the first query.
 - Repositories depend on `Contract\DatabaseInterface`, never on a driver.
 
@@ -53,10 +58,28 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
 is missing or has another type. `NUMERIC`/`DECIMAL` arrive as strings: `string()`. Nullable column:
 `$row->isNull('c') ? null : $row->string('c')`.
 
-## Parameters
+## SQL and parameters
 
-Never interpolate values into `$sql`. `$params` is a list for `?` (`[$id]`) or keyed by name for `:name`
-(`['id' => $id]`, colon optional). Use `?` for one or two obvious values, names from three up.
+Write SQL as a nowdoc (`<<<'SQL'`, quoted: no interpolation), values in `$params`, never in `$sql`.
+`$params` is a list for `?` (`[$id]`) or keyed by name for `:name` (`['id' => $id]`, colon optional).
+Use `?` for one or two obvious values, names from three up.
+
+```php
+$row = $db->fetchOne(
+    <<<'SQL'
+        SELECT id, name, email
+        FROM users
+        WHERE email = :email
+        LIMIT 1
+        SQL,
+    ['email' => $email],
+);
+```
+
+`$params` is an array, never an object. Don't pass `jsonSerialize()` (API shape, not columns) or
+`get_object_vars()` (every property must then have a placeholder; a `DateTimeImmutable` can't bind).
+Write the array at the call site, or one explicit `toParams(): array` on a DTO reused by several
+statements.
 
 - Bound with their type: int, bool (1/0 on MySQL/SQLite), null, float (exact shortest form), string,
   backed enum (its value). Anything else (array, `DateTimeImmutable`: format it, `NAN`, `INF`) throws.
@@ -72,25 +95,48 @@ statement whose failure can't happen (DDL in a migration or a test).
 ## Map to domain errors
 
 The repository turns database errors into the domain's own; `RowNotFound` and `ConstraintViolation`
-carry SQL and parameters for logs, never for clients.
+carry SQL, parameters and quoted values for logs, never for clients.
 
 ```php
 public function find(int $id): Result // Result<User, UserNotFound>
 {
     return $this->db
-        ->fetchOne('SELECT id, name, email FROM users WHERE id = ?', [$id])
-        ->map(static fn(Row $row): User => User::fromRow($row))
+        ->fetchOne(
+            <<<'SQL'
+                SELECT id, name, email
+                FROM users
+                WHERE id = :id
+                SQL,
+            ['id' => $id],
+        )
+        ->map(self::hydrate(...))
         ->mapErr(static fn(RowNotFound $_): UserNotFound => new UserNotFound($id));
 }
 
-public function add(NewUser $user): Result // Result<User, EmailTaken>
+public function add(NewUser $user): Result // Result<int, EmailTaken>, the new id
 {
     return $this->db
-        ->execute('INSERT INTO users (name, email) VALUES (?, ?)', [$user->name, $user->email])
-        ->map(fn(): User => new User((int) $this->db->lastInsertId(), $user->name, $user->email))
+        ->execute('INSERT INTO users (name, email) VALUES (:name, :email)', $user->toParams())
+        ->map(fn(): int => (int) $this->db->lastInsertId())
         ->mapErr(static fn(ConstraintViolation $_): EmailTaken => new EmailTaken($user->email));
 }
+
+public function rename(int $id, string $name): Result // Result<null, UserNotFound>
+{
+    $rows = $this->db
+        ->execute('UPDATE users SET name = :name WHERE id = :id', ['name' => $name, 'id' => $id])
+        ->expect('Renaming a user cannot violate a constraint.');
+
+    return $rows === 1 ? ok(null) : err(new UserNotFound($id));
+}
 ```
+
+- `lastInsertId()` is portable. `INSERT … RETURNING` through `fetchOne()` works, but a constraint
+  violation then throws: only `execute()` returns `Err(ConstraintViolation)`.
+- result-php methods that cover data access: `map` (row → entity), `mapErr` (database → domain error),
+  `andThen` (next statement only on Ok), `ensure` (Ok that fails a condition → Err), `catch` (recover
+  from one error class), `match` (both outcomes), `expect('why')` (an Err that can't happen),
+  `unwrapOrElse` (controller: Err → HttpException). Don't wrap more than that.
 
 ## Transactions
 
@@ -98,10 +144,30 @@ Only an `Ok` commits. An `Err` rolls back and is returned; an exception rolls ba
 Nested transactions are refused.
 
 ```php
-$db->transaction(static fn(DatabaseInterface $db): Result =>
-    $db->execute('UPDATE accounts SET balance = balance - ? WHERE id = ?', [$amount, $from])
-        ->andThen(fn() => $db->execute('UPDATE accounts SET balance = balance + ? WHERE id = ?', [$amount, $to])),
-);
+$db->transaction(static fn(DatabaseInterface $db): Result => $db
+    ->execute('UPDATE accounts SET balance = balance - :amount WHERE id = :id', ['amount' => $amount, 'id' => $from])
+    ->mapErr(static fn(ConstraintViolation $_): InsufficientFunds => new InsufficientFunds($from))
+    ->andThen(static fn(): Result => $db->execute(
+        'UPDATE accounts SET balance = balance + :amount WHERE id = :id',
+        ['amount' => $amount, 'id' => $to],
+    )));
+```
+
+Three steps or more, or a later step needing an earlier value: `NandorDudas\Result\gen()`, where
+`yield from $result->bind()` gives the Ok value or ends the work with the Err (rolling back):
+
+```php
+$db->transaction(static fn(DatabaseInterface $db): Result => gen(static function () use ($db, $user, $teamId): Generator {
+    $id = yield from $db->execute('INSERT INTO users (name, email) VALUES (:name, :email)', $user->toParams())
+        ->map(static fn(): int => (int) $db->lastInsertId())
+        ->mapErr(static fn(ConstraintViolation $_): EmailTaken => new EmailTaken($user->email))
+        ->bind();
+    yield from $db->execute('INSERT INTO memberships (user_id, team_id) VALUES (:user, :team)', ['user' => $id, 'team' => $teamId])
+        ->mapErr(static fn(ConstraintViolation $_): TeamNotFound => new TeamNotFound($teamId)) // foreign key
+        ->bind();
+
+    return ok($id);
+}));
 ```
 
 ## Locks
@@ -128,6 +194,15 @@ failed while executing is never re-sent. On PostgreSQL the first statement after
 next one reconnects. Inside `transaction()` or `lock()` a lost connection is never replaced until the
 work returns: every later query of the work fails on the dead connection too, never running outside the
 transaction or without the lock. Keep server idle timeouts above the worker's quietest stretch.
+
+## Production
+
+TLS settings above; least-privilege runtime user, migrations as another user (this package runs none);
+server-side statement timeouts (`ALTER ROLE app SET statement_timeout = '5s'`); `LIMIT` on every list
+and on `fetchOne()` without a unique key (pdo_mysql/pdo_pgsql receive whole result sets, `query()`
+too); PgBouncer transaction mode needs `max_prepared_statements` (1.21+) or
+`PDO::ATTR_EMULATE_PREPARES => true`; bind instants as UTC strings; SQLite files: `PRAGMA journal_mode
+= WAL` once. Checklist: https://plumberphp.dev/database/#production-checklist
 
 ## Your own driver
 

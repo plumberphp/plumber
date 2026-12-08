@@ -21,8 +21,6 @@ use function NandorDudas\Result\ok;
 
 final readonly class PdoUserRepository implements UserRepositoryInterface
 {
-    private const string COLUMNS = 'id, name, email, created_at';
-
     public function __construct(
         private DatabaseInterface $db,
     ) {}
@@ -30,14 +28,16 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
     #[\Override]
     public function page(int $afterId, int $limit): array
     {
-        // $limit is an int, so inlining it is safe; LIMIT placeholders are driver-dependent.
-        return array_map(
-            self::hydrate(...),
-            $this->db->fetchAll(
-                'SELECT ' . self::COLUMNS . " FROM users WHERE id > ? ORDER BY id LIMIT {$limit}",
-                [$afterId],
-            ),
-        );
+        return array_map(self::hydrate(...), $this->db->fetchAll(
+            <<<'SQL'
+                SELECT id, name, email, created_at
+                FROM users
+                WHERE id > :after
+                ORDER BY id
+                LIMIT :limit
+                SQL,
+            ['after' => $afterId, 'limit' => $limit],
+        ));
     }
 
     #[\Override]
@@ -45,7 +45,14 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
     public function find(int $id): Result
     {
         return $this->db
-            ->fetchOne('SELECT ' . self::COLUMNS . ' FROM users WHERE id = ?', [$id])
+            ->fetchOne(
+                <<<'SQL'
+                    SELECT id, name, email, created_at
+                    FROM users
+                    WHERE id = :id
+                    SQL,
+                ['id' => $id],
+            )
             ->map(self::hydrate(...))
             ->mapErr(static fn(RowNotFound $_): UserNotFound => new UserNotFound($id));
     }
@@ -55,11 +62,17 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
     public function add(NewUser $user, DateTimeImmutable $createdAt): Result
     {
         return $this->db
-            ->execute('INSERT INTO users (name, email, created_at) VALUES (?, ?, ?)', [
-                $user->name,
-                $user->email,
-                $createdAt->format('Y-m-d H:i:s'),
-            ])
+            ->execute(
+                <<<'SQL'
+                    INSERT INTO users (name, email, created_at)
+                    VALUES (:name, :email, :created_at)
+                    SQL,
+                [
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'created_at' => $createdAt->format('Y-m-d H:i:s'),
+                ],
+            )
             ->map(fn(): User => new User((int) $this->db->lastInsertId(), $user->name, $user->email, $createdAt))
             ->mapErr(static fn(ConstraintViolation $_): EmailTaken => new EmailTaken($user->email));
     }
@@ -70,7 +83,7 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
     {
         // No foreign keys point at users, so a constraint violation here would be a defect.
         $deleted = $this->db
-            ->execute('DELETE FROM users WHERE id = ?', [$id])
+            ->execute('DELETE FROM users WHERE id = :id', ['id' => $id])
             ->expect('Deleting a user cannot violate a constraint.');
 
         return $deleted > 0 ? ok(null) : err(new UserNotFound($id));

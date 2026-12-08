@@ -23,8 +23,8 @@ for `DatabaseInterface` and never learn which server it is.
 
 | Driver | Server | PHP extension | Notes |
 | --- | --- | --- | --- |
-| `Driver\MySql` | MySQL, MariaDB | `pdo_mysql` | `fromEnvironment()` reads `DB_HOST`, `DB_PORT` (3306), `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_CHARSET` (`utf8mb4`) |
-| `Driver\Postgres` | PostgreSQL | `pdo_pgsql` | same variables but `DB_CHARSET`, port 5432; `lastInsertId()` needs no sequence name |
+| `Driver\MySql` | MySQL, MariaDB | `pdo_mysql` | `fromEnvironment()` reads `DB_HOST`, `DB_PORT` (3306), `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_CHARSET` (`utf8mb4`), `DB_SSL_CA` |
+| `Driver\Postgres` | PostgreSQL | `pdo_pgsql` | same variables but `DB_CHARSET`, port 5432, plus `DB_SSLMODE`; `lastInsertId()` needs no sequence name |
 | `Driver\Sqlite` | SQLite | `pdo_sqlite` | `new Sqlite('/path/app.db')`, or `new Sqlite()` in memory for tests; foreign keys enforced |
 
 The environment each driver reads, next to a Compose service that provides it:
@@ -38,6 +38,7 @@ DB_DATABASE=app
 DB_USERNAME=app
 DB_PASSWORD=secret
 DB_CHARSET=utf8mb4
+DB_SSL_CA=/etc/ssl/certs/db-ca.pem # TLS, server certificate verified; unset: no TLS
 # compose.yaml: image: mariadb:11.8, MARIADB_DATABASE / MARIADB_USER / MARIADB_PASSWORD
 ```
 
@@ -47,6 +48,8 @@ DB_PORT=5432
 DB_DATABASE=app
 DB_USERNAME=app
 DB_PASSWORD=secret
+DB_SSLMODE=verify-full             # unset: libpq's PGSSLMODE, else prefer
+DB_SSL_CA=/etc/ssl/certs/db-ca.pem # sslrootcert
 # compose.yaml: image: postgres:17-alpine, POSTGRES_DB / POSTGRES_USER / POSTGRES_PASSWORD
 ```
 
@@ -63,10 +66,13 @@ one it can't use: a port that isn't 1–65535, or a character that would add a c
 (see [Security](/reference/security#database)). The constructors throw `InvalidArgumentException` for
 the latter instead: values in code are a defect, not configuration.
 
-Each driver takes its parameters in the constructor too (`new Postgres('app', 'user', $password, host: 'db')`),
-with PDO attributes in `options`, merged over `Database::PDO_DEFAULTS`: native prepared statements (no
-emulation), associative fetches and no stringified numbers. Exceptions are always on. The connection
-opens lazily, on the first query.
+Each driver takes its parameters in the constructor too (`new Postgres('app', 'user', $password, host: 'db',
+sslMode: SslMode::VerifyFull, sslRootCert: '/etc/ssl/certs/db-ca.pem')`, `new MySql(…, sslCa: '…')`),
+with PDO attributes in `options`, merged over a 10-second connect timeout and `Database::PDO_DEFAULTS`:
+native prepared statements (no emulation), associative fetches and no stringified numbers. Exceptions
+are always on. `$driver->attributes` shows what `connect()` passes to PDO. The connection opens lazily,
+on the first query. The password is held in a `SensitiveParameterValue`: dumping, logging or serializing
+a driver never shows it.
 
 ### Your own driver
 
@@ -78,42 +84,60 @@ failing, so take the codes from your driver's real errors: kill the connection o
 
 ## Query
 
+| Method | Returns | Use it for |
+| --- | --- | --- |
+| `fetchOne($sql, $params)` | `Result<Row, RowNotFound>` | one row that may be missing |
+| `fetchAll($sql, $params)` | `list<Row>` | a page of rows; none is an empty list, not an error |
+| `query($sql, $params)` | `RowsInterface` (`foreach`, `next()`, `all()`, `close()`) | rows one at a time |
+| `execute($sql, $params)` | `Result<int, ConstraintViolation>`, the affected rows | `INSERT`, `UPDATE`, `DELETE`, DDL |
+| `lastInsertId()` | `string` | the id the last `INSERT` generated |
+
+Every one is `#[\NoDiscard]`. For a statement that can't violate a constraint (DDL in a migration or a
+test), say so with `(void) $db->execute(…)`, or `->expect('why it can\'t fail')` to turn the impossible
+`Err` into an exception.
+
+### Writing SQL
+
+Write SQL as a nowdoc, `<<<'SQL'`: the quotes turn interpolation off, so a `$variable` can't end up in
+the statement even by accident, and editors highlight the SQL inside. Values go in `$params`, never in
+the string.
+
 ```php
-// Ok(Row) or Err(RowNotFound)
-$user = $db->fetchOne('SELECT id, name FROM users WHERE id = ?', [$id]);
-
-// list<Row>
-$rows = $db->fetchAll('SELECT id, name FROM users WHERE id > ? ORDER BY id LIMIT 50', [$after]);
-
-// Ok(affected rows) or Err(ConstraintViolation)
-$db->execute('INSERT INTO users (name, email) VALUES (?, ?)', [$name, $email])
-    ->map(fn(int $rows): string => $db->lastInsertId());
-
-// streaming
-$rows = $db->query('SELECT * FROM events');
-while (($row = $rows->next()) !== null) { /* ... */ }
-$rows->close();
+$row = $db->fetchOne(
+    <<<'SQL'
+        SELECT id, name, email, status, nickname
+        FROM users
+        WHERE email = :email
+        LIMIT 1
+        SQL,
+    ['email' => $email],
+);
 ```
+
+A heredoc (`<<<SQL`, no quotes) interpolates: don't use it for SQL. The closing `SQL` sets the
+indentation stripped from every line; the layout above is the one Mago's formatter writes.
 
 ### Parameters
 
-Pass values separately, never interpolated into the SQL: a list for `?` placeholders, or keyed by name
-for `:name` ones (the colon is optional). Positional reads well for one or two obvious values; from three
-on, names survive a reordered column list.
+A list for `?` placeholders, or keyed by name for `:name` ones (the colon is optional). Positional reads
+well for one or two obvious values; from three on, names survive a reordered column list.
 
 ```php
 $db->fetchOne('SELECT id FROM users WHERE email = ?', [$email]);
 
-$db->execute('UPDATE users SET name = :name, email = :email WHERE id = :id', [
-    'name' => $user->name,
-    'email' => $user->email,
-    'id' => $user->id,
-]);
+$db->execute(
+    <<<'SQL'
+        UPDATE users
+        SET name = :name, email = :email
+        WHERE id = :id
+        SQL,
+    ['name' => $user->name, 'email' => $user->email, 'id' => $user->id],
+);
 ```
 
 Each value is bound with its type: an `int` as an integer, a `bool` as a boolean (`1`/`0` on MySQL and
 SQLite), `null` as `NULL`, a `float` as its exact shortest form (`0.30000000000000004`, never rounded),
-a `string` as text, and a backed enum as its value (`['status' => Status::Paid]`). Anything else (an
+a `string` as text, and a backed enum as its value (`['status' => Status::Active]`). Anything else (an
 array, a `DateTimeImmutable`: format it yourself, `NAN`, `INF`) throws `InvalidArgumentException`.
 
 Parameters that could bind the wrong value throw `InvalidArgumentException` before the query runs, and
@@ -128,40 +152,214 @@ SQLite binds a placeholder left without a value as `NULL` instead of failing, so
 catch that one. Don't repeat a name in one statement either: SQLite allows it, MySQL and PostgreSQL with
 native prepares don't.
 
+### Objects as parameters
+
+`$params` takes an array, not an object, on purpose. The obvious shortcuts each bind the wrong thing:
+
+- `jsonSerialize()` is the object's **API shape**: rename a JSON field (`email` → `emailAddress`) and
+  the query breaks, or binds another column. It may also return nested arrays and objects.
+- `get_object_vars()` takes **every** public property: a property the statement has no placeholder for
+  throws, and a `DateTimeImmutable` property can't be bound.
+
+Build the array where the SQL is, so placeholders and keys are read together. When a DTO feeds several
+statements (an insert and an update), give it one explicit method:
+
+```php
+final readonly class NewUser
+{
+    public function __construct(
+        public string $name,
+        public string $email,
+    ) {}
+
+    /** @return array{name: string, email: string} */
+    public function toParams(): array
+    {
+        return ['name' => $this->name, 'email' => $this->email];
+    }
+}
+
+$db->execute(
+    <<<'SQL'
+        INSERT INTO users (name, email)
+        VALUES (:name, :email)
+        SQL,
+    $user->toParams(),
+);
+```
+
 ### Reading rows
 
 `Row`'s getters return the column's type or throw `LogicException` (a schema mismatch is a bug, not an
 `Err`): `string()`, `int()`, `float()` (an int column too), `bool()` (a boolean, or `0`/`1`),
 `enum($column, Status::class)`. `NUMERIC`/`DECIMAL` arrive as strings to keep their precision: read them
-with `string()`. For a nullable column, ask first:
+with `string()`. For a nullable column, ask first. One static hydrator per entity keeps it in one place:
 
 ```php
-$nickname = $row->isNull('nickname') ? null : $row->string('nickname');
+private static function hydrate(Row $row): User
+{
+    return new User(
+        $row->int('id'),
+        $row->string('name'),
+        $row->string('email'),
+        $row->enum('status', Status::class),
+        $row->isNull('nickname') ? null : $row->string('nickname'),
+    );
+}
 ```
 
-A repository turns these into domain results:
+A page of rows, and a large set read one row at a time (the `foreach` closes the set, even on `break`):
 
 ```php
-public function add(NewUser $user, DateTimeImmutable $createdAt): Result
+$users = array_map(self::hydrate(...), $db->fetchAll(
+    <<<'SQL'
+        SELECT id, name, email, status, nickname
+        FROM users
+        WHERE status = :status AND id > :after
+        ORDER BY id
+        LIMIT 50
+        SQL,
+    ['status' => Status::Active, 'after' => $afterId],
+));
+
+foreach ($db->query('SELECT id, email FROM users ORDER BY id') as $row) {
+    $mailer->send($row->string('email'));
+}
+```
+
+### A repository
+
+The repository is where database errors become the domain's own: callers see `UserNotFound` and
+`EmailTaken`, never `RowNotFound` or a SQLSTATE.
+
+```php
+final readonly class PdoUserRepository implements UserRepositoryInterface
 {
-    return $this->db
-        ->execute('INSERT INTO users (name, email, created_at) VALUES (?, ?, ?)', [
-            $user->name,
-            $user->email,
-            $createdAt->format('Y-m-d H:i:s'),
-        ])
-        ->map(fn(): User => new User((int) $this->db->lastInsertId(), $user->name, $user->email, $createdAt))
-        ->mapErr(static fn(ConstraintViolation $_): EmailTaken => new EmailTaken($user->email));
+    public function __construct(
+        private DatabaseInterface $db,
+    ) {}
+
+    /** @return Result<User, UserNotFound> */
+    public function find(int $id): Result
+    {
+        return $this->db
+            ->fetchOne(
+                <<<'SQL'
+                    SELECT id, name, email, status, nickname
+                    FROM users
+                    WHERE id = :id
+                    SQL,
+                ['id' => $id],
+            )
+            ->map(self::hydrate(...))
+            ->mapErr(static fn(RowNotFound $_): UserNotFound => new UserNotFound($id));
+    }
+
+    /** @return Result<int, EmailTaken> the new user's id */
+    public function add(NewUser $user): Result
+    {
+        return $this->db
+            ->execute(
+                <<<'SQL'
+                    INSERT INTO users (name, email)
+                    VALUES (:name, :email)
+                    SQL,
+                $user->toParams(),
+            )
+            ->map(fn(): int => (int) $this->db->lastInsertId())
+            ->mapErr(static fn(ConstraintViolation $_): EmailTaken => new EmailTaken($user->email));
+    }
+
+    /** @return Result<null, UserNotFound> */
+    public function rename(int $id, string $name): Result
+    {
+        $rows = $this->db
+            ->execute('UPDATE users SET name = :name WHERE id = :id', ['name' => $name, 'id' => $id])
+            ->expect('Renaming a user cannot violate a constraint.');
+
+        return $rows === 1 ? ok(null) : err(new UserNotFound($id));
+    }
+}
+```
+
+`lastInsertId()` is portable: MySQL's `LAST_INSERT_ID()`, PostgreSQL's `LASTVAL()`, SQLite's rowid. An
+`INSERT … RETURNING id` read with `fetchOne()` works too (PostgreSQL, SQLite 3.35+, MariaDB 10.5+), but
+a constraint violation then throws instead of returning `Err(ConstraintViolation)`: only `execute()`
+turns it into a value.
+
+### Using Result
+
+Every expected failure is a [result-php](https://nandordudas.github.io/result-php/) `Result`. A handful
+of its methods cover data access; reach for the rest only when the code reads better for it.
+
+| You want to | Write |
+| --- | --- |
+| turn the row into an entity | `->map(self::hydrate(...))` |
+| turn the database error into a domain one | `->mapErr(static fn(RowNotFound $_): UserNotFound => …)` |
+| run the next statement only if this one succeeded | `->andThen(static fn(): Result => $db->execute(…))` |
+| fail an `Ok` that doesn't meet a condition | `->ensure(static fn(int $rows): bool => $rows === 1, static fn(): UserNotFound => …)` |
+| recover from one error | `->catch(UserNotFound::class, static fn(): Result => ok(null))` |
+| answer both outcomes (a handler) | `->match(ok: static fn(User $u) => …, err: static fn(UserNotFound $e) => …)` |
+| assert an `Err` can't happen | `->expect('Deleting a user cannot violate a constraint.')` |
+| branch on it | `if ($result->isErr()) { … $result->unwrapErr() … }` |
+
+A controller then answers from the domain result, never from the database's:
+
+```php
+#[Route(Method::Get, '/users/{id:\d+}', name: 'users.show')]
+public function show(int $id): User
+{
+    return $this->users->find($id)->unwrapOrElse(
+        static fn(UserNotFound $e): never => throw new HttpException(404, "User {$e->id} not found."),
+    );
 }
 ```
 
 ## Transactions
 
+Two statements chain with `andThen()`: the second runs only if the first returned `Ok`. A `CHECK
+(balance >= 0)` makes an overdraft a constraint violation, which becomes the domain's error:
+
 ```php
-$result = $db->transaction(static fn(DatabaseInterface $db): Result =>
-    $db->execute('UPDATE accounts SET balance = balance - ? WHERE id = ?', [$amount, $from])
-        ->andThen(fn() => $db->execute('UPDATE accounts SET balance = balance + ? WHERE id = ?', [$amount, $to])),
-);
+$result = $db->transaction(static fn(DatabaseInterface $db): Result => $db
+    ->execute(
+        'UPDATE accounts SET balance = balance - :amount WHERE id = :id',
+        ['amount' => $amount, 'id' => $from],
+    )
+    ->mapErr(static fn(ConstraintViolation $_): InsufficientFunds => new InsufficientFunds($from))
+    ->andThen(static fn(): Result => $db->execute(
+        'UPDATE accounts SET balance = balance + :amount WHERE id = :id',
+        ['amount' => $amount, 'id' => $to],
+    )));
+```
+
+From three steps on, or when a later step needs an earlier value, result-php's `gen()` reads top to
+bottom: `yield from $result->bind()` gives the `Ok` value, or ends the work with the `Err` (which rolls
+back).
+
+```php
+use function NandorDudas\Result\gen;
+
+$result = $db->transaction(static fn(DatabaseInterface $db): Result => gen(
+    static function () use ($db, $user, $teamId): Generator {
+        $id = yield from $db
+            ->execute('INSERT INTO users (name, email) VALUES (:name, :email)', $user->toParams())
+            ->map(static fn(): int => (int) $db->lastInsertId())
+            ->mapErr(static fn(ConstraintViolation $_): EmailTaken => new EmailTaken($user->email))
+            ->bind();
+
+        // a team id that doesn't exist breaks the foreign key: a ConstraintViolation too
+        yield from $db
+            ->execute(
+                'INSERT INTO memberships (user_id, team_id) VALUES (:user, :team)',
+                ['user' => $id, 'team' => $teamId],
+            )
+            ->mapErr(static fn(ConstraintViolation $_): TeamNotFound => new TeamNotFound($teamId))
+            ->bind();
+
+        return ok($id);
+    },
+));
 ```
 
 Only an `Ok` commits. An `Err` rolls back and is returned; an exception rolls back and propagates.
@@ -209,3 +407,32 @@ transaction or the lock ends, and the next query reconnects.
 On PostgreSQL the prepare costs no round trip (pdo_pgsql sends it with the first execute), so the
 statement that finds the connection dead throws, and the one after it reconnects. Keep the server's
 idle timeouts (`idle_session_timeout`, a pooler's) above the worker's quietest stretch.
+
+## Production checklist
+
+- **TLS.** Without it MySQL sends queries and the password in plain text, and PostgreSQL's default
+  (`prefer`) encrypts without checking whose certificate it is. Set `DB_SSL_CA` (MySQL: TLS with the
+  server certificate verified) or `DB_SSLMODE=verify-full` and `DB_SSL_CA` (PostgreSQL). Both are
+  tested against TLS-only servers: a certificate from another CA, or one naming another host, is
+  refused ([run the tests locally](https://github.com/plumberphp/plumber/tree/main/packages/database/tests/Tls)).
+- **Credentials** come from the environment or a secrets file, never from code. Give the runtime user
+  only the statements the app runs; run migrations as another user that may change the schema. This
+  package doesn't run migrations: use a tool of your choice as a deploy step.
+- **Timeouts.** Connecting gives up after 10 seconds (`PDO::ATTR_TIMEOUT` in `options` to change it).
+  Bound statements on the server, per user, so a runaway query can't hold a worker:
+  `ALTER ROLE app SET statement_timeout = '5s'` (PostgreSQL), `max_execution_time` (MySQL, `SELECT` only).
+- **Bounded results.** pdo_mysql and pdo_pgsql receive the whole result set when the statement runs,
+  `query()` included: bound every list with `LIMIT` (keyset pagination, as in the example), and give
+  `fetchOne()` a `LIMIT 1` when the `WHERE` isn't on a unique key. For a MySQL export too large for
+  memory, use a second `Database` with `Pdo\Mysql::ATTR_USE_BUFFERED_QUERY => false` in `options`: it
+  streams, but runs nothing else until the set is read or closed.
+- **Poolers.** Statements are prepared on the server. Behind PgBouncer in transaction mode, enable its
+  `max_prepared_statements` (1.21+), or add `PDO::ATTR_EMULATE_PREPARES => true` to `options`.
+- **Errors are for logs.** A `ConstraintViolation`'s message quotes the offending value and a
+  `RowNotFound` carries the parameters: map them to errors of your own before answering
+  ([Security](/reference/security#database)).
+- **Time.** Bind instants in UTC (`$at->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s')`),
+  and read them back the same way, so the server's or the session's time zone never shifts them.
+- **SQLite files.** Run `PRAGMA journal_mode = WAL` once (it is stored in the file): readers then
+  don't wait for a writer, which matters with several workers. `PDO::ATTR_TIMEOUT` is how long a write
+  waits for another one.

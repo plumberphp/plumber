@@ -6,9 +6,15 @@ use Plumber\Database\Database;
 use Plumber\Database\Driver\MySql;
 use Plumber\Database\Driver\Postgres;
 use Plumber\Database\Driver\Sqlite;
+use Plumber\Database\Enum\SslMode;
 use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\InvalidSetting;
 use Plumber\Database\Error\MissingSetting;
+
+function plumberDriverPassword(MySql|Postgres $driver): string
+{
+    return new ReflectionProperty($driver, 'password')->getValue($driver)->getValue();
+}
 
 function plumberPdoError(string $sqlState, ?int $driverCode, string $message = 'failed'): PDOException
 {
@@ -50,12 +56,13 @@ describe('fromEnvironment()', function (): void {
             ->and($config->port)->toBe($port)
             ->and($config->database)->toBe('app')
             ->and($config->username)->toBe('root')
-            ->and($config->password)->toBe('secret')
-            ->and($config->options)->toBe([PDO::ATTR_TIMEOUT => 10]);
+            ->and(plumberDriverPassword($config))->toBe('secret')
+            ->and($config->options)->toBe([])
+            ->and($config->attributes)->toBe([PDO::ATTR_TIMEOUT => 10] + Database::PDO_DEFAULTS);
     })->with('server drivers');
 
     it('allows an empty password', function (string $driver) use ($required): void {
-        expect($driver::fromEnvironment([...$required, 'DB_PASSWORD' => ''])->unwrap()->password)->toBe('');
+        expect(plumberDriverPassword($driver::fromEnvironment([...$required, 'DB_PASSWORD' => ''])->unwrap()))->toBe('');
     })->with('server drivers');
 
     it('reports a missing required setting', function (string $driver, int $_, string $missing) use ($required): void {
@@ -108,7 +115,43 @@ describe('fromEnvironment()', function (): void {
     })->with('server drivers');
 });
 
+describe('server drivers', function (): void {
+    it('never shows the password when dumped or serialized', function (string $driver): void {
+        $config = new $driver('app', 'root', 'hunter2');
+
+        expect(print_r($config, true))->not->toContain('hunter2')
+            ->and(var_export($config, true))->not->toContain('hunter2')
+            ->and(json_encode($config))->not->toContain('hunter2')
+            ->and(fn() => serialize($config))->toThrow(Exception::class);
+    })->with('server drivers');
+
+    it('keeps the connect timeout under options of your own, which win', function (string $driver): void {
+        $config = new $driver('app', 'root', '', options: [PDO::ATTR_PERSISTENT => false]);
+        $timeout = new $driver('app', 'root', '', options: [PDO::ATTR_TIMEOUT => 3]);
+
+        expect($config->attributes[PDO::ATTR_TIMEOUT])->toBe(10)
+            ->and($config->attributes[PDO::ATTR_PERSISTENT])->toBeFalse()
+            ->and($timeout->attributes[PDO::ATTR_TIMEOUT])->toBe(3);
+    })->with('server drivers');
+
+    it('connects with its attributes, and throws when the server can\'t be reached', function (string $driver): void {
+        expect(fn() => new $driver('app', 'root', '', host: '127.0.0.1', port: 1)->connect())
+            ->toThrow(PDOException::class);
+    })->with('server drivers');
+});
+
 describe('MySql', function (): void {
+    it('verifies the server certificate over TLS when given a CA bundle', function (): void {
+        $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'root', 'DB_PASSWORD' => '', 'DB_SSL_CA' => '/etc/ssl/ca.pem'];
+        $tls = MySql::fromEnvironment($env)->unwrap();
+
+        expect($tls->sslCa)->toBe('/etc/ssl/ca.pem')
+            ->and($tls->attributes[Pdo\Mysql::ATTR_SSL_CA])->toBe('/etc/ssl/ca.pem')
+            ->and($tls->attributes[Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT])->toBeTrue()
+            ->and(MySql::fromEnvironment([...$env, 'DB_SSL_CA' => ''])->unwrap()->sslCa)->toBeNull()
+            ->and(new MySql('app', 'root', '')->attributes)->not->toHaveKey(Pdo\Mysql::ATTR_SSL_CA);
+    });
+
     it('builds the DSN', function (): void {
         $env = [
             'DB_DATABASE' => 'app',
@@ -150,13 +193,37 @@ describe('MySql', function (): void {
 describe('Postgres', function (): void {
     it('builds the DSN', function (): void {
         expect(new Postgres('app', 'u', 'p', host: 'db.internal', port: 6543)->dsn)
-            ->toBe('pgsql:host=db.internal;port=6543;dbname=app');
+            ->toBe('pgsql:host=db.internal;port=6543;dbname=app')
+            ->and(new Postgres('app', 'u', 'p', sslMode: SslMode::VerifyFull, sslRootCert: '/etc/ssl/ca.pem')->dsn)
+            ->toBe('pgsql:host=localhost;port=5432;dbname=app;sslmode=verify-full;sslrootcert=/etc/ssl/ca.pem');
+    });
+
+    it('reads DB_SSLMODE and DB_SSL_CA, leaving them to libpq when unset or empty', function (): void {
+        $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => ''];
+        $tls = Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => 'verify-full', 'DB_SSL_CA' => '/ca.pem'])->unwrap();
+        $empty = Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => '', 'DB_SSL_CA' => ''])->unwrap();
+
+        expect($tls->sslMode)->toBe(SslMode::VerifyFull)
+            ->and($tls->sslRootCert)->toBe('/ca.pem')
+            ->and($empty->sslMode)->toBeNull()
+            ->and($empty->sslRootCert)->toBeNull()
+            ->and($empty->dsn)->toBe('pgsql:host=localhost;port=5432;dbname=app');
+    });
+
+    it('reports a DB_SSLMODE libpq does not know, and an unsafe DB_SSL_CA', function (): void {
+        $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => ''];
+        $mode = Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => 'on'])->unwrapErr();
+
+        expect($mode->name)->toBe('DB_SSLMODE')
+            ->and($mode->reason)->toBe('must be one of disable, allow, prefer, require, verify-ca, verify-full')
+            ->and(Postgres::fromEnvironment([...$env, 'DB_SSL_CA' => '/ca.pem sslmode=disable'])->unwrapErr()->name)
+            ->toBe('DB_SSL_CA');
     });
 
     it('rejects characters that would inject a connection parameter', function (string $name, string $value): void {
         expect(fn() => new Postgres(...['database' => 'app', 'username' => 'u', 'password' => 'p', $name => $value]))
             ->toThrow(InvalidArgumentException::class, "{$name} must not contain");
-    })->with(['host', 'database'])->with(['x;sslmode=disable', 'x sslmode=disable', "x'", 'x\\']);
+    })->with(['host', 'database', 'sslRootCert'])->with(['x;sslmode=disable', 'x sslmode=disable', "x'", 'x\\']);
 
     // errorInfo as pdo_pgsql reports it, captured against PostgreSQL 17
     it('tells a lost connection from a failed statement', function (PDOException $e, bool $lost): void {

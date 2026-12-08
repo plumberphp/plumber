@@ -15,7 +15,14 @@ use Plumber\Database\Driver\Postgres;
 
 $db = new Database(Postgres::fromEnvironment()->unwrap()); // or new MySql(...), new Sqlite('app.db')
 
-$user = $db->fetchOne('SELECT id, name FROM users WHERE id = ?', [$id]);          // Ok(Row) | Err(RowNotFound)
+$user = $db->fetchOne( // Ok(Row) | Err(RowNotFound)
+    <<<'SQL'
+        SELECT id, name
+        FROM users
+        WHERE id = :id
+        SQL,
+    ['id' => $id],
+);
 $added = $db->execute('INSERT INTO users (email) VALUES (?)', [$email]);         // Ok(int) | Err(ConstraintViolation)
 $moved = $db->transaction(fn($db) => $db->execute(/* ... */));                  // commits only an Ok
 ```
@@ -23,6 +30,8 @@ $moved = $db->transaction(fn($db) => $db->execute(/* ... */));                  
 - **Drivers**: `MySql` (MySQL, MariaDB), `Postgres`, `Sqlite`. Any other PDO driver is one
   `DriverInterface` away: `connect(): PDO`, `isConnectionLost(PDOException): bool`, `tryLock()` and
   `unlock()`.
+- **Production defaults**: TLS with a verified server certificate from `DB_SSL_CA` (PostgreSQL also
+  `DB_SSLMODE`), a 10-second connect timeout, and a password no dump, log or serialization shows.
 - **Long-lived workers**: a lost connection (server restart, idle timeout) is dropped, so the next
   query reconnects instead of failing until the worker restarts. A statement that may have run is
   never sent twice.
