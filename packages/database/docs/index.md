@@ -377,7 +377,9 @@ $result = $db->transaction(static fn(DatabaseInterface $db): Result => gen(
 
 Only an `Ok` commits. An `Err` rolls back and is returned; an exception rolls back and propagates.
 Nested transactions are refused. If the connection dies mid-transaction, the rollback failure doesn't
-hide the exception your work threw.
+hide the exception your work threw. A failure of the `COMMIT` itself (a deferred constraint, a dead
+connection) is not an `Err`: it throws the `PDOException`, after the transaction is rolled back, or the
+connection dropped when it can't be.
 
 <ArchifyDiagram name="database-transaction" title="Life of Database::transaction()" :height="740" />
 
