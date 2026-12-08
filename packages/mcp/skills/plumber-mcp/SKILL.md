@@ -14,8 +14,12 @@ app itself, so prefer them over reading source:
 - `app_info` for the PHP version, bootstrap path, debug flag, route count and installed plumber package versions.
 - `list_routes` before adding or changing a route: the existing paths, names and matching order.
 - `match_route` to see which handler a request reaches, or why it is a 404 or 405.
-- `resolve_service` when the container can't build a class: it returns the container's own error.
-- `send_request` to try an endpoint after a change. It runs the real app; writes are real.
+- `route_url` for a named route's URL; extra values become the query string.
+- `resolve_service` when the container can't build a class: it runs the binding's factory and returns the
+  container's own error.
+- `send_request` to try an endpoint after a change. It runs the real app; writes are real. The handler sees the
+  query string, the `Cookie` header and an urlencoded POST body as a real request carries them. A header with
+  several values (two `Set-Cookie`) is a list; a body that is not text comes back base64, `encoding` says so.
 
 The server loads the app once: after changing bootstrap.php or a route, ask the user to reconnect it
 (`/mcp` in Claude Code) before trusting its answers.
@@ -27,4 +31,4 @@ composer require --dev plumberphp/mcp
 claude mcp add --scope project plumber -- php vendor/bin/plumber-mcp bootstrap.php
 ```
 
-`route_url` builds a named route's URL. Point the app at a development database: `send_request` runs the real app. Guide: https://plumberphp.dev/mcp/
+Point the app at a development database: `send_request` runs the real app. Guide: https://plumberphp.dev/mcp/

@@ -18,7 +18,10 @@ composer require --dev plumberphp/mcp
 | `match_route` | which route a `METHOD /path` reaches and its parameters, or 404, or 405 with the allowed methods | none |
 | `route_url` | a named route's URL; extra values become the query string | none |
 | `resolve_service` | what the container builds for an id, or its error (an unbound interface, a parameter it can't fill, a cycle) | runs the binding's factory |
-| `send_request` | status, headers and body of a request sent through the app in-process | **real**: a POST that writes to the database writes to it |
+| `send_request` | status, headers and body of a request sent through the app in-process; the handler sees the query string, cookies and an urlencoded form body | **real**: a POST that writes to the database writes to it |
+
+`send_request` returns each response header as a list (two `Set-Cookie` stay two) and the body cut at 64 KiB
+(`truncated`); a body that is not UTF-8 text, such as an image, is base64 and `encoding` says so.
 
 The app is loaded once, when the agent starts the server: restart the server after changing
 `bootstrap.php` or a route. Anything the app prints is dropped (STDOUT carries the protocol); logs go to
