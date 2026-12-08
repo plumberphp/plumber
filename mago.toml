@@ -3,7 +3,7 @@ php-version = "8.5.0"
 
 [source]
 paths = ["src", "example/src", "example/bootstrap.php", "example/public"]
-includes = ["vendor", "stubs"]
+includes = ["vendor"]
 
 [formatter]
 print-width = 120

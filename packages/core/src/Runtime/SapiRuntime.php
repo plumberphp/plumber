@@ -7,7 +7,6 @@ namespace NandorDudas\Plumber\Runtime;
 use NandorDudas\Plumber\Http\ServerRequestCreator;
 use NandorDudas\Plumber\Runtime\Contract\EmitterInterface;
 use NandorDudas\Plumber\Runtime\Contract\RuntimeInterface;
-use NandorDudas\Plumber\Runtime\Internal\LastResort;
 use Override;
 use Psr\Http\Server\RequestHandlerInterface;
 

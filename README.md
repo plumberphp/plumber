@@ -14,8 +14,13 @@ composer require nandordudas/plumber-php
 ```
 
 A small, strictly typed PHP 8.5 micro-framework for JSON APIs, built on PSR standards: its own
-PSR-7/PSR-17 implementation, PSR-15 middleware, a PSR-11 container, PSR-3 logging, PSR-14 events, a
-Result-based PDO layer and FrankenPHP worker mode chosen by the entry script.
+PSR-7/PSR-17 implementation, PSR-15 middleware, a PSR-11 container, PSR-3 logging and PSR-14 events.
+Everything that needs an extension of its own ships as a separate package, so core stays small:
+
+| Package | Adds |
+|---|---|
+| [`nandordudas/plumber-database`](https://github.com/nandordudas/plumber-database) | a Result-based PDO layer with MySQL, PostgreSQL and SQLite drivers, worker-safe reconnects |
+| [`nandordudas/plumber-frankenphp`](https://github.com/nandordudas/plumber-frankenphp) | the FrankenPHP worker runtime: boot once, serve many requests |
 
 ```php
 $app = new App(new Container(), debug: true);
@@ -25,7 +30,7 @@ $app->get('/hello/{name?}', static fn(string $name = 'world'): array => ['messag
 $app->controllers(UserController::class);
 
 new SapiRuntime()->run($app);              // public/index.php: one request per script
-new FrankenPhpWorkerRuntime()->run($app);  // worker.php: boot once, serve many
+new FrankenPhpWorkerRuntime()->run($app);  // worker.php: boot once, serve many (plumber-frankenphp)
 ```
 
 ## Architecture
@@ -40,8 +45,7 @@ new FrankenPhpWorkerRuntime()->run($app);  // worker.php: boot once, serve many
 | `Routing\Contract` · `Routing\Error` · `Routing\ValueObject` | `RouterInterface` · `RouteNotFound`, `MethodNotAllowed` · `RouteMatch` |
 | `Middleware` | PSR-15: `Pipeline`, `ErrorMiddleware`, `RoutingMiddleware`, `RouteHandler`, `JsonBodyParser`, `CallableMiddleware`, `LazyMiddleware` |
 | `Container` · `Container\Exception` | PSR-11 `Container` (`set`, `factory`, `instance`, typed `make`, autowiring) · `ContainerException`, `NotFoundException` |
-| `Runtime` · `Runtime\Contract` | `SapiRuntime`, `FrankenPhpWorkerRuntime`, `SapiEmitter` · `RuntimeInterface`, `EmitterInterface` |
-| `Database` · `Contract` · `Driver` · `Error` · `ValueObject` | the [result-php database recipe](https://nandordudas.github.io/result-php/recipes/database): `Database`, `Rows` · `DatabaseInterface`, `ConnectionInterface`, `DriverInterface`, `RowsInterface` · `MySql`, `Postgres`, `Sqlite` · `ConstraintViolation`, `MissingSetting`, `RowNotFound` · `Row` |
+| `Runtime` · `Runtime\Contract` | `SapiRuntime`, `SapiEmitter`, `LastResort` (the guard for runtimes of your own) · `RuntimeInterface`, `EmitterInterface` |
 | `Log` | `ErrorLogger`, a PSR-3 logger writing to `error_log` (stderr in Docker) |
 | `Event` | PSR-14: `EventDispatcher`, `ListenerProvider` (listeners by class, parent or interface; lazy class listeners) |
 
@@ -91,8 +95,8 @@ validate them before touching the filesystem.
   can't forge log lines.
 - `JsonBodyParser` caps the body (1 MiB → 413) and the nesting (64 → 400), and keeps integers beyond
   `PHP_INT_MAX` as strings.
-- `Database` reconnects once when MySQL/MariaDB reports "server has gone away" (idle timeout,
-  restart) outside a transaction, so a long-lived worker survives it.
+- `plumber-database` drops a lost connection (idle timeout, restart) so the next query reconnects,
+  and never re-sends a statement that may have run: a long-lived worker survives a database restart.
 
 ## Example app (`example/`)
 
@@ -100,7 +104,7 @@ validate them before touching the filesystem.
 knows concrete classes.
 
 - `User\Contract\UserRepositoryInterface` → `User\Repository\PdoUserRepository` or `InMemoryUserRepository` (`USER_STORAGE=memory`)
-- `Shared\Contract\ClockInterface` → `SystemClock`; `DatabaseInterface` → `Database`
+- `Shared\Contract\ClockInterface` → `SystemClock`; `DatabaseInterface` → `Database` over the `MySql` driver (plumber-database)
 - `User\UseCase\RegisterUser` (validates into `User\Dto\NewUser`, stores a `User\Entity\User`, fails with `User\Error\*`) injected into a controller method
 - `RequestId` global middleware, `RequireApiKey` group middleware built by an explicit factory
   (configuration can't be autowired)
@@ -140,10 +144,9 @@ MariaDB applies `example/database/*.sql` on the first start of an empty volume.
 | Path | Contents |
 |---|---|
 | `src/` | the framework (`NandorDudas\Plumber`) |
-| `example/` | runnable API using it through a Composer path repository |
+| `example/` | runnable API using it through a Composer path repository, with plumber-database and plumber-frankenphp from Packagist |
 | `packages/view/` | parked template renderer, not wired in (API/CLI scope for now) |
 | `docker/` | dev entrypoint script, Caddy worker snippet |
-| `stubs/` | FrankenPHP function signatures for static analysis |
 | `tests/` | Pest suite: unit tests per class, feature tests through `App::handle()` |
 
 ## Quality
@@ -154,3 +157,7 @@ composer check     # validate, mago format --check, lint, analyze, tests
 composer test      # the Pest suite: tests/Unit, tests/Feature
 composer coverage  # fails under 98% line coverage; needs pcov or Xdebug
 ```
+
+## License
+
+MIT, see [LICENSE](LICENSE). Security reports: [SECURITY.md](SECURITY.md). Contributing: [CONTRIBUTING.md](CONTRIBUTING.md).

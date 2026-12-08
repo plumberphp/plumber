@@ -1,6 +1,6 @@
 {
     "name": "nandordudas/plumber-php",
-    "description": "A small, strictly typed PHP 8.5 micro-framework: attribute routing, middleware, autowiring, FrankenPHP worker mode",
+    "description": "A small, strictly typed PHP 8.5 micro-framework: attribute routing, middleware, autowiring, events, worker-ready",
     "license": "MIT",
     "type": "library",
     "keywords": [
@@ -19,7 +19,6 @@
     ],
     "require": {
         "php": "^8.5",
-        "ext-pdo": "*",
         "ext-uri": "*",
         "nandordudas/result-php": "^1.1",
         "psr/container": "^2.0",
@@ -32,6 +31,7 @@
     },
     "require-dev": {
         "carthage-software/mago": "^1.65",
+        "nandordudas/plumber-database": "^0.1",
         "pestphp/pest": "^5.4"
     },
     "provide": {
@@ -41,6 +41,8 @@
         "psr/http-message-implementation": "2.0"
     },
     "suggest": {
+        "nandordudas/plumber-database": "PDO database layer with Result values: MySQL, PostgreSQL and SQLite drivers",
+        "nandordudas/plumber-frankenphp": "FrankenPHP worker runtime: boot once, serve many requests",
         "nandordudas/state-machine": "Finite state machines for workflow-heavy domains"
     },
     "minimum-stability": "stable",

@@ -5,7 +5,9 @@
     "type": "project",
     "require": {
         "php": "^8.5",
-        "nandordudas/plumber-php": "*@dev"
+        "nandordudas/plumber-php": "*@dev",
+        "nandordudas/plumber-database": "^0.1",
+        "nandordudas/plumber-frankenphp": "^0.1"
     },
     "repositories": [
         {
@@ -14,7 +16,7 @@
             "options": {
                 "symlink": true,
                 "versions": {
-                    "nandordudas/plumber-php": "0.1.x-dev"
+                    "nandordudas/plumber-php": "0.2.x-dev"
                 }
             }
         }
