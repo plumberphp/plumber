@@ -81,6 +81,18 @@ describe('connection lifecycle', function (): void {
             ->and($db->isConnected)->toBeFalse();
     });
 
+    it('disconnects even when the rollback fails on a dead connection', function (): void {
+        $db = new Database(new Sqlite());
+        $pdo = new ScriptedPdo();
+        $pdo->beginTransaction();
+        $pdo->rollBackFailure = ScriptedPdo::lost();
+        plumberInjectPdo($db, $pdo);
+
+        $db->disconnect();
+
+        expect($db->isConnected)->toBeFalse();
+    });
+
     it('lets driver options override the defaults, except exceptions', function (): void {
         $db = new Database(new Sqlite(options: [
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_NUM,
@@ -429,19 +441,44 @@ describe('lost connection', function (): void {
         expect($db->isConnected)->toBeTrue();
     })->with('other failures');
 
-    it('retries nothing inside a transaction', function (): void {
+    it('retries nothing inside a transaction, and drops the connection when it ends', function (): void {
         $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
         $stale = new ScriptedPdo();
+        $stale->rollBackFailure = ScriptedPdo::lost(); // as on the real dead connection
         plumberInjectPdo($db, $stale);
 
         expect(fn() => $db->transaction(function (Database $db) use ($stale) {
             $stale->prepareFailures = [ScriptedPdo::lost()];
 
             return ok($db->fetchAll('SELECT 1'));
-        }))->toThrow(PDOException::class);
+        }))->toThrow(PDOException::class, 'MySQL server has gone away');
 
         expect($stale->prepares)->toBe(1)
             ->and($db->isConnected)->toBeFalse();
+    });
+
+    it('never runs the rest of a transaction on a new connection, outside the transaction', function (): void {
+        $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
+        $stale = new ScriptedPdo();
+        $stale->rollBackFailure = ScriptedPdo::lost();
+        plumberInjectPdo($db, $stale);
+
+        expect(fn() => $db->transaction(function (Database $db) use ($stale) {
+            $stale->executeFailure = ScriptedPdo::lost();
+            try {
+                $db->execute('SELECT 1')->unwrap();
+            } catch (PDOException) {
+                // swallowed: a write after it would autocommit on a new connection
+            }
+
+            expect(plumberCurrentPdo($db))->toBe($stale);
+
+            return $db->execute('CREATE TABLE autocommitted (id INTEGER)');
+        }))->toThrow(PDOException::class, 'MySQL server has gone away');
+
+        expect($stale->executes)->toBe(2)
+            ->and($db->isConnected)->toBeFalse()
+            ->and($db->fetchAll('SELECT 2 AS two')[0]->int('two'))->toBe(2);
     });
 
     it('retries the BEGIN of a transaction on a fresh connection', function (): void {
@@ -546,7 +583,26 @@ describe('locks', function (): void {
         }))->toThrow(PDOException::class);
 
         expect($pdo->prepares)->toBe(1)
-            ->and(plumberCurrentPdo($db))->toBeNull();
+            ->and(plumberCurrentPdo($db))->toBe($pdo);
+    });
+
+    it('keeps failing on the lost connection for the rest of the work holding a lock', function (): void {
+        $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
+        $pdo = new ScriptedPdo();
+        plumberInjectPdo($db, $pdo);
+
+        expect(fn(): mixed => $db->lock(uniqid('job-', true), function (DatabaseInterface $db) use ($pdo): mixed {
+            $pdo->executeFailure = ScriptedPdo::lost();
+            try {
+                $db->execute('SELECT 1')->unwrap();
+            } catch (PDOException) {
+                // swallowed: the work must still not go on without the lock
+            }
+
+            return ok($db->fetchAll('SELECT 2'));
+        }))->toThrow(PDOException::class, 'MySQL server has gone away');
+
+        expect($pdo->executes)->toBe(2);
     });
 
     it('drops the connection when the unlock fails, keeping the work\'s own exception', function (): void {

@@ -199,6 +199,11 @@ connection, and a statement that never prepared never ran. A statement that fail
 have run before the connection died, so it is never sent again, and **nothing is retried inside a
 transaction**, whose earlier statements died with the connection.
 
+Inside `transaction()` or `lock()` the lost connection is not replaced until the work returns: a
+work that catches the failure and queries again fails the same way, rather than writing on a new
+connection, outside the transaction or without the lock. The dead connection is dropped when the
+transaction or the lock ends, and the next query reconnects.
+
 <ArchifyDiagram name="database-reconnect" title="How a query survives a lost connection" :height="780" />
 
 On PostgreSQL the prepare costs no round trip (pdo_pgsql sends it with the first execute), so the

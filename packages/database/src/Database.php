@@ -52,21 +52,21 @@ final class Database implements DatabaseInterface
     #[\Override]
     public function connect(): void
     {
-        if ($this->pdo === null) {
-            $pdo = $this->driver->connect();
-            $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); // everything below relies on it
-            $this->pdo = $pdo;
-        }
+        $this->pdo();
     }
 
     #[\Override]
     public function disconnect(): void
     {
-        if ($this->pdo?->inTransaction() === true) {
-            $this->pdo->rollBack();
-        }
-
+        $pdo = $this->pdo;
         $this->pdo = null;
+        if ($pdo?->inTransaction() === true) {
+            try {
+                $pdo->rollBack();
+            } catch (PDOException) { // @mago-expect lint:no-empty-catch-clause
+                // The server rolls back what the closed connection left open.
+            }
+        }
     }
 
     #[\Override]
@@ -191,9 +191,14 @@ final class Database implements DatabaseInterface
 
     private function pdo(): PDO
     {
-        $this->connect();
+        if ($this->pdo !== null) {
+            return $this->pdo;
+        }
 
-        return $this->pdo ?? throw new LogicException('Not connected.');
+        $pdo = $this->driver->connect();
+        $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION); // everything below relies on it
+
+        return $this->pdo = $pdo;
     }
 
     /**
@@ -243,8 +248,7 @@ final class Database implements DatabaseInterface
         try {
             return $work();
         } catch (PDOException $e) {
-            $pinned = $this->pdo?->inTransaction() === true || $this->locks !== [];
-            if (!$this->forgetLostConnection($e) || $pinned) {
+            if (!$this->forgetLostConnection($e)) {
                 throw $e;
             }
 
@@ -254,17 +258,21 @@ final class Database implements DatabaseInterface
 
     /**
      * Drops the connection when $e says it is gone, so it is not reused: a worker would otherwise fail every query
-     * until it restarts.
+     * until it restarts. Not inside a transaction or while holding a lock: they died with the connection, and a new
+     * one would let the work go on without them. The dead connection stays, so every later query of the work fails
+     * too, and is dropped when the transaction or the lock ends.
      *
-     * @return bool whether the connection was lost
+     * @return bool whether the connection was dropped
      */
     private function forgetLostConnection(PDOException $e): bool
     {
-        $lost = $this->driver->isConnectionLost($e);
-        if ($lost) {
-            $this->pdo = null;
+        $pinned = $this->locks !== [] || $this->pdo?->inTransaction() === true;
+        if ($pinned || !$this->driver->isConnectionLost($e)) {
+            return false;
         }
 
-        return $lost;
+        $this->pdo = null;
+
+        return true;
     }
 }

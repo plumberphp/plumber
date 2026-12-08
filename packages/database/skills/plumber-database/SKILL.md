@@ -125,7 +125,9 @@ $db->lock('audit-archive', static fn(DatabaseInterface $db): Result => $db->tran
 The connection outlives requests. When the driver recognises a lost connection, `Database` drops it and
 the next query reconnects. Only the **prepare** is retried, once, outside a transaction; a statement that
 failed while executing is never re-sent. On PostgreSQL the first statement after a drop throws and the
-next one reconnects. Keep server idle timeouts above the worker's quietest stretch.
+next one reconnects. Inside `transaction()` or `lock()` a lost connection is never replaced until the
+work returns: every later query of the work fails on the dead connection too, never running outside the
+transaction or without the lock. Keep server idle timeouts above the worker's quietest stretch.
 
 ## Your own driver
 

@@ -67,7 +67,8 @@ interface DatabaseInterface extends ConnectionInterface
 
     /**
      * Runs `$work` in a transaction. Only an Ok commits; an Err rolls back. An exception
-     * rolls back and propagates unchanged.
+     * rolls back and propagates unchanged. A lost connection is not replaced while the work runs: every query
+     * after it fails too, instead of running outside the transaction.
      *
      * @template T
      * @template E
