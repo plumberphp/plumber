@@ -72,6 +72,28 @@ describe('EventDispatcher', function (): void {
             ->and($later)->toBeFalse();
     });
 
+    it('lets a listener dispatch an event of the same class, each dispatch walking its own listeners', function (): void {
+        $log = [];
+        $dispatcher = null;
+        $provider = new ListenerProvider()
+            ->listen(UserRegistered::class, static function (UserRegistered $e) use (&$log, &$dispatcher): void {
+                $log[] = 'first:' . count($e->heardBy);
+                if ($e->heardBy === []) {
+                    $nested = new UserRegistered();
+                    $nested->heardBy[] = 'nested';
+                    $dispatcher->dispatch($nested);
+                }
+            })
+            ->listen(UserRegistered::class, static function (UserRegistered $e) use (&$log): void {
+                $log[] = 'second:' . count($e->heardBy);
+            });
+        $dispatcher = new EventDispatcher($provider);
+
+        $dispatcher->dispatch(new UserRegistered());
+
+        expect($log)->toBe(['first:0', 'first:1', 'second:1', 'second:0']);
+    });
+
     it('works with any PSR-14 listener provider, generators included', function (): void {
         $provider = new class implements ListenerProviderInterface {
             public function getListenersForEvent(object $event): iterable

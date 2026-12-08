@@ -53,7 +53,7 @@ final class Events implements ExtensionInterface
      *
      * @param class-string $event a class or interface: the listener also hears subclasses and implementations
      * @param Listener $listener a callable, an invokable class or [class, method], the last two resolved from the
-     *                           container on every dispatch
+     *                           container on every dispatch (a static method is called as it is)
      *
      * @throws LogicException before register(), or when ListenerProviderInterface was bound to another provider:
      *                        register listeners there.
