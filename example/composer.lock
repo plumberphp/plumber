@@ -4,217 +4,8 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f049cb835c30dba81d813cd0cd020622",
+    "content-hash": "a2bc7daa46516d1b76cbc0471077afcf",
     "packages": [
-        {
-            "name": "nandordudas/plumber-database",
-            "version": "v0.1.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/nandordudas/plumber-database.git",
-                "reference": "afae57578ec4d989f57782c8570e76a0c1aef574"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/nandordudas/plumber-database/zipball/afae57578ec4d989f57782c8570e76a0c1aef574",
-                "reference": "afae57578ec4d989f57782c8570e76a0c1aef574",
-                "shasum": ""
-            },
-            "require": {
-                "ext-pdo": "*",
-                "nandordudas/result-php": "^1.1",
-                "php": "^8.5"
-            },
-            "require-dev": {
-                "carthage-software/mago": "^1.65",
-                "pestphp/pest": "^5.4"
-            },
-            "suggest": {
-                "ext-pdo_mysql": "for the MySql driver",
-                "ext-pdo_pgsql": "for the Postgres driver",
-                "ext-pdo_sqlite": "for the Sqlite driver",
-                "nandordudas/plumber-php": "the micro-framework this layer was built for"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "NandorDudas\\Plumber\\Database\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Nandor Dudas",
-                    "homepage": "https://github.com/nandordudas"
-                }
-            ],
-            "description": "A thin PDO layer for PHP 8.5 that returns Result values: MySQL, PostgreSQL and SQLite drivers, reconnects in long-lived workers",
-            "keywords": [
-                "database",
-                "mysql",
-                "pdo",
-                "plumber",
-                "postgresql",
-                "result",
-                "sqlite"
-            ],
-            "support": {
-                "issues": "https://github.com/nandordudas/plumber-database/issues",
-                "source": "https://github.com/nandordudas/plumber-database/tree/v0.1.0"
-            },
-            "time": "2026-12-08T08:24:24+00:00",
-            "published-time": "2026-12-08T08:25:28+00:00"
-        },
-        {
-            "name": "nandordudas/plumber-frankenphp",
-            "version": "v0.1.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/nandordudas/plumber-frankenphp.git",
-                "reference": "20a75a51ff9b18a599e3354fb12942a0760ba979"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/nandordudas/plumber-frankenphp/zipball/20a75a51ff9b18a599e3354fb12942a0760ba979",
-                "reference": "20a75a51ff9b18a599e3354fb12942a0760ba979",
-                "shasum": ""
-            },
-            "require": {
-                "nandordudas/plumber-php": "^0.2",
-                "php": "^8.5",
-                "psr/http-server-handler": "^1.0"
-            },
-            "require-dev": {
-                "carthage-software/mago": "^1.65",
-                "pestphp/pest": "^5.4"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "NandorDudas\\Plumber\\FrankenPhp\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Nandor Dudas",
-                    "homepage": "https://github.com/nandordudas"
-                }
-            ],
-            "description": "FrankenPHP worker runtime for nandordudas/plumber-php: boot once, serve many requests",
-            "keywords": [
-                "frankenphp",
-                "plumber",
-                "runtime",
-                "worker"
-            ],
-            "support": {
-                "issues": "https://github.com/nandordudas/plumber-frankenphp/issues",
-                "source": "https://github.com/nandordudas/plumber-frankenphp/tree/v0.1.0"
-            },
-            "time": "2026-12-08T08:24:39+00:00",
-            "published-time": "2026-12-08T08:26:08+00:00"
-        },
-        {
-            "name": "nandordudas/plumber-php",
-            "version": "0.2.x-dev",
-            "dist": {
-                "type": "path",
-                "url": "..",
-                "reference": "142782fad4684a7673c4ddea0260db40f919728e"
-            },
-            "require": {
-                "ext-uri": "*",
-                "nandordudas/result-php": "^1.1",
-                "php": "^8.5",
-                "psr/container": "^2.0",
-                "psr/event-dispatcher": "^1.0",
-                "psr/http-factory": "^1.1",
-                "psr/http-message": "^2.0",
-                "psr/http-server-handler": "^1.0",
-                "psr/http-server-middleware": "^1.0",
-                "psr/log": "^3.0"
-            },
-            "provide": {
-                "psr/container-implementation": "2.0",
-                "psr/event-dispatcher-implementation": "1.0",
-                "psr/http-factory-implementation": "1.0",
-                "psr/http-message-implementation": "2.0"
-            },
-            "require-dev": {
-                "carthage-software/mago": "^1.65",
-                "nandordudas/plumber-database": "^0.1",
-                "pestphp/pest": "^5.4"
-            },
-            "suggest": {
-                "nandordudas/plumber-database": "PDO database layer with Result values: MySQL, PostgreSQL and SQLite drivers",
-                "nandordudas/plumber-frankenphp": "FrankenPHP worker runtime: boot once, serve many requests",
-                "nandordudas/state-machine": "Finite state machines for workflow-heavy domains"
-            },
-            "type": "library",
-            "autoload": {
-                "psr-4": {
-                    "NandorDudas\\Plumber\\": "src/"
-                }
-            },
-            "autoload-dev": {
-                "psr-4": {
-                    "NandorDudas\\Plumber\\Tests\\": "tests/"
-                }
-            },
-            "scripts": {
-                "fmt": [
-                    "mago format"
-                ],
-                "lint": [
-                    "mago lint"
-                ],
-                "analyze": [
-                    "mago analyze"
-                ],
-                "check": [
-                    "@composer validate --strict",
-                    "mago format --check",
-                    "@lint",
-                    "@analyze",
-                    "@test"
-                ],
-                "test": [
-                    "pest"
-                ],
-                "coverage": [
-                    "pest --coverage --min=98"
-                ]
-            },
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Nandor Dudas",
-                    "homepage": "https://github.com/nandordudas"
-                }
-            ],
-            "description": "A small, strictly typed PHP 8.5 micro-framework: attribute routing, middleware, autowiring, events, worker-ready",
-            "keywords": [
-                "events",
-                "frankenphp",
-                "micro-framework",
-                "middleware",
-                "router",
-                "worker"
-            ],
-            "transport-options": {
-                "symlink": true,
-                "relative": true
-            }
-        },
         {
             "name": "nandordudas/result-php",
             "version": "v1.1.0",
@@ -281,6 +72,188 @@
             },
             "time": "2026-12-08T08:12:33+00:00",
             "published-time": "2026-12-08T08:13:02+00:00"
+        },
+        {
+            "name": "plumberphp/core",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../packages/core",
+                "reference": "39b57e177bfde1ac3c84836f5221b1533fbb7d0b"
+            },
+            "require": {
+                "ext-uri": "*",
+                "nandordudas/result-php": "^1.1",
+                "php": "^8.5",
+                "psr/container": "^2.0",
+                "psr/event-dispatcher": "^1.0",
+                "psr/http-factory": "^1.1",
+                "psr/http-message": "^2.0",
+                "psr/http-server-handler": "^1.0",
+                "psr/http-server-middleware": "^1.0",
+                "psr/log": "^3.0"
+            },
+            "provide": {
+                "psr/container-implementation": "2.0",
+                "psr/event-dispatcher-implementation": "1.0",
+                "psr/http-factory-implementation": "1.0",
+                "psr/http-message-implementation": "2.0"
+            },
+            "suggest": {
+                "nandordudas/state-machine": "Finite state machines for workflow-heavy domains",
+                "plumberphp/database": "PDO database layer with Result values: MySQL, PostgreSQL and SQLite drivers",
+                "plumberphp/frankenphp": "FrankenPHP worker runtime: boot once, serve many requests"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-main": "0.3.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Plumber\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Nandor Dudas",
+                    "homepage": "https://github.com/nandordudas"
+                }
+            ],
+            "description": "A small, strictly typed PHP 8.5 micro-framework: attribute routing, middleware, autowiring, events, worker-ready",
+            "homepage": "https://plumberphp.dev",
+            "keywords": [
+                "events",
+                "frankenphp",
+                "micro-framework",
+                "middleware",
+                "router",
+                "worker"
+            ],
+            "support": {
+                "issues": "https://github.com/plumberphp/plumber/issues",
+                "source": "https://github.com/plumberphp/plumber",
+                "docs": "https://plumberphp.dev"
+            },
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "plumberphp/database",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../packages/database",
+                "reference": "54674ae5210f45b707ae87414490f25453621108"
+            },
+            "require": {
+                "ext-pdo": "*",
+                "nandordudas/result-php": "^1.1",
+                "php": "^8.5"
+            },
+            "suggest": {
+                "ext-pdo_mysql": "for the MySql driver",
+                "ext-pdo_pgsql": "for the Postgres driver",
+                "ext-pdo_sqlite": "for the Sqlite driver",
+                "plumberphp/core": "the micro-framework this layer was built for"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-main": "0.3.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Plumber\\Database\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Nandor Dudas",
+                    "homepage": "https://github.com/nandordudas"
+                }
+            ],
+            "description": "A thin PDO layer for PHP 8.5 that returns Result values: MySQL, PostgreSQL and SQLite drivers, reconnects in long-lived workers",
+            "homepage": "https://plumberphp.dev",
+            "keywords": [
+                "database",
+                "mysql",
+                "pdo",
+                "plumber",
+                "postgresql",
+                "result",
+                "sqlite"
+            ],
+            "support": {
+                "issues": "https://github.com/plumberphp/plumber/issues",
+                "source": "https://github.com/plumberphp/plumber",
+                "docs": "https://plumberphp.dev"
+            },
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
+            "name": "plumberphp/frankenphp",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../packages/frankenphp",
+                "reference": "fecbde90b171ec1bebb8228981cce63424f6d5c3"
+            },
+            "require": {
+                "php": "^8.5",
+                "plumberphp/core": "^0.3",
+                "psr/http-server-handler": "^1.0"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-main": "0.3.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Plumber\\FrankenPhp\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Nandor Dudas",
+                    "homepage": "https://github.com/nandordudas"
+                }
+            ],
+            "description": "FrankenPHP worker runtime for plumberphp/core: boot once, serve many requests",
+            "homepage": "https://plumberphp.dev",
+            "keywords": [
+                "frankenphp",
+                "plumber",
+                "runtime",
+                "worker"
+            ],
+            "support": {
+                "issues": "https://github.com/plumberphp/plumber/issues",
+                "source": "https://github.com/plumberphp/plumber",
+                "docs": "https://plumberphp.dev"
+            },
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
         },
         {
             "name": "psr/container",
@@ -668,7 +641,9 @@
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
-        "nandordudas/plumber-php": 20
+        "plumberphp/core": 20,
+        "plumberphp/database": 20,
+        "plumberphp/frankenphp": 20
     },
     "prefer-stable": true,
     "prefer-lowest": false,

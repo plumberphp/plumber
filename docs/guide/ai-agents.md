@@ -1,5 +1,5 @@
 ---
-description: "The plumber-php agent skill, the plumber-mcp server, llms.txt, and copy-paste prompts for starting a project with Claude Code."
+description: "The plumber-php agent skills, the plumberphp/mcp server, llms.txt, and copy-paste prompts for starting a project with Claude Code."
 ---
 
 # AI agents
@@ -8,70 +8,47 @@ plumber-php gives a coding agent three things, each answering a different questi
 
 | | Answers | Install |
 | --- | --- | --- |
-| [Agent skill](#agent-skill) | How plumber-php code is written: rules, API, review checklist | `npx skills add plumberphp/core` |
+| [Agent skills](#agent-skills) | How plumber-php code is written: rules, API, review checklist | `npx skills add plumberphp/plumber` |
 | [MCP server](#mcp-server) | What *this* app is: its routes, its container, its responses | `composer require --dev plumberphp/mcp` |
 | [llms.txt](#docs-for-llms) | Everything else in these docs, as plain text | nothing: `https://plumberphp.dev/llms.txt` |
 
-## Agent skill
+## Agent skills
 
-The repository ships an [agent skill](https://agentskills.io) (`skills/plumber-php`) for Claude Code,
-Cursor, Codex, OpenCode and GitHub Copilot. It triggers when the agent works on a plumber-php app: the
-composition root, routes, handlers, middleware, container bindings, events, repositories, entry scripts.
+Every package ships an [agent skill](https://agentskills.io) in its `skills/` folder, for Claude Code,
+Cursor, Codex, OpenCode and GitHub Copilot. Install the ones for the packages you use.
+
+| Skill | Package | Triggers on |
+| --- | --- | --- |
+| `plumber-php` | core | the composition root, routes, handlers, middleware, container bindings, events, entry scripts |
+| `plumber-database` | [database](/database/) | repositories and SQL, transactions, locks, domain errors, drivers |
+| `plumber-frankenphp` | [frankenphp](/frankenphp/) | `worker.php`, the Caddy worker config, state that must survive worker mode |
+| `plumber-mcp` | [mcp](/mcp/) | which MCP tool answers what, and setting the server up |
 
 ::: code-group
 
 ```sh [skills CLI]
-# from GitHub, for the agents you use (see `npx skills add --help`)
-npx skills add plumberphp/core
+# from GitHub, for the agents you use; pick the skills (see `npx skills add --help`)
+npx skills add plumberphp/plumber
 npx skills add nandordudas/result-php # the Result library plumber-php's errors build on
 ```
 
 ```sh [Composer]
-# the skill is included in the package, so it matches the installed version
+# each skill is included in its package, so it matches the installed version
 mkdir -p .claude/skills
 ln -s ../../vendor/plumberphp/core/skills/plumber-php .claude/skills/plumber-php
+ln -s ../../vendor/plumberphp/database/skills/plumber-database .claude/skills/plumber-database
 ```
 
 :::
 
-| File | Loaded | Contents |
-| --- | --- | --- |
-| `SKILL.md` | whenever the agent works on the app | the composition root, adding a dependency, writing an endpoint, worker mode, review checklist, gotchas |
-| `references/api.md` | before using an API it hasn't used yet | App, routes, handler arguments and return values, Responder, errors, middleware, container, events, runtimes |
-| `references/database.md` | before writing a repository or SQL | plumber-database drivers, queries, transactions, domain errors, reconnects |
+The core skill keeps its API reference in `references/api.md`, loaded before the agent uses an API it
+hasn't used yet.
 
 ## MCP server
 
-[plumber-mcp](https://github.com/plumberphp/plumber/tree/main/packages/mcp) loads your app from `bootstrap.php` and lets the
-agent ask the **running app** instead of guessing from source.
-
-```sh
-composer require --dev plumberphp/mcp
-claude mcp add --scope project plumber -- php vendor/bin/plumber-mcp bootstrap.php
-```
-
-`--scope project` writes `.mcp.json`; commit it, and teammates are asked to approve the server on first
-use. Other clients take the same command in their `mcpServers` file (`.cursor/mcp.json` for Cursor):
-
-```json
-{
-    "mcpServers": {
-        "plumber": { "command": "php", "args": ["vendor/bin/plumber-mcp", "bootstrap.php"] }
-    }
-}
-```
-
-| Tool | Answers | Side effects |
-| --- | --- | --- |
-| `app_info` | PHP version, bootstrap path, debug flag, route count, plumber package versions | none |
-| `list_routes` | every route in matching order: methods, pattern, name, handler, middleware | none |
-| `match_route` | which route `METHOD /path` reaches and its parameters, or 404 / 405 | none |
-| `route_url` | a named route's URL | none |
-| `resolve_service` | what the container builds for an id, or the container's error | runs the binding's factory |
-| `send_request` | status, headers and body of a request sent through the app in-process | **real**: writes are written |
-
-The app is loaded when the server starts. After changing `bootstrap.php` or a route, reconnect it: `/mcp`
-in Claude Code, then **Reconnect**. Point it at a development database: `send_request` runs the real app.
+[`plumberphp/mcp`](/mcp/) loads your app from `bootstrap.php` and lets the agent ask the
+**running app** instead of guessing from source: routes, matching, URLs, container bindings and real
+requests. Setup and the tool list are on [its page](/mcp/).
 
 ## Docs for LLMs
 
@@ -114,7 +91,7 @@ composer require --dev plumberphp/mcp pestphp/pest carthage-software/mago
 ### 3. Skills
 
 ```sh
-npx skills add plumberphp/core
+npx skills add plumberphp/plumber
 npx skills add nandordudas/result-php
 ```
 

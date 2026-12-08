@@ -61,3 +61,6 @@ PHP 8.5, `plumberphp/core` ^0.2. Built on the official [MCP PHP SDK](https://git
 ## License
 
 MIT
+
+This is a read-only split of [plumberphp/plumber](https://github.com/plumberphp/plumber) (`packages/mcp`).
+Issues and pull requests go there.

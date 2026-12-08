@@ -14,8 +14,8 @@ if [ "$(uname)" = Darwin ] && pmset -g | grep -Eq 'lowpowermode[[:space:]]+1'; t
 fi
 
 # The numbers describe a commit, so the code they measure must be that commit.
-if ! git diff --quiet HEAD -- src bench composer.lock; then
-    echo 'src/, bench/ or composer.lock has uncommitted changes: commit them first.' >&2
+if ! git diff --quiet HEAD -- packages/core/src bench; then
+    echo 'packages/core/src/ or bench/ has uncommitted changes: commit them first.' >&2
     exit 1
 fi
 

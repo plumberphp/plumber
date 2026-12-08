@@ -55,8 +55,7 @@ USER root
 COPY docker/caddy/worker.caddyfile /etc/frankenphp/plumber/worker.caddyfile
 
 # Dependency layer first: it only rebuilds when the manifests change.
-COPY composer.json ./
-COPY src ./src
+COPY packages ./packages
 COPY example/composer.json example/composer.lock ./example/
 RUN --mount=type=cache,target=/tmp/composer-cache \
     COMPOSER_CACHE_DIR=/tmp/composer-cache composer install \

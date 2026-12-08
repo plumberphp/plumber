@@ -17,3 +17,7 @@ README.md
 docs
 bench
 **/.gitignore
+packages/*/tests
+packages/*/docs
+packages/*/skills
+node_modules

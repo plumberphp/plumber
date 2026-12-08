@@ -17,11 +17,11 @@ composer coverage   # Pest with the 98% line-coverage floor CI enforces
 ```
 
 The example app runs in Docker (`docker compose up`, see the [Docker guide](https://plumberphp.dev/guide/docker)).
-The docs site is a separate pnpm project, and the benchmarks feed its numbers:
+The docs site is a pnpm project at the root, and the benchmarks feed its numbers:
 
 ```sh
-cd docs && pnpm install && pnpm dev   # VitePress site
-pnpm bench                            # from docs/: measure, never hand-type benchmark numbers
+pnpm install && pnpm docs:dev         # VitePress site: docs/ and packages/*/docs
+pnpm bench                            # measure, never hand-type benchmark numbers
 ```
 
 ## Releases
@@ -39,4 +39,5 @@ git push origin v0.2.0
 
 - `composer check` passes, coverage stays at or above 98%.
 - Conventional commit messages (`feat:`, `fix:`, `docs:` …): release notes are generated from them.
-- Behaviour changes update the guide pages in `docs/`.
+- Behaviour changes update the package's `docs/` and `skills/` (and core's guide pages in `docs/guide/`).
+- Changes go to this monorepo; the `plumberphp/<name>` repositories are read-only splits.

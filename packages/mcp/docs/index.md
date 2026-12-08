@@ -1,0 +1,37 @@
+---
+description: "plumberphp/mcp: an MCP server that lets coding agents read routes, match paths, build URLs, resolve services and send requests to the running app."
+---
+
+# MCP server
+
+[plumber-mcp](https://github.com/plumberphp/plumber/tree/main/packages/mcp) loads your app from `bootstrap.php` and lets the
+agent ask the **running app** instead of guessing from source.
+
+```sh
+composer require --dev plumberphp/mcp
+claude mcp add --scope project plumber -- php vendor/bin/plumber-mcp bootstrap.php
+```
+
+`--scope project` writes `.mcp.json`; commit it, and teammates are asked to approve the server on first
+use. Other clients take the same command in their `mcpServers` file (`.cursor/mcp.json` for Cursor):
+
+```json
+{
+    "mcpServers": {
+        "plumber": { "command": "php", "args": ["vendor/bin/plumber-mcp", "bootstrap.php"] }
+    }
+}
+```
+
+| Tool | Answers | Side effects |
+| --- | --- | --- |
+| `app_info` | PHP version, bootstrap path, debug flag, route count, plumber package versions | none |
+| `list_routes` | every route in matching order: methods, pattern, name, handler, middleware | none |
+| `match_route` | which route `METHOD /path` reaches and its parameters, or 404 / 405 | none |
+| `route_url` | a named route's URL | none |
+| `resolve_service` | what the container builds for an id, or the container's error | runs the binding's factory |
+| `send_request` | status, headers and body of a request sent through the app in-process | **real**: writes are written |
+
+The app is loaded when the server starts. After changing `bootstrap.php` or a route, reconnect it: `/mcp`
+in Claude Code, then **Reconnect**. Point it at a development database: `send_request` runs the real app.
+

@@ -1,8 +1,16 @@
+---
+name: plumber-database
+description: Writes data access with plumberphp/database, a Result-based PDO layer with MySQL, PostgreSQL and SQLite drivers. Use when binding the Database in bootstrap.php, writing a repository or SQL, mapping RowNotFound or ConstraintViolation to domain errors, using transactions or advisory locks, writing a driver, or when connections must survive FrankenPHP worker mode.
+metadata:
+  author: Nandor Dudas
+  version: '2026.12.08'
+---
+
 # plumber-database
 
 `composer require plumberphp/database`. Namespace `Plumber\Database`. A thin PDO
 wrapper: **expected outcomes are `Result` values** (a missing row, a constraint violation), everything
-else throws (bad SQL, a dead server). Guide: https://plumberphp.dev/guide/database
+else throws (bad SQL, a dead server). Guide: https://plumberphp.dev/database/
 
 ## Bind it once
 

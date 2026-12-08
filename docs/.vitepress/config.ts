@@ -1,13 +1,29 @@
+import { fileURLToPath } from 'node:url'
+
 import { defineConfig } from 'vitepress'
 import llmstxt from 'vitepress-plugin-llms'
 
 import { cpuName, readBench, workerUs } from './bench'
 
 const repo = 'https://github.com/plumberphp/plumber'
-const base = '/plumber-php/' // GitHub Pages project site: https://plumberphp.dev/
+const base = '/' // GitHub Pages with a custom domain (public/CNAME): https://plumberphp.dev/
+const site = 'https://plumberphp.dev'
+
+// Extensions: each lives in packages/<id>, owns its docs in packages/<id>/docs and is served at /<id>/.
+const packages = [
+  { id: 'database', text: 'Database' },
+  { id: 'frankenphp', text: 'FrankenPHP worker' },
+  { id: 'mcp', text: 'MCP server' },
+  { id: 'view', text: 'View (parked)' },
+]
 
 export default defineConfig({
   title: 'plumber-php',
+  // The whole repository is the source: the site's own pages in docs/, each package's in packages/<id>/docs/.
+  srcDir: '..',
+  srcExclude: ['**/vendor/**', '**/node_modules/**', '*.md', 'bench/**', 'example/**', 'packages/*/*.md', 'packages/*/skills/**', 'packages/*/src/**', 'packages/*/tests/**', '.claude/**', '.github/**'],
+  // A function, not a pattern map: vitepress-plugin-llms reads `:path*` patterns differently and drops the slashes.
+  rewrites: (id: string) => id.replace(/^docs\//, '').replace(/^packages\/([^/]+)\/docs\//, '$1/'),
   description: 'A small, strictly typed PHP 8.5 micro-framework for JSON APIs: PSR-7/15/17/11/3, compiled routing, FrankenPHP worker mode.',
   base,
   lang: 'en-US',
@@ -19,7 +35,7 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#2994d2' }],
     ['meta', { property: 'og:title', content: 'plumber-php' }],
     ['meta', { property: 'og:description', content: 'A small, strictly typed PHP 8.5 micro-framework for JSON APIs' }],
-    ['meta', { property: 'og:image', content: `https://nandordudas.github.io${base}logo.png` }],
+    ['meta', { property: 'og:image', content: `${site}/logo.png` }],
   ],
   // The hero quotes the measured cost and the CPU it was measured on (see bench.ts); without a measurement the
   // claim is left out.
@@ -39,12 +55,14 @@ export default defineConfig({
   },
   // llms.txt and llms-full.txt (https://llmstxt.org), plus a .md copy of every page, for coding agents.
   vite: {
+    // srcDir is the repository root, so point Vite back at docs/public.
+    publicDir: fileURLToPath(new URL('../public', import.meta.url)),
     plugins: [
       llmstxt({
-        domain: 'https://nandordudas.github.io',
+        domain: site,
         // The home page's tagline has build-time placeholders (see transformPageData); this is the plain version.
         description: 'A small, strictly typed PHP 8.5 micro-framework for JSON APIs: PSR-7/15/17/11/3/14, compiled routing, FrankenPHP worker mode.',
-        details: 'Coding agents: install the plumber-php skill (`npx skills add plumberphp/core`) and the plumber-mcp server, see the AI agents guide.',
+        details: 'Coding agents: install the skills (`npx skills add plumberphp/plumber`) and the plumberphp/mcp server, see the AI agents guide.',
       }),
     ],
   },
@@ -61,7 +79,8 @@ export default defineConfig({
       { text: 'Examples', link: '/guide/examples', activeMatch: '/guide/examples' },
       { text: 'Benchmarks', link: '/reference/benchmarks', activeMatch: '/reference/benchmarks' },
       { text: 'Security', link: '/reference/security', activeMatch: '/reference/security' },
-      { text: 'Packagist', link: 'https://packagist.org/packages/plumberphp/core' },
+      { text: 'Packages', items: packages.map(p => ({ text: p.text, link: `/${p.id}/` })) },
+      { text: 'Packagist', link: 'https://packagist.org/packages/plumberphp/' },
       { text: 'result-php', link: 'https://nandordudas.github.io/result-php/' },
     ],
     sidebar: [
@@ -76,11 +95,16 @@ export default defineConfig({
           { text: 'Container', link: '/guide/container' },
           { text: 'Events', link: '/guide/events' },
           { text: 'Examples', link: '/guide/examples' },
-          { text: 'Database', link: '/guide/database' },
           { text: 'Runtimes', link: '/guide/runtimes' },
           { text: 'Docker', link: '/guide/docker' },
-          { text: 'Packages', link: '/guide/packages' },
           { text: 'AI agents', link: '/guide/ai-agents' },
+        ],
+      },
+      {
+        text: 'Packages',
+        items: [
+          { text: 'Overview and writing one', link: '/guide/packages' },
+          ...packages.map(p => ({ text: p.text, link: `/${p.id}/` })),
         ],
       },
       {
@@ -92,7 +116,7 @@ export default defineConfig({
       },
     ],
     socialLinks: [{ icon: 'github', link: repo }],
-    editLink: { pattern: `${repo}/edit/main/docs/:path`, text: 'Edit this page on GitHub' },
+    editLink: { pattern: `${repo}/edit/main/:path`, text: 'Edit this page on GitHub' },
     search: { provider: 'local' },
     outline: { level: [2, 3] },
     footer: { message: 'Released under the MIT License.', copyright: 'Copyright © 2026 Nandor Dudas' },

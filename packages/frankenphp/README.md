@@ -20,7 +20,7 @@ Each request is built from the superglobals FrankenPHP resets for it, handled, e
 garbage collection. One failing request is logged and answered with a 500 (core's `LastResort`); the worker
 keeps serving.
 
-Documentation: [plumber-php → Runtimes](https://plumberphp.dev/guide/runtimes).
+Documentation: [plumber-php → Runtimes](https://plumberphp.dev/frankenphp/).
 
 ## Development
 
@@ -30,3 +30,6 @@ composer check   # validate, format, lint, analyze, test
 ```
 
 MIT licensed.
+
+This is a read-only split of [plumberphp/plumber](https://github.com/plumberphp/plumber) (`packages/frankenphp`).
+Issues and pull requests go there.

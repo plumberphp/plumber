@@ -1,29 +1,49 @@
 # AGENTS.md
 
-`plumberphp/core` is a strictly typed PHP 8.5 micro-framework for JSON APIs: its own PSR-7/17
-messages, PSR-15 middleware, a PSR-11 container, PSR-3 logging and PSR-14 events. The framework is `src/`.
-Everything else is the example app (`example/`), Docker, benchmarks (`bench/`), the docs site (`docs/`)
-and the agent skill (`skills/plumber-php`). Design rules live in `docs/guide/`.
+Monorepo of the `plumberphp/*` packages: a strictly typed PHP 8.5 micro-framework for JSON APIs (`core`:
+its own PSR-7/17 messages, PSR-15 middleware, a PSR-11 container, PSR-3 logging, PSR-14 events) and its
+extensions. Everything else is the example app (`example/`), Docker, benchmarks (`bench/`) and the docs
+site (`docs/`).
+
+## Layout
+
+- `packages/<name>/` is one Composer package `plumberphp/<name>`, namespace `Plumber\` (core) or
+  `Plumber\<Name>\`: `src/`, `tests/`, `docs/` (served at `/<name>/`), `skills/<skill>/SKILL.md`,
+  `composer.json`, `README.md`, `LICENSE`, `.gitattributes`.
+- Each package is published from a read-only split (`.github/workflows/split.yml` →
+  `github.com/plumberphp/<name>`). Never add a file a package needs outside its folder.
+- Tooling lives at the root only: one `composer.json` (merged autoload, `replace` of every package), one
+  `mago.toml`, one test config with a testsuite per package. A new package adds its paths to all three,
+  its name to `split.yml`'s matrix, and its docs to `packages` in `docs/.vitepress/config.ts`.
+- One version for all packages: inter-package constraints are `^<minor>` and every package's
+  `extra.branch-alias.dev-main` names the same `<minor>.x-dev`; bump them together.
 
 ## Done means
 
-`composer check` passes: `composer validate --strict`, `mago format --check`, `mago lint`, `mago analyze`,
-then Pest. CI also enforces **98% line coverage** (`composer coverage`, needs pcov or Xdebug).
+`composer check` passes: root and per-package `composer validate --strict`, `mago format --check`,
+`mago lint`, `mago analyze`, then Pest (`pest --test-directory=packages`, one `--testsuite` per package).
+CI also enforces **98% line coverage** (`composer coverage`, needs pcov or Xdebug).
 
 ## Core invariants
 
-- Core stays small. A feature that needs a PHP extension, a server or a dependency of its own is a package:
-  plumber-database, plumber-frankenphp, plumber-mcp (sibling repositories, same layout and tooling).
+- Core stays small. A feature that needs a PHP extension, a server or a dependency of its own is a
+  package. A package depends on the narrowest thing: database doesn't require core.
 - One type per file; types grouped by role inside each module: `Contract\` (interfaces), `Enum\`,
   `ValueObject\`, `Error\` (expected failures, returned in a `Result`), `Exception\` (thrown), `Internal\`
   (not public API).
 - Expected failures are result-php `Result` values; defects throw. Narrow with `isOk()` / `isErr()`.
 - Anything built once must be safe in FrankenPHP worker mode: no per-request state in long-lived objects.
-- Public API changes update the guide pages and `skills/plumber-php` in the same change.
+- Global test helpers are prefixed with their package (`frankenphpCaptureServing`): all suites run in one
+  process.
+- A public API change updates, in the same change, the package's `docs/` and `skills/`, and core's
+  `docs/guide/` pages that mention it.
 
-## Docs site (`docs/`, VitePress → GitHub Pages)
+## Docs site (VitePress → GitHub Pages, plumberphp.dev)
 
-- A separate pnpm project: `cd docs && pnpm install && pnpm dev`. `pnpm build` fails on dead links.
+- pnpm project at the root: `pnpm install && pnpm docs:dev`. `pnpm docs:build` fails on dead links.
+- `srcDir` is the repository root: `docs/*` is served at `/`, `packages/<name>/docs/*` at `/<name>/`
+  (`rewrites` in `docs/.vitepress/config.ts`). Write links by their served path (`/database/`,
+  `/guide/runtimes`), not relative to the source file.
 - Benchmark numbers come from `pnpm bench`, never typed by hand.
 - Magic-move steps: `docs/.vitepress/theme/magic-move/<set>/*.php`, first line `// Label | caption`,
   tokenized at build time and never executed, so check them against the real API. Keep lines within 78
@@ -32,15 +52,15 @@ then Pest. CI also enforces **98% line coverage** (`composer coverage`, needs pc
   embedded with `<ArchifyDiagram name="…">`. Source links are pinned to `meta.repository.revision`; after
   moving the code they point at, update the lines and the revision, then run archify's `finalize` again.
 - Every page has a `description` in its frontmatter: `llms.txt` lists it next to the link.
-- `.github/workflows/docs.yml` deploys on pushes to `main` that touch `docs/`.
 
-## Agent skill (`skills/plumber-php`)
+## Agent skills (`packages/*/skills/`)
 
-Ships in the Composer archive and is linked into `.claude/skills/` for this repository. Keep `SKILL.md`
-and `references/` in sync with the API; run every changed code sample against the framework before
-committing.
+Each ships in its package's Composer archive and is linked into `.claude/skills/` for this repository:
+`plumber-php` (core, with `references/api.md`), `plumber-database`, `plumber-frankenphp`, `plumber-mcp`.
+Keep them in sync with the API; run every changed code sample against the packages before committing.
 
 ## Commits and releases
 
-Conventional commits (`feat:`, `fix:`, `docs:` …): release notes are generated from them. A pushed `v*`
-tag runs the checks and creates the GitHub release; Packagist picks the tag up from GitHub.
+Conventional commits with the package as scope (`feat(database):`, `fix(core):`, `docs:` …): release notes
+are generated from them. A pushed `v*` tag runs the checks, creates the GitHub release and pushes the tag
+to every split; Packagist picks it up from there.

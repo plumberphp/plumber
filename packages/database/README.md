@@ -36,7 +36,7 @@ $moved = $db->transaction(fn($db) => $db->execute(/* ... */));                  
 - **Configuration**: `fromEnvironment()` returns `Err(MissingSetting|InvalidSetting)` and refuses
   values that would inject DSN parameters.
 
-Documentation: [plumber-php → Database](https://plumberphp.dev/guide/database).
+Documentation: [plumber-php → Database](https://plumberphp.dev/database/).
 
 ## Development
 
@@ -46,3 +46,6 @@ composer check   # validate, format, lint, analyze, test
 ```
 
 MIT licensed.
+
+This is a read-only split of [plumberphp/plumber](https://github.com/plumberphp/plumber) (`packages/database`).
+Issues and pull requests go there.

@@ -7,7 +7,7 @@
 **Docs:** [plumberphp.dev](https://plumberphp.dev/) ·
 [Benchmarks](https://plumberphp.dev/reference/benchmarks) ·
 [Security](https://plumberphp.dev/reference/security) ·
-[Packagist](https://packagist.org/packages/plumberphp/core)
+[Packagist](https://packagist.org/packages/plumberphp/)
 
 ```sh
 composer require plumberphp/core
@@ -19,9 +19,9 @@ Everything that needs an extension of its own ships as a separate package, so co
 
 | Package | Adds |
 |---|---|
-| [`plumberphp/database`](https://github.com/plumberphp/plumber/tree/main/packages/database) | a Result-based PDO layer with MySQL, PostgreSQL and SQLite drivers, worker-safe reconnects |
-| [`plumberphp/frankenphp`](https://github.com/plumberphp/plumber/tree/main/packages/frankenphp) | the FrankenPHP worker runtime: boot once, serve many requests |
-| [`plumberphp/mcp`](https://github.com/plumberphp/plumber/tree/main/packages/mcp) | an MCP server that lets coding agents read the running app's routes and container, and send it requests |
+| [`plumberphp/database`](https://plumberphp.dev/database/) | a Result-based PDO layer with MySQL, PostgreSQL and SQLite drivers, worker-safe reconnects |
+| [`plumberphp/frankenphp`](https://plumberphp.dev/frankenphp/) | the FrankenPHP worker runtime: boot once, serve many requests |
+| [`plumberphp/mcp`](https://plumberphp.dev/mcp/) | an MCP server that lets coding agents read the running app's routes and container, and send it requests |
 
 ```php
 $app = new App(new Container(), debug: true);
@@ -31,19 +31,19 @@ $app->get('/hello/{name?}', static fn(string $name = 'world'): array => ['messag
 $app->controllers(UserController::class);
 
 new SapiRuntime()->run($app);              // public/index.php: one request per script
-new FrankenPhpWorkerRuntime()->run($app);  // worker.php: boot once, serve many (plumber-frankenphp)
+new FrankenPhpWorkerRuntime()->run($app);  // worker.php: boot once, serve many (plumberphp/frankenphp)
 ```
 
 ## AI agents
 
-plumber-php ships an agent skill (`skills/plumber-php`) that teaches coding agents (Claude Code, Cursor,
+Every package ships an agent skill (`packages/*/skills/`); core's `plumber-php` teaches coding agents (Claude Code, Cursor,
 Codex, GitHub Copilot) the framework's rules: the composition root, constructor injection, endpoints with
-typed `Result` errors, worker-mode safety, and a review checklist. [plumber-mcp](https://github.com/plumberphp/plumber/tree/main/packages/mcp)
+typed `Result` errors, worker-mode safety, and a review checklist. [plumber-mcp](https://plumberphp.dev/mcp/)
 lets the agent ask the running app instead of guessing, and the docs are published as
 [llms.txt](https://plumberphp.dev/llms.txt).
 
 ```sh
-npx skills add plumberphp/core
+npx skills add plumberphp/plumber
 composer require --dev plumberphp/mcp
 claude mcp add --scope project plumber -- php vendor/bin/plumber-mcp bootstrap.php
 ```
@@ -159,21 +159,26 @@ MariaDB applies `example/database/*.sql` on the first start of an empty volume.
 
 ## Layout
 
+This is a monorepo. Each `packages/<name>` is published from a read-only split
+(`github.com/plumberphp/<name>`) as `plumberphp/<name>`; all packages share one version.
+
 | Path | Contents |
 |---|---|
-| `src/` | the framework (`Plumber`) |
-| `example/` | runnable API using it through a Composer path repository, with plumber-database and plumber-frankenphp from Packagist |
-| `packages/view/` | parked template renderer, not wired in (API/CLI scope for now) |
-| `docker/` | dev entrypoint script, Caddy worker snippet |
-| `tests/` | Pest suite: unit tests per class, feature tests through `App::handle()` |
+| `packages/core/` | the framework (`Plumber\`), its tests and the `plumber-php` agent skill |
+| `packages/database/`, `frankenphp/`, `mcp/` | the extensions: each with `src/`, `tests/`, `docs/` (served at `/<name>/`) and `skills/` |
+| `packages/view/` | parked template renderer, not wired in and not published |
+| `docs/` | the VitePress site: core guide, reference, and the package pages pulled in from `packages/*/docs` |
+| `example/` | runnable API using the packages through a Composer path repository |
+| `bench/`, `docker/` | benchmarks; dev entrypoint script, Caddy worker snippet |
 
 ## Quality
 
 ```sh
 composer install
-composer check     # validate, mago format --check, lint, analyze, tests
-composer test      # the Pest suite: tests/Unit, tests/Feature
+composer check     # validate (root + every package), mago format --check, lint, analyze, tests
+composer test      # the Pest suite, one testsuite per package: pest --test-directory=packages --testsuite=database
 composer coverage  # fails under 98% line coverage; needs pcov or Xdebug
+pnpm install && pnpm docs:dev   # the docs site
 ```
 
 ## License

@@ -1,6 +1,6 @@
 name: Docs
 
-# Builds the VitePress site in docs/ and deploys it to GitHub Pages: https://plumberphp.dev/
+# Builds the VitePress site (docs/ plus every packages/*/docs) and deploys it to GitHub Pages: https://plumberphp.dev/
 # The benchmark numbers on the site are measured here, on the deployed code, before every build; code changes
 # redeploy so they never go stale.
 on:
@@ -8,8 +8,11 @@ on:
     branches: [main]
     paths:
       - docs/**
-      - src/**
+      - packages/*/docs/**
+      - packages/core/src/**
       - bench/**
+      - package.json
+      - pnpm-lock.yaml
       - composer.json
       - .github/workflows/docs.yml
   workflow_dispatch:
@@ -26,9 +29,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    defaults:
-      run:
-        working-directory: docs
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,7 +36,6 @@ jobs:
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          package_json_file: docs/package.json
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
@@ -48,10 +47,9 @@ jobs:
           coverage: none
           tools: composer
       - run: composer install --no-dev --no-interaction --no-progress --prefer-dist
-        working-directory: .
       - run: pnpm install --frozen-lockfile
       - run: pnpm run bench
-      - run: pnpm run build
+      - run: pnpm run docs:build
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: docs/.vitepress/dist

@@ -1,0 +1,30 @@
+---
+name: plumber-mcp
+description: Uses the plumber MCP server (plumberphp/mcp) to ask a running plumber-php app about itself. Use when the plumber MCP tools (app_info, list_routes, match_route, route_url, resolve_service, send_request) are available and the task adds or changes a route, debugs a 404/405 or a container error, or tries an endpoint; also when setting the server up.
+metadata:
+  author: Nandor Dudas
+  version: '2026.12.08'
+---
+
+# plumber-mcp
+
+When the `plumber` MCP server (package `plumberphp/mcp`) is connected, its answers come from the
+app itself, so prefer them over reading source:
+
+- `list_routes` before adding or changing a route: the existing paths, names and matching order.
+- `match_route` to see which handler a request reaches, or why it is a 404 or 405.
+- `resolve_service` when the container can't build a class: it returns the container's own error.
+- `send_request` to try an endpoint after a change. It runs the real app; writes are real.
+
+The server loads the app once: after changing bootstrap.php or a route, ask the user to reconnect it
+(`/mcp` in Claude Code) before trusting its answers.
+
+## Set it up
+
+```sh
+composer require --dev plumberphp/mcp
+claude mcp add --scope project plumber -- php vendor/bin/plumber-mcp bootstrap.php
+```
+
+`app_info` reports the PHP version, the bootstrap path, the debug flag and the plumber package versions.
+Point the app at a development database: `send_request` runs the real app. Guide: https://plumberphp.dev/mcp/

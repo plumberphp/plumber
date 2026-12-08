@@ -42,22 +42,7 @@ container, is logged and answered with a bare 500, and in worker mode never take
 
 ## Worker mode
 
-Which script FrankenPHP runs as a worker is a deployment decision. The production image sets:
-
-```caddyfile
-# docker/caddy/worker.caddyfile, imported inside php_server {}
-worker {
-    file /var/www/html/example/worker.php
-    match *
-}
-```
-
-What changes in worker mode:
-
-- the container, router and compiled route tables are built once and reused;
-- `set()` services live across requests, so per-request state belongs on the request;
-- database connections persist, see [long-lived workers](./database#long-lived-workers);
-- [about three times the throughput](/reference/benchmarks#a-whole-request) of booting per request.
+Boot once, serve many: see [FrankenPHP worker runtime](/frankenphp/).
 
 ## The emitter
 

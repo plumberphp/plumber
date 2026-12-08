@@ -1,5 +1,5 @@
 ---
-description: "Core and its packages, extension points, writing a package, upgrading from 0.1."
+description: "Core and its packages, the monorepo they live in, extension points, writing a package, upgrading to plumberphp/*."
 ---
 
 # Packages
@@ -11,9 +11,9 @@ of its own ships as a package you add when you need it.
 | Package | Adds | Requires |
 | --- | --- | --- |
 | [`plumberphp/core`](https://packagist.org/packages/plumberphp/core) | the framework | PHP 8.5, `ext-uri`, PSR interfaces, result-php |
-| [`plumberphp/database`](https://packagist.org/packages/plumberphp/database) | [Database](./database): `Result`-based PDO layer, MySQL, PostgreSQL and SQLite drivers | `ext-pdo`, result-php (not core) |
-| [`plumberphp/frankenphp`](https://packagist.org/packages/plumberphp/frankenphp) | [`FrankenPhpWorkerRuntime`](./runtimes): boot once, serve many | core `^0.2` |
-| [`plumberphp/mcp`](https://packagist.org/packages/plumberphp/mcp) | [MCP server](./ai-agents#mcp-server) for coding agents: routes, container, requests of the running app | core `^0.2`, `mcp/sdk` (dev only) |
+| [`plumberphp/database`](https://packagist.org/packages/plumberphp/database) | [Database](/database/): `Result`-based PDO layer, MySQL, PostgreSQL and SQLite drivers | `ext-pdo`, result-php (not core) |
+| [`plumberphp/frankenphp`](https://packagist.org/packages/plumberphp/frankenphp) | [`FrankenPhpWorkerRuntime`](/frankenphp/): boot once, serve many | core `^0.3` |
+| [`plumberphp/mcp`](https://packagist.org/packages/plumberphp/mcp) | [MCP server](/mcp/) for coding agents: routes, container, requests of the running app | core `^0.3`, `mcp/sdk` (dev only) |
 
 ```sh
 composer require plumberphp/core plumberphp/database plumberphp/frankenphp
@@ -34,15 +34,33 @@ Every seam is an interface, so a package of yours plugs in the same way the firs
 | a service | any class; PSR-11 bindings for interfaces | `$container->set(...)` |
 | a reaction to an event | a listener class or closure | `$app->listen(Event::class, Listener::class)` |
 
-See [your own driver](./database#your-own-driver) and [your own runtime](./runtimes#your-own-runtime)
+See [your own driver](/database/#your-own-driver) and [your own runtime](./runtimes#your-own-runtime)
 for complete examples.
+
+## One repository, one version
+
+Every first-party package lives in [one repository](https://github.com/plumberphp/plumber), under
+`packages/<name>`, next to its tests, docs and agent skill:
+
+```
+packages/database/
+├── composer.json      # plumberphp/database
+├── src/               # Plumber\Database\
+├── tests/
+├── docs/index.md      # served at /database/
+└── skills/plumber-database/SKILL.md
+```
+
+Each package is published from a read-only copy of its folder (`github.com/plumberphp/<name>`), so
+Packagist and `composer require` see an ordinary package. All packages share one version: a release tags
+them together, and `^0.3` of one works with `^0.3` of the others.
 
 ## Writing a package
 
-The first-party packages are small templates to copy: [plumber-database](https://github.com/plumberphp/plumber/tree/main/packages/database)
-and [plumber-frankenphp](https://github.com/plumberphp/plumber/tree/main/packages/frankenphp).
+The first-party packages are small templates to copy: [database](https://github.com/plumberphp/plumber/tree/main/packages/database)
+and [frankenphp](https://github.com/plumberphp/plumber/tree/main/packages/frankenphp).
 
-- **Depend on the narrowest thing.** plumber-database doesn't require core at all; plumber-frankenphp
+- **Depend on the narrowest thing.** plumberphp/database doesn't require core at all; plumberphp/frankenphp
   requires core because it implements `RuntimeInterface`. Interfaces and the public classes below are
   safe to build on; anything marked `@internal` is not.
 - **Own your namespace.** `Vendor\Plumber\YourThing`, not a sub-namespace of core's modules.
@@ -56,15 +74,23 @@ and [plumber-frankenphp](https://github.com/plumberphp/plumber/tree/main/package
 | `Http\ServerRequestCreator` | building the request from the superglobals, lenient with client input |
 | `Http\Factory\HttpFactory` | all six PSR-17 factories |
 
-## Upgrading from 0.1
+## Upgrading to plumberphp/*
 
-0.2 moved the database layer and the worker runtime out of core.
+0.3 renamed the packages and the namespace; the API is unchanged.
 
-| 0.1 | 0.2 |
+| Before | Now |
 | --- | --- |
-| part of `plumberphp/core` | `composer require plumberphp/database` (same `Plumber\Database` namespace) |
-| `new Database(DatabaseConfig::mysqlFromEnvironment()->unwrap())` | `new Database(MySql::fromEnvironment()->unwrap())`; the error is now `MissingSetting\|InvalidSetting` |
-| `DatabaseConfig::sqliteInMemory()` | `new Sqlite()` |
-| `new DatabaseConfig($dsn, ...)` | a driver: `MySql`, `Postgres`, `Sqlite`, or your own `DriverInterface` |
-| `Plumber\Runtime\FrankenPhpWorkerRuntime` | `composer require plumberphp/frankenphp`, then `Plumber\FrankenPhp\FrankenPhpWorkerRuntime` |
-| `Runtime\Internal\LastResort` (internal) | `Runtime\LastResort`, public |
+| `nandordudas/plumber-php` | `plumberphp/core` |
+| `nandordudas/plumber-database` | `plumberphp/database` |
+| `nandordudas/plumber-frankenphp` | `plumberphp/frankenphp` |
+| `nandordudas/plumber-mcp` | `plumberphp/mcp` |
+| `NandorDudas\Plumber\…` | `Plumber\…` |
+
+```sh
+composer remove nandordudas/plumber-php nandordudas/plumber-database nandordudas/plumber-frankenphp
+composer require plumberphp/core plumberphp/database plumberphp/frankenphp
+grep -rl 'NandorDudas\\Plumber\\' src bootstrap.php public | xargs perl -pi -e 's/NandorDudas\\Plumber\\/Plumber\\/g'
+```
+
+For 0.1 to 0.2 (database and the worker runtime leaving core), see the
+[0.2 docs](https://github.com/nandordudas/plumber-php/blob/v0.2.1/docs/guide/packages.md#upgrading-from-0-1).

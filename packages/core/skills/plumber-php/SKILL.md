@@ -1,6 +1,6 @@
 ---
 name: plumber-php
-description: Builds JSON APIs with the plumberphp/core micro-framework (PHP 8.5, PSR-7/11/14/15/17) and its packages plumber-database and plumber-frankenphp. Use when writing or reviewing a plumber-php app's bootstrap.php, routes, controllers, handlers, middleware, container bindings, events, database repositories or entry scripts; when adding a dependency to a class; or when code must be safe in FrankenPHP worker mode.
+description: Builds JSON APIs with the plumberphp/core micro-framework (PHP 8.5, PSR-7/11/14/15/17). Use when writing or reviewing a plumber-php app's bootstrap.php, routes, controllers, handlers, middleware, container bindings, events or entry scripts; or when adding a dependency to a class. Each installed plumberphp/* package ships its own skill (plumber-database, plumber-frankenphp, plumber-mcp).
 metadata:
   author: Nandor Dudas
   version: '2026.12.08'
@@ -22,21 +22,13 @@ Read the references when the task needs them:
 - [references/api.md](references/api.md): App, routing syntax, handler arguments and return values,
   Responder, HttpException, middleware, container, events, runtimes. Read it before using an API you
   haven't used in this session.
-- [references/database.md](references/database.md): plumber-database drivers, queries, transactions,
-  errors and worker reconnects. Read it before writing a repository or SQL.
+- Packages: the plumber-database, plumber-frankenphp and plumber-mcp skills, shipped in each package's
+  `skills/` folder.
 
 ## Ask the running app
 
-When the `plumber` MCP server (package `plumberphp/mcp`) is connected, its answers come from the
-app itself, so prefer them over reading source:
-
-- `list_routes` before adding or changing a route: the existing paths, names and matching order.
-- `match_route` to see which handler a request reaches, or why it is a 404 or 405.
-- `resolve_service` when the container can't build a class: it returns the container's own error.
-- `send_request` to try an endpoint after a change. It runs the real app; writes are real.
-
-The server loads the app once: after changing bootstrap.php or a route, ask the user to reconnect it
-(`/mcp` in Claude Code) before trusting its answers.
+When `plumberphp/mcp` is installed and its server is connected, ask the app instead of guessing from
+source: the plumber-mcp skill says which tool answers what.
 
 ## Adding a dependency to a class
 
@@ -89,16 +81,8 @@ public function store(ServerRequestInterface $request, RegisterUser $register): 
 
 ## Worker mode
 
-With `FrankenPhpWorkerRuntime` the app boots once and serves many requests, so every object built
-once is **long-lived**:
-
-- `set()` services, middleware instances and the router live across requests. Per-request state (the
-  current user, a request id) goes on the request: `$request->withAttribute(…)` in middleware, read in
-  the handler.
-- Properties of long-lived objects hold configuration and collaborators, never request data.
-- Static properties and caches grow for the worker's lifetime: bound them by keys from code.
-- Database connections persist; plumber-database reconnects after a lost connection (see the database
-  reference).
+Code must be safe when the app boots once and serves many requests: long-lived objects keep no
+per-request state. With `plumberphp/frankenphp` installed, the plumber-frankenphp skill has the rules.
 
 ## Review checklist
 
