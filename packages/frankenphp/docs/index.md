@@ -17,8 +17,13 @@ new FrankenPhpWorkerRuntime(maxRequests: 10_000)->run($app); // restart the work
 ```
 
 `run()` only works in a script FrankenPHP loads as a worker (it calls `frankenphp_handle_request()`); in
-classic mode use the SAPI runtime from [runtimes](/guide/runtimes). The runtime boots the app once per worker, then serves requests in a loop. It builds each request and
-sends each response with core's public building blocks, see [runtimes](/guide/runtimes).
+classic mode use the SAPI runtime from [runtimes](/guide/runtimes).
+
+worker.php boots the app once per worker; the runtime then serves requests from it in a loop. It builds each
+request and sends each response with core's public building blocks, see [runtimes](/guide/runtimes).
+
+`maxRequests` is `0` (until FrankenPHP stops the worker) or a positive number; a negative one throws an
+`InvalidArgumentException`.
 
 ## Worker mode
 
@@ -37,5 +42,5 @@ What changes in worker mode:
 - the container, router and compiled route tables are built once and reused;
 - `set()` services live across requests, so per-request state belongs on the request;
 - database connections persist, see [long-lived workers](/database/#long-lived-workers);
-- [about three times the throughput](/reference/benchmarks#a-whole-request) of booting per request.
+- [far less work per request](/reference/benchmarks#a-whole-request) than booting the app for each one.
 
