@@ -1,0 +1,8 @@
+## The tour's command line: `hd run --release -- render plumber --out plumber.mp4`.
+
+use std.process.ExitCode
+use dep.nippo.{Commands, command_line}
+use pkg.plumber
+
+pub fn main!() -> ExitCode $ Commands:
+    command_line!([plumber.project()])

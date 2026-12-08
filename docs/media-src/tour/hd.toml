@@ -1,0 +1,23 @@
+[package]
+name = "plumber-tour"
+
+# What `hd run` may reach. The `dep.nippo.native` traits are nippo's
+# renderer: fonts, the GPU, footage and the encoder.
+[capabilities]
+Console = true
+Args = true
+Clock = true
+FsRead = true
+FsWrite = true
+Process = true
+# Only narration through ElevenLabs needs the network.
+Http = false
+"dep.nippo.native.Shaper" = true
+"dep.nippo.native.Gpu" = true
+"dep.nippo.native.Media" = true
+"dep.nippo.native.Output" = true
+
+[dependencies]
+# nippo's newest release. hd fetch also downloads its prebuilt renderer for
+# this machine, which must match the hash hd.sum holds for it.
+nippo = "github.com/HerringtonDarkholme/nippo@0.2.2"

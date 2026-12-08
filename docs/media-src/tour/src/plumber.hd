@@ -1,0 +1,153 @@
+## Plumber PHP in four scenes, about 16 seconds: the plumber and the name,
+## the first app's code, what it does, then how to get it. Each scene is a
+## clip with its own clock; `series` joins them under wipes.
+
+use dep.nippo.{
+    Check,
+    Child,
+    Clip,
+    CodeStyle,
+    Color,
+    Drawing,
+    FontFace,
+    FontSet,
+    PrepareError,
+    Preparing,
+    Project,
+    Rate,
+    Spring,
+    Still,
+    Time,
+    Target,
+    Video,
+    code,
+    column,
+    glow,
+    group,
+    hex,
+    ms,
+    now,
+    prepare_image,
+    progress,
+    rect,
+    row,
+    sec,
+    series,
+    stagger,
+    text,
+    wipe_transition,
+}
+
+FONT := "Figtree"
+INK := "#1b1b1f"
+BLUE := "#2994d2"
+MUTED := "#98989f"
+
+FIRST_APP := """\$app = new App(new Container());
+
+\$app->get('/up', static fn(): array => ['status' => 'ok']);
+\$app->get('/hello/{name?}',
+    static fn(string \$name = 'world'): array =>
+        ['message' => "Hello, {\$name}!"]);
+
+new SapiRuntime()->run(\$app);"""
+
+INSTALL := "composer require plumberphp/core"
+
+pub fn fonts() -> FontSet:
+    FontSet::of([
+        FontFace { family: FONT, path: "fonts/Figtree.ttf" },
+        FontFace { family: "JetBrains Mono", path: "fonts/JetBrainsMono.ttf" },
+    ])
+
+struct Art:
+    guy: Still
+    duo: Still
+
+## A spring from 0 to 1 that starts `delay` into the clip.
+fn pop(delay: Time) -> f64 $ Drawing:
+    Spring {}.at(now() - delay)
+
+fn fade(from: Time, to: Time) -> f64 $ Drawing:
+    progress(from, to, ease=.EaseOut)
+
+## Scene 1: the plumber springs up, the name rises word by word.
+fn intro(art: Art) -> Child $ Drawing:
+    group:
+        art.guy.draw(height=900.0)
+            .opacity(fade(0ms, 400ms))
+            .translate(150.0, 180.0 + 220.0 * (1.0 - pop(0ms)))
+        shown := column(gap=36.0):
+            text("Plumber PHP", size=170.0, weight=800.0, font=FONT, color=Color::white())
+                .reveal_words(500ms, 220ms, 450ms)
+                .style_words(.Last, color=.Some(hex(BLUE)))
+                .look(glow(28.0, strength=0.5 * progress(1200ms, 2000ms)))
+            rect(0.0, 0.0, 620.0 * pop(1100ms), 7.0, hex(BLUE), radius=3.5)
+            text("Fast. Easy. Stable.", size=64.0, font=FONT, color=hex(MUTED))
+                .opacity(fade(1500ms, 2100ms))
+        shown.translate(820.0, 360.0)
+
+## Scene 2: the first app, next to a smaller plumber.
+fn first_app(art: Art) -> Child $ Drawing:
+    group:
+        art.guy.draw(height=720.0).opacity(fade(0ms, 300ms)).translate(60.0, 360.0)
+        shown := column(gap=40.0):
+            text("A whole API in one file", size=72.0, weight=800.0, font=FONT, color=Color::white())
+                .opacity(fade(100ms, 600ms))
+            code(FIRST_APP, "php", CodeStyle::dark(size=36.0), width=1260.0)
+                .opacity(fade(500ms, 1100ms))
+                .translate(0.0, 50.0 * (1.0 - pop(500ms)))
+        shown.translate(520.0, 230.0)
+
+FEATURES := [
+    "PSR-7, 11, 14, 15 and 17, all the way down",
+    "Compiled routing",
+    "FrankenPHP workers: boot once, serve many",
+    "About 10 µs of framework per request",
+]
+
+## Scene 3: what it does, one line after another.
+fn features(art: Art) -> Child $ Drawing:
+    group:
+        shown := column(gap=54.0):
+            text("Fits the pipes, then gets out of the way.", size=80.0, weight=800.0, font=FONT, color=Color::white())
+                .opacity(fade(0ms, 500ms))
+            for i in 0..4:
+                start := stagger(500ms, 420ms, i64(i))
+                line := row(gap=26.0, align=.Center):
+                    rect(0.0, 0.0, 22.0, 22.0, hex(BLUE), radius=11.0)
+                    text(FEATURES[i], size=60.0, font=FONT, color=Color::white())
+                line.opacity(fade(start, start + 400ms)).translate(60.0 * (1.0 - pop(start)), 0.0)
+        shown.translate(130.0, 220.0)
+        art.guy.draw(height=780.0).opacity(fade(0ms, 400ms)).translate(1470.0, 300.0)
+
+## Scene 4: both plumbers, the install line and the site.
+fn outro(art: Art) -> Child $ Drawing:
+    shown := column(gap=40.0, align=.Center):
+        art.duo.draw(height=600.0).scale(0.9 + 0.1 * pop(0ms)).opacity(fade(0ms, 400ms))
+        code(INSTALL, "sh", CodeStyle::dark(size=52.0)).opacity(fade(600ms, 1100ms))
+        text("plumberphp.dev", size=92.0, weight=800.0, font=FONT, color=hex(BLUE))
+            .opacity(fade(1200ms, 1800ms))
+            .look(glow(24.0, strength=0.6 * progress(1600ms, 2400ms)))
+    shown.center_in(1920.0, 1080.0)
+
+fn build!() -> Result[List[Video], PrepareError] $ Preparing:
+    art := Art { guy: prepare_image!("assets/guy.png")?, duo: prepare_image!("assets/duo.png")? }
+    timeline := series(
+        [
+            Clip::from_view(4sec, fn(): intro(art)),
+            Clip::from_view(5sec, fn(): first_app(art)),
+            Clip::from_view(5sec, fn(): features(art)),
+            Clip::from_view(4sec, fn(): outro(art)),
+        ],
+        overlap=600ms,
+        transition=wipe_transition(from=.Left),
+    )
+    video := Video::new(Target::landscape_1080p(), Rate::new(30, 1), timeline.duration, hex(INK), fonts())
+        .picture(timeline)
+        .images([art.guy, art.duo])
+        .verify([Check::no_missing_glyphs(), Check::text_inside_safe_area()])
+    .Ok([video])
+
+pub fn project() -> Project:
+    Project { name: "plumber", about: "Plumber PHP in four scenes", build: build, fonts: fonts() }

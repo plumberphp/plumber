@@ -22,7 +22,7 @@ export default defineConfig({
   title: 'Plumber PHP',
   // The whole repository is the source: the site's own pages in docs/, each package's in packages/<id>/docs/.
   srcDir: '..',
-  srcExclude: ['**/vendor/**', '**/node_modules/**', '*.md', 'bench/**', 'example/**', 'packages/*/*.md', 'packages/*/skills/**', 'packages/*/src/**', 'packages/*/tests/**', '.claude/**', '.github/**'],
+  srcExclude: ['**/vendor/**', '**/node_modules/**', '*.md', 'bench/**', 'example/**', 'packages/*/*.md', 'packages/*/skills/**', 'packages/*/src/**', 'packages/*/tests/**', '.claude/**', '.github/**', 'docs/media-src/**'],
   // A function, not a pattern map: vitepress-plugin-llms reads `:path*` patterns differently and drops the slashes.
   rewrites: (id: string) => id.replace(/^docs\//, '').replace(/^packages\/([^/]+)\/docs\//, '$1/'),
   description: 'A small, strictly typed PHP 8.5 micro-framework for JSON APIs: PSR-7/15/17/11/3, compiled routing, FrankenPHP worker mode.',
