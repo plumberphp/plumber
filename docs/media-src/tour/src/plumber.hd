@@ -103,7 +103,7 @@ FEATURES := [
     "PSR-7, 11, 14, 15 and 17, all the way down",
     "Compiled routing",
     "FrankenPHP workers: boot once, serve many",
-    "About 10 µs of framework per request",
+    "Microseconds of framework per request",
 ]
 
 ## Scene 3: what it does, one line after another.
