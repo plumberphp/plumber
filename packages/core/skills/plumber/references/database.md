@@ -38,11 +38,25 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
 | `query(string $sql, array $params = [])` | `RowsInterface`: `next(): ?Row`, `all(): list<Row>`, `close()`; streams |
 | `lastInsertId(?string $sequence = null)` | `string` |
 | `transaction(callable(DatabaseInterface): Result $work)` | the work's `Result` |
+| `lock(string $name, callable(DatabaseInterface): Result $work, int $timeout = 0)` | the work's `Result`, or `Err(LockNotAcquired)` |
 
-`Row` (`ValueObject\Row`): `public array $columns`, `string($column)`, `int($column)`; a typed getter
-throws `LogicException` when the column has another type.
+`Row` (`ValueObject\Row`): `public array $columns`, `string()`, `int()`, `float()` (int too), `bool()`
+(bool or 0/1), `enum($column, Foo::class)`, `isNull()`. A getter throws `LogicException` when the column
+is missing or has another type. `NUMERIC`/`DECIMAL` arrive as strings: `string()`. Nullable column:
+`$row->isNull('c') ? null : $row->string('c')`.
 
-Always pass values as `$params` with `?` placeholders; never interpolate them into `$sql`.
+## Parameters
+
+Never interpolate values into `$sql`. `$params` is a list for `?` (`[$id]`) or keyed by name for `:name`
+(`['id' => $id]`, colon optional). Use `?` for one or two obvious values, names from three up.
+
+- Bound with their type: int, bool (1/0 on MySQL/SQLite), null, float (exact shortest form), string,
+  backed enum (its value). Anything else (array, `DateTimeImmutable`: format it, `NAN`, `INF`) throws.
+- `InvalidArgumentException` before the query runs for mixed list/named keys, a name that can't be a
+  placeholder, a name given twice, or values that don't match the placeholders. Mago flags mixed keys
+  and wrong value types statically.
+- SQLite binds a placeholder without a value as NULL (MySQL/PostgreSQL throw), and allows a repeated
+  name (they don't): don't rely on either.
 
 Every query method is `#[\NoDiscard]`: use the return value, or write `(void) $db->execute(…)` for a
 statement whose failure can't happen (DDL in a migration or a test).
@@ -80,6 +94,22 @@ $db->transaction(static fn(DatabaseInterface $db): Result =>
     $db->execute('UPDATE accounts SET balance = balance - ? WHERE id = ?', [$amount, $from])
         ->andThen(fn() => $db->execute('UPDATE accounts SET balance = balance + ? WHERE id = ?', [$amount, $to])),
 );
+```
+
+## Locks
+
+A named advisory lock: a mutex across processes and servers (MySQL `GET_LOCK`, PostgreSQL
+`pg_try_advisory_lock`, SQLite `flock` on a temp file). Waits up to `$timeout` seconds (0: tries once),
+else returns `Err(LockNotAcquired{name, timeout})` without running the work. Released when the work
+returns or throws, and when the connection dies. Taking a lock this connection already holds throws.
+Use it for jobs that must not run twice at once (cron); a transaction alone doesn't stop that.
+
+Lock and transaction: lock outside, transaction inside, so the lock is held until after the commit.
+
+```php
+$db->lock('audit-archive', static fn(DatabaseInterface $db): Result => $db->transaction(
+    static fn(DatabaseInterface $db): Result => …,
+), timeout: 5);
 ```
 
 ## Worker mode

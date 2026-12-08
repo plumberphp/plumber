@@ -95,6 +95,50 @@ while (($row = $rows->next()) !== null) { /* ... */ }
 $rows->close();
 ```
 
+### Parameters
+
+Pass values separately, never interpolated into the SQL: a list for `?` placeholders, or keyed by name
+for `:name` ones (the colon is optional). Positional reads well for one or two obvious values; from three
+on, names survive a reordered column list.
+
+```php
+$db->fetchOne('SELECT id FROM users WHERE email = ?', [$email]);
+
+$db->execute('UPDATE users SET name = :name, email = :email WHERE id = :id', [
+    'name' => $user->name,
+    'email' => $user->email,
+    'id' => $user->id,
+]);
+```
+
+Each value is bound with its type: an `int` as an integer, a `bool` as a boolean (`1`/`0` on MySQL and
+SQLite), `null` as `NULL`, a `float` as its exact shortest form (`0.30000000000000004`, never rounded),
+a `string` as text, and a backed enum as its value (`['status' => Status::Paid]`). Anything else (an
+array, a `DateTimeImmutable`: format it yourself, `NAN`, `INF`) throws `InvalidArgumentException`.
+
+Parameters that could bind the wrong value throw `InvalidArgumentException` before the query runs, and
+Mago or PHPStan flag most of them before that:
+
+- list and named keys mixed (`['a' => 1, 2]`): PDO would silently shift the values;
+- a name that can't be a placeholder (`'user-id'`), or one given twice (`'id'` and `':id'`);
+- a value without a placeholder, or (MySQL, PostgreSQL) a placeholder without a value. The message names
+  the statement and the parameters given; the driver's exception is the previous one.
+
+SQLite binds a placeholder left without a value as `NULL` instead of failing, so a test on SQLite won't
+catch that one. Don't repeat a name in one statement either: SQLite allows it, MySQL and PostgreSQL with
+native prepares don't.
+
+### Reading rows
+
+`Row`'s getters return the column's type or throw `LogicException` (a schema mismatch is a bug, not an
+`Err`): `string()`, `int()`, `float()` (an int column too), `bool()` (a boolean, or `0`/`1`),
+`enum($column, Status::class)`. `NUMERIC`/`DECIMAL` arrive as strings to keep their precision: read them
+with `string()`. For a nullable column, ask first:
+
+```php
+$nickname = $row->isNull('nickname') ? null : $row->string('nickname');
+```
+
 A repository turns these into domain results:
 
 ```php
@@ -125,6 +169,23 @@ Nested transactions are refused. If the connection dies mid-transaction, the rol
 hide the exception your work threw.
 
 <ArchifyDiagram name="database-transaction" title="Life of Database::transaction()" :height="740" />
+
+## Locks
+
+`lock()` runs work holding a named advisory lock, a mutex across processes and servers (MySQL
+`GET_LOCK`, PostgreSQL `pg_try_advisory_lock`, SQLite `flock`): a scheduled job that must not run twice
+at once.
+
+```php
+$result = $db->lock('nightly-report', static fn(DatabaseInterface $db): Result => $db->transaction(
+    static fn(DatabaseInterface $db): Result => /* ... */,
+), timeout: 5);
+```
+
+It waits up to `timeout` seconds (`0`, the default, tries once), then returns `Err(LockNotAcquired)`
+without running the work. The lock is released when the work returns or throws, and when the connection
+dies. Taking a lock the connection already holds throws. Put a transaction inside the lock, as above, so
+the lock is held until after the commit.
 
 ## Long-lived workers
 
