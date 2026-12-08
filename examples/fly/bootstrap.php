@@ -52,7 +52,8 @@ $app->post('/notes', static function (
         throw new HttpException(401, headers: ['www-authenticate' => 'Bearer']);
     }
 
-    $text = trim((string) (((array) $request->getParsedBody())['text'] ?? ''));
+    $raw = ((array) $request->getParsedBody())['text'] ?? null;
+    $text = is_string($raw) ? trim($raw) : '';
     if ($text === '' || mb_strlen($text) > 500) {
         return $respond->json(['errors' => ['text' => 'Between 1 and 500 characters.']], 422);
     }

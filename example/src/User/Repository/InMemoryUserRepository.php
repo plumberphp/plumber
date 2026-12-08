@@ -48,7 +48,12 @@ final class InMemoryUserRepository implements UserRepositoryInterface
     #[\NoDiscard('a taken email would go unnoticed')]
     public function add(NewUser $user, DateTimeImmutable $createdAt): Result
     {
-        if (array_any($this->users, static fn(User $existing): bool => $existing->email === $user->email)) {
+        // Like the SQL repository's UNIQUE column (utf8mb4_unicode_ci): a@x.com and A@x.com are one address.
+        // NewUser only lets ASCII emails through, so strcasecmp() folds exactly what the collation does.
+        if (array_any(
+            $this->users,
+            static fn(User $existing): bool => strcasecmp($existing->email, $user->email) === 0,
+        )) {
             return err(new EmailTaken($user->email));
         }
 
