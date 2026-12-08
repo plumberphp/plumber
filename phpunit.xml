@@ -26,6 +26,10 @@
         <testsuite name="mcp">
             <directory>packages/mcp/tests/Unit</directory>
         </testsuite>
+        <testsuite name="example">
+            <directory>example/tests/Unit</directory>
+            <directory>examples/fly/tests</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>

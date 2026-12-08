@@ -49,6 +49,7 @@
   },
   "autoload-dev": {
     "psr-4": {
+      "App\\": "example/src/",
       "Plumber\\Tests\\": "packages/core/tests/",
       "Plumber\\Database\\Tests\\": "packages/database/tests/",
       "Plumber\\FrankenPhp\\Tests\\": "packages/frankenphp/tests/",

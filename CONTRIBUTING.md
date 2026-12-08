@@ -30,9 +30,12 @@ pnpm bench                            # measure, never hand-type benchmark numbe
 
 ## Releases
 
-- `tests.yml` runs the checks and the coverage floor on every push to `main` and every pull request.
+- `tests.yml` runs the checks and the coverage floor on every push to `main` and every pull request, and (job `tls`)
+  the database TLS tests against Docker servers.
+- `docker.yml` builds the production image and starts it hardened (read-only, no capabilities) when the Dockerfile,
+  `.dockerignore`, `docker/`, `example/` or a package's source changes.
 - `split.yml` pushes each `packages/<name>` to its read-only repository `plumberphp/<name>` (branch on `main`, tags on `v*`).
-- `release.yml` runs when a `v*` tag is pushed: the checks again, then a GitHub release with notes generated from the conventional commits.
+- `release.yml` runs when a `v*` tag is pushed: the checks and the coverage floor again, then a GitHub release with notes generated from the conventional commits.
 - Packagist reads tags from GitHub, so there is no publish step.
 
 ```sh

@@ -102,8 +102,8 @@ Handler arguments are resolved by name from route parameters (cast to `int`/`flo
 enum or the first fitting member of a union, canonical spellings only: `42` but not `042`, `+42` or
 `-0`; 404 when the value doesn't fit), the `ServerRequestInterface` by type, and anything else from
 the container. Return a PSR-7 response, an array or `JsonSerializable` (JSON), a string (text) or
-`null` (204). Parameters arrive percent-decoded, so `..` and `/` (in catch-alls) are possible:
-validate them before touching the filesystem.
+`null` (204). Parameters arrive percent-decoded, so any parameter, not only a catch-all, can contain `/`, `..`
+and NUL: constrain or validate them before touching the filesystem.
 
 ### Failure handling
 
