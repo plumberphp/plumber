@@ -29,7 +29,7 @@ features:
     details: Its own PSR-7 messages and PSR-17 factories, PSR-15 middleware and handlers, a PSR-11 container, PSR-14 events (plumberphp/events) and PSR-3 logging. Swap any part for another implementation.
   - icon: 🚰
     title: Compiled routing
-    details: Static paths in a hash map, dynamic routes grouped by literal prefix and combined into a few regexes. A match costs the same whatever the route count (see the figures below), and the first registered route still wins.
+    details: Static paths in a hash map, dynamic routes grouped by literal prefix and combined into a few regexes. For routes with distinct literal prefixes a match costs the same whatever the route count (see the figures below), and the first registered route still wins.
   - icon: ⚙️
     title: Worker mode by configuration
     details: The same app runs classic (php-fpm, one boot per request) or as a FrankenPHP worker (boot once, serve many). The entry script picks the runtime; the app never sniffs its environment.
@@ -116,7 +116,7 @@ const glance = computed(() => {
 <table v-if="glance">
   <tbody>
     <tr><td>Framework cost per request (worker mode, in-process)</td><td><strong>≈ {{ glance.worker }} µs</strong>, about {{ glance.rps }} requests/s on one core</td></tr>
-    <tr><td>Route match, {{ glance.routesMin }} to {{ glance.routesMax }} routes</td><td><strong>{{ glance.routeMin }} to {{ glance.routeMax }} µs</strong>, flat in the route count</td></tr>
+    <tr><td>Route match, {{ glance.routesMin }} to {{ glance.routesMax }} routes</td><td><strong>{{ glance.routeMin }} to {{ glance.routeMax }} µs</strong>, flat in the route count for distinct literal prefixes</td></tr>
     <tr><td>Runtime dependencies</td><td>PHP 8.5 with <code>ext-uri</code>, the PSR interfaces, <code>nandordudas/result-php</code>; databases and FrankenPHP workers are <a href="/guide/packages">opt-in packages</a></td></tr>
   </tbody>
 </table>

@@ -75,7 +75,7 @@ php -d opcache.enable_cli=1 bench/router.php
 </table>
 </template>
 
-Flat in the route count. Before routes were grouped by literal prefix, the same table at 1,050 routes
+Flat in the route count for routes with distinct literal prefixes, which is what this benchmark builds. Routes under a shared or wildcard first segment share one regex and cost more as they grow. Before routes were grouped by literal prefix, the same table at 1,050 routes
 cost 5.1 µs for the last static path, 6.2 µs for the last parameter route and 8.6 µs for the last deep
 route on an Apple M5, because every lookup walked every combined regex.
 
