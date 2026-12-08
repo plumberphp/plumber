@@ -1,4 +1,4 @@
-// Side effects are events: the use case dispatches UserRegistered, and a listener the container builds on demand reacts.
+// Events | Side effects are events: the use case dispatches UserRegistered, and a listener the container builds on demand reacts.
 final readonly class RegisterUser
 {
     public function __construct(

@@ -22,8 +22,9 @@ $app->get('/health', static function (DatabaseInterface $db, Responder $respond)
 });
 ```
 
-`DatabaseInterface` comes from the container, so bind it once in the composition root (see
-[Database](/guide/database)). A lost connection is dropped, so the next probe reconnects.
+`DatabaseInterface` comes from the container (and from the
+[plumber-database](https://github.com/nandordudas/plumber-database) package), so bind it once in the
+composition root (see [Database](/guide/database)). A lost connection is dropped, so the next probe reconnects.
 
 ## Bearer token on a group of routes
 

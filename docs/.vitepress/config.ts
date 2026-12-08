@@ -65,6 +65,7 @@ export default defineConfig({
           { text: 'Database', link: '/guide/database' },
           { text: 'Runtimes', link: '/guide/runtimes' },
           { text: 'Docker', link: '/guide/docker' },
+          { text: 'Packages', link: '/guide/packages' },
         ],
       },
       {

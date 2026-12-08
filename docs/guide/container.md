@@ -7,7 +7,7 @@ example) is the only place that names concrete classes; everything else asks for
 $container = new Container();
 
 // Shared: built once, on first get().
-$container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new Database($config));
+$container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new Database(new Sqlite('/var/lib/app/app.db')));
 
 // Built anew on every get().
 $container->factory(ReportBuilder::class, static fn(Container $c): ReportBuilder => new ReportBuilder($c->get(ClockInterface::class)));

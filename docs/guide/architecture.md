@@ -34,10 +34,15 @@ keeps its size as `Content-Length`.
 | `Routing\Contract` · `Routing\Error` · `Routing\ValueObject` | `RouterInterface` · `RouteNotFound`, `MethodNotAllowed` · `RouteMatch` |
 | `Middleware` | `Pipeline`, `ErrorMiddleware`, `RoutingMiddleware`, `RouteHandler`, `JsonBodyParser`, `CallableMiddleware`, `LazyMiddleware` |
 | `Container` | PSR-11 `Container` with autowiring |
-| `Runtime` | `SapiRuntime`, `FrankenPhpWorkerRuntime`, `SapiEmitter` |
-| `Database` | the [result-php database recipe](https://nandordudas.github.io/result-php/recipes/database): `Database`, `Rows`, drivers (`Driver\MySql`, `Driver\Postgres`, `Driver\Sqlite`) behind `DriverInterface` |
+| `Runtime` | `SapiRuntime`, `SapiEmitter`, `LastResort` (see [your own runtime](./runtimes#your-own-runtime)) |
 | `Log` | `ErrorLogger`, a PSR-3 logger writing through `error_log()` (stderr in Docker) |
 | `Event` | PSR-14 `EventDispatcher` and `ListenerProvider` (see [Events](./events)) |
+
+The database layer and the FrankenPHP worker runtime are [packages](./packages) of their own:
+`NandorDudas\Plumber\Database` (plumber-database) and `NandorDudas\Plumber\FrankenPhp`
+(plumber-frankenphp).
+
+<ArchifyDiagram name="packages" title="Core, the packages, and where yours plug in" :height="640" />
 
 ## Conventions
 

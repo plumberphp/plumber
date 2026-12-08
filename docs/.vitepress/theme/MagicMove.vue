@@ -7,16 +7,22 @@ import { data } from './magic-move.data'
 
 import '@shikijs/magic-move/style.css'
 
-// Steps through the code in ./magic-move/, tokenized at build time (see magic-move.data.ts).
+// Steps through the code in ./magic-move/<set>/, tokenized at build time (see magic-move.data.ts).
+const props = withDefaults(defineProps<{ set?: string; label?: string }>(), {
+  set: 'home',
+  label: 'From a closure route to a controller',
+})
+
 const { isDark } = useData()
 const step = ref(0)
-const steps = computed(() => (isDark.value ? data.dark : data.light))
-const labels = ['Closure', '#[Route]', '404', 'Events']
+const current = computed(() => data[props.set])
+const steps = computed(() => (isDark.value ? current.value.dark : current.value.light))
+const labels = computed(() => current.value.labels)
 </script>
 
 <template>
   <figure class="magic-move">
-    <div class="magic-move-tabs" role="tablist" aria-label="From a closure route to a controller">
+    <div class="magic-move-tabs" role="tablist" :aria-label="label">
       <button
         v-for="(label, i) in labels"
         :key="label"
@@ -35,7 +41,7 @@ const labels = ['Closure', '#[Route]', '404', 'Events']
       :step="step"
       :options="{ duration: 700, stagger: 0.2 }"
     />
-    <figcaption>{{ data.captions[step] }}</figcaption>
+    <figcaption>{{ current.captions[step] }}</figcaption>
   </figure>
 </template>
 

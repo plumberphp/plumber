@@ -1,4 +1,4 @@
-// Errors are answers: the Result's error becomes a 404, rendered as JSON by ErrorMiddleware.
+// 404 | Errors are answers: the Result's error becomes a 404, rendered as JSON by ErrorMiddleware.
 final readonly class UserController
 {
     public function __construct(

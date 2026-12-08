@@ -1,42 +1,65 @@
 # Database
 
-The database layer follows the [result-php database recipe](https://nandordudas.github.io/result-php/recipes/database):
-a thin PDO wrapper where **expected outcomes are `Result` values** (a missing row, a constraint
-violation) and **everything else throws** (bad SQL, a dead server).
+[`nandordudas/plumber-database`](https://github.com/nandordudas/plumber-database) follows the
+[result-php database recipe](https://nandordudas.github.io/result-php/recipes/database): a thin PDO
+wrapper where **expected outcomes are `Result` values** (a missing row, a constraint violation) and
+**everything else throws** (bad SQL, a dead server). It is a package of its own, so an app without a
+database doesn't carry it, and it depends on PDO and result-php only: core isn't needed.
+
+```sh
+composer require nandordudas/plumber-database
+```
 
 ## Configure
 
-```php
-use NandorDudas\Plumber\Database\Contract\DatabaseInterface;
-use NandorDudas\Plumber\Database\Database;
-use NandorDudas\Plumber\Database\Driver\MySql;
-use NandorDudas\Plumber\Database\Error\InvalidSetting;
-use NandorDudas\Plumber\Database\Error\MissingSetting;
+`Database` talks to the server through a driver. Bind it once in the composition root; repositories ask
+for `DatabaseInterface` and never learn which server it is.
 
-$container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new Database(
-    MySql::fromEnvironment()->unwrapOrElse(
-        static fn(MissingSetting|InvalidSetting $e): never => throw new LogicException(match (true) {
-            $e instanceof MissingSetting => "Set {$e->name}.",
-            default => "{$e->name} {$e->reason}.",
-        }),
-    ),
-));
+<MagicMove set="drivers" label="Configuring a database driver" />
+
+| Driver | Server | PHP extension | Notes |
+| --- | --- | --- | --- |
+| `Driver\MySql` | MySQL, MariaDB | `pdo_mysql` | `fromEnvironment()` reads `DB_HOST`, `DB_PORT` (3306), `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_CHARSET` (`utf8mb4`) |
+| `Driver\Postgres` | PostgreSQL | `pdo_pgsql` | same variables but `DB_CHARSET`, port 5432; `lastInsertId()` needs no sequence name |
+| `Driver\Sqlite` | SQLite | `pdo_sqlite` | `new Sqlite('/path/app.db')`, or `new Sqlite()` in memory for tests; foreign keys enforced |
+
+The environment each driver reads, next to a Compose service that provides it:
+
+::: code-group
+
+```dotenv [MySQL / MariaDB]
+DB_HOST=db
+DB_PORT=3306
+DB_DATABASE=app
+DB_USERNAME=app
+DB_PASSWORD=secret
+DB_CHARSET=utf8mb4
+# compose.yaml: image: mariadb:11.8, MARIADB_DATABASE / MARIADB_USER / MARIADB_PASSWORD
 ```
+
+```dotenv [PostgreSQL]
+DB_HOST=db
+DB_PORT=5432
+DB_DATABASE=app
+DB_USERNAME=app
+DB_PASSWORD=secret
+# compose.yaml: image: postgres:17-alpine, POSTGRES_DB / POSTGRES_USER / POSTGRES_PASSWORD
+```
+
+```php [SQLite]
+// No server and no variables: a path, or nothing for a private in-memory database.
+new Database(new Sqlite('/var/lib/app/app.db'));
+new Database(new Sqlite()); // tests
+```
+
+:::
 
 `fromEnvironment()` returns `Err(MissingSetting)` for an unset variable and `Err(InvalidSetting)` for
 one it can't use: a port that isn't 1–65535, or a character that would add a connection parameter
 (see [Security](/reference/security#database)). The constructors throw `InvalidArgumentException` for
 the latter instead: values in code are a defect, not configuration.
 
-`Database` talks to the server through a driver:
-
-| Driver | Server | Notes |
-| --- | --- | --- |
-| `Driver\MySql` | MySQL, MariaDB | `fromEnvironment()` reads `DB_HOST`, `DB_PORT` (3306), `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_CHARSET` (`utf8mb4`) |
-| `Driver\Postgres` | PostgreSQL | same variables but `DB_CHARSET`, port 5432; `lastInsertId()` needs no sequence name |
-| `Driver\Sqlite` | SQLite | `new Sqlite('/path/app.db')`, or `new Sqlite()` in memory for tests; foreign keys enforced |
-
-Each takes its parameters in the constructor too (`new Postgres('app', 'user', $password, host: 'db')`),
+Each driver takes its parameters in the constructor too (`new Postgres('app', 'user', $password, host: 'db')`),
 with PDO attributes in `options`, merged over `Database::PDO_DEFAULTS`: native prepared statements (no
 emulation), associative fetches and no stringified numbers. Exceptions are always on. The connection
 opens lazily, on the first query.
@@ -44,27 +67,10 @@ opens lazily, on the first query.
 ### Your own driver
 
 Any PDO driver works: implement `DriverInterface`'s two methods, how to connect and how to recognise a
-lost connection (return `false` if the server can't lose one):
-
-```php
-use NandorDudas\Plumber\Database\Contract\DriverInterface;
-use NandorDudas\Plumber\Database\Database;
-
-final readonly class SqlServer implements DriverInterface
-{
-    public function __construct(private string $dsn, private string $user, #[\SensitiveParameter] private string $password) {}
-
-    public function connect(): PDO
-    {
-        return new PDO($this->dsn, $this->user, $this->password, Database::PDO_DEFAULTS);
-    }
-
-    public function isConnectionLost(PDOException $e): bool
-    {
-        return str_starts_with((string) ($e->errorInfo[0] ?? ''), '08');
-    }
-}
-```
+lost connection (return `false` if the server can't lose one). The last step above is a complete SQL
+Server driver. `isConnectionLost()` decides whether a worker [reconnects](#long-lived-workers) or keeps
+failing, so take the codes from your driver's real errors: kill the connection on a test server
+(`KILL`, `pg_terminate_backend()`, a restart) and look at `$e->errorInfo`.
 
 ## Query
 
@@ -114,6 +120,8 @@ Only an `Ok` commits. An `Err` rolls back and is returned; an exception rolls ba
 Nested transactions are refused. If the connection dies mid-transaction, the rollback failure doesn't
 hide the exception your work threw.
 
+<ArchifyDiagram name="database-transaction" title="Life of Database::transaction()" :height="740" />
+
 ## Long-lived workers
 
 A FrankenPHP worker keeps its connection across requests. When the server drops it (`wait_timeout`,
@@ -125,6 +133,8 @@ prepare**, once: with server-side prepares (the default) that is the first round
 connection, and a statement that never prepared never ran. A statement that fails while executing may
 have run before the connection died, so it is never sent again, and **nothing is retried inside a
 transaction**, whose earlier statements died with the connection.
+
+<ArchifyDiagram name="database-reconnect" title="How a query survives a lost connection" :height="780" />
 
 On PostgreSQL the prepare costs no round trip (pdo_pgsql sends it with the first execute), so the
 statement that finds the connection dead throws, and the one after it reconnects. Keep the server's

@@ -1,4 +1,4 @@
-// An attribute route: the container builds the controller and injects the repository.
+// #[Route] | An attribute route: the container builds the controller and injects the repository.
 final readonly class UserController
 {
     public function __construct(

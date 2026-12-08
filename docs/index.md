@@ -37,7 +37,7 @@ features:
     details: Route parameters are cast to the declared int, float, bool or backed enum; services come from the container by type; return an array, a string, null or a response.
   - icon: 🛡️
     title: Fails closed
-    details: Every failure becomes a JSON response, PCRE limits are errors rather than silent 404s, logs can't be forged, bodies are capped, and the database reconnects after "server has gone away".
+    details: Every failure becomes a JSON response, PCRE limits are errors rather than silent 404s, logs can't be forged, bodies are capped, and plumber-database reconnects after "server has gone away".
   - icon: 🐳
     title: Production Docker included
     details: FrankenPHP on serversideup/php, worker mode wired in Caddy, a read-only container with no capabilities, MariaDB, and a profiler and load generator for development.
@@ -108,7 +108,7 @@ const glance = computed(() => {
   <tbody>
     <tr><td>Framework cost per request (worker mode, in-process)</td><td><strong>≈ {{ glance.worker }} µs</strong>, about {{ glance.rps }} requests/s on one core</td></tr>
     <tr><td>Route match, {{ glance.routesMin }} to {{ glance.routesMax }} routes</td><td><strong>{{ glance.routeMin }} to {{ glance.routeMax }} µs</strong>, flat in the route count</td></tr>
-    <tr><td>Runtime dependencies</td><td>PHP 8.5 with <code>ext-uri</code> and <code>ext-pdo</code>, the PSR interfaces, <code>nandordudas/result-php</code></td></tr>
+    <tr><td>Runtime dependencies</td><td>PHP 8.5 with <code>ext-uri</code>, the PSR interfaces, <code>nandordudas/result-php</code>; databases and FrankenPHP workers are <a href="./guide/packages">opt-in packages</a></td></tr>
   </tbody>
 </table>
 

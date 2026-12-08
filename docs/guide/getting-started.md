@@ -87,6 +87,8 @@ new SapiRuntime()->run($app);
 
 declare(strict_types=1);
 
+use NandorDudas\Plumber\FrankenPhp\FrankenPhpWorkerRuntime; // composer require nandordudas/plumber-frankenphp
+
 $app = require __DIR__ . '/bootstrap.php';
 
 new FrankenPhpWorkerRuntime()->run($app);
