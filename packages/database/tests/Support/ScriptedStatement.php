@@ -13,6 +13,16 @@ final class ScriptedStatement extends PDOStatement
     ) {}
 
     #[\Override]
+    public function bindValue(int|string $param, mixed $value, int $type = \PDO::PARAM_STR): bool
+    {
+        if ($this->pdo->bindFailure !== null) {
+            throw $this->pdo->bindFailure;
+        }
+
+        return parent::bindValue($param, $value, $type);
+    }
+
+    #[\Override]
     public function execute(?array $params = null): bool
     {
         ++$this->pdo->executes;

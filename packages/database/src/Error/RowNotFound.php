@@ -10,7 +10,7 @@ namespace NandorDudas\Plumber\Database\Error;
 final readonly class RowNotFound
 {
     /**
-     * @param array<array-key, scalar|null> $params
+     * @param array<array-key, mixed> $params as given to the query
      */
     public function __construct(
         public string $sql,

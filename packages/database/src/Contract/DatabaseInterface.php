@@ -12,12 +12,25 @@ use NandorDudas\Plumber\Database\Error\RowNotFound;
 use NandorDudas\Plumber\Database\ValueObject\Row;
 use NandorDudas\Result\Result;
 
+/**
+ * Parameters (`Params`) are a list for `?` placeholders, `[$id, $email]`, or keyed by name for `:name` ones,
+ * `['id' => $id, 'email' => $email]` (the colon is optional). Each value is bound with its type: int, float (as
+ * a string), string, bool, a backed enum (its value) or null. Parameters that could bind the wrong value throw
+ * InvalidArgumentException before anything is sent: mixed list and named keys, an invalid name, a name given
+ * twice, a value of another type, a name the statement doesn't have, or (MySQL, PostgreSQL) a placeholder left
+ * without a value. SQLite binds a placeholder left without a value as NULL.
+ *
+ * @psalm-type Value = int|float|string|bool|\BackedEnum|null
+ * @psalm-type Params = list<Value>|array<non-empty-string, Value>
+ */
 interface DatabaseInterface extends ConnectionInterface
 {
     /**
      * Runs a write. A constraint violation is an Err; any other SQL error throws.
      *
-     * @param array<array-key, scalar|null> $params
+     * @throws InvalidArgumentException when the parameters can't be bound as given
+     *
+     * @param Params $params
      *
      * @return Result<int, ConstraintViolation> the number of affected rows
      */
@@ -25,13 +38,13 @@ interface DatabaseInterface extends ConnectionInterface
     public function execute(string $sql, array $params = []): Result;
 
     /**
-     * @param array<array-key, scalar|null> $params
+     * @param Params $params
      */
     #[\NoDiscard]
     public function query(string $sql, array $params = []): RowsInterface;
 
     /**
-     * @param array<array-key, scalar|null> $params
+     * @param Params $params
      *
      * @return Result<Row, RowNotFound>
      */
@@ -39,7 +52,7 @@ interface DatabaseInterface extends ConnectionInterface
     public function fetchOne(string $sql, array $params = []): Result;
 
     /**
-     * @param array<array-key, scalar|null> $params
+     * @param Params $params
      *
      * @return list<Row>
      */

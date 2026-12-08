@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace NandorDudas\Plumber\Database\ValueObject;
 
+use BackedEnum;
 use LogicException;
 
 /**
  * One fetched row. The typed getters keep `mixed` out of the application: a column that is
  * missing or of another type is a schema mismatch, so it throws (a defect), it isn't an Err.
+ * For a nullable column, ask isNull() first.
  */
 final readonly class Row
 {
@@ -23,18 +25,85 @@ final readonly class Row
     {
         return is_string($this->columns[$column] ?? null)
             ? $this->columns[$column]
-            : throw $this->mismatch($column, 'string');
+            : throw $this->mismatch($column, 'a string');
     }
 
     public function int(string $column): int
     {
         return is_int($this->columns[$column] ?? null)
             ? $this->columns[$column]
-            : throw $this->mismatch($column, 'int');
+            : throw $this->mismatch($column, 'an int');
     }
 
-    private function mismatch(string $column, string $type): LogicException
+    /**
+     * A float, or an int column read as a float. NUMERIC and DECIMAL columns arrive as strings, which keep their
+     * precision: read them with string().
+     */
+    public function float(string $column): float
     {
-        return new LogicException("Column {$column} is not a {$type}.");
+        // @mago-expect analysis:mixed-assignment
+        $value = $this->columns[$column] ?? null;
+
+        return is_float($value) || is_int($value)
+            ? (float) $value
+            : throw $this->mismatch(
+                $column,
+                'a float',
+                is_string($value) ? ' (NUMERIC/DECIMAL? read it with string())' : '',
+            );
+    }
+
+    /**
+     * A boolean (PostgreSQL), or 0/1 (MySQL TINYINT(1), SQLite).
+     */
+    public function bool(string $column): bool
+    {
+        return match ($this->columns[$column] ?? null) {
+            true, 1 => true,
+            false, 0 => false,
+            default => throw $this->mismatch($column, 'a bool'),
+        };
+    }
+
+    /**
+     * The case of `$enum` whose value the column holds.
+     *
+     * @template T of BackedEnum
+     *
+     * @param class-string<T> $enum
+     *
+     * @return T
+     */
+    public function enum(string $column, string $enum): BackedEnum
+    {
+        // @mago-expect analysis:mixed-assignment
+        $value = $this->columns[$column] ?? null;
+        // @mago-expect analysis:possibly-static-access-on-interface
+        $case = is_int($value) || is_string($value) ? $enum::tryFrom($value) : null;
+
+        return $case ?? throw $this->mismatch($column, "a value of {$enum}");
+    }
+
+    /**
+     * Whether the column is NULL. A column the row doesn't have throws, like the getters.
+     */
+    public function isNull(string $column): bool
+    {
+        return array_key_exists($column, $this->columns)
+            ? $this->columns[$column] === null
+            : throw new LogicException("The row has no column {$column}.");
+    }
+
+    private function mismatch(string $column, string $type, string $hint = ''): LogicException
+    {
+        return array_key_exists($column, $this->columns)
+            ? new LogicException(sprintf(
+                'Column %s holds %s, not %s%s.',
+                $column,
+                get_debug_type($this->columns[$column]),
+                $type,
+                $hint,
+            ))
+            : new LogicException("The row has no column {$column}.");
     }
 }

@@ -202,7 +202,9 @@ final class Database implements DatabaseInterface
      * fails to execute may have run before the connection died, so it is not sent again; the connection is still
      * dropped, and the next query reconnects.
      *
-     * @param array<array-key, scalar|null> $params
+     * @param array<array-key, mixed> $params validated by Parameters::execute()
+     *
+     * @throws InvalidArgumentException when the parameters can't be bound as given
      */
     private function run(string $sql, array $params): PDOStatement
     {
@@ -214,7 +216,7 @@ final class Database implements DatabaseInterface
         });
 
         try {
-            $statement->execute($params);
+            Parameters::execute($statement, $sql, $params);
         } catch (PDOException $e) {
             $this->forgetLostConnection($e);
 

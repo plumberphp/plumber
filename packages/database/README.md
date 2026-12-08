@@ -26,6 +26,10 @@ $moved = $db->transaction(fn($db) => $db->execute(/* ... */));                  
 - **Long-lived workers**: a lost connection (server restart, idle timeout) is dropped, so the next
   query reconnects instead of failing until the worker restarts. A statement that may have run is
   never sent twice.
+- **Typed parameters**: `[$id]` for `?`, `['id' => $id]` for `:id`. Ints, bools, nulls, floats (never
+  rounded) and backed enums bind with their type; mixed keys, unknown names and other mistakes that would
+  bind the wrong value throw before the query runs. `Row` reads them back: `int()`, `bool()`, `float()`,
+  `enum()`, `isNull()`.
 - **Locks**: `$db->lock('nightly-report', fn($db) => ..., timeout: 5)` runs the work holding a named
   advisory lock (MySQL `GET_LOCK`, Postgres `pg_try_advisory_lock`, SQLite `flock`), or returns
   `Err(LockNotAcquired)`. The lock is released when the work ends, and with the connection if it dies.

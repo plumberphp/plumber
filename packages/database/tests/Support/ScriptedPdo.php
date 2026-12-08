@@ -28,6 +28,8 @@ final class ScriptedPdo extends PDO
 
     public ?PDOException $executeFailure = null;
 
+    public ?PDOException $bindFailure = null;
+
     public ?PDOException $rollBackFailure = null;
 
     public bool $prepareReturnsFalse = false;
@@ -45,6 +47,16 @@ final class ScriptedPdo extends PDO
     {
         $e = new PDOException('MySQL server has gone away');
         $e->errorInfo = [$sqlState, $driverCode, 'MySQL server has gone away'];
+
+        return $e;
+    }
+
+    /** What pdo_mysql and pdo_pgsql throw from execute() when placeholders and values don't match (SQLite never does). */
+    public static function invalidParameterNumber(): PDOException
+    {
+        $e = new PDOException('SQLSTATE[HY093]: Invalid parameter number: number of bound variables does not match number of tokens');
+        $e->errorInfo = ['HY093', null, null];
+        new \ReflectionProperty(\Exception::class, 'code')->setValue($e, 'HY093');
 
         return $e;
     }
