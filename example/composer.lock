@@ -12,12 +12,12 @@
             "dist": {
                 "type": "path",
                 "url": "..",
-                "reference": "4390c0b846d96b321d13881fde4143ba699815e5"
+                "reference": "4aa8e71a3916fccc4de217dc029459a31945de10"
             },
             "require": {
                 "ext-pdo": "*",
                 "ext-uri": "*",
-                "nandordudas/result-php": "^1.0",
+                "nandordudas/result-php": "^1.1",
                 "php": "^8.5",
                 "psr/container": "^2.0",
                 "psr/event-dispatcher": "^1.0",
@@ -100,16 +100,16 @@
         },
         {
             "name": "nandordudas/result-php",
-            "version": "v1.0.0",
+            "version": "v1.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/nandordudas/result-php.git",
-                "reference": "47fd28181ba7065a1c649a64f85a7170044e25c4"
+                "reference": "f4ef1ee83dbaaba8cb688d099bb135d8d7ef6b5e"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/nandordudas/result-php/zipball/47fd28181ba7065a1c649a64f85a7170044e25c4",
-                "reference": "47fd28181ba7065a1c649a64f85a7170044e25c4",
+                "url": "https://api.github.com/repos/nandordudas/result-php/zipball/f4ef1ee83dbaaba8cb688d099bb135d8d7ef6b5e",
+                "reference": "f4ef1ee83dbaaba8cb688d099bb135d8d7ef6b5e",
                 "shasum": ""
             },
             "require": {
@@ -118,6 +118,8 @@
             "require-dev": {
                 "carthage-software/mago": "^1.65",
                 "infection/infection": "^0.35",
+                "nandordudas/state-machine": "^3.1",
+                "phpbench/phpbench": "^1.7",
                 "phpstan/phpstan": "^2.4",
                 "phpunit/phpunit": "^13.5"
             },
@@ -144,6 +146,7 @@
             "homepage": "https://github.com/nandordudas/result-php",
             "keywords": [
                 "PHPStan",
+                "agent-skills",
                 "either",
                 "error-handling",
                 "generator",
@@ -159,8 +162,8 @@
                 "issues": "https://github.com/nandordudas/result-php/issues",
                 "source": "https://github.com/nandordudas/result-php"
             },
-            "time": "2026-12-06T21:08:13+00:00",
-            "published-time": "2026-12-06T21:12:35+00:00"
+            "time": "2026-12-08T08:12:33+00:00",
+            "published-time": "2026-12-08T08:13:02+00:00"
         },
         {
             "name": "psr/container",

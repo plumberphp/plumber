@@ -21,7 +21,7 @@
         "php": "^8.5",
         "ext-pdo": "*",
         "ext-uri": "*",
-        "nandordudas/result-php": "^1.0",
+        "nandordudas/result-php": "^1.1",
         "psr/container": "^2.0",
         "psr/event-dispatcher": "^1.0",
         "psr/http-factory": "^1.1",
