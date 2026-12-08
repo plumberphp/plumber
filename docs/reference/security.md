@@ -58,7 +58,7 @@ whitespace, a quote or a backslash in the host or database: either would add con
 `fromEnvironment()` reports these as `Err(InvalidSetting)` naming the variable, never its value.
 The drivers hold the password in a `SensitiveParameterValue`, so a dumped, logged or serialized driver
 never shows it, and connect over TLS with the server certificate verified when given a CA bundle
-(`DB_SSL_CA`; PostgreSQL also `DB_SSLMODE=verify-full`). See the
+(`DB_SSL_CA`; on PostgreSQL that alone means `verify-full`, the host name too). See the
 [production checklist](/database/#production-checklist).
 
 ## Docker

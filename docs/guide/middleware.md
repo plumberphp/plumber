@@ -41,6 +41,9 @@ final readonly class RequestId implements MiddlewareInterface
 }
 ```
 
+`ErrorMiddleware` is outermost, so a failure (a 404, a 401, a 500) is rendered outside the global middleware and
+the response carries none of its headers: here, no `x-request-id`.
+
 Middleware that needs configuration gets an explicit container factory:
 
 ```php

@@ -89,7 +89,7 @@ timeout that custom options keep, and a password nothing can read back. See the
 | --- | --- |
 | `$driver->password` (`MySql`, `Postgres`) | not readable: held in a `SensitiveParameterValue` |
 | `$driver->options` defaults to `[PDO::ATTR_TIMEOUT => 10]`; passing `options` dropped the timeout | defaults to `[]`; the 10-second timeout applies unless `options` sets one. `$driver->attributes` is what PDO gets |
-| no TLS settings | `DB_SSL_CA` / `sslCa:` (MySQL); `DB_SSLMODE`, `DB_SSL_CA` / `sslMode: SslMode::VerifyFull`, `sslRootCert:` (PostgreSQL) |
+| no TLS settings | `DB_SSL_CA` / `sslCa:` (MySQL); `DB_SSL_CA` / `sslRootCert:` alone verify the server and its host name (`verify-full`), `DB_SSLMODE` / `sslMode:` choose another mode (PostgreSQL) |
 | a query after a lost connection inside `transaction()` / `lock()` reconnected (fixed in 0.4.1) | fails on the dead connection until the work returns |
 
 ## Upgrading to 0.4

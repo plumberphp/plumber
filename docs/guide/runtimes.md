@@ -33,6 +33,8 @@ new FrankenPhpWorkerRuntime(maxRequests: 10_000)->run($app); // restart the work
 
 :::
 
+A negative `maxRequests` throws `InvalidArgumentException` when the runtime is built.
+
 Both runtimes build the request with `ServerRequestCreator::fromGlobals()`, which never throws on client
 input (a malformed Host falls back to `SERVER_NAME`, then `localhost`), and send it with `SapiEmitter`.
 Both have a last guard: a failure outside the app's own error handling, such as a misconfigured

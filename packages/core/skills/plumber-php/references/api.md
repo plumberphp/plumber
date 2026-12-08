@@ -12,7 +12,7 @@ Core namespace `Plumber`. PHP ≥ 8.5. Full guide: https://plumberphp.dev/
 | `get / post / put / patch / delete / any(string $path, $handler): Route` | one route |
 | `map(Method\|list<Method> $methods, string $path, $handler): Route` | a chosen set of methods |
 | `group(string $prefix, Closure(Router): void $routes, array $middleware = []): void` | shared prefix and middleware; nests |
-| `controllers(string ...$classes): void` | registers `#[Route]` methods |
+| `controllers(string ...$classes): void` | registers `#[Route]` methods; `LogicException` for a class with none |
 | `extend(ExtensionInterface ...$extensions): static` | plugs packages in (`plumberphp/events`, …): each registers its services |
 | `handle(ServerRequestInterface): ResponseInterface` | PSR-15; tests call it directly |
 | `public readonly Container $container`, `Router $router` | for bootstrap.php and tests |
@@ -40,8 +40,15 @@ container when the route is hit.
 
 - First registered match wins. `GET` also answers `HEAD`. Known path, other method: 405 with `Allow`.
   Unknown path: 404. Method outside GET HEAD POST PUT PATCH DELETE OPTIONS: 501.
+- Matching runs on the percent-encoded path, so write literals encoded (`/caf%C3%A9`). Registration throws
+  `InvalidArgumentException` for a literal with a space, non-ASCII or a stray `%`, a `{` or `}` outside a
+  placeholder, a parameter name that is not `[A-Za-z_][A-Za-z0-9_]*`, a duplicate parameter, or a broken
+  constraint (the message carries PCRE's reason).
+- Parameter values arrive percent-decoded, and any of them can hold `/`, `..` and NUL (`%2F`, `%2e%2e`,
+  `%00`), a default `{id}` included. Constrain (`{id:[A-Za-z0-9_-]+}`) or validate before a file path.
 - `Route::name('users.show')`, `Route::middleware(...)` chain on a registered route.
 - `RouterInterface::url('users.show', ['id' => 42])` → `/users/42`; unknown keys become the query string.
+  A value that is a dot segment (`.`, `..`) is written `%2E` / `%2E%2E`, so the URL keeps it as a value.
 - Attribute: `#[Route(Method|list<Method> $methods, string $path, ?string $name = null, array $middleware = [])]`
   from `Plumber\Routing\Attribute\Route`, `Method` from `Plumber\Http\Enum\Method`.
 
@@ -125,6 +132,7 @@ In `plumberphp/events` (`$app->extend($events = new Events())`, then `$events->l
 | `Runtime\SapiRuntime` | core | `new SapiRuntime()->run(require __DIR__ . '/../bootstrap.php');` |
 | `FrankenPhp\FrankenPhpWorkerRuntime(int $maxRequests = 0)` | `plumberphp/frankenphp` | `new FrankenPhpWorkerRuntime(maxRequests: 10_000)->run(require __DIR__ . '/bootstrap.php');` |
 
-`maxRequests` restarts the worker after that many requests; 0 runs until FrankenPHP stops it. Your own
+`maxRequests` restarts the worker after that many requests; 0 runs until FrankenPHP stops it, a negative number
+throws `InvalidArgumentException`. Your own
 runtime implements `Runtime\Contract\RuntimeInterface::run(RequestHandlerInterface $handler): void` and
 wraps each request in `Runtime\LastResort::serve(Closure)`.
