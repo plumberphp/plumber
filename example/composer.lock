@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "a2bc7daa46516d1b76cbc0471077afcf",
+    "content-hash": "9e2bb91ed487d40da519b9206bb26f40",
     "packages": [
         {
             "name": "nandordudas/result-php",
@@ -79,14 +79,13 @@
             "dist": {
                 "type": "path",
                 "url": "../packages/core",
-                "reference": "39b57e177bfde1ac3c84836f5221b1533fbb7d0b"
+                "reference": "b9a4f9a8807cbe4c7710a67350b1ffbe5c5e2284"
             },
             "require": {
                 "ext-uri": "*",
                 "nandordudas/result-php": "^1.1",
                 "php": "^8.5",
                 "psr/container": "^2.0",
-                "psr/event-dispatcher": "^1.0",
                 "psr/http-factory": "^1.1",
                 "psr/http-message": "^2.0",
                 "psr/http-server-handler": "^1.0",
@@ -95,19 +94,19 @@
             },
             "provide": {
                 "psr/container-implementation": "2.0",
-                "psr/event-dispatcher-implementation": "1.0",
                 "psr/http-factory-implementation": "1.0",
                 "psr/http-message-implementation": "2.0"
             },
             "suggest": {
                 "nandordudas/state-machine": "Finite state machines for workflow-heavy domains",
                 "plumberphp/database": "PDO database layer with Result values: MySQL, PostgreSQL and SQLite drivers",
+                "plumberphp/events": "PSR-14 events: listeners resolved from the container",
                 "plumberphp/frankenphp": "FrankenPHP worker runtime: boot once, serve many requests"
             },
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.3.x-dev"
+                    "dev-main": "0.4.x-dev"
                 }
             },
             "autoload": {
@@ -124,10 +123,10 @@
                     "homepage": "https://github.com/nandordudas"
                 }
             ],
-            "description": "A small, strictly typed PHP 8.5 micro-framework: attribute routing, middleware, autowiring, events, worker-ready",
+            "description": "A small, strictly typed PHP 8.5 micro-framework: attribute routing, middleware, autowiring, extensions, worker-ready",
             "homepage": "https://plumberphp.dev",
             "keywords": [
-                "events",
+                "extensions",
                 "frankenphp",
                 "micro-framework",
                 "middleware",
@@ -150,7 +149,7 @@
             "dist": {
                 "type": "path",
                 "url": "../packages/database",
-                "reference": "54674ae5210f45b707ae87414490f25453621108"
+                "reference": "0b9dbdf0b042b593462c06421b89b46ef3a66b1e"
             },
             "require": {
                 "ext-pdo": "*",
@@ -166,7 +165,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.3.x-dev"
+                    "dev-main": "0.4.x-dev"
                 }
             },
             "autoload": {
@@ -205,22 +204,77 @@
             }
         },
         {
+            "name": "plumberphp/events",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../packages/events",
+                "reference": "cad12bbfac288dd411a735894b178d0864fa9221"
+            },
+            "require": {
+                "php": "^8.5",
+                "plumberphp/core": "^0.4",
+                "psr/container": "^2.0",
+                "psr/event-dispatcher": "^1.0"
+            },
+            "provide": {
+                "psr/event-dispatcher-implementation": "1.0"
+            },
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-main": "0.4.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Plumber\\Events\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Nandor Dudas",
+                    "homepage": "https://github.com/nandordudas"
+                }
+            ],
+            "description": "PSR-14 events for Plumber PHP: a listener provider resolving listeners from the container, and a synchronous dispatcher",
+            "homepage": "https://plumberphp.dev",
+            "keywords": [
+                "event-dispatcher",
+                "events",
+                "plumber",
+                "psr-14"
+            ],
+            "support": {
+                "issues": "https://github.com/plumberphp/plumber/issues",
+                "source": "https://github.com/plumberphp/plumber",
+                "docs": "https://plumberphp.dev"
+            },
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        },
+        {
             "name": "plumberphp/frankenphp",
             "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "../packages/frankenphp",
-                "reference": "fecbde90b171ec1bebb8228981cce63424f6d5c3"
+                "reference": "b131b65082da78445ca65b62d1df4de3890c5b58"
             },
             "require": {
                 "php": "^8.5",
-                "plumberphp/core": "^0.3",
+                "plumberphp/core": "^0.4",
                 "psr/http-server-handler": "^1.0"
             },
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.3.x-dev"
+                    "dev-main": "0.4.x-dev"
                 }
             },
             "autoload": {
@@ -643,6 +697,7 @@
     "stability-flags": {
         "plumberphp/core": 20,
         "plumberphp/database": 20,
+        "plumberphp/events": 20,
         "plumberphp/frankenphp": 20
     },
     "prefer-stable": true,

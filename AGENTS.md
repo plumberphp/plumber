@@ -1,9 +1,9 @@
 # AGENTS.md
 
-Monorepo of the `plumberphp/*` packages: a strictly typed PHP 8.5 micro-framework for JSON APIs (`core`:
-its own PSR-7/17 messages, PSR-15 middleware, a PSR-11 container, PSR-3 logging, PSR-14 events) and its
-extensions. Everything else is the example app (`example/`), Docker, benchmarks (`bench/`) and the docs
-site (`docs/`).
+Monorepo of the `plumberphp/*` packages: a strictly typed PHP 8.5 micro-framework for JSON APIs (`core`: its
+own PSR-7/17 messages, PSR-15 middleware, a PSR-11 container, PSR-3 logging, `$app->extend()` for packages)
+and its extensions (events, database, frankenphp, mcp). Everything else is the example app (`example/`),
+Docker, benchmarks (`bench/`) and the docs site (`docs/`).
 
 ## Layout
 
@@ -13,10 +13,12 @@ site (`docs/`).
 - Each package is published from a read-only split (`.github/workflows/split.yml` →
   `github.com/plumberphp/<name>`). Never add a file a package needs outside its folder.
 - Tooling lives at the root only: one `composer.json` (merged autoload, `replace` of every package), one
-  `mago.toml`, one test config with a testsuite per package. A new package adds its paths to all three,
-  its name to `split.yml`'s matrix, and its docs to `packages` in `docs/.vitepress/config.ts`.
-- One version for all packages: inter-package constraints are `^<minor>` and every package's
-  `extra.branch-alias.dev-main` names the same `<minor>.x-dev`; bump them together.
+  `mago.toml`, one test config with a testsuite per package. A new package adds its paths to all three, its
+  name and key to `split.yml`'s matrix (plus a `plumberphp/<name>` repo, a write deploy key and the
+  `SPLIT_KEY_<NAME>` secret, then the repo on Packagist), and its docs to `packages` in
+  `docs/.vitepress/config.ts`.
+- One version for all packages: inter-package constraints are `^<minor>` and every package's `extra.branch-
+  alias.dev-main` names the same `<minor>.x-dev`; bump them together.
 
 ## Done means
 
@@ -56,8 +58,9 @@ CI also enforces **98% line coverage** (`composer coverage`, needs pcov or Xdebu
 ## Agent skills (`packages/*/skills/`)
 
 Each ships in its package's Composer archive and is linked into `.claude/skills/` for this repository:
-`plumber-php` (core, with `references/api.md`), `plumber-database`, `plumber-frankenphp`, `plumber-mcp`.
-Keep them in sync with the API; run every changed code sample against the packages before committing.
+`plumber-php` (core, with `references/api.md`), `plumber-events`, `plumber-database`, `plumber-frankenphp`,
+`plumber-mcp`. Keep them in sync with the API; run every changed code sample against the packages before
+committing.
 
 ## Commits and releases
 

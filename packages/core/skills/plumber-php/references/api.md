@@ -13,15 +13,14 @@ Core namespace `Plumber`. PHP ≥ 8.5. Full guide: https://plumberphp.dev/
 | `map(Method\|list<Method> $methods, string $path, $handler): Route` | a chosen set of methods |
 | `group(string $prefix, Closure(Router): void $routes, array $middleware = []): void` | shared prefix and middleware; nests |
 | `controllers(string ...$classes): void` | registers `#[Route]` methods |
-| `listen(string $event, callable\|string\|array $listener): static` | PSR-14 listener |
+| `extend(ExtensionInterface ...$extensions): static` | plugs packages in (`plumberphp/events`, …): each registers its services |
 | `handle(ServerRequestInterface): ResponseInterface` | PSR-15; tests call it directly |
 | `public readonly Container $container`, `Router $router` | for bootstrap.php and tests |
 
 `debug: true` adds the exception's class, message, file, line and trace to 500 bodies. Development only.
 
 The constructor binds `App`, `Router`, `RouterInterface`, and registers `LoggerInterface` (`ErrorLogger`,
-to `error_log`), the six PSR-17 factory interfaces, `ListenerProviderInterface` and
-`EventDispatcherInterface`, each only if the id isn't registered yet. Replace any of them with
+to `error_log`), and the six PSR-17 factory interfaces, each only if the id isn't registered yet. Replace any of them with
 `$container->set()` before the first request.
 
 ## Routes
@@ -115,13 +114,8 @@ autowirable) → `get()` it; else the default value; else `null` for a nullable 
 
 ## Events
 
-PSR-14, synchronous. `$app->listen(Event::class, $listener)`; dispatch through an injected
-`EventDispatcherInterface`.
-
-- A listener is a closure, any callable, an invokable class name, or `[Class::class, 'method']`. Class
-  listeners come from the container on every dispatch.
-- Registered for a class: hears that class and its subclasses. For an interface: every event implementing it.
-- Listeners run in registration order. `StoppableEventInterface` is asked before every listener.
+In `plumberphp/events` (`$app->extend($events = new Events())`, then `$events->listen(...)`): see the
+plumber-events skill.
 
 ## Runtimes
 

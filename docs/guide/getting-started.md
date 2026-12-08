@@ -118,5 +118,5 @@ the same app from `example/worker.php` (see [Docker](./docker)).
 - [Routing](./routing): paths, constraints, groups, attribute routes
 - [Handlers and responses](./handlers): what a handler receives and may return
 - [Runtimes](./runtimes): classic versus worker mode
-- [Events](./events): side effects as PSR-14 events and listeners
+- [Events](/events/): side effects as PSR-14 events and listeners (`plumberphp/events`)
 - [Examples](./examples): small recipes for auth, CORS, validation, caching, uploads

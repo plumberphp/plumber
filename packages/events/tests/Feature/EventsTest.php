@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 use Plumber\App;
 use Plumber\Container\Container;
-use Plumber\Event\EventDispatcher;
-use Plumber\Event\ListenerProvider;
+use Plumber\Events\EventDispatcher;
+use Plumber\Events\Events;
+use Plumber\Events\ListenerProvider;
 use Plumber\Http\Factory\HttpFactory;
-use Plumber\Tests\Support\Fixture\Event\AuditTrail;
-use Plumber\Tests\Support\Fixture\Event\Mailbox;
-use Plumber\Tests\Support\Fixture\Event\SendWelcomeEmail;
-use Plumber\Tests\Support\Fixture\Event\UserEvent;
-use Plumber\Tests\Support\Fixture\Event\UserRegistered;
+use Plumber\Events\Tests\Support\Fixture\Event\AuditTrail;
+use Plumber\Events\Tests\Support\Fixture\Event\Mailbox;
+use Plumber\Events\Tests\Support\Fixture\Event\SendWelcomeEmail;
+use Plumber\Events\Tests\Support\Fixture\Event\UserEvent;
+use Plumber\Events\Tests\Support\Fixture\Event\UserRegistered;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\EventDispatcher\ListenerProviderInterface;
 
-describe('App events', function (): void {
-    it('binds a PSR-14 dispatcher and provider by default, shared', function (): void {
-        $app = new App();
+describe('Events extension', function (): void {
+    it('binds a PSR-14 dispatcher and provider, shared', function (): void {
+        $app = new App()->extend(new Events());
 
         expect($app->container->get(EventDispatcherInterface::class))->toBeInstanceOf(EventDispatcher::class)
             ->and($app->container->get(EventDispatcherInterface::class))
@@ -25,11 +26,11 @@ describe('App events', function (): void {
             ->and($app->container->get(ListenerProviderInterface::class))->toBeInstanceOf(ListenerProvider::class);
     });
 
-    it('lets a handler dispatch through an autowired dispatcher to listeners registered on the app', function (): void {
-        $app = new App();
+    it('lets a handler dispatch through an autowired dispatcher to listeners registered on the extension', function (): void {
+        $app = new App()->extend($events = new Events());
         $mailbox = new Mailbox();
         $app->container->instance(Mailbox::class, $mailbox);
-        $app->listen(UserRegistered::class, SendWelcomeEmail::class)
+        $events->listen(UserRegistered::class, SendWelcomeEmail::class)
             ->listen(UserEvent::class, [AuditTrail::class, 'record'])
             ->listen(UserRegistered::class, static function (UserRegistered $event): void {
                 $event->heardBy[] = 'closure';
@@ -48,8 +49,8 @@ describe('App events', function (): void {
     });
 
     it('answers a listener failure like any handler failure: a logged 500', function (): void {
-        $app = new App();
-        $app->listen(UserRegistered::class, static fn() => throw new RuntimeException('boom'));
+        $app = new App()->extend($events = new Events());
+        $events->listen(UserRegistered::class, static fn() => throw new RuntimeException('boom'));
         $app->get('/x', static fn(EventDispatcherInterface $events): object => $events->dispatch(new UserRegistered()));
         $logged = [];
         $app->container->instance(Psr\Log\LoggerInterface::class, new class($logged) extends Psr\Log\AbstractLogger {
@@ -69,12 +70,12 @@ describe('App events', function (): void {
             ->and($logged)->toBe(['boom']);
     });
 
-    it('keeps a dispatcher or provider registered before the app', function (): void {
+    it('keeps a dispatcher or provider registered before the extension', function (): void {
         $container = new Container();
         $provider = new ListenerProvider($container);
         $container->instance(ListenerProviderInterface::class, $provider);
-        $app = new App($container);
-        $app->listen(stdClass::class, static function (stdClass $e): void {
+        new App($container)->extend($events = new Events());
+        $events->listen(stdClass::class, static function (stdClass $e): void {
             $e->heard = true;
         });
 
@@ -87,7 +88,7 @@ describe('App events', function (): void {
         $other = new Container();
         $other->instance(EventDispatcherInterface::class, $custom);
 
-        expect(new App($other)->container->get(EventDispatcherInterface::class))->toBe($custom);
+        expect(new App($other)->extend(new Events())->container->get(EventDispatcherInterface::class))->toBe($custom);
     });
 
     it('refuses listen() when ListenerProviderInterface is bound to a provider of another kind', function (): void {
@@ -99,7 +100,19 @@ describe('App events', function (): void {
             }
         });
 
-        expect(fn(): App => new App($container)->listen(stdClass::class, static fn() => null))
+        $events = new Events();
+        new App($container)->extend($events);
+
+        expect(fn(): Events => $events->listen(stdClass::class, static fn() => null))
             ->toThrow(LogicException::class, 'bound to another provider');
+    });
+
+    it('refuses listen() before the extension is registered', function (): void {
+        expect(fn(): Events => new Events()->listen(stdClass::class, static fn() => null))
+            ->toThrow(LogicException::class, 'Register the extension first');
+    });
+
+    it('leaves an app without the extension free of event bindings', function (): void {
+        expect(new App()->container->has(EventDispatcherInterface::class))->toBeFalse();
     });
 });

@@ -31,6 +31,7 @@ final readonly class AppTools
     private const array PACKAGES = [
         'plumberphp/core',
         'plumberphp/database',
+        'plumberphp/events',
         'plumberphp/frankenphp',
         'plumberphp/mcp',
         'nandordudas/result-php',

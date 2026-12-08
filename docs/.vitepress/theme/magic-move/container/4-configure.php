@@ -1,6 +1,7 @@
 // Configuration | A string can't be autowired: the class that needs one gets a factory of its own.
 $container = new Container();
-$app = new App($container); // router, logger, PSR-17 and PSR-14 defaults
+$app = new App($container); // router, logger and PSR-17 defaults
+$app->extend(new Events()); // EventDispatcherInterface, plumberphp/events
 
 $container->set(ClockInterface::class,
     static fn(): ClockInterface => new SystemClock());

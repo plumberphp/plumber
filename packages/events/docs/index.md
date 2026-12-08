@@ -1,5 +1,5 @@
 ---
-description: "PSR-14 events: listeners by class, interface or callable, registration order, stoppable events."
+description: "plumberphp/events: PSR-14 events with listeners by class, interface or callable, registration order, stoppable events."
 ---
 
 # Events
@@ -8,15 +8,23 @@ Events are plain PSR-14: an event is any object, a listener any callable taking 
 side effects (a welcome email, an audit entry, a cache purge) out of the code that causes them. They are
 synchronous: `dispatch()` returns once every listener has run.
 
+```sh
+composer require plumberphp/events
+```
+
 ```php
+use Plumber\Events\Events;
+
 final readonly class UserRegistered
 {
     public function __construct(public int $id, public string $email) {}
 }
 
-$app->listen(UserRegistered::class, SendWelcomeEmail::class);         // invokable class, from the container
-$app->listen(UserRegistered::class, [AuditTrail::class, 'record']);   // [class, method], from the container
-$app->listen(UserRegistered::class, static function (UserRegistered $event): void {
+$app->extend($events = new Events());
+
+$events->listen(UserRegistered::class, SendWelcomeEmail::class);       // invokable class, from the container
+$events->listen(UserRegistered::class, [AuditTrail::class, 'record']); // [class, method], from the container
+$events->listen(UserRegistered::class, static function (UserRegistered $event): void {
     // a closure, or any other callable
 });
 
@@ -28,9 +36,9 @@ $app->post('/users', static function (EventDispatcherInterface $events, UserRepo
 });
 ```
 
-`App` binds `EventDispatcherInterface` (an `EventDispatcher`) and `ListenerProviderInterface` (a
-`ListenerProvider`) unless the container already has them, so handlers and services get the dispatcher
-by autowiring.
+`$app->extend(new Events())` binds `EventDispatcherInterface` (an `EventDispatcher`) and
+`ListenerProviderInterface` (a `ListenerProvider`) unless the container already has them, so handlers and
+services get the dispatcher by autowiring. Without the extension, nothing is bound.
 
 ## Listeners
 
@@ -77,4 +85,4 @@ listener you registered as an object or a shared service, so keep per-request st
 in the listener.
 
 `ListenerProvider` and `EventDispatcher` work on their own too, or with any other PSR-14
-implementation: bind yours to the interfaces before creating `App`.
+implementation: bind yours to the interfaces before `$app->extend(new Events())`.

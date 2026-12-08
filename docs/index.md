@@ -25,7 +25,7 @@ hero:
 features:
   - icon: 🔩
     title: PSR, not lookalikes
-    details: Its own PSR-7 messages and PSR-17 factories, PSR-15 middleware and handlers, a PSR-11 container, PSR-14 events and PSR-3 logging. Swap any part for another implementation.
+    details: Its own PSR-7 messages and PSR-17 factories, PSR-15 middleware and handlers, a PSR-11 container, PSR-14 events (plumberphp/events) and PSR-3 logging. Swap any part for another implementation.
   - icon: 🚰
     title: Compiled routing
     details: Static paths in a hash map, dynamic routes grouped by literal prefix and combined into a few regexes. A match takes about 1 µs whether you have 20 routes or 1,000, and the first registered route still wins.

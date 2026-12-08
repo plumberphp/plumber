@@ -4,7 +4,7 @@ description: "Core and its packages, the monorepo they live in, extension points
 
 # Packages
 
-Core is the HTTP framework and nothing else: routing, middleware, the container, events, logging and the
+Core is the HTTP framework and nothing else: routing, middleware, the container, logging and the
 PSR-7 messages, on PHP 8.5 with `ext-uri`. Anything that needs a PHP extension, a server or a dependency
 of its own ships as a package you add when you need it.
 
@@ -12,17 +12,22 @@ of its own ships as a package you add when you need it.
 | --- | --- | --- |
 | [`plumberphp/core`](https://packagist.org/packages/plumberphp/core) | the framework | PHP 8.5, `ext-uri`, PSR interfaces, result-php |
 | [`plumberphp/database`](https://packagist.org/packages/plumberphp/database) | [Database](/database/): `Result`-based PDO layer, MySQL, PostgreSQL and SQLite drivers | `ext-pdo`, result-php (not core) |
-| [`plumberphp/frankenphp`](https://packagist.org/packages/plumberphp/frankenphp) | [`FrankenPhpWorkerRuntime`](/frankenphp/): boot once, serve many | core `^0.3` |
-| [`plumberphp/mcp`](https://packagist.org/packages/plumberphp/mcp) | [MCP server](/mcp/) for coding agents: routes, container, requests of the running app | core `^0.3`, `mcp/sdk` (dev only) |
+| [`plumberphp/events`](https://packagist.org/packages/plumberphp/events) | [Events](/events/): PSR-14 dispatcher and listener provider, listeners from the container | core `^0.4`, `psr/event-dispatcher` |
+| [`plumberphp/frankenphp`](https://packagist.org/packages/plumberphp/frankenphp) | [`FrankenPhpWorkerRuntime`](/frankenphp/): boot once, serve many | core `^0.4` |
+| [`plumberphp/mcp`](https://packagist.org/packages/plumberphp/mcp) | [MCP server](/mcp/) for coding agents: routes, container, requests of the running app | core `^0.4`, `mcp/sdk` (dev only) |
 
 ```sh
-composer require plumberphp/core plumberphp/database plumberphp/frankenphp
+composer require plumberphp/core plumberphp/events plumberphp/database plumberphp/frankenphp
 composer require --dev plumberphp/mcp
 ```
 
 <ArchifyDiagram name="packages" title="Core, the packages, and where yours plug in" :height="640" />
 
 ## Extension points
+
+A package plugs into an app through core's `Contract\ExtensionInterface`: one method,
+`register(App $app)`, called by `$app->extend(...)` at boot. It binds the package's services in
+`$app->container` and may add middleware or routes; [events](/events/) is the reference implementation.
 
 Every seam is an interface, so a package of yours plugs in the same way the first-party ones do:
 
@@ -32,7 +37,7 @@ Every seam is an interface, so a package of yours plugs in the same way the firs
 | a server runtime | `Runtime\Contract\RuntimeInterface`, around `LastResort` | your entry script: `new YourRuntime()->run($app)` |
 | request handling | PSR-15 `MiddlewareInterface` | `$app->middleware(...)`, a group or a route |
 | a service | any class; PSR-11 bindings for interfaces | `$container->set(...)` |
-| a reaction to an event | a listener class or closure | `$app->listen(Event::class, Listener::class)` |
+| a reaction to an event | a listener class or closure | `$events->listen(Event::class, Listener::class)` (plumberphp/events) |
 
 See [your own driver](/database/#your-own-driver) and [your own runtime](./runtimes#your-own-runtime)
 for complete examples.
@@ -53,7 +58,7 @@ packages/database/
 
 Each package is published from a read-only copy of its folder (`github.com/plumberphp/<name>`), so
 Packagist and `composer require` see an ordinary package. All packages share one version: a release tags
-them together, and `^0.3` of one works with `^0.3` of the others.
+them together, and `^0.4` of one works with `^0.4` of the others.
 
 ## Writing a package
 
@@ -73,6 +78,17 @@ and [frankenphp](https://github.com/plumberphp/plumber/tree/main/packages/franke
 | `Runtime\SapiEmitter` | sending a PSR-7 response through the SAPI |
 | `Http\ServerRequestCreator` | building the request from the superglobals, lenient with client input |
 | `Http\Factory\HttpFactory` | all six PSR-17 factories |
+
+## Upgrading to 0.4
+
+Events left core for [`plumberphp/events`](/events/); core gained `$app->extend()`.
+
+| 0.3 | 0.4 |
+| --- | --- |
+| events built in | `composer require plumberphp/events` |
+| `Plumber\Event\EventDispatcher`, `ListenerProvider` | `Plumber\Events\EventDispatcher`, `ListenerProvider` |
+| `$app->listen(Event::class, Listener::class)` | `$app->extend($events = new Events());` once, then `$events->listen(Event::class, Listener::class)` |
+| `EventDispatcherInterface` bound by `new App()` | bound by the `Events` extension; without it, unbound |
 
 ## Upgrading to plumberphp/*
 

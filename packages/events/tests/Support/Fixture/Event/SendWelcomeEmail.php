@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Tests\Support\Fixture\Event;
+namespace Plumber\Events\Tests\Support\Fixture\Event;
 
 /** An invokable listener resolved from the container, with a dependency of its own. */
 final class SendWelcomeEmail

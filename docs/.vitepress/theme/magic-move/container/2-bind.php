@@ -1,6 +1,7 @@
 // Bind | set() names the class behind an interface; it is built once, on the first get().
 $container = new Container();
-$app = new App($container); // router, logger, PSR-17 and PSR-14 defaults
+$app = new App($container); // router, logger and PSR-17 defaults
+$app->extend(new Events()); // EventDispatcherInterface, plumberphp/events
 
 $container->set(ClockInterface::class,
     static fn(): ClockInterface => new SystemClock());

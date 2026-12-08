@@ -40,7 +40,7 @@ keeps its size as `Content-Length`.
 | `Container` | PSR-11 `Container` with autowiring |
 | `Runtime` | `SapiRuntime`, `SapiEmitter`, `LastResort` (see [your own runtime](./runtimes#your-own-runtime)) |
 | `Log` | `ErrorLogger`, a PSR-3 logger writing through `error_log()` (stderr in Docker) |
-| `Event` | PSR-14 `EventDispatcher` and `ListenerProvider` (see [Events](./events)) |
+| `Contract` | `ExtensionInterface`: how a package plugs into an app (`$app->extend(...)`) |
 
 The database layer and the FrankenPHP worker runtime are [packages](./packages) of their own:
 `Plumber\Database` (plumberphp/database) and `Plumber\FrankenPhp`
@@ -74,8 +74,9 @@ them first:
 
 - `Psr\Log\LoggerInterface` → `ErrorLogger`
 - the six PSR-17 factory interfaces → one shared `HttpFactory`
-- `Psr\EventDispatcher\ListenerProviderInterface` → `ListenerProvider`, and
-  `EventDispatcherInterface` → an `EventDispatcher` over it (`$app->listen()` registers listeners)
+
+Packages add their own bindings through `$app->extend(...)`: [events](/events/) binds the PSR-14 dispatcher
+and listener provider.
 
 `Responder` is autowired from those, so binding a different PSR-17 factory or logger before the first
 request changes what the whole pipeline uses.

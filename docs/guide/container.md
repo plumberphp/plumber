@@ -198,8 +198,8 @@ to build a listener only when its event is dispatched. Ask for PSR-11's `Contain
 ## What `App` registers
 
 `new App($container)` binds `App`, `Router` and `RouterInterface`, and registers defaults for
-`LoggerInterface`, the six PSR-17 factory interfaces and PSR-14's `ListenerProviderInterface` and
-`EventDispatcherInterface`, each only if the id isn't registered yet. Replace any of them before or after
+`LoggerInterface` and the six PSR-17 factory interfaces, each only if the id isn't registered yet
+(packages add theirs through `$app->extend(...)`). Replace any of them before or after
 `new App()`, as long as it is before the first request:
 
 ```php

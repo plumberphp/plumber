@@ -1,0 +1,48 @@
+{
+  "name": "plumberphp/events",
+  "description": "PSR-14 events for Plumber PHP: a listener provider resolving listeners from the container, and a synchronous dispatcher",
+  "license": "MIT",
+  "type": "library",
+  "keywords": [
+    "psr-14",
+    "events",
+    "event-dispatcher",
+    "plumber"
+  ],
+  "authors": [
+    {
+      "name": "Nandor Dudas",
+      "homepage": "https://github.com/nandordudas"
+    }
+  ],
+  "homepage": "https://plumberphp.dev",
+  "support": {
+    "issues": "https://github.com/plumberphp/plumber/issues",
+    "source": "https://github.com/plumberphp/plumber",
+    "docs": "https://plumberphp.dev"
+  },
+  "require": {
+    "php": "^8.5",
+    "plumberphp/core": "^0.4",
+    "psr/container": "^2.0",
+    "psr/event-dispatcher": "^1.0"
+  },
+  "provide": {
+    "psr/event-dispatcher-implementation": "1.0"
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true,
+  "autoload": {
+    "psr-4": {
+      "Plumber\\Events\\": "src/"
+    }
+  },
+  "config": {
+    "sort-packages": true
+  },
+  "extra": {
+    "branch-alias": {
+      "dev-main": "0.4.x-dev"
+    }
+  }
+}

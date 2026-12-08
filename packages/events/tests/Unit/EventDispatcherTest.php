@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Plumber\Event\EventDispatcher;
-use Plumber\Event\ListenerProvider;
-use Plumber\Tests\Support\Fixture\Event\UserRegistered;
-use Plumber\Tests\Support\Fixture\Event\Vetoable;
+use Plumber\Events\EventDispatcher;
+use Plumber\Events\ListenerProvider;
+use Plumber\Events\Tests\Support\Fixture\Event\UserRegistered;
+use Plumber\Events\Tests\Support\Fixture\Event\Vetoable;
 use Psr\EventDispatcher\ListenerProviderInterface;
 
 describe('EventDispatcher', function (): void {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Event;
+namespace Plumber\Events;
 
 use Override;
 use Psr\EventDispatcher\EventDispatcherInterface;

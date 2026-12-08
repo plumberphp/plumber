@@ -5,11 +5,9 @@ declare(strict_types=1);
 namespace Plumber;
 
 use Closure;
-use LogicException;
 use Override;
 use Plumber\Container\Container;
-use Plumber\Event\EventDispatcher;
-use Plumber\Event\ListenerProvider;
+use Plumber\Contract\ExtensionInterface;
 use Plumber\Http\Enum\Method;
 use Plumber\Http\Factory\HttpFactory;
 use Plumber\Http\Message\Stream;
@@ -23,8 +21,6 @@ use Plumber\Routing\Contract\RouterInterface;
 use Plumber\Routing\HandlerInvoker;
 use Plumber\Routing\Route;
 use Plumber\Routing\Router;
-use Psr\EventDispatcher\EventDispatcherInterface;
-use Psr\EventDispatcher\ListenerProviderInterface;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -42,14 +38,12 @@ use Psr\Log\LoggerInterface;
  * route handler. The entry script picks the runtime that feeds it requests (see Runtime\*).
  *
  * The constructor binds RouterInterface to its router, and registers defaults unless the id is already registered:
- * LoggerInterface (ErrorLogger), the six PSR-17 factory interfaces (one shared HttpFactory), and PSR-14's
- * ListenerProviderInterface (a ListenerProvider) and EventDispatcherInterface (an EventDispatcher over that
- * provider). Responder is autowired from those, so override any of them with `$container->set()` before the first
- * request.
+ * LoggerInterface (ErrorLogger) and the six PSR-17 factory interfaces (one shared HttpFactory). Responder is autowired
+ * from those, so override any of them with `$container->set()` before the first request. Packages add theirs
+ * through extend().
  *
  * @phpstan-import-type Handler from Route
  * @phpstan-import-type MiddlewareSpec from Route
- * @phpstan-import-type Listener from ListenerProvider
  */
 final class App implements RequestHandlerInterface
 {
@@ -84,41 +78,17 @@ final class App implements RequestHandlerInterface
 
             $container->instance($id, $default);
         }
-
-        if (!$container->has(ListenerProviderInterface::class)) {
-            $container->instance(ListenerProviderInterface::class, new ListenerProvider($container));
-        }
-
-        if (!$container->has(EventDispatcherInterface::class)) {
-            $container->set(
-                EventDispatcherInterface::class,
-                static fn(Container $c): EventDispatcher => new EventDispatcher($c->make(
-                    ListenerProviderInterface::class,
-                )),
-            );
-        }
     }
 
     /**
-     * Registers an event listener; handlers and services dispatch through an autowired EventDispatcherInterface.
-     *
-     * @param class-string $event a class or interface: the listener also hears subclasses and implementations
-     * @param Listener $listener a callable, an invokable class or [class, method], the last two resolved from the
-     *                           container on every dispatch
-     *
-     * @throws LogicException when ListenerProviderInterface was bound to another provider: register listeners there.
+     * Plugs packages in: each registers its services (and middleware or routes) on this app, in order. Call it at
+     * boot, before the first request.
      */
-    public function listen(string $event, callable|string|array $listener): static
+    public function extend(ExtensionInterface ...$extensions): static
     {
-        // @mago-expect analysis:mixed-assignment
-        $provider = $this->container->get(ListenerProviderInterface::class);
-        if (!$provider instanceof ListenerProvider) {
-            throw new LogicException(
-                'ListenerProviderInterface is bound to another provider: register listeners on it.',
-            );
+        foreach ($extensions as $extension) {
+            $extension->register($this);
         }
-
-        $provider->listen($event, $listener);
 
         return $this;
     }

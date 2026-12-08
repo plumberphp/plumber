@@ -28,6 +28,7 @@ jobs:
         include:
           - { package: core, key: SPLIT_KEY_CORE }
           - { package: database, key: SPLIT_KEY_DATABASE }
+          - { package: events, key: SPLIT_KEY_EVENTS }
           - { package: frankenphp, key: SPLIT_KEY_FRANKENPHP }
           - { package: mcp, key: SPLIT_KEY_MCP }
     steps:

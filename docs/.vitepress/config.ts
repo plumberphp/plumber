@@ -12,6 +12,7 @@ const site = 'https://plumberphp.dev'
 // Extensions: each lives in packages/<id>, owns its docs in packages/<id>/docs and is served at /<id>/.
 const packages = [
   { id: 'database', text: 'Database' },
+  { id: 'events', text: 'Events' },
   { id: 'frankenphp', text: 'FrankenPHP worker' },
   { id: 'mcp', text: 'MCP server' },
   { id: 'view', text: 'View (parked)' },
@@ -93,7 +94,6 @@ export default defineConfig({
           { text: 'Handlers and responses', link: '/guide/handlers' },
           { text: 'Middleware', link: '/guide/middleware' },
           { text: 'Container', link: '/guide/container' },
-          { text: 'Events', link: '/guide/events' },
           { text: 'Examples', link: '/guide/examples' },
           { text: 'Runtimes', link: '/guide/runtimes' },
           { text: 'Docker', link: '/guide/docker' },

@@ -20,6 +20,7 @@ use Plumber\Database\Database;
 use Plumber\Database\Driver\MySql;
 use Plumber\Database\Error\InvalidSetting;
 use Plumber\Database\Error\MissingSetting;
+use Plumber\Events\Events;
 use Plumber\Middleware\JsonBodyParser;
 use Plumber\Routing\Router;
 
@@ -58,7 +59,8 @@ $app->middleware(RequestId::class, JsonBodyParser::class);
 $app->controllers(HomeController::class, UserController::class);
 
 // Side effects of a use case listen to its events; a class listener is built only when its event happens.
-$app->listen(UserRegistered::class, LogRegistration::class);
+$app->extend($events = new Events());
+$events->listen(UserRegistered::class, LogRegistration::class);
 
 // Closure route.
 $app->get('/up', static fn(): array => ['status' => 'ok']);

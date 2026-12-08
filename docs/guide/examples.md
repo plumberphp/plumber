@@ -222,7 +222,8 @@ final readonly class SendWelcomeEmail
     }
 }
 
-$app->listen(UserRegistered::class, SendWelcomeEmail::class);
+$app->extend($events = new Events());
+$events->listen(UserRegistered::class, SendWelcomeEmail::class);
 
 $app->post('/users', static function (
     ServerRequestInterface $request,
@@ -238,4 +239,4 @@ $app->post('/users', static function (
 
 `SendWelcomeEmail` is built by the container only when a user registers. Listeners run synchronously,
 so a slow mailer slows the request; hand slow work to a queue from the listener. See
-[Events](/guide/events).
+[Events](/events/).

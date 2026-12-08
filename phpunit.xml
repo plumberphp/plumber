@@ -16,6 +16,10 @@
         <testsuite name="database">
             <directory>packages/database/tests/Unit</directory>
         </testsuite>
+        <testsuite name="events">
+            <directory>packages/events/tests/Unit</directory>
+            <directory>packages/events/tests/Feature</directory>
+        </testsuite>
         <testsuite name="frankenphp">
             <directory>packages/frankenphp/tests/Unit</directory>
         </testsuite>

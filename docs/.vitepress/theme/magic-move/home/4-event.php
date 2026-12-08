@@ -14,4 +14,5 @@ final readonly class RegisterUser
     }
 }
 
-$app->listen(UserRegistered::class, SendWelcomeEmail::class);
+$app->extend($events = new Events()); // plumberphp/events
+$events->listen(UserRegistered::class, SendWelcomeEmail::class);

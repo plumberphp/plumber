@@ -1,7 +1,8 @@
 # plumberphp/core
 
 A small, strictly typed PHP 8.5 micro-framework for JSON APIs, built on PSR standards: its own
-PSR-7/PSR-17 implementation, PSR-15 middleware, a PSR-11 container, PSR-3 logging and PSR-14 events.
+PSR-7/PSR-17 implementation, PSR-15 middleware, a PSR-11 container and PSR-3 logging. Packages plug in
+through `$app->extend()`; PSR-14 events come with `plumberphp/events`.
 
 ```sh
 composer require plumberphp/core

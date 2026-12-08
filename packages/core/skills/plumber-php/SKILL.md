@@ -1,6 +1,6 @@
 ---
 name: plumber-php
-description: Builds JSON APIs with the plumberphp/core micro-framework (PHP 8.5, PSR-7/11/14/15/17). Use when writing or reviewing a Plumber PHP app's bootstrap.php, routes, controllers, handlers, middleware, container bindings, events or entry scripts; or when adding a dependency to a class. Each installed plumberphp/* package ships its own skill (plumberphp/database, plumberphp/frankenphp, plumberphp/mcp).
+description: Builds JSON APIs with the plumberphp/core micro-framework (PHP 8.5, PSR-7/11/14/15/17). Use when writing or reviewing a Plumber PHP app's bootstrap.php, routes, controllers, handlers, middleware, container bindings, extensions or entry scripts; or when adding a dependency to a class. Each installed plumberphp/* package ships its own skill (plumberphp/database, plumberphp/frankenphp, plumberphp/mcp).
 metadata:
   author: Nandor Dudas
   version: '2026.12.08'
@@ -20,7 +20,7 @@ A Plumber PHP app is a **composition root** plus small classes that ask for what
 Read the references when the task needs them:
 
 - [references/api.md](references/api.md): App, routing syntax, handler arguments and return values,
-  Responder, HttpException, middleware, container, events, runtimes. Read it before using an API you
+  Responder, HttpException, middleware, container, extensions, runtimes. Read it before using an API you
   haven't used in this session.
 - Packages: the plumberphp/database, plumberphp/frankenphp and plumber-mcp skills, shipped in each package's
   `skills/` folder.
@@ -33,7 +33,7 @@ source: the plumber-mcp skill says which tool answers what.
 ## Adding a dependency to a class
 
 1. **Add a constructor parameter** typed with the narrowest interface that does the job:
-   `RouterInterface` for URLs, `EventDispatcherInterface` for events, `Responder` for responses,
+   `RouterInterface` for URLs, `EventDispatcherInterface` for events (with `plumberphp/events`), `Responder` for responses,
    `LoggerInterface` for logs, your own `FooRepositoryInterface` for storage.
 2. **Bind it in bootstrap.php** if it is an interface or needs configuration:
    `$container->set(FooInterface::class, static fn(Container $c): FooInterface => …)`.

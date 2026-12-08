@@ -14,11 +14,13 @@ composer require plumberphp/core
 ```
 
 A small, strictly typed PHP 8.5 micro-framework for JSON APIs, built on PSR standards: its own
-PSR-7/PSR-17 implementation, PSR-15 middleware, a PSR-11 container, PSR-3 logging and PSR-14 events.
+PSR-7/PSR-17 implementation, PSR-15 middleware, a PSR-11 container and PSR-3 logging; PSR-14 events come
+with `plumberphp/events`.
 Everything that needs an extension of its own ships as a separate package, so core stays small:
 
 | Package | Adds |
 |---|---|
+| [`plumberphp/events`](https://plumberphp.dev/events/) | PSR-14 events: a listener provider resolving listeners from the container, a synchronous dispatcher |
 | [`plumberphp/database`](https://plumberphp.dev/database/) | a Result-based PDO layer with MySQL, PostgreSQL and SQLite drivers, worker-safe reconnects |
 | [`plumberphp/frankenphp`](https://plumberphp.dev/frankenphp/) | the FrankenPHP worker runtime: boot once, serve many requests |
 | [`plumberphp/mcp`](https://plumberphp.dev/mcp/) | an MCP server that lets coding agents read the running app's routes and container, and send it requests |
@@ -65,7 +67,7 @@ More, including copy-paste prompts for starting a project with Claude Code:
 | `Container` · `Container\Exception` | PSR-11 `Container` (`set`, `factory`, `instance`, typed `make`, autowiring) · `ContainerException`, `NotFoundException` |
 | `Runtime` · `Runtime\Contract` | `SapiRuntime`, `SapiEmitter`, `LastResort` (the guard for runtimes of your own) · `RuntimeInterface`, `EmitterInterface` |
 | `Log` | `ErrorLogger`, a PSR-3 logger writing to `error_log` (stderr in Docker) |
-| `Event` | PSR-14: `EventDispatcher`, `ListenerProvider` (listeners by class, parent or interface; lazy class listeners) |
+| `Contract` | `ExtensionInterface`: what `$app->extend()` takes; packages (events, …) plug in through it |
 
 ### Conventions
 
@@ -165,7 +167,7 @@ This is a monorepo. Each `packages/<name>` is published from a read-only split
 | Path | Contents |
 |---|---|
 | `packages/core/` | the framework (`Plumber\`), its tests and the `plumber-php` agent skill |
-| `packages/database/`, `frankenphp/`, `mcp/` | the extensions: each with `src/`, `tests/`, `docs/` (served at `/<name>/`) and `skills/` |
+| `packages/events/`, `database/`, `frankenphp/`, `mcp/` | the extensions: each with `src/`, `tests/`, `docs/` (served at `/<name>/`) and `skills/` |
 | `packages/view/` | parked template renderer, not wired in and not published |
 | `docs/` | the VitePress site: core guide, reference, and the package pages pulled in from `packages/*/docs` |
 | `example/` | runnable API using the packages through a Composer path repository |
