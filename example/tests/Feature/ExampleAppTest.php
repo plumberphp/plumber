@@ -187,6 +187,16 @@ describe('the example app', function (): void {
         expect(Requests::decode($generated)['request_id'])->toBe($generated->getHeaderLine('x-request-id'));
     });
 
+    it('echoes an incoming request id of 64 characters and replaces one of 65', function (): void {
+        $app = exampleApp();
+
+        $longest = exampleSend($app, Requests::make('GET', '/', ['X-Request-Id' => str_repeat('a', 64)]));
+        $tooLong = exampleSend($app, Requests::make('GET', '/', ['X-Request-Id' => str_repeat('a', 65)]));
+
+        expect($longest->getHeaderLine('x-request-id'))->toBe(str_repeat('a', 64));
+        expect($tooLong->getHeaderLine('x-request-id'))->toMatch('/^[0-9a-f]{16}$/');
+    });
+
     it('answers the closure and attribute routes of the home page', function (): void {
         $app = exampleApp();
 
