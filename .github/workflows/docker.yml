@@ -1,7 +1,8 @@
 name: Docker
 
 # Builds the production image and starts it the way compose.production.yaml does (read-only, no capabilities, no new
-# privileges), so a .dockerignore or Dockerfile change that breaks it fails here instead of at the first deploy.
+# privileges), so a .dockerignore or Dockerfile change that breaks it fails here instead of at the first deploy. The
+# Fly example's image gets the same treatment, with a named volume for its SQLite file like a Fly Machine's volume.
 on:
   push:
     branches: [main]
@@ -12,6 +13,7 @@ on:
       - compose*.yaml
       - docker/**
       - example/**
+      - examples/fly/**
       - packages/*/composer.json
       - packages/*/src/**
       - .github/workflows/docker.yml
@@ -38,14 +40,54 @@ jobs:
           docker run --detach --name plumber --read-only --tmpfs /tmp --tmpfs /config --tmpfs /data \
             --cap-drop ALL --security-opt no-new-privileges:true \
             --env USER_STORAGE=memory --env API_KEY=ci --publish 8080:8080 plumber:ci
-      - name: Check /up and an unknown path
+      - name: Check /up, an unknown path, a write and the API key
         run: |
+          base=http://127.0.0.1:8080
+          status() { curl --silent --output /dev/null --write-out '%{http_code}' "$@"; }
           for _ in $(seq 1 30); do
-            [ "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/up)" = 200 ] && break
+            [ "$(status "$base/up")" = 200 ] && break
             sleep 1
           done
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/up)" = 200
-          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/nope)" = 404
+          test "$(curl --silent "$base/up")" = '{"status":"ok"}'
+          test "$(status "$base/nope")" = 404
+          # USER_STORAGE=memory keeps users per worker thread, so only answers that need no earlier request are
+          # checked: not a duplicate (409), not the delete of a user created before (204).
+          json=(--request POST --header 'content-type: application/json')
+          test "$(status "${json[@]}" --data '{"name":"Ada","email":"ada@example.com"}' "$base/users")" = 201
+          test "$(status "${json[@]}" --data '{}' "$base/users")" = 422
+          test "$(status --request DELETE "$base/admin/users/999999")" = 401
+          test "$(status --request DELETE --header 'authorization: Bearer ci' "$base/admin/users/999999")" = 404
       - name: Container log
         if: failure()
         run: docker logs plumber
+
+  fly:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --tag fly:ci examples/fly
+      - name: Start the image like a Fly Machine
+        run: |
+          docker run --detach --name fly --read-only --tmpfs /tmp --tmpfs /config --tmpfs /data \
+            --volume fly-storage:/storage --cap-drop ALL --security-opt no-new-privileges:true \
+            --env API_KEY=ci --publish 8080:8080 fly:ci
+      - name: Check /up, a refused write, a write and the list
+        run: |
+          base=http://127.0.0.1:8080
+          status() { curl --silent --output /dev/null --write-out '%{http_code}' "$@"; }
+          for _ in $(seq 1 30); do
+            [ "$(status "$base/up")" = 200 ] && break
+            sleep 1
+          done
+          test "$(curl --silent "$base/up")" = '{"status":"ok"}'
+          json=(--request POST --header 'content-type: application/json' --data '{"text":"hello"}')
+          test "$(status "${json[@]}" "$base/notes")" = 401
+          test "$(status "${json[@]}" --header 'authorization: Bearer ci' "$base/notes")" = 201
+          grep --quiet '"text":"hello"' <<< "$(curl --silent "$base/notes")"
+      - name: Container log
+        if: failure()
+        run: docker logs fly
