@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Plumber\Container\Container;
 use Plumber\Container\Exception\ContainerException;
+use Plumber\Container\Exception\NotFoundException;
 use Plumber\Events\ListenerProvider;
 use Plumber\Events\Tests\Support\Fixture\Event\AuditableEvent;
 use Plumber\Events\Tests\Support\Fixture\Event\AuditTrail;
@@ -150,6 +151,24 @@ describe('ListenerProvider', function (): void {
             ->toThrow(ContainerException::class, StaticAudit::class);
     });
 
+    it('takes the class of a [class, method] pair as a container id, so it is not checked until dispatch', function (): void {
+        $container = new Container();
+        $container->set('audit.trail', static fn(): AuditTrail => new AuditTrail());
+        $provider = new ListenerProvider($container)->listen(UserRegistered::class, ['audit.trail', 'record']);
+        $event = new UserRegistered();
+
+        eventsHeard($provider, $event);
+
+        expect($event->heardBy)->toBe(['audit']);
+    });
+
+    it('accepts a [class, method] pair naming an unknown class and fails when it is dispatched', function (): void {
+        $provider = new ListenerProvider(new Container())->listen(stdClass::class, ['App\\Nope', 'handle']);
+
+        expect(fn(): array => eventsHeard($provider, new stdClass()))
+            ->toThrow(NotFoundException::class, 'App\\Nope');
+    });
+
     it('fails at dispatch when the resolved listener is not callable', function (string|array $listener, string $message): void {
         $provider = new ListenerProvider(new Container())->listen(stdClass::class, $listener);
 
@@ -187,6 +206,7 @@ describe('ListenerProvider', function (): void {
     })->with([
         'invokable class' => [SendWelcomeEmail::class],
         '[class, method]' => [[AuditTrail::class, 'record']],
+        '[unknown class, method]' => [['App\\Nope', 'handle']],
     ]);
 
     it('refuses something that is not a listener', function (mixed $listener, string $got): void {
