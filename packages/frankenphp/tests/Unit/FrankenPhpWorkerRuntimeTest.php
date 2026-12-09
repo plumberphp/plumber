@@ -86,6 +86,23 @@ describe('FrankenPhpWorkerRuntime', function (): void {
             ->and($GLOBALS['plumber_frankenphp']['calls'])->toBe(4); // the fourth call returned false
     });
 
+    it('hands the handler the request built from the globals and emits exactly the response it returns', function (): void {
+        $GLOBALS['plumber_frankenphp']['budget'] = 1;
+        $response = new HttpFactory()->createResponse(201);
+        $handler = new CallbackHandler(static fn(ServerRequestInterface $request): ResponseInterface => $response);
+        $emitter = new FakeEmitter();
+
+        new FrankenPhpWorkerRuntime(emitter: $emitter)->run($handler);
+
+        $request = $handler->last();
+        expect($request->getMethod())->toBe('POST')
+            ->and($request->getUri()->getPath())->toBe('/things')
+            ->and($request->getQueryParams())->toBe(['page' => '2'])
+            ->and($request->getHeaderLine('X-Test'))->toBe('yes')
+            ->and($emitter->emitted)->toHaveCount(1)
+            ->and($emitter->emitted[0])->toBe($response);
+    });
+
     it('builds every request from the globals as they are at that moment', function (): void {
         $GLOBALS['plumber_frankenphp']['budget'] = 2;
         $seen = [];
