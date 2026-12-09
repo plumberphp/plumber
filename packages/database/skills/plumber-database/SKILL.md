@@ -3,14 +3,29 @@ name: plumber-database
 description: Writes data access with plumberphp/database, a Result-based PDO layer with MySQL, PostgreSQL and SQLite drivers. Use when binding the Database in bootstrap.php, writing a repository or SQL, mapping RowNotFound or ConstraintViolation to domain errors, using transactions or advisory locks, writing a driver, or when connections must survive FrankenPHP worker mode.
 metadata:
   author: Nandor Dudas
-  version: '2026.12.08'
+  version: '2026.12.09'
 ---
 
 # plumber-database
 
-`composer require plumberphp/database`. Namespace `Plumber\Database`. A thin PDO
-wrapper: **expected outcomes are `Result` values** (a missing row, a constraint violation), everything
-else throws (bad SQL, a dead server). Guide: https://plumberphp.dev/database/
+`composer require plumberphp/database`. Namespace `Plumber\Database`. A thin PDO wrapper with MySQL, PostgreSQL
+and SQLite drivers. Guide: https://plumberphp.dev/database/
+
+A **repository** is the one class per aggregate that holds the SQL; the rest of the app calls its methods. It
+depends on `Contract\DatabaseInterface`, never on a driver.
+
+## Result or exception?
+
+Outcomes the caller can handle are `Result` values (nandordudas/result-php). Defects throw.
+
+| Situation | You get |
+| --- | --- |
+| `fetchOne()` finds no row | `Err(RowNotFound)` |
+| `execute()` breaks a UNIQUE, FOREIGN KEY, NOT NULL or CHECK constraint | `Err(ConstraintViolation)` |
+| `lock()` cannot take the lock in time | `Err(LockNotAcquired)` |
+| the work of `transaction()` returns an `Err` | rollback, and that `Err` is returned |
+| bad SQL, a dead server, a parameter that cannot be bound | an exception (`PDOException`, `InvalidArgumentException`) |
+| a `Row` getter on a missing column or another type | `LogicException` |
 
 ## Bind it once
 
@@ -24,8 +39,8 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
 
 | Driver (`Driver\…`) | Server | Extension | Construct |
 | --- | --- | --- | --- |
-| `MySql` | MySQL, MariaDB | `pdo_mysql` | `fromEnvironment()`: `DB_HOST`, `DB_PORT` (3306), `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_CHARSET` (`utf8mb4`), `DB_SSL_CA` |
-| `Postgres` | PostgreSQL | `pdo_pgsql` | same variables but `DB_CHARSET`, port 5432, plus `DB_SSLMODE` |
+| `MySql` | MySQL, MariaDB | `pdo_mysql` | `fromEnvironment()`: `DB_HOST` (`localhost`), `DB_PORT` (3306), `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_CHARSET` (`utf8mb4`), `DB_SSL_CA` |
+| `Postgres` | PostgreSQL | `pdo_pgsql` | same variables but no `DB_CHARSET`, port 5432, plus `DB_SSLMODE` |
 | `Sqlite` | SQLite | `pdo_sqlite` | `new Sqlite('/path/app.db')`; `new Sqlite()` is in-memory, for tests |
 
 - `fromEnvironment(?array $env = null)` returns `Err(MissingSetting)` (`$name`) or `Err(InvalidSetting)`
@@ -49,7 +64,6 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
 - The connection opens on the first query. `connect()`, `disconnect()` and `isConnected` are on the
   interface too. `disconnect()` throws `LogicException` inside `transaction()`: the rest of the work would
   run on a new connection, outside the transaction.
-- Repositories depend on `Contract\DatabaseInterface`, never on a driver.
 
 ## Query
 
@@ -68,6 +82,14 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
 is missing or has another type. `NUMERIC`/`DECIMAL` arrive as strings: `string()`. Nullable column:
 `$row->isNull('c') ? null : $row->string('c')`. A `Row` is keyed by column name: two columns with one name
 (`u.id`, `t.id` in a join) leave only the last, with no error, so alias them (`u.id AS user_id`).
+
+```php
+$row = $db->fetchOne('SELECT id, role, nick FROM users WHERE id = ?', [1])->unwrap();
+
+$row->int('id');                                   // 1
+$row->enum('role', Role::class);                   // Role::Member, from a backed enum's value
+$row->isNull('nick') ? null : $row->string('nick'); // a nullable column
+```
 
 ## SQL and parameters
 
@@ -104,53 +126,107 @@ statements.
 Every query method is `#[\NoDiscard]`: use the return value, or write `(void) $db->execute(…)` for a
 statement whose failure can't happen (DDL in a migration or a test).
 
-## Map to domain errors
+## A repository
 
-The repository turns database errors into the domain's own; `RowNotFound` and `ConstraintViolation`
-carry SQL, parameters and quoted values for logs, never for clients.
+The repository turns database errors into the domain's own. `RowNotFound` and `ConstraintViolation` carry SQL,
+parameters and quoted values for logs, never for clients.
 
 ```php
-public function find(int $id): Result // Result<User, UserNotFound>
+final readonly class UserRepository
 {
-    return $this->db
-        ->fetchOne(
+    public function __construct(private DatabaseInterface $db) {}
+
+    public function find(int $id): Result // Result<User, UserNotFound>
+    {
+        return $this->db
+            ->fetchOne(
+                <<<'SQL'
+                    SELECT id, name, email
+                    FROM users
+                    WHERE id = :id
+                    SQL,
+                ['id' => $id],
+            )
+            ->map(self::hydrate(...))
+            ->mapErr(static fn(RowNotFound $_): UserNotFound => new UserNotFound($id));
+    }
+
+    public function add(NewUser $user): Result // Result<User, EmailTaken>
+    {
+        return $this->db
+            ->execute('INSERT INTO users (name, email) VALUES (:name, :email)', $user->toParams())
+            ->map(fn(): User => new User((int) $this->db->lastInsertId(), $user->name, $user->email))
+            ->mapErr(static fn(ConstraintViolation $_): EmailTaken => new EmailTaken($user->email));
+    }
+
+    public function rename(int $id, string $name): Result // Result<null, UserNotFound>
+    {
+        $rows = $this->db
+            ->execute('UPDATE users SET name = :name WHERE id = :id', ['name' => $name, 'id' => $id])
+            ->expect('Renaming a user cannot violate a constraint.');
+
+        return $rows === 1 ? ok(null) : err(new UserNotFound($id));
+    }
+
+    /** @return list<User> */
+    public function page(int $afterId, int $limit): array // a list has no "not found": an empty array
+    {
+        return array_map(self::hydrate(...), $this->db->fetchAll(
             <<<'SQL'
                 SELECT id, name, email
                 FROM users
-                WHERE id = :id
+                WHERE id > :after
+                ORDER BY id
+                LIMIT :limit
                 SQL,
-            ['id' => $id],
-        )
-        ->map(self::hydrate(...))
-        ->mapErr(static fn(RowNotFound $_): UserNotFound => new UserNotFound($id));
-}
+            ['after' => $afterId, 'limit' => $limit],
+        ));
+    }
 
-public function add(NewUser $user): Result // Result<int, EmailTaken>, the new id
-{
-    return $this->db
-        ->execute('INSERT INTO users (name, email) VALUES (:name, :email)', $user->toParams())
-        ->map(fn(): int => (int) $this->db->lastInsertId())
-        ->mapErr(static fn(ConstraintViolation $_): EmailTaken => new EmailTaken($user->email));
-}
-
-public function rename(int $id, string $name): Result // Result<null, UserNotFound>
-{
-    $rows = $this->db
-        ->execute('UPDATE users SET name = :name WHERE id = :id', ['name' => $name, 'id' => $id])
-        ->expect('Renaming a user cannot violate a constraint.');
-
-    return $rows === 1 ? ok(null) : err(new UserNotFound($id));
+    private static function hydrate(Row $row): User
+    {
+        return new User($row->int('id'), $row->string('name'), $row->string('email'));
+    }
 }
 ```
+
+`NewUser` is a DTO with `name`, `email` and `toParams(): array`. The controller maps these errors to statuses:
+the pattern is in the `plumber-php` skill.
 
 - `lastInsertId()` is portable, but only right after an `INSERT` that affected a row: after `INSERT IGNORE`
   or `ON CONFLICT DO NOTHING` it is an id the statement didn't insert, so `->ensure(fn(int $rows): bool =>
   $rows === 1, …)` before reading it. `INSERT … RETURNING` through `fetchOne()` works, but a constraint
   violation then throws: only `execute()` returns `Err(ConstraintViolation)`.
+- An insert that must not repeat, with `ensure()` turning "inserted nothing" into the domain error (SQLite
+  syntax, MySQL has `INSERT IGNORE`, PostgreSQL `ON CONFLICT DO NOTHING`):
+
+  ```php
+  $db->execute('INSERT OR IGNORE INTO users (name, email) VALUES (?, ?)', [$name, $email])
+      ->ensure(static fn(int $rows): bool => $rows === 1, static fn(): EmailTaken => new EmailTaken($email));
+  ```
+
+  The first call is `Ok(1)`, the second `Err(EmailTaken)`.
 - result-php methods that cover data access: `map` (row → entity), `mapErr` (database → domain error),
   `andThen` (next statement only on Ok), `ensure` (Ok that fails a condition → Err), `catch` (recover
   from one error class), `match` (both outcomes), `expect('why')` (an Err that can't happen),
   `unwrapOrElse` (controller: Err → HttpException). Don't wrap more than that.
+
+## Test a repository
+
+An in-memory SQLite database needs no server and starts empty for every test:
+
+```php
+$db = new Database(new Sqlite()); // in-memory
+(void) $db->execute('CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE)');
+$users = new UserRepository($db);
+
+expect($users->add(new NewUser('Ada', 'ada@example.com'))->unwrap()->id)->toBe(1);
+expect($users->add(new NewUser('Ada 2', 'ada@example.com'))->error)->toBeInstanceOf(EmailTaken::class); // duplicate
+expect($users->find(9)->error)->toBeInstanceOf(UserNotFound::class);
+```
+
+SQLite differs from MySQL and PostgreSQL in the cases listed under "SQL and parameters" and "Transactions": run the
+repository against the production engine too (a CI service container) for anything that depends on them.
 
 ## Transactions
 
@@ -202,22 +278,44 @@ else returns `Err(LockNotAcquired{name, timeout})` without running the work. Rel
 returns or throws, and when the connection dies. Taking a lock this connection already holds throws.
 Use it for jobs that must not run twice at once (cron); a transaction alone doesn't stop that.
 
+A second caller that cannot get the lock gets the error and the work does not run:
+
+```php
+$result = $db->lock('nightly', static fn(): Result => ok('ran'), timeout: 0);
+
+$result->match(
+    ok: static fn(string $done) => print $done,
+    err: static fn(LockNotAcquired $e) => print "{$e->name} is already running\n", // `name`, `timeout`
+);
+```
+
 Lock and transaction: lock outside, transaction inside, so the lock is held until after the commit.
 
 ```php
 $db->lock('audit-archive', static fn(DatabaseInterface $db): Result => $db->transaction(
-    static fn(DatabaseInterface $db): Result => …,
+    static fn(DatabaseInterface $db): Result => archiveOldEntries($db),
 ), timeout: 5);
 ```
 
 ## Worker mode
 
-The connection outlives requests. When the driver recognises a lost connection, `Database` drops it and
-the next query reconnects. Only the **prepare** is retried, once, outside a transaction; a statement that
-failed while executing is never re-sent. On PostgreSQL the first statement after a drop throws and the
-next one reconnects. Inside `transaction()` or `lock()` a lost connection is never replaced until the
-work returns: every later query of the work fails on the dead connection too, never running outside the
-transaction or without the lock. Keep server idle timeouts above the worker's quietest stretch.
+The connection outlives requests. Bind the database with `set()` (as above), so every request reuses one
+connection; a `factory()` binding opens a new connection on every `get()`.
+
+```php
+// Wrong in a worker: a connection per get(), none ever reused.
+$container->factory(DatabaseInterface::class, static fn(): DatabaseInterface => new Database(new Sqlite('/data/app.db')));
+
+// Right: one Database, one connection, opened on the first query.
+$container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new Database(new Sqlite('/data/app.db')));
+```
+
+When the driver recognises a lost connection, `Database` drops it and the next query reconnects. Only the
+**prepare** is retried, once, outside a transaction; a statement that failed while executing is never re-sent. On
+PostgreSQL the first statement after a drop throws and the next one reconnects. Inside `transaction()` or `lock()`
+a lost connection is never replaced until the work returns: every later query of the work fails on the dead
+connection too, never running outside the transaction or without the lock. Keep server idle timeouts above the
+worker's quietest stretch.
 
 ## Production
 
