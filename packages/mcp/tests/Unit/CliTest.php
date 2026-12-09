@@ -17,6 +17,42 @@ function mcpWithStderr(Closure $run): array
     return [$result, (string) stream_get_contents($stderr)];
 }
 
+/**
+ * Loads a bootstrap made of $body, then reports the output buffer level before and after and what PHP complained about.
+ *
+ * @return array{loaded: ?array{App, string}, before: int, after: int, errors: list<string>, thrown: ?Throwable}
+ */
+function mcpLoadBootstrap(string $body): array
+{
+    $file = tempnam(sys_get_temp_dir(), 'bootstrap') ?: throw new LogicException();
+    file_put_contents($file, "<?php\n{$body}\nreturn new Plumber\\App(new Plumber\\Container\\Container());\n");
+    $errors = [];
+    $loaded = $thrown = null;
+    $before = ob_get_level();
+
+    set_error_handler(static function (int $severity, string $message) use (&$errors): bool {
+        $errors[] = $message;
+
+        return true;
+    });
+    try {
+        $loaded = Cli::load($file);
+    } catch (Throwable $e) {
+        $thrown = $e;
+    } finally {
+        restore_error_handler();
+        unlink($file);
+    }
+    $after = ob_get_level();
+
+    // Whatever the bootstrap left open must not leak into the next test.
+    while (ob_get_level() > $before) {
+        ob_end_clean();
+    }
+
+    return ['loaded' => $loaded, 'before' => $before, 'after' => $after, 'errors' => $errors, 'thrown' => $thrown];
+}
+
 it('prints usage for -h and --help', function (string $flag): void {
     [$status, $out] = mcpWithStderr(static fn($stderr): int => Cli::main(['plumber-mcp', $flag], stderr: $stderr));
 
@@ -75,6 +111,26 @@ it('loads the App and swallows what the bootstrap prints', function (): void {
     expect($loaded[0] ?? null)->toBeInstanceOf(App::class)
         ->and($loaded[1] ?? '')->toEndWith('Fixtures/bootstrap.php')
         ->and($printed)->toBe('');
+});
+
+it('leaves the output buffer level as it found it, whatever the bootstrap does with buffers', function (string $body): void {
+    $result = mcpLoadBootstrap($body);
+
+    expect($result['loaded'][0] ?? null)->toBeInstanceOf(App::class)
+        ->and($result['after'])->toBe($result['before'])
+        ->and($result['errors'])->toBe([]);
+})->with([
+    'opens one and leaves it open' => ["ob_start(); echo 'x';"],
+    'closes the one Cli opened' => ['ob_end_clean();'],
+    'opens two and leaves them open' => ['ob_start(); ob_start();'],
+]);
+
+it('cleans up after a bootstrap that throws, and lets the defect through', function (): void {
+    $result = mcpLoadBootstrap("ob_start(); throw new RuntimeException('boom');");
+
+    expect($result['thrown'])->toBeInstanceOf(RuntimeException::class)
+        ->and($result['thrown']?->getMessage())->toBe('boom')
+        ->and($result['after'])->toBe($result['before']);
 });
 
 it('serves the app until its input ends', function (): void {

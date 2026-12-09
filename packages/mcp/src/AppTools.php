@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Plumber\Mcp;
 
-use Closure;
 use Composer\InstalledVersions;
 use InvalidArgumentException;
 use Mcp\Server\Capability\Attribute\Schema;
@@ -14,6 +13,7 @@ use Plumber\Http\Enum\Method;
 use Plumber\Http\Factory\HttpFactory;
 use Plumber\Mcp\Internal\Describe;
 use Plumber\Mcp\Internal\JsonText;
+use Plumber\Mcp\Internal\Quiet;
 use Plumber\Routing\Error\MethodNotAllowed;
 use Plumber\Routing\Route;
 use Psr\Http\Message\ResponseInterface;
@@ -159,7 +159,7 @@ final readonly class AppTools
 
         try {
             // @mago-expect analysis:mixed-assignment
-            $value = self::quietly(static fn(): mixed => $container->get($id));
+            $value = Quiet::run(static fn(): mixed => $container->get($id));
 
             return ['id' => $id, 'has' => $has, 'type' => get_debug_type($value)];
         } catch (Throwable $e) {
@@ -177,7 +177,7 @@ final readonly class AppTools
      * octal escapes (`caf\351`), so the response is still JSON.
      *
      * @param string $method the HTTP method, e.g. POST
-     * @param string $uri the path with an optional query string, e.g. /users?after=50
+     * @param string $uri the path, starting with "/", with an optional query string, e.g. /users?after=50
      * @param array<string, string> $headers request headers, e.g. {"content-type": "application/json"}
      * @param string $body the raw request body
      *
@@ -193,7 +193,7 @@ final readonly class AppTools
     {
         $request = self::request(strtoupper($method), $uri, $headers, $body);
         try {
-            $response = self::quietly(fn(): ResponseInterface => $this->app->handle($request));
+            $response = Quiet::run(fn(): ResponseInterface => $this->app->handle($request));
         } catch (Throwable $e) {
             // handle() throws only when the pipeline can't be built (a Responder or logger binding that fails): say why.
             throw new ToolCallException($e::class . ': ' . $e->getMessage(), previous: $e);
@@ -227,6 +227,15 @@ final readonly class AppTools
             }
         } catch (InvalidArgumentException $e) {
             throw new ToolCallException($e->getMessage(), previous: $e);
+        }
+
+        // An empty path is "/", as the app reads it; "up" would be a false 404 for "/up".
+        $path = $request->getUri()->getPath();
+        if ($path !== '' && !str_starts_with($path, '/')) {
+            throw new ToolCallException(sprintf(
+                'send_request takes the path with an optional query string, starting with "/" (e.g. "/users?after=50"), got "%s".',
+                $uri,
+            ));
         }
 
         $query = [];
@@ -274,29 +283,5 @@ final readonly class AppTools
                 implode(', ', array_map(static fn(Method $case): string => $case->value, Method::cases())),
             ))
         );
-    }
-
-    /**
-     * Anything the app prints would corrupt the JSON-RPC stream on STDOUT, so it is dropped, along with any output
-     * buffer the app opened and left open.
-     *
-     * @template T
-     *
-     * @param Closure(): T $work
-     *
-     * @return T
-     */
-    private static function quietly(Closure $work): mixed
-    {
-        $level = ob_get_level();
-        ob_start();
-        try {
-            return $work();
-        } finally {
-            // Down to where we started, not just one: a handler can leave a buffer open (or close ours).
-            for ($open = ob_get_level(); $open > $level; $open--) {
-                ob_end_clean();
-            }
-        }
     }
 }
