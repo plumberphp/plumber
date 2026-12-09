@@ -79,9 +79,11 @@ final class Route
     {
         $matches = [];
         // "/" also reaches a route whose segments are all optional ("/{page?}"), which compiles to an empty path.
-        $found =
-            PathCompiler::match($this->compiled->regex, $path, $matches)
-            || $path === '/' && PathCompiler::match($this->compiled->regex, '', $matches);
+        $found = PathCompiler::match($this->compiled->regex, $path, $matches);
+        if (!$found && $path === '/') {
+            $found = PathCompiler::match($this->compiled->regex, '', $matches);
+        }
+
         return $found ? $this->compiled->namedValues($matches) : null;
     }
 
