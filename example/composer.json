@@ -5,6 +5,7 @@
   "type": "project",
   "require": {
     "php": "^8.5",
+    "ext-mbstring": "*",
     "plumberphp/core": "*@dev",
     "plumberphp/database": "*@dev",
     "plumberphp/events": "*@dev",
