@@ -65,6 +65,10 @@ describe('SapiEmitter body', function (): void {
             ->and($stream->reads)->toBe([4, 4, 4]);
     });
 
+    it('refuses a chunk size that could not read the body', function (int $chunkSize): void {
+        new SapiEmitter($chunkSize);
+    })->with([0, -1])->throws(InvalidArgumentException::class);
+
     it('rewinds a seekable body that was already read', function (): void {
         $response = plumberResponse(200, 'again');
         $response->getBody()->getContents();
@@ -144,6 +148,23 @@ describe('SapiEmitter headers (under php-cgi)', function (): void {
 
         expect($headers)->toContain('Set-Cookie: a=1; Path=/')
             ->and($headers)->toContain('Set-Cookie: b=2; HttpOnly');
+    });
+
+    it('adds Set-Cookie lines to the ones already set, never replacing them', function (): void {
+        [$headers] = plumberEmitUnderCgi(
+            200,
+            ['Set-Cookie' => ['a=1', 'b=2']],
+            extra: ['preset' => ['Set-Cookie: pre=1']],
+        );
+
+        expect(array_values(array_filter($headers, static fn(string $line): bool => str_starts_with($line, 'Set-Cookie'))))
+            ->toBe(['Set-Cookie: pre=1', 'Set-Cookie: a=1', 'Set-Cookie: b=2']);
+    });
+
+    it('emits a header whose name is all digits', function (): void {
+        [$headers] = plumberEmitUnderCgi(200, ['123' => ['x']]);
+
+        expect($headers)->toContain('123: x');
     });
 
     it('sends repeated values of other headers as separate lines', function (): void {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Plumber\Runtime;
 
+use InvalidArgumentException;
 use Override;
 use Plumber\Runtime\Contract\EmitterInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -16,9 +17,21 @@ final readonly class SapiEmitter implements EmitterInterface
 {
     private const int CHUNK_SIZE = 8192;
 
+    /**
+     * @param int $chunkSize bytes read from the body per write
+     *
+     * @throws InvalidArgumentException if the chunk size is below 1
+     */
     public function __construct(
         private int $chunkSize = self::CHUNK_SIZE,
-    ) {}
+    ) {
+        if ($chunkSize < 1) {
+            throw new InvalidArgumentException(sprintf(
+                'The chunk size must be at least 1 byte, %d given.',
+                $chunkSize,
+            ));
+        }
+    }
 
     #[Override]
     public function emit(ResponseInterface $response): void
