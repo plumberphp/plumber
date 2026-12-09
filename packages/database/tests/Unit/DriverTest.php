@@ -46,6 +46,19 @@ dataset('server drivers', [
     'Postgres' => [Postgres::class, 5432],
 ]);
 
+describe('Database::PDO_DEFAULTS', function (): void {
+    // Spelled out, not read back from the constant: Row::int() and bool() rely on native prepares and typed fetches,
+    // and only the prepare is retried on a dropped connection because a native prepare is the first round trip.
+    it('holds exceptions, associative rows, native prepares and typed fetches', function (): void {
+        expect(Database::PDO_DEFAULTS)->toBe([
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+            PDO::ATTR_EMULATE_PREPARES => false,
+            PDO::ATTR_STRINGIFY_FETCHES => false,
+        ]);
+    });
+});
+
 describe('fromEnvironment()', function (): void {
     $required = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'root', 'DB_PASSWORD' => 'secret'];
 
@@ -207,6 +220,8 @@ describe('MySql', function (): void {
         'SQLSTATE class 08' => [databasePdoError('08S01', 2002), true],
         'syntax error' => [databasePdoError('42000', 1064), false],
         'duplicate key' => [databasePdoError('23000', 1062), false],
+        'lock wait timeout' => [databasePdoError('HY000', 1205), false],
+        'deadlock' => [databasePdoError('40001', 1213), false],
         'no errorInfo' => [new PDOException('plain'), false],
     ]);
 });
@@ -279,6 +294,8 @@ describe('Postgres', function (): void {
         'SQLSTATE class 08' => [databasePdoError('08006', 7), true],
         'syntax error' => [databasePdoError('42601', 7), false],
         'unique violation' => [databasePdoError('23505', 7), false],
+        'statement timeout' => [databasePdoError('57014', 7), false],
+        'deadlock' => [databasePdoError('40P01', 7), false],
         'other HY000' => [databasePdoError('HY000', 1), false],
         'no errorInfo' => [new PDOException('plain'), false],
     ]);
