@@ -135,25 +135,27 @@ final class Database implements DatabaseInterface
         $this->reconnecting(fn(): bool => $this->pdo()->beginTransaction());
         $pdo = $this->pdo();
         $this->transacting = true;
-        $committed = false;
         try {
             $result = $work($this);
             if ($result->isOk()) {
                 $pdo->commit();
-                $committed = true;
             }
 
             return $result;
         } finally {
             $this->transacting = false;
-            // The work may have ended the transaction itself (MySQL commits implicitly on DDL).
-            if (!$committed && $this->pdo?->inTransaction() === true) {
+            // Nothing is left open after a commit, or when the work ended the transaction itself (MySQL commits
+            // implicitly on DDL): only a failed COMMIT, an Err or a throw leaves one to roll back.
+            if ($this->pdo?->inTransaction() === true) {
                 try {
                     $pdo->rollBack();
                 } catch (PDOException) {
                     // The connection died with the transaction: nothing left to roll back, and the exception the
-                    // work threw (if any) is the one worth seeing. Reconnect on the next query.
-                    $this->pdo = null;
+                    // work threw (if any) is the one worth seeing. Reconnect on the next query, unless a lock
+                    // died with it: a new connection would let the work go on without the lock, so lock() drops it.
+                    if ($this->locks === []) {
+                        $this->pdo = null;
+                    }
                 }
             }
         }

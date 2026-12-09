@@ -805,6 +805,28 @@ describe('locks', function (): void {
         expect($pdo->executes)->toBe(2);
     });
 
+    it('keeps the dead connection when a rollback fails inside the lock, so the work never goes on without it', function (): void {
+        $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
+        $pdo = new ScriptedPdo();
+        $pdo->rollBackFailure = ScriptedPdo::lost();
+        databaseInjectPdo($db, $pdo);
+        $sameConnection = null;
+
+        $db->lock(uniqid('job-', true), function (DatabaseInterface $db) use ($pdo, &$sameConnection): mixed {
+            try {
+                (void) $db->transaction(fn(): mixed => err('x'));
+            } catch (PDOException) {
+                // swallowed: the lock died with the connection, and the work must not go on without it
+            }
+
+            $sameConnection = databaseCurrentPdo($db) === $pdo;
+
+            return ok(null);
+        })->unwrap();
+
+        expect($sameConnection)->toBeTrue();
+    });
+
     it('drops the connection when the unlock fails, keeping the work\'s own exception', function (): void {
         $driver = new class implements DriverInterface {
             public function connect(): PDO
