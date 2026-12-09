@@ -47,7 +47,9 @@ final class ListenerProvider implements ListenerProviderInterface
     public function listen(string $event, callable|string|array $listener): static
     {
         if (!class_exists($event) && !interface_exists($event)) {
-            throw new InvalidArgumentException("Unknown event type {$event}.");
+            throw new InvalidArgumentException(
+                "Unknown event type {$event}. Pass the name of a class or interface that can be autoloaded, written as Foo::class.",
+            );
         }
 
         $this->listeners[] = [$event, $this->closure($listener)];
