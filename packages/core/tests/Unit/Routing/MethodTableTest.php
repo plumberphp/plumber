@@ -13,6 +13,11 @@ function plumberTableRoute(string $path, Method $method = Method::Get): Route
     return new Route([$method], $path, static fn() => null);
 }
 
+function plumberTableState(MethodTable $table, string $property): mixed
+{
+    return new ReflectionProperty(MethodTable::class, $property)->getValue($table);
+}
+
 describe('MethodTable', function (): void {
     it('is not confused by a route set that is all static or empty', function (): void {
         $table = MethodTable::of([0 => plumberTableRoute('/a')]);
@@ -75,6 +80,22 @@ describe('MethodTable', function (): void {
         expect($table->find('/a/b/c/d')?->route)->toBe($deep)
             ->and($table->find('/a/b/c/d')?->params)->toBe(['d' => 'd'])
             ->and($table->find('/q/r/s')?->route)->toBe($shallow);
+    });
+
+    it('partitions dynamic routes by literal prefix, trying no prefix deeper than the deepest', function (): void {
+        $table = MethodTable::of([
+            0 => plumberTableRoute('/a/{x}'),
+            1 => plumberTableRoute('/a/b/{y}'),
+            2 => plumberTableRoute('/{z}'),
+            3 => plumberTableRoute('/static'),
+        ]);
+        $rootOnly = MethodTable::of([0 => plumberTableRoute('/{z}')]);
+
+        expect(array_keys(plumberTableState($table, 'partitions')))->toEqualCanonicalizing(['a', 'a/b', ''])
+            ->and(array_keys(plumberTableState($table, 'static')))->toBe(['/static'])
+            ->and(plumberTableState($table, 'depth'))->toBe(2)
+            ->and(array_keys(plumberTableState($rootOnly, 'partitions')))->toBe([''])
+            ->and(plumberTableState($rootOnly, 'depth'))->toBe(0);
     });
 
     it('resolves a very deep path with bounded memory', function (): void {

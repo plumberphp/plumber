@@ -25,6 +25,15 @@ function plumberBacktrackingProbe(string $pattern, string $path): array
     return [$routed, $alone, microtime(true) - $start];
 }
 
+// The tests are about what happens at PHP's default limit, whatever the runner's php.ini says.
+beforeEach(function (): void {
+    $this->backtrackLimit = ini_set('pcre.backtrack_limit', '1000000');
+});
+
+afterEach(function (): void {
+    ini_set('pcre.backtrack_limit', (string) $this->backtrackLimit);
+});
+
 describe('linear matching of segments with several placeholders', function (): void {
     it('neither throws nor hangs on a long run of separators', function (string $pattern, string $tail): void {
         $path = '/' . str_repeat('-', 20000) . $tail;
@@ -67,9 +76,19 @@ describe('linear matching of segments with several placeholders', function (): v
             ->and($seconds)->toBeLessThan(2.0);
     });
 
-    it('reports 404 for a split segment that fails, with the default backtrack limit', function (): void {
-        expect((int) ini_get('pcre.backtrack_limit'))->toBe(1000000);
+    it('stays linear in a split segment that follows a constrained or optional-slash one', function (
+        string $pattern,
+        string $prefix,
+    ): void {
+        [$routed, $alone] = plumberBacktrackingProbe($pattern, $prefix . str_repeat('-', 20000) . '/');
 
+        expect($routed)->toBeNull()->and($alone)->toBeNull();
+    })->with([
+        'after a constrained placeholder' => ['/{id:\d+}/{a}-{b}', '/1/'],
+        'after an optional-slash placeholder' => ['/{x?}/{a}-{b}', '/x/'],
+    ]);
+
+    it('reports 404 for a split segment that fails, with the default backtrack limit', function (): void {
         $router = new Router();
         $router->get('/{a}-{b}', static fn() => null);
         $result = $router->match(Method::Get, '/' . str_repeat('-', 20000) . '/');
