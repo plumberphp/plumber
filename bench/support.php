@@ -36,7 +36,8 @@ function bench_ns(Closure $call, int $iterations, int $rounds = 5, int $warmup =
 
 function bench_wants_json(): bool
 {
-    return in_array('--json', $GLOBALS['argv'] ?? [], strict: true);
+    // getopt() reads the real arguments: dispatch.php rebuilds $_SERVER for every simulated request.
+    return isset(getopt('', ['json'])['json']);
 }
 
 /**
@@ -44,11 +45,10 @@ function bench_wants_json(): bool
  */
 function bench_environment(): array
 {
+    $cpuinfo = is_readable('/proc/cpuinfo') ? (string) file_get_contents('/proc/cpuinfo') : '';
     $cpu = match (PHP_OS_FAMILY) {
         'Darwin' => trim((string) shell_exec('sysctl -n machdep.cpu.brand_string')),
-        'Linux' => preg_match('/^model name\s*:\s*(.+)$/m', (string) @file_get_contents('/proc/cpuinfo'), $m) === 1
-            ? trim($m[1])
-            : '',
+        'Linux' => preg_match('/^model name\s*:\s*(.+)$/m', $cpuinfo, $m) === 1 ? trim($m[1]) : '',
         default => '',
     };
     $opcache = function_exists('opcache_get_status') && (opcache_get_status(false)['opcache_enabled'] ?? false);
@@ -72,8 +72,9 @@ function bench_environment(): array
  */
 function bench_print_json(array $rows): void
 {
-    echo json_encode(
+    $json = json_encode(
         ['environment' => bench_environment(), 'rows' => $rows],
         JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
-    ), "\n";
+    );
+    echo $json, "\n";
 }
