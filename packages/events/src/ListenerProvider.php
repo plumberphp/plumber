@@ -117,7 +117,11 @@ final class ListenerProvider implements ListenerProviderInterface
 
             return is_callable($target)
                 ? $target($event)
-                : throw new LogicException("{$class} has no listener method " . ($method ?? '__invoke') . '.');
+                : throw new LogicException(
+                    $method === null
+                        ? "{$class} is not an invokable class: add a public __invoke(object \$event), or register [{$class}::class, 'method']."
+                        : "{$class}::{$method}() is missing or not public; a listener method must be public.",
+                );
         };
     }
 

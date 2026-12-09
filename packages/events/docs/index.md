@@ -55,8 +55,8 @@ shared (`set()`) or built fresh (autowired). A `[class, method]` pair naming a *
 ordinary callable: it is called as it is, without the container.
 
 An unknown event type, or a listener that is not a callable, a class name or a `[class, method]` pair,
-fails at `listen()`. A class the container cannot build, or one without the listener method, fails at
-dispatch.
+fails at `listen()`. A class the container cannot build, or one without a public listener method
+(`__invoke()` for a bare class name), fails at dispatch with a `LogicException` that names the method.
 
 ## Stopping propagation
 
@@ -85,6 +85,8 @@ handler, `ErrorMiddleware` turns it into a logged 500 like any other failure; ca
 
 The listeners of each event class are collected on its first dispatch and kept until the next
 `listen()`, so a dispatch nobody listens to is one array lookup and a closure listener is a direct call.
+A dispatch walks the listeners it started with: one registered from inside a listener first runs in the next
+dispatch.
 A class listener adds a container lookup to every dispatch: cheap for a shared service (`set()`), a
 full autowire for any other class. Register listeners at boot; in worker mode the provider then lives
 as long as the worker, and so does every listener you registered as an object or a shared service, so
