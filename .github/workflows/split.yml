@@ -18,7 +18,9 @@ concurrency:
 
 jobs:
   split:
-    if: github.repository == 'plumberphp/plumber'
+    # Only main and v* tags are published: a manual run from any other ref would push that branch as the split's main.
+    # A guard against a slip, not a security boundary: whoever can push a branch can edit this file there.
+    if: github.repository == 'plumberphp/plumber' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     permissions:
       contents: read
