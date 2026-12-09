@@ -1,11 +1,9 @@
 # syntax=docker/dockerfile:1
 
-ARG PHP_VERSION=8.5
-
 ############################################
 # Base: FrankenPHP (Caddy) as an unprivileged user on :8080
 ############################################
-FROM serversideup/php:${PHP_VERSION}-frankenphp AS base
+FROM serversideup/php:8.5-frankenphp@sha256:2e57bf28fa5758cabbab62241f3209dec3763c9d89d7b7cebc6ef23bf6f1d625 AS base
 
 # TRUSTED_PROXY=off: client addresses come from the TCP peer, never X-Forwarded-For. The image default trusts
 # Cloudflare plus every private range, so any container beside it could spoof its address. Behind a real proxy,

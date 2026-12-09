@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # FrankenPHP (Caddy) as the unprivileged www-data user on :8080, the port fly.toml's internal_port names.
-FROM serversideup/php:8.5-frankenphp
+FROM serversideup/php:8.5-frankenphp@sha256:2e57bf28fa5758cabbab62241f3209dec3763c9d89d7b7cebc6ef23bf6f1d625
 
 # Every request that is not a file in public/ goes to worker.php (worker mode).
 # TRUSTED_PROXY=off: client addresses come from the TCP peer, never from a header anyone can send.

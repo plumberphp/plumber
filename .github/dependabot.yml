@@ -22,6 +22,17 @@ updates:
     commit-message:
       prefix: build
 
+  # The digest-pinned serversideup/php base image of the root Dockerfile and the Fly example's.
+  - package-ecosystem: docker
+    directories: [/, /examples/fly]
+    schedule:
+      interval: weekly
+    groups:
+      images:
+        patterns: ['*']
+    commit-message:
+      prefix: build
+
   # The docs site (VitePress, Shiki): docs.yml builds it from pnpm-lock.yaml, and builds it on pull requests too.
   - package-ecosystem: npm
     directory: /
