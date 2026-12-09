@@ -511,7 +511,7 @@
       "dot": "cyan",
       "title": "Dependency direction",
       "items": [
-        "events, frankenphp and mcp require core ^0.5",
+        "events, frankenphp and mcp require core ^0.6",
         "database knows no core: PDO and result-php only",
         "core requires result-php and PSR interfaces, no extensions beyond ext-uri"
       ]

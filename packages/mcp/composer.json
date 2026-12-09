@@ -20,7 +20,7 @@
     "php": "^8.5",
     "composer-runtime-api": "^2.2",
     "mcp/sdk": "^0.10",
-    "plumberphp/core": "^0.5"
+    "plumberphp/core": "^0.6"
   },
   "minimum-stability": "stable",
   "prefer-stable": true,
@@ -37,7 +37,7 @@
   },
   "extra": {
     "branch-alias": {
-      "dev-main": "0.5.x-dev"
+      "dev-main": "0.6.x-dev"
     }
   },
   "homepage": "https://plumberphp.dev",

@@ -13,9 +13,9 @@ through an **extension**: a small class that adds services, middleware or routes
 | --- | --- | --- |
 | [`plumberphp/core`](https://packagist.org/packages/plumberphp/core) | the framework | PHP 8.5, `ext-uri`, PSR interfaces, result-php |
 | [`plumberphp/database`](https://packagist.org/packages/plumberphp/database) | [Database](/database/): `Result`-based PDO layer, MySQL, PostgreSQL and SQLite drivers | `ext-pdo`, result-php (not core) |
-| [`plumberphp/events`](https://packagist.org/packages/plumberphp/events) | [Events](/events/): PSR-14 dispatcher and listener provider, listeners from the container | core `^0.5`, `psr/event-dispatcher`, `psr/container` |
-| [`plumberphp/frankenphp`](https://packagist.org/packages/plumberphp/frankenphp) | [`FrankenPhpWorkerRuntime`](/frankenphp/): boot once, serve many | core `^0.5` |
-| [`plumberphp/mcp`](https://packagist.org/packages/plumberphp/mcp) | [MCP server](/mcp/) for coding agents: routes, container, requests of the running app | core `^0.5`, `mcp/sdk` `^0.10` |
+| [`plumberphp/events`](https://packagist.org/packages/plumberphp/events) | [Events](/events/): PSR-14 dispatcher and listener provider, listeners from the container | core `^0.6`, `psr/event-dispatcher`, `psr/container` |
+| [`plumberphp/frankenphp`](https://packagist.org/packages/plumberphp/frankenphp) | [`FrankenPhpWorkerRuntime`](/frankenphp/): boot once, serve many | core `^0.6` |
+| [`plumberphp/mcp`](https://packagist.org/packages/plumberphp/mcp) | [MCP server](/mcp/) for coding agents: routes, container, requests of the running app | core `^0.6`, `mcp/sdk` `^0.10` |
 
 ```sh
 composer require plumberphp/core plumberphp/events plumberphp/database plumberphp/frankenphp
@@ -117,7 +117,7 @@ packages/database/
 
 Each package is published from a read-only copy of its folder (`github.com/plumberphp/<name>`), so
 Packagist and `composer require` see an ordinary package. All packages share one version: a release tags
-them together, and `^0.5` of one works with `^0.5` of the others.
+them together, and `^0.6` of one works with `^0.6` of the others.
 
 ## Writing a package
 
@@ -133,7 +133,7 @@ and [frankenphp](https://github.com/plumberphp/plumber/tree/main/packages/franke
   first-party packages use Mago and Pest, run by `composer check` in CI.
 
 A package's `composer.json` needs little: its own name and namespace, PHP 8.5 and the narrowest
-`plumberphp/*` constraint. Use `^0.5`, the same minor as your core, because every first-party package
+`plumberphp/*` constraint. Use `^0.6`, the same minor as your core, because every first-party package
 shares one version.
 
 ```json
@@ -144,7 +144,7 @@ shares one version.
   "type": "library",
   "require": {
     "php": "^8.5",
-    "plumberphp/core": "^0.5"
+    "plumberphp/core": "^0.6"
   },
   "autoload": {
     "psr-4": { "Acme\\Health\\": "src/" }
@@ -158,6 +158,24 @@ shares one version.
 | `Runtime\SapiEmitter` | sending a PSR-7 response through the SAPI |
 | `Http\ServerRequestCreator` | building the request from the superglobals, lenient with client input |
 | `Http\Factory\HttpFactory` | all six PSR-17 factories |
+
+## Upgrading to 0.6
+
+Every package now refuses input it used to accept silently: a mistake fails at registration or construction with
+a message that says how to fix it, instead of misbehaving on the first request.
+
+| 0.5 | 0.6 |
+| --- | --- |
+| `Plumber\Database\Parameters`, `Plumber\Database\Rows` | `Plumber\Database\Internal\…`, not public API: type against `RowsInterface` |
+| Postgres: `DB_SSL_CA` / `sslRootCert:` without `DB_SSLMODE` left the mode to libpq (`prefer`, unverified) | verifies the server and its host name (`verify-full`) |
+| `disconnect()` inside `transaction()` let the rest of the work run outside it | throws `LogicException` |
+| `transaction()` returned `Ok` after PostgreSQL had rolled the data back | returns an `Err` |
+| a malformed route (`{id`, `{}`, `{1a}`, a non-ASCII static path) registered and never matched, or failed per request | throws at registration |
+| a handler returning a `Result` sent its value as `200` JSON, an `Err` included | throws: match the `Result` into a response |
+| `new SapiEmitter(chunkSize: 0)` dropped the body | throws at construction |
+| `$events->listen()` accepted a string that is neither a class nor a callable, or a malformed array | throws at `listen()`; `[Foo::class, 'staticMethod']` is called statically |
+| `new FrankenPhpWorkerRuntime(maxRequests: -1)` meant no limit | throws: `0` means no limit |
+| `plumber-mcp --unknown` was read as the bootstrap path; `send_request` took a URI without a leading `/` | both refused with an error |
 
 ## Upgrading to 0.5
 
