@@ -107,6 +107,20 @@ describe('Events extension', function (): void {
             ->toThrow(LogicException::class, 'bound to another provider');
     });
 
+    it('lets the provider\'s refusal of an unknown event type or a bad listener out of listen()', function (
+        string $event,
+        mixed $listener,
+        string $message,
+    ): void {
+        $events = new Events();
+        new App()->extend($events);
+
+        expect(fn(): Events => $events->listen($event, $listener))->toThrow(InvalidArgumentException::class, $message);
+    })->with([
+        'an unknown event type' => ['App\\NoSuchEvent', static fn() => null, 'Unknown event type App\\NoSuchEvent'],
+        'something that is not a listener' => [stdClass::class, 'no_such_function', 'A listener must be a callable'],
+    ]);
+
     it('refuses listen() before the extension is registered', function (): void {
         expect(fn(): Events => new Events()->listen(stdClass::class, static fn() => null))
             ->toThrow(LogicException::class, 'Register the extension first');

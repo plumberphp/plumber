@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Plumber\Events;
 
+use InvalidArgumentException;
 use LogicException;
 use Override;
 use Plumber\App;
@@ -57,6 +58,8 @@ final class Events implements ExtensionInterface
      *
      * @throws LogicException before register(), or when ListenerProviderInterface was bound to another provider:
      *                        register listeners there.
+     * @throws InvalidArgumentException for an unknown event type or a listener that cannot be one, as
+     *                                  {@see ListenerProvider::listen()}.
      */
     public function listen(string $event, callable|string|array $listener): static
     {
