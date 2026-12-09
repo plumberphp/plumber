@@ -65,9 +65,23 @@ describe('SapiEmitter body', function (): void {
             ->and($stream->reads)->toBe([4, 4, 4]);
     });
 
+    it('reads in chunks of 8 KiB by default', function (): void {
+        $stream = new TestStream(str_repeat('a', 8193), seekable: false);
+
+        expect(plumberEmitted(plumberResponse()->withBody($stream)))->toBe(str_repeat('a', 8193))
+            ->and($stream->reads)->toBe([8192, 8192]);
+    });
+
+    it('accepts a chunk size of one byte', function (): void {
+        $stream = new TestStream('abc', seekable: false);
+
+        expect(plumberEmitted(plumberResponse()->withBody($stream), new SapiEmitter(1)))->toBe('abc')
+            ->and($stream->reads)->toBe([1, 1, 1]);
+    });
+
     it('refuses a chunk size that could not read the body', function (int $chunkSize): void {
         new SapiEmitter($chunkSize);
-    })->with([0, -1])->throws(InvalidArgumentException::class);
+    })->with([0, -1])->throws(InvalidArgumentException::class, 'The chunk size must be at least 1 byte');
 
     it('rewinds a seekable body that was already read', function (): void {
         $response = plumberResponse(200, 'again');
@@ -186,9 +200,16 @@ describe('SapiEmitter headers (under php-cgi)', function (): void {
     });
 
     it('drops Transfer-Encoding, the server frames the message', function (): void {
-        [$headers] = plumberEmitUnderCgi(200, ['Transfer-Encoding' => ['chunked'], 'transfer-encoding' => ['gzip']], 'x');
+        [$headers, $body] = plumberEmitUnderCgi(
+            200,
+            ['Transfer-Encoding' => ['chunked'], 'transfer-encoding' => ['gzip'], 'X-Keep' => ['1']],
+            'x',
+        );
 
-        expect(implode("\n", $headers))->not->toContain('Transfer-Encoding');
+        // The anchors tell a response that was emitted from a child that produced nothing.
+        expect(implode("\n", $headers))->not->toContain('Transfer-Encoding')
+            ->and($headers)->toContain('X-Keep: 1')
+            ->and($body)->toBe('x');
     });
 
     it('drops Content-Length from responses that must not have a body', function (int $status): void {

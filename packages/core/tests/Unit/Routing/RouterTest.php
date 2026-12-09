@@ -289,6 +289,21 @@ describe('match()', function (): void {
             ->and(plumberRoute($router, Method::Get, '/c'))->toBeInstanceOf(RouteNotFound::class);
     });
 
+    it('keeps registration order between an optional-only route and one that matches / directly', function (): void {
+        $router = plumberNewRouter();
+        $optional = $router->get('/{page?}', static fn() => null);
+        $router->get('/{rest:.*}', static fn() => null);
+
+        expect(plumberRoute($router, Method::Get, '/')->route)->toBe($optional)
+            ->and(plumberRoute($router, Method::Get, '/x')->route)->toBe($optional);
+
+        $router = plumberNewRouter();
+        $wildcard = $router->get('/{rest:.*}', static fn() => null);
+        $router->get('/{page?}', static fn() => null);
+
+        expect(plumberRoute($router, Method::Get, '/')->route)->toBe($wildcard);
+    });
+
     it('prefers a static / over a dynamic root route registered later', function (): void {
         $router = plumberNewRouter();
         $home = $router->get('/', static fn() => null);

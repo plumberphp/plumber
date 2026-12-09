@@ -192,6 +192,17 @@ describe('Uri withers', function (): void {
             ->and($u->withFragment('#sec 1')->getFragment())->toBe('sec%201')
             ->and($u->withFragment('')->getFragment())->toBe('');
     });
+
+    it('withUserInfo/withQuery/withFragment keep valid escapes and fix a stray %', function (): void {
+        $u = new Uri('http://a/');
+
+        expect($u->withUserInfo('a%2Fz', 'p%0A')->getUserInfo())->toBe('a%2Fz:p%0A')
+            ->and($u->withUserInfo('a%zz', 'p%')->getUserInfo())->toBe('a%25zz:p%25')
+            ->and($u->withQuery('a=%2F%0A')->getQuery())->toBe('a=%2F%0A')
+            ->and($u->withQuery('a=100%')->getQuery())->toBe('a=100%25')
+            ->and($u->withFragment('f%7E')->getFragment())->toBe('f%7E')
+            ->and($u->withFragment('f%zz')->getFragment())->toBe('f%25zz');
+    });
 });
 
 describe('Uri __toString', function (): void {

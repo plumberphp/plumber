@@ -10,6 +10,7 @@ use Plumber\Http\Enum\Method;
 use Plumber\Routing\Internal\CompiledPath;
 use Plumber\Routing\Internal\PathCompiler;
 use Psr\Http\Server\MiddlewareInterface;
+use Stringable;
 
 /**
  * A registered route. Path syntax: `/users/{id}`, `/users/{id:\d+}`, optional `/posts/{slug?}` (with a constraint:
@@ -130,7 +131,15 @@ final class Route
             $url = '/';
         }
 
-        return $params === [] ? $url : $url . '?' . http_build_query($params, encoding_type: PHP_QUERY_RFC3986);
+        if ($params === []) {
+            return $url;
+        }
+
+        // http_build_query() reads an object's public properties, not __toString(): stringify here, as for a path
+        // parameter.
+        $query = array_map(static fn(mixed $v): mixed => $v instanceof Stringable ? (string) $v : $v, $params);
+
+        return $url . '?' . http_build_query($query, encoding_type: PHP_QUERY_RFC3986);
     }
 
     /**
