@@ -11,12 +11,24 @@ updates:
     commit-message:
       prefix: ci
 
+  # The root project, and the Fly example: a standalone project people copy, with its own lock file.
   - package-ecosystem: composer
-    directory: /
+    directories: [/, /examples/fly]
     schedule:
       interval: weekly
     groups:
       dependencies:
+        patterns: ['*']
+    commit-message:
+      prefix: build
+
+  # The docs site (VitePress, Shiki): docs.yml builds it from pnpm-lock.yaml, and builds it on pull requests too.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      docs:
         patterns: ['*']
     commit-message:
       prefix: build
