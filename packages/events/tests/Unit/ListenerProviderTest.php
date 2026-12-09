@@ -160,7 +160,10 @@ describe('ListenerProvider', function (): void {
 
     it('refuses an unknown event type', function (): void {
         expect(fn(): ListenerProvider => new ListenerProvider()->listen('App\\NoSuchEvent', static fn() => null))
-            ->toThrow(InvalidArgumentException::class, 'Unknown event type App\\NoSuchEvent.');
+            ->toThrow(
+                InvalidArgumentException::class,
+                'Unknown event type App\\NoSuchEvent. Pass the name of a class or interface that can be autoloaded, written as Foo::class.',
+            );
     });
 
     it('refuses a class-based listener without a container', function (string|array $listener): void {
@@ -186,6 +189,8 @@ describe('ListenerProvider', function (): void {
         'a pair with a method that is not a string' => [[stdClass::class, 5], 'array'],
         'a keyed pair' => [['class' => stdClass::class, 'method' => 'handle'], 'array'],
         'a pair of numbers' => [[1, 2], 'array'],
+        'a pair whose class is an object that is not callable' => [[new stdClass(), 'nope'], 'array'],
+        'a pair whose class is not a string' => [[5, 'handle'], 'array'],
     ]);
 
     it('raises no PHP warning for a malformed pair', function (): void {
@@ -197,7 +202,7 @@ describe('ListenerProvider', function (): void {
         });
 
         try {
-            foreach ([[], ['x'], [stdClass::class]] as $listener) {
+            foreach ([[], ['x'], [stdClass::class], ['class' => stdClass::class, 'method' => 'handle']] as $listener) {
                 try {
                     new ListenerProvider(new Container())->listen(stdClass::class, $listener);
                 } catch (InvalidArgumentException) {
