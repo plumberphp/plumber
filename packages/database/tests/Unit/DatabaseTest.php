@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use NandorDudas\Result\Result;
 use Plumber\Database\Contract\DatabaseInterface;
 use Plumber\Database\Contract\DriverInterface;
 use Plumber\Database\Contract\RowsInterface;
@@ -305,6 +306,18 @@ describe('constraint violations', function (): void {
         expect($db->execute('INSERT INTO users (email) VALUES (NULL)')->unwrapErr())->toBeInstanceOf(ConstraintViolation::class);
     });
 
+    // As documented: only execute() returns a violation. A statement that returns rows (INSERT ... RETURNING, SQLite
+    // 3.35+, PostgreSQL, MariaDB) goes through fetchOne() or query(), where a violation throws.
+    it('throws, not Err, for a violation of a statement that returns rows', function (): void {
+        $db = databaseMemoryDb();
+        $sql = 'INSERT INTO users (email) VALUES (?) RETURNING id';
+
+        expect($db->fetchOne($sql, ['dup@x.io'])->unwrap()->int('id'))->toBe(1);
+
+        expect(fn() => $db->fetchOne($sql, ['dup@x.io']))->toThrow(PDOException::class, 'UNIQUE');
+        expect(fn() => $db->query($sql, ['dup@x.io']))->toThrow(PDOException::class, 'UNIQUE');
+    });
+
     it('rethrows other database errors from execute()', function (): void {
         $db = databaseMemoryDb();
 
@@ -366,6 +379,43 @@ describe('transactions', function (): void {
         expect(databaseCurrentPdo($db)->inTransaction())->toBeFalse()
             ->and($db->transaction(fn() => ok('next'))->unwrap())->toBe('next');
     });
+
+    it('refuses to disconnect inside the work: the rest of it would run outside the transaction', function (): void {
+        $db = databaseMemoryDb();
+        $pdo = databaseCurrentPdo($db);
+
+        $result = fn() => $db->transaction(function (Database $db) {
+            $db->execute('INSERT INTO users (email) VALUES (?)', ['a'])->unwrap();
+            $db->disconnect();
+
+            return ok('unreachable');
+        });
+
+        expect($result)->toThrow(LogicException::class, "Can't disconnect inside a transaction.");
+        // the work was rolled back on its own connection, which is still the one in use
+        expect(databaseCurrentPdo($db))->toBe($pdo)
+            ->and($pdo->inTransaction())->toBeFalse()
+            ->and($db->fetchAll('SELECT * FROM users'))->toBe([]);
+    });
+
+    it('says it wants a Result when the work returns something else, and rolls back', function (mixed $returned): void {
+        $db = databaseMemoryDb();
+        $pdo = databaseCurrentPdo($db);
+
+        // e.g. a block closure that forgets its `return`
+        expect(fn() => $db->transaction(function (Database $db) use ($returned): mixed {
+            $db->execute('INSERT INTO users (email) VALUES (?)', ['a'])->unwrap();
+
+            return $returned;
+        }))->toThrow(TypeError::class, Result::class);
+
+        expect($pdo->inTransaction())->toBeFalse()
+            ->and($db->fetchAll('SELECT * FROM users'))->toBe([])
+            ->and($db->transaction(fn() => ok('next'))->unwrap())->toBe('next');
+    })->with([
+        'null' => [null],
+        'an int' => [1],
+    ]);
 
     it('tolerates work that ended the transaction itself', function (): void {
         $db = databaseMemoryDb();
@@ -777,6 +827,22 @@ describe('locks', function (): void {
         databaseInjectPdo($db, $pdo);
 
         expect(fn(): mixed => $db->lock(uniqid('job-', true), function (DatabaseInterface $db) use ($pdo): mixed {
+            $pdo->prepareFailures = [ScriptedPdo::lost()];
+
+            return ok($db->fetchAll('SELECT 1'));
+        }))->toThrow(PDOException::class);
+
+        expect($pdo->prepares)->toBe(1)
+            ->and(databaseCurrentPdo($db))->toBe($pdo);
+    });
+
+    it('keeps a lock held while another lock of a different name ends', function (): void {
+        $db = new Database(new SqliteLosingLike(new MySql('app', 'root', '')));
+        $pdo = new ScriptedPdo();
+        databaseInjectPdo($db, $pdo);
+
+        expect(fn(): mixed => $db->lock(uniqid('outer-', true), function (DatabaseInterface $db) use ($pdo): mixed {
+            $db->lock(uniqid('inner-', true), fn(): mixed => ok(null))->unwrap();
             $pdo->prepareFailures = [ScriptedPdo::lost()];
 
             return ok($db->fetchAll('SELECT 1'));
