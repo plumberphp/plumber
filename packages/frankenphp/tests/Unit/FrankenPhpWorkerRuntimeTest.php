@@ -216,6 +216,37 @@ describe('FrankenPhpWorkerRuntime', function (): void {
             ->and($GLOBALS['plumber_frankenphp']['calls'])->toBe(3); // the worker kept asking for requests
     });
 
+    it('says what to do when run outside a FrankenPHP worker', function (): void {
+        // A subprocess: this file defines the frankenphp_handle_request() double for the whole test process.
+        $script = <<<'PHP'
+            require $argv[1];
+            $handler = new class implements Psr\Http\Server\RequestHandlerInterface {
+                public function handle(Psr\Http\Message\ServerRequestInterface $request): Psr\Http\Message\ResponseInterface
+                {
+                    throw new RuntimeException('must not be reached');
+                }
+            };
+
+            try {
+                new Plumber\FrankenPhp\FrankenPhpWorkerRuntime()->run($handler);
+            } catch (Throwable $e) {
+                echo $e::class, '|', $e->getMessage();
+            }
+            PHP;
+        $autoload = dirname(__DIR__, levels: 4) . '/vendor/autoload.php';
+        $process = proc_open(
+            [PHP_BINARY, '-d', 'display_errors=0', '-r', $script, $autoload],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        $out = (string) stream_get_contents($pipes[1]);
+        proc_close($process);
+
+        expect($out)->toStartWith(LogicException::class . '|')
+            ->and($out)->toContain('FrankenPHP loads as a worker')
+            ->and($out)->toContain('Plumber\Runtime\SapiRuntime');
+    });
+
     it('collects reference cycles after every request', function (): void {
         $GLOBALS['plumber_frankenphp']['budget'] = 1;
         $leak = null;

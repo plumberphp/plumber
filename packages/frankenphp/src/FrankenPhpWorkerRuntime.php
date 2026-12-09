@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Plumber\FrankenPhp;
 
 use InvalidArgumentException;
+use LogicException;
 use Override;
 use Plumber\Http\ServerRequestCreator;
 use Plumber\Runtime\Contract\EmitterInterface;
@@ -17,13 +18,14 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Serves requests in a loop from a FrankenPHP worker script; the app is booted once and reused.
  *
  * Only run it from a script FrankenPHP loads as a worker: it calls frankenphp_handle_request(), which does not
- * exist elsewhere. Which script that is stays a deployment decision (see docker/caddy/worker.caddyfile in
- * plumberphp/plumber).
+ * exist elsewhere. Which script that is stays a deployment decision (see https://plumberphp.dev/frankenphp/).
  */
 final readonly class FrankenPhpWorkerRuntime implements RuntimeInterface
 {
     /**
      * @param int $maxRequests restart the worker after this many requests (0 = until FrankenPHP stops it)
+     * @param ServerRequestCreator $requests builds each request from the superglobals FrankenPHP resets for it
+     * @param EmitterInterface $emitter sends each response
      *
      * @throws InvalidArgumentException when $maxRequests is negative
      */
@@ -37,9 +39,19 @@ final readonly class FrankenPhpWorkerRuntime implements RuntimeInterface
         }
     }
 
+    /**
+     * @throws LogicException when the script is not running inside a FrankenPHP worker
+     */
     #[Override]
     public function run(RequestHandlerInterface $handler): void
     {
+        if (!function_exists('frankenphp_handle_request')) {
+            throw new LogicException(
+                'FrankenPhpWorkerRuntime must run in a script FrankenPHP loads as a worker: frankenphp_handle_request() '
+                . 'is not available here. Use Plumber\\Runtime\\SapiRuntime for php-fpm, the built-in server or classic mode.',
+            );
+        }
+
         // One bad request must not take the worker down.
         $serve = function () use ($handler): void {
             LastResort::serve(function () use ($handler): void {
