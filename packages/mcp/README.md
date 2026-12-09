@@ -15,13 +15,15 @@ composer require --dev plumberphp/mcp
 | --- | --- | --- |
 | `app_info` | PHP version, bootstrap path, debug flag, route count, installed plumber package versions | none |
 | `list_routes` | every route in matching order: methods, path pattern, name, handler, route middleware; filter by method or path text | none |
-| `match_route` | which route a `METHOD /path` reaches and its parameters, or 404, or 405 with the allowed methods | none |
-| `route_url` | a named route's URL; extra values become the query string | none |
+| `match_route` | which route a `METHOD /path` reaches and its parameters, or 404, or 405 with the allowed methods; the path only, no query string | none |
+| `route_url` | a named route's URL; extra values (strings or integers) become the query string | none |
 | `resolve_service` | what the container builds for an id, or its error (an unbound interface, a parameter it can't fill, a cycle) | runs the binding's factory |
 | `send_request` | status, headers and body of a request sent through the app in-process; the handler sees the query string, cookies and an urlencoded form body | **real**: a POST that writes to the database writes to it |
 
 `send_request` returns each response header as a list (two `Set-Cookie` stay two) and the body cut at 64 KiB
-(`truncated`); a body that is not UTF-8 text, such as an image, is base64 and `encoding` says so.
+(`truncated`); a body that is not UTF-8 text, such as an image, is base64 and `encoding` says so. A header value
+that is not UTF-8 (a Latin-1 filename) has its non-ASCII bytes written as octal escapes (`caf\351`). When the app
+cannot be built at all (a failing `Responder` or logger binding) the tool answers with the exception and its message.
 
 The app is loaded once, when the agent starts the server: restart the server after changing
 `bootstrap.php` or a route. Anything the app prints is dropped (STDOUT carries the protocol); logs go to
