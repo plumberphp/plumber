@@ -427,6 +427,29 @@ describe('group()', function (): void {
             ->toBe(['/api/ping', '/api/v1/users', '/api/after', '/outside']);
     });
 
+    it('adds no segment for an empty or "/" prefix, so a nested middleware-only group keeps its URLs', function (): void {
+        $router = new Router();
+        $router->group('/a', static function (Router $router): void {
+            $router->group('', static function (Router $router): void {
+                $router->get('/b', static fn() => null);
+            }, ['auth']);
+            $router->group('/', static function (Router $router): void {
+                $router->get('/c', static fn() => null);
+                $router->group('//', static function (Router $router): void {
+                    $router->get('/', static fn() => null);
+                });
+            });
+        });
+        $router->group('', static function (Router $router): void {
+            $router->get('/d', static fn() => null);
+        });
+
+        expect(array_map(static fn($route) => $route->path, $router->routes))
+            ->toBe(['/a/b', '/a/c', '/a', '/d'])
+            ->and($router->routes[0]->middleware)->toBe(['auth'])
+            ->and($router->match(Method::Get, '/a/b')->isOk())->toBeTrue();
+    });
+
     it('passes the router to the closure', function (): void {
         $router = new Router();
         $seen = null;

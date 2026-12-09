@@ -98,7 +98,7 @@ final class Router implements RouterInterface
     public function group(string $prefix, Closure $routes, array $middleware = []): void
     {
         [$previousPrefix, $previousMiddleware] = [$this->prefix, $this->groupMiddleware];
-        $this->prefix .= '/' . trim($prefix, characters: '/');
+        $this->prefix = rtrim($this->prefix . '/' . trim($prefix, characters: '/'), characters: '/');
         $this->groupMiddleware = [...$this->groupMiddleware, ...$middleware];
 
         try {
