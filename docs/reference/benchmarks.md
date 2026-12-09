@@ -6,7 +6,9 @@ description: "Measured cost per request for routing, the pipeline and a whole re
 
 Three layers, from the inside out: route matching alone, a whole request in-process, and HTTP through
 FrankenPHP in Docker. The first two are scripts in [`bench/`](https://github.com/plumberphp/plumber/tree/main/bench);
-run them yourself, numbers move with hardware and machine load.
+run them yourself, numbers move with hardware and machine load. This page never types a number by hand: every
+figure below is read from the script output files when the site is built, and the HTTP layer has no published
+numbers, only the way to measure them.
 
 <script setup>
 import { data as machines } from '../.vitepress/theme/bench.data'
@@ -44,8 +46,8 @@ this page, so they always describe the published code. Each row is the median of
 <p v-if="env"><strong>Deploy:</strong> {{ env.cpu }} ({{ env.os }}), PHP {{ env.php }} CLI, opcache {{ env.opcache ? 'on' : 'off' }}, JIT {{ env.jit ? 'on' : 'off' }}; measured {{ env.measuredAt }}.</p>
 <p v-else>No benchmark results in this build: run <code>pnpm bench</code> at the repository root.</p>
 
-GitHub's hosted runners change CPU from one deploy to the next, and the numbers move with them (an
-AMD EPYC 7763 runs these about 1.7× slower than an Intel Xeon 6975P-C). Compare deploys only on the same CPU.
+GitHub's hosted runners change CPU from one deploy to the next, and the numbers move with them. Compare deploys
+only on the same CPU.
 To check whether a commit made requests faster, run the
 [Bench compare](https://github.com/plumberphp/plumber/actions/workflows/bench-compare.yml) workflow: it
 benchmarks two refs on one runner, alternating them, and reports the change per row.
@@ -75,12 +77,49 @@ php -d opcache.enable_cli=1 bench/router.php
 </table>
 </template>
 
-Flat in the route count for routes with distinct literal prefixes, which is what this benchmark builds. Routes under a shared or wildcard first segment share one regex and cost more as they grow. Before routes were grouped by literal prefix, the same table at 1,050 routes
-cost 5.1 µs for the last static path, 6.2 µs for the last parameter route and 8.6 µs for the last deep
-route on an Apple M5, because every lookup walked every combined regex.
+The cost is flat in the route count for routes with distinct literal prefixes, which is what this benchmark
+builds. Routes under a shared or wildcard first segment share one regex and cost more as they grow.
 
-A 404 costs the most because the router must also look under every other method to choose between 404
-and 405 with an `Allow` header.
+A static route is the cheapest lookup, a route with parameters costs more, and a miss depends on what is missing:
+
+- a **404** does two lookups, one in the method's table and one in a table of all methods, to rule out a 405;
+- a **405** (the path exists under other methods) is the slowest miss: the router then looks up each other method
+  to build the `Allow` header.
+
+### Measure your own routes
+
+The benchmark's route table is synthetic. To time yours, register them on a `Router` and time `match()` for the
+lookups that matter. The first call builds the matcher, so keep it out of the timing. `match()` returns a
+`Result` that must not be ignored, hence the `(void)` casts.
+
+```php
+use Plumber\Http\Enum\Method;
+use Plumber\Routing\Router;
+
+require __DIR__ . '/vendor/autoload.php';
+
+$router = new Router();
+$router->get('/users', static fn(): null => null);
+$router->get('/users/{id:\d+}', static fn(): null => null);
+$router->post('/users', static fn(): null => null);
+
+$lookups = ['/users/42' => Method::Get, '/nope' => Method::Get, '/users' => Method::Delete];
+$n = 200_000;
+
+foreach ($lookups as $path => $method) {
+    (void) $router->match($method, $path); // builds the matcher: not timed
+    $start = hrtime(true);
+    for ($i = 0; $i < $n; $i++) {
+        (void) $router->match($method, $path);
+    }
+    $us = (hrtime(true) - $start) / $n / 1e3;
+    printf("%-6s %-10s %5.2f µs\n", $method->value, $path, $us);
+}
+```
+
+It prints the method, the path and the µs per match, one line per lookup. Run it with
+`php -d opcache.enable_cli=1` as the benchmark scripts do. On the example above `DELETE /users` (a 405) is the
+slowest line and `GET /nope` (a 404) the fastest.
 
 ## A whole request
 
@@ -109,44 +148,90 @@ They are not HTTP throughput, which also pays for the server and the network and
 see [HTTP](#http) for that.
 
 <span v-if="bench">On <code>/hello</code>, worker mode is {{ speedup }}× faster</span><span v-else>Worker mode is faster</span>: the boot (container, routes, compiled tables) happens once. A
-classic 404 pays for building the route table of every method.
+classic 404 pays for a little more: the request builds the route table for its own method and the table of all
+methods, a 200 only the first.
 
 ## HTTP
 
-Not measured by the deploy: these need Docker and were run by hand on an Apple M5 (macOS, Low Power Mode
-off), in a [Kiri](https://runkiri.com) 0.3.0 VM with Docker Engine 27.5.1, 6 CPUs and 8 GB, on 2026-12-08, commit
-`c8d33b8`. The production image (FrankenPHP 1.14.1 with PHP 8.5.13 in worker mode, opcache, authoritative
-classmap, read-only container) with MariaDB 11.8, under [oha](https://github.com/hatoo/oha) 1.17.0, run from
-inside the Compose network so host port forwarding isn't measured: 32 connections for 15 seconds. Each
-endpoint ran three times, taking turns; the table shows the middle run by requests/s.
+This layer needs Docker, so the docs build does not run it and publishes no numbers for it. Measure it yourself:
+the production image (FrankenPHP in worker mode, opcache on, authoritative classmap, read-only container) with
+MariaDB, under [oha](https://github.com/hatoo/oha), run from inside the Compose network so host port forwarding
+is not measured.
 
 ```sh
 export API_KEY=$(openssl rand -hex 32) DB_PASSWORD=$(openssl rand -hex 16)
 docker compose -p plumber-bench -f compose.yaml -f compose.production.yaml up -d --build --wait
-# /users/5 needs five users: POST /users five times, with Authorization: Bearer $API_KEY
-docker compose -p plumber-bench -f compose.yaml -f compose.production.yaml run --rm oha -z 15s -c 32 --no-tui http://app:8080/hello
+docker compose -p plumber-bench -f compose.yaml -f compose.production.yaml \
+  run --rm oha -z 15s -c 32 --no-tui http://app:8080/hello
 ```
 
-A separate project name (`-p plumber-bench`) gives the benchmark its own database volume, so it neither
-reads nor changes your development data.
+`-z 15s` runs for 15 seconds, `-c 32` keeps 32 connections open. A separate project name (`-p plumber-bench`)
+gives the benchmark its own database volume, so it neither reads nor changes your development data.
 
-| Endpoint | Requests/s | p50 | p99 | p99.9 | Success |
-|---|---:|---:|---:|---:|---:|
-| `/hello`: closure, JSON | 29,312 | 0.95 ms | 3.61 ms | 7.53 ms | 100% |
-| `/users/5`: controller, container, MariaDB query | 16,792 | 1.76 ms | 4.93 ms | 7.65 ms | 100% |
-| `/nope`: 404 | 30,366 | 0.95 ms | 3.14 ms | 4.89 ms | 100% |
+`/hello` is a closure that returns JSON: the framework and FrankenPHP, no database. `/users/5` goes through a
+controller, the container and a MariaDB query. It needs five users first (`POST /users` takes no key):
 
-The three runs spanned 28,253 to 30,311 req/s on `/hello`, 16,665 to 17,812 on `/users/5` and 29,147 to
-30,478 on `/nope`. The load generator shares the VM's CPUs with the server and the database, so treat these
-as a lower bound for the framework, and the in-process numbers above as its actual cost.
+```sh
+for i in 1 2 3 4 5; do
+  curl -s -X POST localhost:8080/users -H 'content-type: application/json' \
+    -d "{\"name\":\"User $i\",\"email\":\"user$i@example.com\"}"
+done
+docker compose -p plumber-bench -f compose.yaml -f compose.production.yaml \
+  run --rm oha -z 15s -c 32 --no-tui http://app:8080/users/5
+```
+
+`/nope` measures a 404. Read the result like this:
+
+- **Requests/s** is what the server sustained at 32 connections. Compare runs on the same machine only.
+- **p99** is the latency 99% of requests stayed under. A p99 far above the median points at queueing, garbage
+  collection or a noisy neighbour, not at routing.
+- **Success rate** must be 100%. A lower rate means errors answered quickly, which inflates requests/s.
+- Run each endpoint more than once, taking turns. The load generator shares the machine's CPUs with the server and
+  the database, so a result is a lower bound for the framework, and the in-process numbers above are its actual
+  cost.
+
+Run the loop once per fresh database: a second run answers `409` for the emails already taken. If a development
+stack already uses port 8080, stop it first or set `APP_PORT`.
 
 ## Profiling
 
-The development image includes SPX. From the CLI:
+The development image includes SPX, a PHP profiler. From the CLI, on a machine where the `spx` extension is
+installed (the Docker development image is one):
 
 ```sh
 SPX_ENABLED=1 SPX_REPORT=flat SPX_FP_LIMIT=20 php -d extension=spx -d opcache.enable_cli=1 bench/dispatch.php
 ```
 
-In worker mode, close to half of the per-request time (about 45% in the last profile) goes into building the PSR-7 request from
-globals (`ServerRequestCreator::fromGlobals()`); routing and the handler call are a small share.
+The report lists the 20 most expensive functions. In worker mode, building the PSR-7 request from globals
+(`ServerRequestCreator::fromGlobals()`) costs more than `App::handle()` does for a trivial route, which covers
+routing, the handler and the JSON encoding. Time both on your machine to see it, without a profiler:
+
+```php
+use Plumber\App;
+use Plumber\Http\ServerRequestCreator;
+
+require __DIR__ . '/vendor/autoload.php';
+
+$_SERVER = ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/hello', 'HTTP_HOST' => 'localhost'];
+
+$app = new App();
+$app->get('/hello', static fn(): array => ['message' => 'Hello, world!']);
+$creator = new ServerRequestCreator();
+$request = $creator->fromGlobals();
+
+$time = static function (Closure $call): float {
+    $call(); // warm up
+    $start = hrtime(true);
+    for ($i = 0; $i < 100_000; $i++) {
+        $call();
+    }
+
+    return (hrtime(true) - $start) / 100_000 / 1e3;
+};
+
+printf("fromGlobals  %.2f µs\n", $time($creator->fromGlobals(...)));
+printf("App::handle  %.2f µs\n", $time(static fn() => $app->handle($request)));
+```
+
+Run it with `php -d opcache.enable_cli=1`. `bench/dispatch.php` sets `$_SERVER` the same way. Profile your own app
+before optimizing anything.

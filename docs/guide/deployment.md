@@ -8,6 +8,8 @@ description: "Deploy a Plumber PHP API with SQLite to Fly.io: the project, fly.t
 front. This page takes a small but complete project, a notes API on SQLite, from an empty Fly account to
 `https://<your-app>.fly.dev`. The image Fly runs is the one you run locally with Docker Compose.
 
+<ArchifyDiagram name="fly-deploy" title="The Fly.io example: one Machine, one volume" :height="380" />
+
 ## The project
 
 Every file below is the real one from [`examples/fly`](https://github.com/plumberphp/plumber/tree/main/examples/fly),
@@ -28,6 +30,31 @@ needs nothing else from this repository.
 
 It runs in [worker mode](/guide/runtimes): FrankenPHP boots it once and serves every request from memory, so the
 database connection is opened once per worker, not once per request.
+
+Failures answer in JSON. The answers of `bootstrap.php` with `API_KEY=secret`; every POST sends
+`Authorization: Bearer secret` and `Content-Type: application/json` unless the line says otherwise:
+
+```text
+POST /notes, no Authorization header       -> 401  {"error":"Unauthorized"}  (+ WWW-Authenticate: Bearer)
+POST /notes {"text": "  "}                 -> 422  {"errors":{"text":"Between 1 and 500 characters."}}
+POST /notes, a 501-character text          -> 422  (the same body)
+POST /notes {"text":                       -> 400  {"error":"Malformed or too deeply nested JSON request body."}
+POST /notes {"text": "hi"}, no JSON header -> 422  (the same body, see below)
+DELETE /notes                              -> 405  {"error":"Method Not Allowed"}  (+ Allow: GET, HEAD, POST)
+GET /nope                                  -> 404  {"error":"Not Found"}
+```
+
+The last `422` is the common surprise. `JsonBodyParser` only reads bodies sent with `Content-Type: application/json`,
+and `curl -d` sends `application/x-www-form-urlencoded` unless you say otherwise: PHP reads the JSON as a form
+field, and the handler finds no `text`. Always send the header. (A real form, `-d 'text=hi'`, is parsed by PHP and
+works.)
+
+#### Worker mode: one connection per worker {#one-connection-per-worker}
+
+FrankenPHP can run several workers in one Machine. Each boots `bootstrap.php` and opens its own connection to the
+same SQLite file. SQLite lets one connection write at a time: a second writer waits up to 5 seconds
+(`PDO::ATTR_TIMEOUT => 5` in `bootstrap.php`), then its query throws and the client gets a `500`. Keep write
+transactions short, and never keep one open while doing something slow, such as calling another service.
 
 ### The schema {#the-schema}
 
@@ -74,10 +101,8 @@ brew install flyctl                   # macOS; Linux and WSL: curl -L https://fl
 fly auth signup                       # or: fly auth login
 ```
 
-::: tip Without a payment method
-An organization with no card on file can still deploy, but its Machines stop after 5 minutes and it can run
-at most 3 of them. Add a card in the dashboard before relying on the app.
-:::
+Fly bills the app to your organization. Its free allowance and limits change over time: read
+[Fly's pricing](https://fly.io/docs/about/pricing/) before you rely on the app.
 
 ### 2. Create the app
 
@@ -135,9 +160,9 @@ Every later change ships with `fly deploy`.
 | `[env]` | Settings that aren't secret: `APP_DEBUG=false`, `DB_PATH`. Secrets never go here. |
 | `internal_port = 8080` | The port FrankenPHP listens on. Fly terminates TLS on 443 and forwards plain HTTP to it. |
 | `force_https` | Plain-HTTP requests are redirected to HTTPS. |
-| `auto_stop_machines = "stop"`, `auto_start_machines`, `min_machines_running = 0` | No traffic, no running Machine (and no bill for CPU); the next request starts it, which adds a second or two. Set `min_machines_running = 1` to keep it warm. |
+| `auto_stop_machines = "stop"`, `auto_start_machines`, `min_machines_running = 0` | No traffic, no running Machine (and no bill for CPU); the next request starts it and waits for the start. Set `min_machines_running = 1` to keep it warm. |
 | `concurrency` `type = "requests"` | The proxy balances on requests in flight, the right measure for an HTTP API. |
-| `[[http_service.checks]]` on `/up` | A deploy only succeeds, and the proxy only routes to the Machine, while this answers `2xx`. Since `/up` queries the database, a missing or unwritable volume fails the deploy instead of the first user. |
+| `[[http_service.checks]]` on `/up` | A deploy only succeeds, and the proxy only routes to the Machine, while this answers `2xx`. Since `/up` queries the database, a database that can't be opened fails the deploy instead of the first user. |
 | `[mounts]` | The volume `storage` at `/storage`. It survives deploys and restarts; the Machine's own disk doesn't. |
 | `[[vm]]` | `shared-cpu-1x` with 512 MB is plenty to start; `fly scale vm` and `fly scale memory` change it. |
 
@@ -148,8 +173,8 @@ single Machine for an app with a volume, and why this app must stay at one:
 
 - **Don't `fly scale count 2`.** The second Machine gets a new, empty volume, so each Machine would answer
   with a different database.
-- **A deploy has a short outage.** The one Machine is replaced; `bluegreen` and `canary` deploys aren't
-  allowed with volumes.
+- **A deploy has a short outage.** The one Machine is replaced, and a second Machine can't share its volume
+  to take over meanwhile.
 - **Scale up, not out.** One SQLite file on local NVMe serves a lot of traffic; give the Machine more CPU or
   memory first.
 - **A host failure takes the app down** until the host is back or you restore a snapshot elsewhere.
@@ -166,19 +191,26 @@ Fly snapshots every volume daily and keeps each snapshot 5 days (`snapshot_reten
 fly volumes list                              # the volume ID, vol_…
 fly volumes snapshots list <volume-id>
 fly volumes snapshots create <volume-id>      # one now, e.g. before a risky deploy
-fly volumes create storage --snapshot-id <snapshot-id> --region <region>   # restore into a new volume
+fly volumes create storage --snapshot-id <snapshot-id> -s <size-in-gb> --region <region>   # restore into a new volume
 ```
 
-Snapshots are taken at the block level, once a day, so they aren't a complete backup: they can miss the latest
-writes. For continuous, off-site copies of the SQLite file, run [Litestream](https://litestream.io) beside the app.
+A restore always makes a **new** volume, at least as large as the original; it does not overwrite the old one.
+Attach the new volume to a Machine, or run `fly scale count --with-new-volumes --from-snapshot <snapshot-id> 1`
+to create both at once.
+
+Snapshots are a copy of the volume at one moment, taken once a day. Everything written since the last one is
+lost if the host fails, so they aren't a complete backup. For continuous, off-site copies of the SQLite file, run
+[Litestream](https://litestream.io) beside the app.
 
 ## Troubleshooting
 
 | Symptom | Look at |
 |---|---|
-| The deploy hangs on the health check | `fly checks list` and `fly logs`: `/up` needs the volume mounted at `/storage` and writable. |
+| The deploy hangs on the health check | `fly checks list` and `fly logs`. The start script writes the schema to `/storage` first: a volume that isn't mounted there, or isn't writable, shows up in `fly logs` as that script's error, before FrankenPHP's own log. |
 | `The app is not listening on the expected address` | FrankenPHP must listen on `0.0.0.0` at `internal_port` (8080 in this image). |
 | `401` on `POST /notes` | The header is `Authorization: Bearer <key>`; `fly secrets list` shows whether `API_KEY` is set (not its value). |
+| `500` on `POST /notes`, `database is locked` in `fly logs` | Two workers wrote at once and one waited longer than 5 seconds. See [one connection per worker](#one-connection-per-worker). |
+| `422` on a note that looks valid | The request had no `Content-Type: application/json` header, so the body wasn't parsed. |
 | An empty database after scaling | A second Machine has a volume of its own; `fly scale count 1` and see [One Machine, on purpose](#one-machine-on-purpose). |
 
 `fly ssh console` opens a shell on the Machine, e.g. `fly ssh console -C "ls -l /storage"`.

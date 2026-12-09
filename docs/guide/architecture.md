@@ -1,12 +1,15 @@
 ---
-description: "The request pipeline, the modules of core, conventions, and the defaults the app registers."
+description: "The request pipeline, the modules of core, conventions, the defaults the app registers, extensions, and what is built once."
 ---
 
 # Architecture
 
+`App` is a PSR-15 request handler: it takes a request and returns a response. Everything inside it is
+middleware (code that wraps the rest of the pipeline) or the final handler you wrote.
+
 ## The request pipeline
 
-`App` implements PSR-15 `RequestHandlerInterface`. Every request runs through:
+Every request runs through:
 
 ```
 ErrorMiddleware → your global middleware → RoutingMiddleware → route middleware → handler
@@ -21,10 +24,50 @@ ErrorMiddleware → your global middleware → RoutingMiddleware → route middl
 | handler | Called by `HandlerInvoker` with resolved arguments; its return value becomes a response |
 
 The runtime feeds requests in and emits responses (see [Runtimes](/guide/runtimes)). The app itself never
-touches globals or output. A `HEAD` request is routed like a `GET`; `App` drops the response body and
-keeps its size as `Content-Length`.
+reads superglobals and never sends output. A `HEAD` request is routed like a `GET`; `App` drops the response
+body and keeps its size as `Content-Length`.
 
 <ArchifyDiagram name="request-lifecycle" title="A request through Plumber PHP, in worker mode" :height="560" />
+
+### Where your middleware sits
+
+Global middleware runs before routing, so it cannot see which route matched. Route middleware runs after,
+and can read the match from the `RouteMatch` request attribute. A failure, such as the 404 for an unknown
+path, is an exception that unwinds the pipeline up to `ErrorMiddleware`, so code after `$next->handle()` in a
+global middleware does not run for it.
+
+```php
+use Plumber\App;
+use Plumber\Routing\ValueObject\RouteMatch;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+
+$app = new App();
+
+// One middleware, attached twice: it logs the route it can see and tags the response.
+$trace = static fn(string $name) => static function (
+    ServerRequestInterface $request,
+    RequestHandlerInterface $next,
+) use ($name) {
+    $route = $request->getAttribute(RouteMatch::class)?->route->name ?? 'no route yet';
+    error_log("{$name} sees {$route}");
+
+    return $next->handle($request)->withHeader("X-{$name}", 'yes');
+};
+
+$app->middleware($trace('Global'));
+$app->get('/hello', static fn(): array => ['hello' => 'world'])->name('hello')->middleware($trace('Route'));
+```
+
+```
+GET /hello    200  X-Route: yes, X-Global: yes
+              log: "Global sees no route yet", "Route sees hello"
+GET /missing  404  no X-Global header
+              log: "Global sees no route yet"
+```
+
+For `/missing` the route middleware never ran, and the 404 response was built by `ErrorMiddleware`, outside the
+global middleware, so it carries none of its headers.
 
 ## Modules
 
@@ -42,9 +85,9 @@ keeps its size as `Content-Length`.
 | `Log` | `ErrorLogger`, a PSR-3 logger writing through `error_log()` (stderr in Docker) |
 | `Contract` | `ExtensionInterface`: how a package plugs into an app (`$app->extend(...)`) |
 
-The database layer and the FrankenPHP worker runtime are [packages](/guide/packages) of their own:
-`Plumber\Database` (plumberphp/database) and `Plumber\FrankenPhp`
-(plumberphp/frankenphp).
+The other first-party modules are [packages](/guide/packages) of their own: `Plumber\Database`
+(plumberphp/database), `Plumber\Events` (plumberphp/events), `Plumber\FrankenPhp` (plumberphp/frankenphp) and
+`Plumber\Mcp` (plumberphp/mcp).
 
 <ArchifyDiagram name="packages" title="Core, the packages, and where yours plug in" :height="640" />
 
@@ -56,7 +99,7 @@ One type per file. Inside each module, types are grouped by role (core has no `D
 |---|---|
 | `Contract\` | interfaces (`…Interface`) |
 | `Enum\` | enums |
-| `ValueObject\` | immutable values compared by content (`Headers`, `RouteMatch`, `Row`) |
+| `ValueObject\` | immutable values compared by content (`Headers`, `RouteMatch`) |
 | `Dto\` | validated input carried between layers |
 | `Entity\` | objects with identity |
 | `Error\` | expected failures returned in `Result::err()`, never thrown |
@@ -65,7 +108,8 @@ One type per file. Inside each module, types are grouped by role (core has no `D
 
 **Expected failures are values, defects are exceptions.** A missing row, a taken email or a route that
 doesn't match comes back as an `Err` from [result-php](https://nandordudas.github.io/result-php/); a
-broken invariant, an unreachable database or a bug throws.
+broken invariant, an unreachable database or a bug throws. [Getting started](/guide/getting-started#services-and-expected-failures)
+shows a handler that maps each outcome of a `Result` to a response.
 
 ## Defaults the app registers
 
@@ -75,8 +119,70 @@ these unless you bound them first:
 - `Psr\Log\LoggerInterface` → `ErrorLogger`
 - the six PSR-17 factory interfaces → one shared `HttpFactory`
 
-Packages add their own bindings through `$app->extend(...)`: [events](/events/) binds the PSR-14 dispatcher
-and listener provider.
+`Responder` is autowired from those. The pipeline is built on the first request, so binding a different
+logger or PSR-17 factory any time before then changes what the whole pipeline uses:
 
-`Responder` is autowired from those, so binding a different PSR-17 factory or logger before the first
-request changes what the whole pipeline uses.
+```php
+use Plumber\App;
+use Plumber\Log\ErrorLogger;
+use Psr\Log\AbstractLogger;
+use Psr\Log\LoggerInterface;
+
+$app = new App();
+
+// Prefix every log line; ErrorLogger still fills the placeholders and escapes control characters.
+$app->container->instance(LoggerInterface::class, new class(new ErrorLogger()) extends AbstractLogger {
+    public function __construct(
+        private readonly LoggerInterface $inner,
+    ) {}
+
+    public function log($level, string|Stringable $message, array $context = []): void
+    {
+        $this->inner->log($level, "[my-api] {$message}", $context);
+    }
+});
+
+$app->get('/boom', static fn() => throw new RuntimeException('oops'));
+```
+
+`GET /boom` answers 500 `{"error":"Internal Server Error"}` and the log gets `[error] [my-api] GET /boom failed: oops`,
+then the exception and its trace. `ErrorMiddleware` logs the template `{method} {path} failed: {message}` and puts
+the values in `$context`, with the exception as `exception`. A logger that prints the request path itself must
+escape it, which is why this one wraps `ErrorLogger`.
+
+## Extensions
+
+A package plugs into an app through `ExtensionInterface`: one `register(App $app)` method that binds
+services and may add middleware or routes. `$app->extend(...)` calls it once, in order. [Events](/events/)
+binds the PSR-14 dispatcher and listener provider this way. A small one of your own:
+
+```php
+use Plumber\App;
+use Plumber\Contract\ExtensionInterface;
+
+final readonly class Health implements ExtensionInterface
+{
+    public function __construct(private string $version) {}
+
+    #[\Override]
+    public function register(App $app): void
+    {
+        $app->get('/health', fn(): array => ['status' => 'ok', 'version' => $this->version]);
+    }
+}
+
+$app = new App();
+$app->extend(new Health('1.2.0'));
+```
+
+`GET /health` answers `{"status":"ok","version":"1.2.0"}`.
+
+## Built once
+
+The compiled route tables, the pipeline and the container's `set()` services are built on first use, then
+reused for as long as the process lives. A worker ([Runtimes](/guide/runtimes)) lives for thousands of
+requests, so routes, middleware, bindings and `extend()` calls belong in the boot file, never in a handler or
+middleware. A middleware that calls `$app->get()` adds a route on every request: in a worker the route list
+grows until the worker restarts, and each new route rebuilds the compiled tables. Under `SapiRuntime` nothing
+shows, because the next request boots a fresh app. For state kept in a shared service, see
+[a worker-mode pitfall](/guide/getting-started#a-worker-mode-pitfall).

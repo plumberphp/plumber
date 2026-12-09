@@ -1,20 +1,71 @@
 ---
-description: "Recipes: health check, bearer tokens, CORS, input validation, timing, ETags, uploads, events."
+description: "Recipes: send a request without a server, health check, input validation, a duplicate as a 409, bearer tokens, per-request state in workers, CORS, timing, ETags, uploads, events."
 ---
 
 # Examples
 
-Small, complete answers to common API problems. Each one runs as is on a fresh `App`; the imports are
-left out. The [example app](https://github.com/plumberphp/plumber/tree/main/example) puts several
-of them together.
+Each recipe is one problem and a snippet for `bootstrap.php`, after `$app = new App($container)`. Names
+the page doesn't define (`ArticleRepository`, `MailerInterface`, `User`, `UserRepository`) stand for your
+own classes. The [example app](https://github.com/plumberphp/plumber/tree/main/example) puts several recipes
+together.
+
+The snippets leave out the `use` lines of these core and PSR classes. A class from another package comes
+with its `use` line.
+
+```php
+use Plumber\App;
+use Plumber\Container\Container;
+use Plumber\Http\Exception\HttpException;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Message\Stream;
+use Plumber\Http\Responder;
+use Plumber\Middleware\JsonBodyParser;
+use Plumber\Routing\Router;
+use Psr\EventDispatcher\EventDispatcherInterface;
+use Psr\Http\Message\ResponseFactoryInterface;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\UploadedFileInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+```
 
 [[toc]]
+
+## Send a request without a server
+
+`App` is a PSR-15 request handler: `handle()` takes a request and returns a response. A web server only
+builds the request and sends the response (see [Runtimes](/guide/runtimes)), so a test or a script can do
+both itself, with no server running.
+
+```php
+$app->get('/ping', static fn(): string => 'pong');
+
+$request = new HttpFactory()->createServerRequest('GET', '/ping');
+$response = $app->handle($request);
+
+echo $response->getStatusCode();  // 200
+echo $response->getBody();        // pong
+```
+
+A string is sent as `text/plain`, an array as JSON, `null` as `204` (see
+[Handlers and responses](/guide/handlers)). A request with a body and a header:
+
+```php
+$request = new HttpFactory()->createServerRequest('POST', '/contact')
+    ->withHeader('Content-Type', 'application/json')
+    ->withBody(Stream::fromString('{"email":"ada@example.com","message":"Hello"}'));
+```
+
+Every recipe below can be tried this way. Requests are immutable: each `with…()` returns a new one.
 
 ## Health check
 
 A probe for the load balancer: 200 when the database answers, 503 when it doesn't.
 
 ```php
+use Plumber\Database\Contract\DatabaseInterface;
+
 $app->get('/health', static function (DatabaseInterface $db, Responder $respond): ResponseInterface {
     try {
         $db->fetchOne('SELECT 1')->unwrap();
@@ -26,9 +77,116 @@ $app->get('/health', static function (DatabaseInterface $db, Responder $respond)
 });
 ```
 
-`DatabaseInterface` comes from the container (and from the
-[plumberphp/database](https://github.com/plumberphp/plumber/tree/main/packages/database) package), so bind it once in the
-composition root (see [Database](/database/)). A lost connection is dropped, so the next probe reconnects.
+`DatabaseInterface` comes from the container: bind it once in the composition root (see
+[Database](/database/)). In a worker the connection lives across requests; a lost one is dropped, so a
+later probe reconnects (see [long-lived workers](/database/#long-lived-workers)).
+
+The `catch` is what makes a down database a 503. Without it the exception reaches `ErrorMiddleware`,
+which answers `500 {"error":"Internal Server Error"}` and logs it.
+
+## Validating input
+
+Return the errors, don't throw them: a 422 is an answer, not a failure.
+
+```php
+$app->middleware(JsonBodyParser::class);
+
+$app->post('/contact', static function (ServerRequestInterface $request, Responder $respond): ResponseInterface {
+    $input = (array) $request->getParsedBody();
+    $email = is_string($input['email'] ?? null) ? trim($input['email']) : '';
+    $message = is_string($input['message'] ?? null) ? trim($input['message']) : '';
+
+    $errors = array_filter([
+        'email' => filter_var($email, FILTER_VALIDATE_EMAIL) === false ? 'A valid email is required.' : null,
+        'message' => $message === '' ? 'A message is required.' : null,
+    ]);
+
+    return $errors === []
+        ? $respond->json(['received' => true], 202)
+        : $respond->json(['errors' => $errors], 422);
+});
+```
+
+`JsonBodyParser` fills `getParsedBody()` from a body sent as `application/json`; without that header the
+handler gets no parsed body. It answers a body that isn't valid JSON with a 400 and one over its size
+limit (1 MiB by default) with a 413, before your handler runs. Check each value's type (`is_string`):
+JSON lets a client send an array where you expect text.
+
+When the checks grow, move them into a class that returns a `Result`, so the handler can't forget the
+failure case (the example app's `NewUser::fromInput()` does this):
+
+```php
+use NandorDudas\Result\Result;
+
+use function NandorDudas\Result\err;
+use function NandorDudas\Result\ok;
+
+final readonly class Contact
+{
+    private function __construct(
+        public string $email,
+        public string $message,
+    ) {}
+
+    /**
+     * @param array<array-key, mixed> $input
+     * @return Result<self, array<string, string>>
+     */
+    public static function fromInput(array $input): Result
+    {
+        $email = is_string($input['email'] ?? null) ? trim($input['email']) : '';
+        $message = is_string($input['message'] ?? null) ? trim($input['message']) : '';
+
+        $errors = array_filter([
+            'email' => filter_var($email, FILTER_VALIDATE_EMAIL) === false ? 'A valid email is required.' : null,
+            'message' => $message === '' ? 'A message is required.' : null,
+        ]);
+
+        return $errors === [] ? ok(new self($email, $message)) : err($errors);
+    }
+}
+
+$app->post('/contact', static fn(ServerRequestInterface $request, Responder $respond): ResponseInterface
+    => Contact::fromInput((array) $request->getParsedBody())->match(
+        ok: static fn(Contact $contact): ResponseInterface => $respond->json(['received' => true], 202),
+        err: static fn(array $errors): ResponseInterface => $respond->json(['errors' => $errors], 422),
+    ));
+```
+
+## A duplicate is a 409
+
+A database constraint (a unique email) failing is an expected outcome, so `execute()` returns it as an
+`Err(ConstraintViolation)` instead of throwing. Turn it into the answer the client should get:
+
+```php
+use Plumber\Database\Contract\DatabaseInterface;
+use Plumber\Database\Error\ConstraintViolation;
+
+$app->post('/subscribers', static function (
+    ServerRequestInterface $request,
+    DatabaseInterface $db,
+    Responder $respond,
+): ResponseInterface {
+    $email = ((array) $request->getParsedBody())['email'] ?? null;
+    if (!is_string($email) || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+        return $respond->json(['errors' => ['email' => 'A valid email is required.']], 422);
+    }
+
+    return $db->execute('INSERT INTO subscribers (email) VALUES (:email)', ['email' => $email])->match(
+        ok: static fn(): ResponseInterface => $respond->json(['id' => (int) $db->lastInsertId()], 201),
+        err: static fn(ConstraintViolation $_): ResponseInterface => $respond->json(
+            ['error' => 'Already subscribed.'],
+            409,
+        ),
+    );
+});
+```
+
+The violation's own message comes from the driver and can quote the rejected value and the key name, so
+it is for logs: the client gets a message of yours. The same `Err` covers any constraint (a `NOT NULL`, a
+foreign key), so validate what you can first, as above, and keep the 409 for the constraint you mean. Bad
+SQL or a dead server is not an `Err`: it throws, and `ErrorMiddleware` answers a logged 500. See
+[Database](/database/#a-repository) for the same mapping inside a repository.
 
 ## Bearer token on a group of routes
 
@@ -60,8 +218,60 @@ $app->group('/admin', static function (Router $routes): void {
 }, middleware: [RequireBearerToken::class]);
 ```
 
+A request without a valid token gets `401` with `WWW-Authenticate: Bearer` and never reaches `/stats`.
 `hash_equals()` compares in constant time, and an empty configured token refuses everyone instead of
-accepting an empty header. The class name is resolved only when a request reaches the group.
+accepting an empty header. The class name is resolved from the container only when a request reaches
+the group; the factory exists because a token is configuration, which the container can't autowire.
+
+## Know who is calling
+
+With one token per client, the middleware can also tell the handler which client called. That answer is
+for this request only, so it travels on the request as an attribute.
+
+```php
+final readonly class Authenticate implements MiddlewareInterface
+{
+    public const string CLIENT = 'client';
+
+    /** @param array<string, string> $tokens client name => token */
+    public function __construct(
+        #[\SensitiveParameter] private array $tokens,
+    ) {}
+
+    #[\Override]
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        $given = preg_replace('/^Bearer\s+/i', '', $request->getHeaderLine('Authorization'), count: $count);
+
+        foreach ($this->tokens as $client => $token) {
+            if ($count === 1 && $token !== '' && hash_equals($token, (string) $given)) {
+                return $handler->handle($request->withAttribute(self::CLIENT, $client));
+            }
+        }
+
+        throw new HttpException(401, headers: ['WWW-Authenticate' => 'Bearer']);
+    }
+}
+
+$app->container->set(Authenticate::class, static fn(): Authenticate => new Authenticate([
+    'billing' => (string) getenv('BILLING_TOKEN'),
+    'reports' => (string) getenv('REPORTS_TOKEN'),
+]));
+
+$app->group('/v1', static function (Router $routes): void {
+    $routes->get('/whoami', static fn(ServerRequestInterface $request): array => [
+        'client' => $request->getAttribute(Authenticate::CLIENT),
+    ]);
+}, middleware: [Authenticate::class]);
+```
+
+::: warning Worker mode
+Under [FrankenPHP](/frankenphp/) one worker handles thousands of requests, and the container builds
+`Authenticate` once. A `private ?string $client` set in `process()` would still hold the previous
+caller's name when the next request starts; a `static` property would too. `readonly` turns the
+property version into an error on the second write instead of a quiet leak. Keep what belongs to one
+request on the request.
+:::
 
 ## CORS
 
@@ -103,34 +313,11 @@ $app->container->set(Cors::class, static fn(Container $c): Cors => new Cors(
 $app->middleware(Cors::class);
 ```
 
-An error thrown below it (a 404, a failed validation) is rendered by `ErrorMiddleware`, which runs
-outside every middleware, so error responses carry no CORS headers. If your client must read them, set
-the headers in a proxy or in a middleware that catches `HttpException` and renders it itself.
-
-## Validating input
-
-Return the errors, don't throw them: a 422 is an answer, not a failure.
-
-```php
-$app->middleware(JsonBodyParser::class);
-
-$app->post('/contact', static function (ServerRequestInterface $request, Responder $respond): ResponseInterface {
-    $input = (array) $request->getParsedBody();
-    $errors = array_filter([
-        'email' => filter_var($input['email'] ?? null, FILTER_VALIDATE_EMAIL) === false
-            ? 'A valid email is required.'
-            : null,
-        'message' => trim((string) ($input['message'] ?? '')) === '' ? 'A message is required.' : null,
-    ]);
-
-    return $errors === []
-        ? $respond->json(['received' => true], 202)
-        : $respond->json(['errors' => $errors], 422);
-});
-```
-
-`JsonBodyParser` already answers malformed or oversized JSON with a 400 or 413. For anything bigger,
-move the checks into a DTO that returns a `Result`, like the example app's `NewUser::fromInput()`.
+An origin that isn't in the list gets no `Access-Control-Allow-Origin`, so the browser blocks the
+response. An error thrown below the middleware (a 404, a thrown `HttpException`) is rendered by
+`ErrorMiddleware`, which runs outside every middleware, so error responses carry no CORS headers. If your
+client must read them, set the headers in a proxy or in a middleware that catches `HttpException` and
+renders it itself.
 
 ## Timing header
 
@@ -144,6 +331,9 @@ $app->middleware(static function (ServerRequestInterface $request, RequestHandle
     return $response->withHeader('Server-Timing', sprintf('app;dur=%.2f', (hrtime(true) - $start) / 1e6));
 });
 ```
+
+A local variable such as `$start` is per call, so it is safe in a worker. For the same reason as the
+CORS headers, an error response has no `Server-Timing`.
 
 ## Conditional GET with an ETag
 
@@ -175,6 +365,9 @@ $app->get('/articles/{id:\d+}', static function (
 });
 ```
 
+`{id:\d+}` limits the route to digits, and `int $id` receives the value already cast. A missing article
+is `throw new HttpException(404)`, answered as `{"error":"Not Found"}`.
+
 `Cache-Control: no-cache` makes clients revalidate every time, which costs one cheap 304 instead of the
 whole body; a 304 repeats it, and the `ETag`, so a cache keeps both.
 
@@ -189,14 +382,18 @@ $app->post('/avatars', static function (ServerRequestInterface $request, Respond
         throw new HttpException(400, 'Send one file as "avatar".');
     }
 
-    if ($file->getSize() === null || $file->getSize() > 2 * 1024 * 1024) {
+    $size = $file->getSize();
+    if ($size === null || $size > 2 * 1024 * 1024) {
         throw new HttpException(413, 'The image must be at most 2 MiB.');
     }
 
     // The type from the file's first bytes, not from the client's Content-Type.
-    $type = new finfo(FILEINFO_MIME_TYPE)->buffer($file->getStream()->read(4096));
-    $extension = ['image/png' => 'png', 'image/jpeg' => 'jpg', 'image/webp' => 'webp'][$type]
-        ?? throw new HttpException(422, 'Send a PNG, JPEG or WebP image.');
+    $extension = match (new finfo(FILEINFO_MIME_TYPE)->buffer($file->getStream()->read(4096))) {
+        'image/png' => 'png',
+        'image/jpeg' => 'jpg',
+        'image/webp' => 'webp',
+        default => throw new HttpException(422, 'Send a PNG, JPEG or WebP image.'),
+    };
 
     $name = bin2hex(random_bytes(16)) . ".{$extension}"; // never the client's file name
     $file->moveTo("/srv/uploads/{$name}");
@@ -205,15 +402,19 @@ $app->post('/avatars', static function (ServerRequestInterface $request, Respond
 });
 ```
 
-A file from `$_FILES` is moved with `move_uploaded_file()` and read only if `is_uploaded_file()` says
-PHP received it for this request. Keep the upload directory outside the web root, or serve it without
-PHP. PHP's own `upload_max_filesize` and `post_max_size` cap what arrives at all.
+A file that fails a check is answered with the matching 4xx and never written. A file from `$_FILES` is
+moved with `move_uploaded_file()` and read only if `is_uploaded_file()` says PHP received it for this
+request. Keep the upload directory outside the web root, or serve it without PHP. PHP's own
+`upload_max_filesize` and `post_max_size` cap what arrives at all: a larger upload reaches the handler as
+an error code or as no file, and the first check answers both with a 400.
 
 ## Side effects as events
 
 Keep the welcome email out of the registration code: dispatch an event, let a listener react.
 
 ```php
+use Plumber\Events\Events;
+
 final readonly class UserRegistered
 {
     public function __construct(public User $user) {}
@@ -245,5 +446,8 @@ $app->post('/users', static function (
 ```
 
 `SendWelcomeEmail` is built by the container only when a user registers. Listeners run synchronously,
-so a slow mailer slows the request; hand slow work to a queue from the listener. See
-[Events](/events/).
+so a slow mailer slows the request; hand slow work to a queue from the listener.
+
+A listener that throws stops the ones after it, and the exception reaches `ErrorMiddleware`: a 500. To keep
+a failing side effect from failing the request, catch it around `dispatch()`; [Events](/events/#failures)
+shows how.

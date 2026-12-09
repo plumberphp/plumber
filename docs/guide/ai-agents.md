@@ -49,7 +49,8 @@ hasn't used yet.
 
 [`plumberphp/mcp`](/mcp/) loads your app from `bootstrap.php` and lets the agent ask the
 **running app** instead of guessing from source: routes, matching, URLs, container bindings and real
-requests. Setup and the tool list are on [its page](/mcp/).
+requests. `send_request` runs the real app, so a `POST` writes to whatever database it is configured with.
+Setup and the tool list are on [its page](/mcp/).
 
 ## Docs for LLMs
 
@@ -171,6 +172,35 @@ FrankenPhpWorkerRuntime, and a Dockerfile and compose.yaml following
 https://plumberphp.dev/guide/docker.md.
 Check every set() binding and middleware for per-request state, and explain
 each one you find. Done when docker compose up answers GET /up.
+```
+
+### Everyday prompts
+
+The same pattern covers daily work: name the topic, say how to check the result.
+
+**A 404 you cannot explain**
+
+```md
+GET /users/42 answers 404 but the route exists. Use match_route, then send_request,
+to find where the request is refused. Explain the cause before changing code.
+Done when send_request answers 200 for /users/42 and a test pins it.
+```
+
+**A side effect on an event**
+
+```md
+When a user registers, send a welcome email. Use plumberphp/events: dispatch
+UserRegistered from RegisterUser after the user is stored, and a SendWelcomeEmail
+listener behind a MailerInterface. Test with a fake mailer: one mail for a new user,
+none when the email is taken. Done when composer check passes.
+```
+
+**A list endpoint**
+
+```md
+Add GET /users?limit=&after= with keyset pagination (id > after, ORDER BY id, limit
+1 to 100, default 20). A bad limit answers 422 through HttpException. Done when
+send_request shows 200 for ?limit=5 and 422 for ?limit=500.
 ```
 
 ### What to commit
