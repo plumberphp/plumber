@@ -16,11 +16,24 @@ $app = require __DIR__ . '/bootstrap.php';
 new FrankenPhpWorkerRuntime(maxRequests: 10_000)->run($app); // restart the worker every 10k requests; 0 = never
 ```
 
-Each request is built from the superglobals FrankenPHP resets for it, handled, emitted, and followed by a
-garbage collection. One failing request is logged and answered with a 500 (core's `LastResort`); the worker
-keeps serving.
+A **worker** is a PHP process FrankenPHP starts once and keeps alive: `bootstrap.php` runs one time, then the
+loop serves request after request from the same memory. Per request the runtime builds a PSR-7 request from the
+superglobals FrankenPHP resets, passes it to the app, sends the response and runs `gc_collect_cycles()`.
 
-Documentation: [Plumber PHP → FrankenPHP worker](https://plumberphp.dev/frankenphp/), and [Runtimes](https://plumberphp.dev/guide/runtimes) for classic versus worker mode.
+- A handler or middleware that throws is answered by the app with `500 {"error":"Internal Server Error"}` and
+  logged. A failure outside the app (the pipeline can't be built, sending the response fails) is logged as
+  `[plumber] …` and answered with a bare 500 by core's `LastResort`, unless the headers are already sent. Either
+  way the worker keeps serving.
+- `maxRequests` restarts the worker after that many requests, as a safety net against slow leaks; `0` (the
+  default) runs until FrankenPHP stops it. A negative number throws `InvalidArgumentException`.
+- `run()` outside a FrankenPHP worker (php-fpm, the CLI) throws a `LogicException`; use core's `SapiRuntime`
+  there.
+- Everything built in `bootstrap.php` lives across requests: keep request data on the request
+  (`$request->withAttribute(…)`), never in a service, a middleware property or a static.
+
+The Caddy config, the pitfalls with examples, and a test that catches them without FrankenPHP:
+[Plumber PHP → FrankenPHP worker](https://plumberphp.dev/frankenphp/). Classic versus worker mode:
+[Runtimes](https://plumberphp.dev/guide/runtimes).
 
 ## Development
 
