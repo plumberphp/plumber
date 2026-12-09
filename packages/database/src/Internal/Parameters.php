@@ -25,7 +25,7 @@ use Plumber\Database\Contract\DatabaseInterface;
  */
 final class Parameters
 {
-    private const string NAME = '/^:?[A-Za-z_][A-Za-z0-9_]*$/';
+    private const string NAME = '/^:?[A-Za-z_][A-Za-z0-9_]*$/D'; // D: $ would also match before a final newline
 
     private function __construct() {}
 
@@ -91,6 +91,13 @@ final class Parameters
     {
         if (array_is_list($params)) {
             return $params === [] ? [] : array_combine(range(1, count($params)), $params);
+        }
+
+        // Only integer keys, yet not 0, 1, 2…: what array_filter() or unset() leave behind, not a mix of the two forms.
+        if (array_filter(array_keys($params), is_string(...)) === []) {
+            throw new InvalidArgumentException(
+                'Parameters given as a list must be keyed from 0 in order (wrap a filtered or sorted array in array_values()).',
+            );
         }
 
         $named = [];

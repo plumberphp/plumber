@@ -123,15 +123,36 @@ describe('refused parameters', function (): void {
             ['a' => 1, 2],
             'Parameters are either a list, for ? placeholders, or keyed by name, for :name placeholders; key 0 mixes the two.',
         ],
+        // Nothing is mixed in these: they are what array_filter() and unset() leave behind.
         'a list with a gap' => [
             'SELECT ?, ?',
             [0 => 1, 2 => 2],
+            'Parameters given as a list must be keyed from 0 in order (wrap a filtered or sorted array in array_values()).',
+        ],
+        'a list that starts at 1' => [
+            'SELECT ?, ?',
+            [1 => 1, 2 => 2],
+            'Parameters given as a list must be keyed from 0 in order (wrap a filtered or sorted array in array_values()).',
+        ],
+        'a gapped list with a name after it' => [
+            'SELECT ?, :a',
+            [0 => 1, 'a' => 2],
             'Parameters are either a list, for ? placeholders, or keyed by name, for :name placeholders; key 0 mixes the two.',
         ],
         'a name with a dash' => [
             'SELECT 1',
             ['user-id' => 1],
             "Parameter name 'user-id' can't be a placeholder: use letters, digits and underscores, not starting with a digit.",
+        ],
+        'a name with a trailing newline' => [
+            'SELECT :id',
+            ["id\n" => 1],
+            "Parameter name 'id\n' can't be a placeholder",
+        ],
+        'a name with a colon and a trailing newline' => [
+            'SELECT :id',
+            [":id\n" => 1],
+            "Parameter name ':id\n' can't be a placeholder",
         ],
         'an empty name' => [
             'SELECT 1',
