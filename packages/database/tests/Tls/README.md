@@ -5,7 +5,8 @@ what production relies on: the connection is encrypted, a certificate from anoth
 certificate that names another host is refused, and a plaintext connection never gets through.
 
 The same servers run what the unit tests can only fake with SQLite (`Against a real server`): the advisory
-lock SQL of both drivers, a `UNIQUE` violation as `Err(ConstraintViolation)`, `lastInsertId()`, the error
+lock SQL of both drivers, a `UNIQUE` violation as `Err(ConstraintViolation)`, the rows an `UPDATE` matches, a
+transaction PostgreSQL aborts after a recovered failure (MySQL commits it), `lastInsertId()`, the error
 PDO gives for a placeholder left without a value, and a connection the server ends (`KILL` /
 `pg_terminate_backend()`), which the next query must replace.
 

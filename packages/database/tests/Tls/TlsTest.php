@@ -8,6 +8,7 @@ use Plumber\Database\Driver\Postgres;
 use Plumber\Database\Enum\SslMode;
 use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\LockNotAcquired;
+use NandorDudas\Result\Result;
 
 use function NandorDudas\Result\ok;
 
@@ -182,6 +183,63 @@ describe('Against a real server', function (): void {
 
         expect($violation)->toBeInstanceOf(ConstraintViolation::class)
             ->and($violation->sqlState)->toStartWith('23');
+    })->with('real servers');
+
+    it('counts the rows an UPDATE matched, even when it changes none', function (string $server): void {
+        $db = databaseTlsServer($server);
+        $db->execute('CREATE TEMPORARY TABLE people (id INT PRIMARY KEY, name VARCHAR(20) NOT NULL)')->unwrap();
+        $db->execute('INSERT INTO people (id, name) VALUES (1, ?)', ['ann'])->unwrap();
+        $rename = fn(int $id, string $name): int => $db
+            ->execute('UPDATE people SET name = ? WHERE id = ?', [$name, $id])
+            ->unwrap();
+
+        expect($rename(1, 'ann'))->toBe(1) // matched, though MySQL changes nothing
+            ->and($rename(1, 'anna'))->toBe(1)
+            ->and($rename(2, 'bo'))->toBe(0);
+    })->with('real servers');
+
+    it('rolls back a recovered failure PostgreSQL aborted instead of returning an Ok, and commits on MySQL', function (
+        string $server,
+        bool $aborts,
+    ): void {
+        $db = databaseTlsServer($server);
+        $db->execute('CREATE TEMPORARY TABLE members (email VARCHAR(50) NOT NULL UNIQUE)')->unwrap();
+        $db->execute('INSERT INTO members (email) VALUES (?)', ['dup'])->unwrap();
+        $recover = fn(Database $db): Result => $db
+            ->execute('INSERT INTO members (email) VALUES (?)', ['first'])
+            ->andThen(fn(): Result => $db->execute('INSERT INTO members (email) VALUES (?)', ['dup']))
+            ->catch(ConstraintViolation::class, fn(): Result => ok(0));
+
+        if ($aborts) {
+            expect(fn() => $db->transaction($recover))->toThrow(PDOException::class, 'current transaction is aborted');
+        } else {
+            expect($db->transaction($recover)->unwrap())->toBe(0);
+        }
+
+        $emails = array_map(
+            fn($row): string => $row->string('email'),
+            $db->fetchAll('SELECT email FROM members ORDER BY email'),
+        );
+        expect($emails)->toBe($aborts ? ['dup'] : ['dup', 'first']);
+    })->with([
+        'mysql' => ['mysql', false],
+        'postgres' => ['postgres', true],
+    ]);
+
+    it('commits a recovered failure that a savepoint undid', function (string $server): void {
+        $db = databaseTlsServer($server);
+        $db->execute('CREATE TEMPORARY TABLE members (email VARCHAR(50) NOT NULL UNIQUE)')->unwrap();
+        $db->execute('INSERT INTO members (email) VALUES (?)', ['dup'])->unwrap();
+
+        $result = $db->transaction(fn(Database $db): Result => $db
+            ->execute('INSERT INTO members (email) VALUES (?)', ['first'])
+            ->andThen(fn(): Result => $db->execute('SAVEPOINT attempt'))
+            ->andThen(fn(): Result => $db->execute('INSERT INTO members (email) VALUES (?)', ['dup']))
+            ->catch(ConstraintViolation::class, fn(): Result => $db->execute('ROLLBACK TO SAVEPOINT attempt')));
+
+        expect($result->isOk())->toBeTrue()
+            ->and($db->fetchOne('SELECT COUNT(*) AS n FROM members WHERE email = ?', ['first'])->unwrap()->int('n'))
+            ->toBe(1);
     })->with('real servers');
 
     it('reports the last insert id without a sequence name', function (string $server): void {

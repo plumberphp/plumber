@@ -44,15 +44,23 @@ describe('database errors', function (): void {
         'foreign key (pg)' => ['23503', true],
         'syntax' => ['42000', false],
         'connection' => ['08006', false],
+        'data too long (class 22)' => ['22001', false],
+        'invalid cursor state (class 24)' => ['24000', false],
+        'aborted transaction (class 25)' => ['25P02', false],
+        'invalid transaction termination (class 2D)' => ['2D000', false],
         'int zero' => [0, false],
     ]);
 
     // MySQL 8.0.16+ has no SQLSTATE of its own for a failed CHECK: HY000 with error 3819 (MariaDB and PostgreSQL use
     // class 23).
-    it('maps the failed CHECK that MySQL reports as HY000 to SQLSTATE 23000', function (?int $driverCode, bool $isViolation): void {
-        $e = new PDOException("SQLSTATE[HY000]: General error: {$driverCode} Check constraint 'a_chk_1' is violated.");
-        $e->errorInfo = ['HY000', $driverCode, "Check constraint 'a_chk_1' is violated."];
-        new ReflectionProperty(Exception::class, 'code')->setValue($e, 'HY000');
+    it('maps the failed CHECK that MySQL reports as HY000 to SQLSTATE 23000', function (
+        string $sqlState,
+        ?int $driverCode,
+        bool $isViolation,
+    ): void {
+        $e = new PDOException("SQLSTATE[{$sqlState}]: General error: {$driverCode} Check constraint 'a_chk_1' is violated.");
+        $e->errorInfo = [$sqlState, $driverCode, "Check constraint 'a_chk_1' is violated."];
+        new ReflectionProperty(Exception::class, 'code')->setValue($e, $sqlState);
 
         $violation = ConstraintViolation::from($e);
 
@@ -61,8 +69,9 @@ describe('database errors', function (): void {
             expect($violation->sqlState)->toBe('23000')->and($violation->message)->toBe($e->getMessage());
         }
     })->with([
-        'ER_CHECK_CONSTRAINT_VIOLATED' => [3819, true],
-        'lock wait timeout' => [1205, false],
-        'no driver code' => [null, false],
+        'ER_CHECK_CONSTRAINT_VIOLATED' => ['HY000', 3819, true],
+        'lock wait timeout' => ['HY000', 1205, false],
+        'no driver code' => ['HY000', null, false],
+        'code 3819 under another SQLSTATE' => ['42000', 3819, false],
     ]);
 });

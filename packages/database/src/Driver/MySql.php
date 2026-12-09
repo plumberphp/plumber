@@ -30,23 +30,26 @@ final class MySql implements DriverInterface
     // Server has gone away, lost connection during query, disconnected for inactivity (MariaDB).
     private const array CONNECTION_LOST = [2006, 2013, 4031];
 
-    // A ";" would add a DSN parameter of its own.
-    private const string UNSAFE = '/;/';
+    // A ";" would add a DSN parameter of its own; pdo_mysql reads the DSN as a C string, so a NUL would cut off the rest.
+    private const string UNSAFE = '/[;\x00]/';
 
-    private const string UNSAFE_REASON = 'must not contain ";"';
+    private const string UNSAFE_REASON = 'must not contain ";" or NUL bytes';
 
     public string $dsn {
         get => "mysql:host={$this->host};port={$this->port};dbname={$this->database};charset={$this->charset}";
     }
 
     /**
-     * The PDO attributes connect() passes: $options over the TLS settings, the connect timeout and
+     * The PDO attributes connect() passes: $options over the TLS settings, the connect timeout, FOUND_ROWS and
      * Database::PDO_DEFAULTS.
      *
      * @var array<int, mixed>
      */
     public array $attributes {
-        get => $this->options + $this->tls() + [PDO::ATTR_TIMEOUT => self::CONNECT_TIMEOUT] + Database::PDO_DEFAULTS;
+        get => $this->options
+            + $this->tls()
+            + [PDO::ATTR_TIMEOUT => self::CONNECT_TIMEOUT, PdoMysql::ATTR_FOUND_ROWS => true]
+            + Database::PDO_DEFAULTS;
     }
 
     private \SensitiveParameterValue $password;
@@ -55,10 +58,11 @@ final class MySql implements DriverInterface
      * @param ?string $sslCa path to the CA bundle that signed the server's certificate: connects over TLS and
      * verifies the certificate. Null connects without TLS.
      * @param array<int, mixed> $options PDO attributes, merged over the TLS settings, a 10-second connect timeout
-     * (PDO::ATTR_TIMEOUT) and Database::PDO_DEFAULTS
+     * (PDO::ATTR_TIMEOUT), Pdo\Mysql::ATTR_FOUND_ROWS (on: execute() counts the rows an UPDATE matched, as PostgreSQL
+     * and SQLite do, not only the ones it changed) and Database::PDO_DEFAULTS
      *
      * @throws InvalidArgumentException when $host, $database or $charset holds a ";", which would add a DSN
-     * parameter of its own
+     * parameter of its own, or a NUL byte, which would cut the DSN short
      */
     public function __construct(
         public readonly string $database,

@@ -36,10 +36,11 @@ final class Postgres implements DriverInterface
     private const int CLIENT_FAILURE = 7;
 
     // Each would add a connection parameter of its own: pdo_pgsql turns ";" into a space for libpq, which splits
-    // parameters on whitespace and reads quotes and backslashes as escapes.
-    private const string UNSAFE = '/[;\s\'\\\\]/';
+    // parameters on whitespace and reads quotes and backslashes as escapes. libpq reads the DSN as a C string, so a NUL
+    // would cut off the rest: the sslmode and sslrootcert that follow the host and database.
+    private const string UNSAFE = '/[;\s\'\\\\\x00]/';
 
-    private const string UNSAFE_REASON = 'must not contain ";", whitespace, quotes or backslashes';
+    private const string UNSAFE_REASON = 'must not contain ";", whitespace, quotes, backslashes or NUL bytes';
 
     public string $dsn {
         get => "pgsql:host={$this->host};port={$this->port};dbname={$this->database}"
@@ -72,7 +73,8 @@ final class Postgres implements DriverInterface
      * libpq: PGSSLROOTCERT, else ~/.postgresql/root.crt
      *
      * @throws InvalidArgumentException when $host, $database or $sslRootCert holds a ";", whitespace, a quote or a
-     * backslash, which would add a connection parameter of its own (pdo_pgsql turns ";" into a space for libpq)
+     * backslash, which would add a connection parameter of its own (pdo_pgsql turns ";" into a space for libpq), or a
+     * NUL byte, which would cut the DSN short and drop the sslmode and sslrootcert after it
      */
     public function __construct(
         public readonly string $database,
