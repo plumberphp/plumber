@@ -30,7 +30,7 @@ use. Other clients take the same command in their `mcpServers` file (`.cursor/mc
 | `match_route` | which route `METHOD /path` reaches and its parameters, or 404 / 405; the path only, no query string | none |
 | `route_url` | a named route's URL; placeholder values are strings or integers, the rest become the query string | none |
 | `resolve_service` | what the container builds for an id, or the container's error | runs the binding's factory |
-| `send_request` | status, headers and body of a request sent through the app in-process; the handler sees the query string, cookies and an urlencoded form body | **real**: writes are written |
+| `send_request` | status, headers and body of a request sent through the app in-process (`/path?query`, starting with `/`); the handler sees the query string, cookies and an urlencoded form body | **real**: writes are written |
 
 `send_request` returns each response header as a list (two `Set-Cookie` stay two) and the body cut at 64 KiB
 (`truncated`); a body that is not UTF-8 text, such as an image, is base64 and `encoding` says so. A header value

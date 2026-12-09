@@ -18,7 +18,8 @@ app itself, so prefer them over reading source:
 - `route_url` for a named route's URL; values are strings or integers, and extra ones become the query string.
 - `resolve_service` when the container can't build a class: it runs the binding's factory and returns the
   container's own error.
-- `send_request` to try an endpoint after a change. It runs the real app; writes are real. The handler sees the
+- `send_request` to try an endpoint after a change. It runs the real app; writes are real. Pass the path with
+  an optional query string (`/users?after=50`); a path without the leading `/` is refused. The handler sees the
   query string, the `Cookie` header and an urlencoded POST body as a real request carries them. A header with
   several values (two `Set-Cookie`) is a list; a body that is not text comes back base64, `encoding` says so; a
   non-UTF-8 header value has its high bytes as octal escapes (`caf\351`). If the call fails with an exception
