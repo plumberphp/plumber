@@ -50,10 +50,11 @@ function databaseFakeLockServer(string $function, int|null $answer, array &$call
     return $pdo;
 }
 
-dataset('server drivers', [
-    'MySql' => [MySql::class, 3306],
-    'Postgres' => [Postgres::class, 5432],
-]);
+// A driver whose PDO extension is missing has nothing to test: leave it out rather than fail
+dataset('server drivers', fn(): array => array_filter([
+    'MySql' => extension_loaded('pdo_mysql') ? [MySql::class, 3306] : null,
+    'Postgres' => extension_loaded('pdo_pgsql') ? [Postgres::class, 5432] : null,
+]));
 
 describe('Database::PDO_DEFAULTS', function (): void {
     // Spelled out, not read back from the constant: Row::int() and bool() rely on native prepares and typed fetches,
@@ -186,6 +187,8 @@ describe('server drivers', function (): void {
 });
 
 describe('MySql', function (): void {
+    beforeEach(fn() => extension_loaded('pdo_mysql') || $this->markTestSkipped('pdo_mysql is not loaded'));
+
     it('verifies the server certificate over TLS when given a CA bundle', function (): void {
         $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'root', 'DB_PASSWORD' => '', 'DB_SSL_CA' => '/etc/ssl/ca.pem'];
         $tls = MySql::fromEnvironment($env)->unwrap();
@@ -258,6 +261,8 @@ describe('MySql', function (): void {
 });
 
 describe('Postgres', function (): void {
+    beforeEach(fn() => extension_loaded('pdo_pgsql') || $this->markTestSkipped('pdo_pgsql is not loaded'));
+
     it('builds the DSN', function (): void {
         expect(new Postgres('app', 'u', 'p', host: 'db.internal', port: 6543)->dsn)
             ->toBe('pgsql:host=db.internal;port=6543;dbname=app')
