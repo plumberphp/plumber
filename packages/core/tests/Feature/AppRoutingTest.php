@@ -9,6 +9,7 @@ use Plumber\Http\Factory\HttpFactory;
 use Plumber\Http\Responder;
 use Plumber\Routing\Router;
 use Plumber\Tests\Support\Fixture\Color;
+use Plumber\Tests\Support\Fixture\CountingAction;
 use Plumber\Tests\Support\Fixture\Greeter;
 use Plumber\Tests\Support\Fixture\GreetingController;
 use Plumber\Tests\Support\Fixture\InvokableAction;
@@ -169,6 +170,36 @@ describe('route parameters', function (): void {
             ->and(Requests::decode($response))->toBe(['error' => 'Not Found']);
     })->with(['/n/abc', '/n/1.5', '/n/007', '/color/green', '/color/RED']);
 
+    it('does not try the next route when the handler type rejects the value', function (): void {
+        $app = TestApp::make();
+        $app->get('/users/{id}', static fn(int $id) => ['id' => $id]);
+        $app->get('/users/{name}', static fn(string $name) => ['name' => $name]);
+
+        expect(plumberCall($app, 'GET', '/users/abc')->getStatusCode())->toBe(404)
+            ->and(Requests::decode(plumberCall($app, 'GET', '/users/7')))->toBe(['id' => 7]);
+    });
+
+    it('lets a constraint choose between routes, until the type rejects what the constraint let through', function (): void {
+        $app = TestApp::make();
+        $app->get('/users/{id:\d+}', static fn(int $id) => ['id' => $id]);
+        $app->get('/users/{name}', static fn(string $name) => ['name' => $name]);
+
+        expect(Requests::decode(plumberCall($app, 'GET', '/users/7')))->toBe(['id' => 7])
+            ->and(Requests::decode(plumberCall($app, 'GET', '/users/abc')))->toBe(['name' => 'abc'])
+            ->and(plumberCall($app, 'GET', '/users/042')->getStatusCode())->toBe(404);
+    });
+
+    it('leaves an absent optional parameter to a default or a nullable type', function (): void {
+        $app = TestApp::make();
+        $app->get('/posts/{slug?}', static fn(?string $slug = null) => ['slug' => $slug]);
+        $app->get('/strict/{slug?}', static fn(string $slug) => $slug);
+
+        expect(Requests::decode(plumberCall($app, 'GET', '/posts')))->toBe(['slug' => null])
+            ->and(Requests::decode(plumberCall($app, 'GET', '/posts/hello')))->toBe(['slug' => 'hello'])
+            ->and((string) plumberCall($app, 'GET', '/strict/hello')->getBody())->toBe('hello')
+            ->and(plumberCall($app, 'GET', '/strict')->getStatusCode())->toBe(500);
+    });
+
     it('injects the request, container services and defaults', function (): void {
         $app = TestApp::make();
         $app->get('/inject/{id}', static function (
@@ -205,6 +236,22 @@ describe('class handlers and controllers', function (): void {
         $app->get('/g/{name}', [GreetingController::class, 'greet']);
 
         expect((string) plumberCall($app, 'GET', '/g/bob')->getBody())->toBe('Hello, bob!');
+    });
+
+    it('builds a class handler anew for every request, unless it is registered with set()', function (): void {
+        $autowired = TestApp::make();
+        $autowired->get('/n', CountingAction::class);
+        $bound = TestApp::make();
+        $bound->container->set(CountingAction::class, static fn(): CountingAction => new CountingAction());
+        $bound->get('/n', CountingAction::class);
+
+        $calls = static fn(App $app): array => [
+            Requests::decode(plumberCall($app, 'GET', '/n'))['calls'],
+            Requests::decode(plumberCall($app, 'GET', '/n'))['calls'],
+        ];
+
+        expect($calls($autowired))->toBe([1, 1])
+            ->and($calls($bound))->toBe([1, 2]);
     });
 
     it('answers 500 for a handler class without the method', function (): void {
@@ -269,6 +316,7 @@ describe('not found and method not allowed', function (): void {
         'GET route implies HEAD' => [[Method::Get], 'POST', 'GET, HEAD'],
         'several methods' => [[Method::Get, Method::Put], 'DELETE', 'GET, HEAD, PUT'],
         'no GET, no HEAD' => [[Method::Post], 'GET', 'POST'],
+        'OPTIONS is not answered for you' => [[Method::Get], 'OPTIONS', 'GET, HEAD'],
     ]);
 
     it('answers 501 for an unknown HTTP method', function (): void {

@@ -28,7 +28,20 @@ if the id isn't registered yet: bind your own before creating the `App`, or repl
 ## Routes
 
 A handler is a closure, `[Controller::class, 'method']`, or an invokable class name. Classes come from the
-container when the route is hit.
+container when the route is hit, so one that is not bound with `set()` is built again for every request.
+
+```php
+$app->get('/ping', static fn(): string => 'pong');       // closure
+$app->get('/ping', Ping::class);                          // invokable class: __invoke()
+$app->get('/pages/{slug}', [PageController::class, 'show']);
+$app->map([Method::Get, Method::Post], '/things', $handler); // a chosen set of methods
+$app->group('/api', static function (Router $api): void {
+    $api->get('/ping', $handler);                         // GET /api/ping
+    $api->group('/v1', static function (Router $v1): void {
+        $v1->get('/things', $handler);                    // GET /api/v1/things
+    });
+}, middleware: [RequestId::class]);
+```
 
 | Path | Matches |
 | --- | --- |
@@ -62,13 +75,32 @@ container when the route is hit.
 Per parameter, first that applies:
 
 1. the request, for `ServerRequestInterface` (or the concrete class);
-2. the route parameter of that name, cast to the declared type: `int`, `float`, `bool` from canonical
-   spellings only (`42`, not `042` or `+42`), a backed enum via `tryFrom()`, a union to its narrowest
-   fitting member. A value that doesn't fit is a 404;
+2. the route parameter of that name, cast to the declared type: `int` and `float` from canonical spellings
+   only (`42`, not `042` or `+42`), `bool` from `true`, `false`, `1`, `0`, a backed enum via `tryFrom()`, a
+   union to its narrowest fitting member. A value that doesn't fit is a 404;
 3. a service from the container, for a class or interface type;
 4. the default value, then `null` for a nullable type.
 
 Anything else throws (a configuration error, 500).
+
+```php
+enum Color: string { case Red = 'red'; case Blue = 'blue'; }
+
+$app->get('/n/{n}', static fn(int $n): array => ['n' => $n]);
+$app->get('/c/{color}', static fn(Color $color): array => ['c' => $color]);
+$app->get('/posts/{slug?}', static fn(?string $slug = null): array => ['slug' => $slug]);
+```
+
+| Request | Answer |
+| --- | --- |
+| `GET /n/42` | `200 {"n":42}` |
+| `GET /n/042`, `/n/+42`, `/n/abc` | `404`: not a canonical int |
+| `GET /c/red` | `200 {"c":"red"}` |
+| `GET /c/green` | `404`: `Color::tryFrom('green')` is `null` |
+| `GET /posts`, `/posts/hello` | `{"slug":null}`, `{"slug":"hello"}` |
+
+A parameter that matches no route parameter, no container class and has no default, such as
+`fn(string $name)` on `/h/{id}`, throws at the request: a 500 whose log line says which one.
 
 ## Return values
 
@@ -85,12 +117,19 @@ Anything else throws, a `Result` too: map it with `->match(ok: …, err: …)` i
 `text(string, int $status = 200, array $headers = [])`, `noContent()`, `redirect(string $location, int $status = 302)`.
 JSON keeps slashes and Unicode unescaped and zero fractions, and replaces invalid UTF-8.
 
+```php
+$respond->json(['a' => 1.0, 'u' => 'é/x'], 201, ['Location' => '/x']); // 201 {"a":1.0,"u":"é/x"}
+$respond->redirect('/api/ping', 301);                                  // 301, Location: /api/ping
+$respond->text('gone', 410);                                           // 410 gone
+```
+
 ## Errors
 
 - `throw new HttpException(int $status, string $message = '', array $headers = [], ?Throwable $previous = null)`
   (`Plumber\Http\Exception\HttpException`): body `{"error": message}` (the reason phrase when
-  empty), that status and headers. Not logged unless it wraps a cause.
+  empty), that status and headers. Logged only when its status is 500 or more and it wraps a cause.
 - Any other exception: 500 `{"error": "Internal Server Error"}`, logged with trace and causes.
+- `debug: true` adds `exception` (class, message, file, line, trace) to that body, for 4xx too.
 - A failure outside the pipeline (container misconfigured, emitter): the runtime logs it and answers a bare
   500; a worker keeps serving.
 
@@ -99,6 +138,11 @@ JSON keeps slashes and Unicode unescaped and zero fractions, and replaces invali
 Plain PSR-15. Register as an instance, a class name (built from the container when a request first
 reaches it), or a closure `fn(ServerRequestInterface $request, RequestHandlerInterface $next): ResponseInterface`.
 
+```php
+$app->middleware(static fn(ServerRequestInterface $request, RequestHandlerInterface $next): ResponseInterface
+    => $next->handle($request)->withHeader('X-Powered-By', 'plumber'));
+```
+
 Order: `ErrorMiddleware` (always outermost) → global middleware in registration order → routing →
 group middleware → route middleware → handler.
 
@@ -106,6 +150,9 @@ Routing stores the match as a request attribute, so group and route middleware (
 routing and sees `null`) read the route and its parameters, for example to authorize on `{id}`:
 `$request->getAttribute(RouteMatch::class)?->params['id']`, `RouteMatch` from
 `Plumber\Routing\ValueObject\RouteMatch`; `->route` is the matched `Route`.
+
+A request that matches no route (404) or no method (405) never reaches group or route middleware. Put
+middleware that must see every request, such as a request id, in the global list.
 
 `JsonBodyParser(int $maxBytes = 1 MiB, int $maxDepth = 64)`, opt-in: decodes `application/json` and
 `+json` bodies into the parsed body; without it `getParsedBody()` is `null` for a JSON request. Too large: 413.
@@ -126,10 +173,48 @@ Malformed, too deep, or not an object/array: 400.
 
 The latest registration of an id wins and drops a value already built for it.
 
+```php
+$container->set(UserRepositoryInterface::class, static fn(): UserRepositoryInterface => new InMemoryUserRepository());
+$container->get(UserRepositoryInterface::class) === $container->get(UserRepositoryInterface::class); // true: set() is shared
+$container->get(RegisterUser::class); // autowired: its UserRepositoryInterface parameter comes from the binding
+```
+
 Autowiring, per constructor parameter: a class or interface the container has (bound, or itself
 autowirable) → `get()` it; else the default value; else `null` for a nullable builtin; else
 `ContainerException`. Unbound interface or unknown id: `NotFoundException`. Abstract class or enum:
 `ContainerException` asking for a binding. Cycles: `ContainerException` naming the chain.
+
+| Constructor parameter | Result |
+| --- | --- |
+| `UserRepositoryInterface $users`, bound | the bound service |
+| `UserRepositoryInterface $users`, unbound | `ContainerException` (`NotFoundException` from `get()` of the interface itself) |
+| `?UserRepositoryInterface $users = null`, unbound | `null` |
+| `?UserRepositoryInterface $users`, unbound, no default | `ContainerException`: add `= null` |
+| `int $port = 8080` | `8080` |
+| `string $apiKey` | `ContainerException`: needs a `set()` factory on the class |
+| `DateTimeZone $tz = new DateTimeZone('UTC')` | `ContainerException`: a class is built even with a default; bind it |
+
+## Extensions
+
+`$app->extend(new MyExtension())` calls `register(App $app)` once, at boot, before the first request. An
+extension binds services and may add middleware and routes:
+
+```php
+use Plumber\App;
+use Plumber\Contract\ExtensionInterface;
+
+final readonly class ClockExtension implements ExtensionInterface
+{
+    public function register(App $app): void
+    {
+        $app->container->set(ClockInterface::class, static fn(): ClockInterface => new SystemClock());
+        $app->middleware(RequestId::class);
+        $app->get('/time', static fn(ClockInterface $clock): array => ['now' => $clock->now()->format(DATE_ATOM)]);
+    }
+}
+```
+
+Bind with `has()` first when the app should be able to override the default, as `plumberphp/events` does.
 
 ## Events
 
@@ -144,6 +229,8 @@ In `plumberphp/events` (`$app->extend($events = new Events())`, then `$events->l
 | `FrankenPhp\FrankenPhpWorkerRuntime(int $maxRequests = 0)` | `plumberphp/frankenphp` | `new FrankenPhpWorkerRuntime(maxRequests: 10_000)->run(require __DIR__ . '/bootstrap.php');` |
 
 `maxRequests` restarts the worker after that many requests; 0 runs until FrankenPHP stops it, a negative number
-throws `InvalidArgumentException`. Your own
-runtime implements `Runtime\Contract\RuntimeInterface::run(RequestHandlerInterface $handler): void` and
-wraps each request in `Runtime\LastResort::serve(Closure)`.
+throws `InvalidArgumentException`.
+
+Your own runtime implements `Runtime\Contract\RuntimeInterface::run(RequestHandlerInterface $handler): void`
+and wraps each request in `Runtime\LastResort::serve(Closure)`, so a failure that escapes the app is logged
+and answered with a bare 500 instead of ending the process.

@@ -6,8 +6,10 @@ use Plumber\App;
 use Plumber\Container\Container;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Responder;
 use Plumber\Middleware\JsonBodyParser;
 use Plumber\Routing\Router;
+use Plumber\Tests\Support\Fixture\CountingMiddleware;
 use Plumber\Tests\Support\Fixture\NotAMiddleware;
 use Plumber\Tests\Support\Fixture\Trace;
 use Plumber\Tests\Support\Fixture\TraceMiddleware;
@@ -188,6 +190,53 @@ describe('middleware kinds', function (): void {
 
         expect($response->getStatusCode())->toBe(429)
             ->and($response->getHeaderLine('Retry-After'))->toBe('30');
+    });
+
+    it('lets a global middleware decorate the errors it catches, and only those', function (): void {
+        $app = TestApp::make();
+        $app->middleware(static function (ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface {
+            try {
+                return $handler->handle($request)->withHeader('X-App', 'plumber');
+            } catch (HttpException $e) {
+                return new Responder()->json(['error' => $e->getMessage()], $e->status, [...$e->headers, 'X-App' => 'plumber']);
+            }
+        });
+        $app->get('/ok', static fn() => 'ok');
+        $app->get('/boom', static fn(): never => throw new RuntimeException('boom'));
+
+        $missing = $app->handle(Requests::make('GET', '/missing'));
+        $notAllowed = $app->handle(Requests::make('PUT', '/ok'));
+
+        expect($app->handle(Requests::make('GET', '/ok'))->getHeaderLine('X-App'))->toBe('plumber')
+            ->and($missing->getStatusCode())->toBe(404)
+            ->and($missing->getHeaderLine('X-App'))->toBe('plumber')
+            ->and($notAllowed->getStatusCode())->toBe(405)
+            ->and($notAllowed->getHeaderLine('X-App'))->toBe('plumber')
+            ->and($notAllowed->getHeaderLine('Allow'))->toBe('GET, HEAD')
+            ->and($app->handle(Requests::make('GET', '/boom'))->getHeaderLine('X-App'))->toBe('');
+    });
+
+    it('shares a middleware instance, or a set() class, between requests, and builds an autowired class anew', function (): void {
+        $instance = TestApp::make();
+        $instance->middleware(new CountingMiddleware());
+        $bound = TestApp::make();
+        $bound->container->set(CountingMiddleware::class, static fn(): CountingMiddleware => new CountingMiddleware());
+        $bound->middleware(CountingMiddleware::class);
+        $autowired = TestApp::make();
+        $autowired->middleware(CountingMiddleware::class);
+
+        $seen = static function (App $app): array {
+            $app->get('/x', static fn() => 'x');
+
+            return [
+                $app->handle(Requests::make('GET', '/x'))->getHeaderLine('X-Seen'),
+                $app->handle(Requests::make('GET', '/x'))->getHeaderLine('X-Seen'),
+            ];
+        };
+
+        expect($seen($instance))->toBe(['1', '2'])
+            ->and($seen($bound))->toBe(['1', '2'])
+            ->and($seen($autowired))->toBe(['1', '1']);
     });
 
     it('answers 500 for a class that is not a middleware', function (): void {
