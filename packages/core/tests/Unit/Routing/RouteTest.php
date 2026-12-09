@@ -217,7 +217,10 @@ describe('Route', function (): void {
             'constraint' => ['/users/{id:\d+}', ['id' => 7], '/users/7'],
             'optional omitted' => ['/posts/{slug?}', [], '/posts'],
             'optional given' => ['/posts/{slug?}', ['slug' => 'x'], '/posts/x'],
-            'optional empty' => ['/posts/{slug?}', ['slug' => ''], '/posts/'],
+            'optional empty is as good as omitted' => ['/posts/{slug?}', ['slug' => ''], '/posts'],
+            'optional empty in the middle' => ['/a/{b?}/c', ['b' => ''], '/a/c'],
+            'optional empty before a required one' => ['/a/{b?}/{c}', ['b' => '', 'c' => 'x'], '/a/x'],
+            'only optional empty gives the root' => ['/{page?}', ['page' => ''], '/'],
             'only optional omitted gives the root' => ['/{page?}', [], '/'],
             'optional in the middle omitted' => ['/a/{b?}/c', [], '/a/c'],
             'optional omitted before a required one' => ['/a/{b?}/{c}', ['c' => 'x'], '/a/x'],
@@ -228,6 +231,35 @@ describe('Route', function (): void {
 
             expect($route->matches($route->url(['p' => $value])))->toBe(['p' => $value]);
         })->with(['../x y/z?', '..', 'x/./../y', 'é/ü']);
+
+        it('does not turn an empty optional parameter into a query parameter', function (): void {
+            expect(plumberRouteFor('/posts/{slug?}')->url(['slug' => '', 'page' => 2]))->toBe('/posts?page=2');
+        });
+
+        it('builds a URL that matches a route with an empty optional parameter', function (): void {
+            $route = plumberRouteFor('/posts/{slug?}');
+
+            expect($route->matches($route->url(['slug' => ''])))->toBe([]);
+        });
+
+        it('never starts with two slashes, which would name another host', function (string $pattern, array $params): void {
+            expect(plumberRouteFor($pattern)->url($params))->not->toStartWith('//');
+        })->with([
+            'catch-all' => ['/{path:.+}', ['path' => '/evil.com/x']],
+            'catch-all with several slashes' => ['/{path:.+}', ['path' => '//evil.com']],
+            'constraint spanning segments' => ['/{id:[^?]+}', ['id' => '/evil.com']],
+            'after an omitted optional' => ['/{a?}/{p:.+}', ['p' => '/evil.com/x']],
+        ]);
+
+        it('keeps a leading slash of a value matching back, encoded', function (string $value): void {
+            $route = plumberRouteFor('/{path:.+}');
+
+            expect($route->matches($route->url(['path' => $value])))->toBe(['path' => $value]);
+        })->with(['/evil.com/x', '//evil.com', '/']);
+
+        it('leaves a slash inside the path alone', function (): void {
+            expect(plumberRouteFor('/files/{path:.+}')->url(['path' => '/a/b']))->toBe('/files//a/b');
+        });
 
         it('turns unknown parameters into the query string', function (): void {
             $route = plumberRouteFor('/users/{id}');

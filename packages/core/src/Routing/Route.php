@@ -87,7 +87,7 @@ final class Route
     /**
      * @param array<string, scalar|\Stringable> $params unknown keys become the query string
      *
-     * @throws InvalidArgumentException on a missing required parameter.
+     * @throws InvalidArgumentException on a missing or empty required parameter.
      */
     public function url(array $params = []): string
     {
@@ -97,27 +97,32 @@ final class Route
             $url .= substr($this->path, $offset, $placeholder['start'] - $offset);
             $offset = $placeholder['start'] + $placeholder['length'];
             $name = $placeholder['name'];
-            if (!array_key_exists($name, $params)) {
+            $given = array_key_exists($name, $params);
+            $value = $given ? (string) $params[$name] : '';
+            unset($params[$name]);
+
+            // An empty optional placeholder is an omitted one, with its slash: "/posts/" is not "/posts".
+            if ($value === '') {
                 $url .= $placeholder['optional']
                     ? ''
-                    : throw new InvalidArgumentException("Missing route parameter {$name}.");
+                    : throw new InvalidArgumentException(
+                        $given ? "Route parameter {$name} must not be empty." : "Missing route parameter {$name}.",
+                    );
                 continue;
             }
 
-            $value = (string) $params[$name];
-            if ($value === '' && !$placeholder['optional']) {
-                throw new InvalidArgumentException("Route parameter {$name} must not be empty.");
+            // A constrained placeholder such as {path:.+} may span segments, so keep its slashes.
+            $segments = $placeholder['pattern'] === null
+                ? self::encode($value)
+                : implode('/', array_map(self::encode(...), explode('/', $value)));
+
+            // At the start of the path a leading slash of the value would make "//host/…", which a browser takes
+            // for another origin; "%2F" is the same value (the router decodes it back).
+            if ($url === '' && str_starts_with($segments, '/')) {
+                $segments = '%2F' . substr($segments, offset: 1);
             }
 
-            // A constrained placeholder such as {path:.+} may span segments, so keep its slashes.
-            $url .=
-                $placeholder['slash']
-                . (
-                    $placeholder['pattern'] === null
-                        ? self::encode($value)
-                        : implode('/', array_map(self::encode(...), explode('/', $value)))
-                );
-            unset($params[$name]);
+            $url .= $placeholder['slash'] . $segments;
         }
 
         $url .= substr($this->path, $offset);
