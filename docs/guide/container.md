@@ -1,11 +1,19 @@
 ---
-description: "The PSR-11 container: set, factory, instance, autowiring rules, handler injection, and why there is no getInstance()."
+description: "The PSR-11 container: set, factory, instance, autowiring rules and errors, handler injection, what App registers, worker-mode pitfalls, and why there is no getInstance()."
 ---
 
 # Container
 
-A small PSR-11 container with constructor autowiring. The composition root (`bootstrap.php` in the
-example) is the only place that names concrete classes; everything else asks for interfaces.
+The container builds your objects and hands them out by id. Four terms:
+
+- A **service** is an object the container hands out, such as a repository or a clock.
+- An **id** names a service: usually a class or interface name, sometimes a plain string.
+- A **binding** says what to build for an id.
+- **Autowiring** builds a class with no binding by reading the types in its constructor.
+
+The **composition root** (`bootstrap.php` in the example) is the one file that creates the container and
+binds interfaces to concrete classes. Everything else asks for interfaces. `Container` implements PSR-11
+`ContainerInterface`; `new Container()` takes no arguments.
 
 Step through a composition root as it grows, from nothing bound to a test that swaps two bindings:
 
@@ -14,6 +22,8 @@ Step through a composition root as it grows, from nothing bound to a test that s
 ## Registering
 
 ```php
+use Plumber\Container\Container;
+
 $container = new Container();
 
 // Shared: built once, on first get().
@@ -28,6 +38,9 @@ $container->factory(ReportBuilder::class,
 
 // An existing value.
 $container->instance('config.page_size', 50);
+
+$container->get(DatabaseInterface::class) === $container->get(DatabaseInterface::class); // true
+$container->get(ReportBuilder::class) === $container->get(ReportBuilder::class);         // false
 ```
 
 | Method | Meaning |
@@ -41,6 +54,9 @@ $container->instance('config.page_size', 50);
 
 The latest registration of an id wins, whatever its kind, and drops a value already built for it: a test
 can load the real bootstrap and replace what it needs (the last step above).
+
+Only that id is dropped. A shared service that was already built keeps the dependencies it was built with,
+so replace bindings before anything is resolved, as the test step does.
 
 Ids are strings, so a value that isn't a class can have a name of its own; a factory reads it like any
 other service:
@@ -58,11 +74,11 @@ $container->set(UserListing::class,
 
 <ArchifyDiagram name="container-resolve" title="How Container::get() resolves an id" :height="640" />
 
-**Autowiring** builds a concrete class from its constructor: class and interface parameters come from
-the container, others use their default value. Interfaces, abstract classes and enums need a binding.
-A nullable class parameter without a default (`?AuthorizerInterface $auth`) still needs one: a missing
-binding is an error, not a silent `null`; write `= null` to make the dependency optional. Circular
-dependencies are reported with the full chain.
+Autowiring builds a concrete class from its constructor, one parameter at a time. A class or interface
+parameter comes from the container, any other parameter uses its default value. Interfaces, abstract
+classes and enums need a binding. A nullable class parameter without a default
+(`?AuthorizerInterface $auth`) still needs one: a missing binding is an error, not a silent `null`. Write
+`= null` to make the dependency optional. Variadic parameters are skipped.
 
 ```php
 final readonly class Mailer
@@ -72,7 +88,8 @@ final readonly class Mailer
         private TransportInterface $transport,
         // A nullable builtin without a default: null.
         private ?int $retries,
-        // The binding if there is one, else null.
+        // The binding if there is one, else null. (`new App()` binds a
+        // logger, so under an App this is never null.)
         private ?LoggerInterface $logger = null,
         // Not a class: the default.
         private string $from = 'noreply@example.com',
@@ -91,11 +108,15 @@ What goes wrong, and what the exception says:
 
 | Mistake | Exception |
 |---|---|
-| An interface with no binding, or a typo in an id | `NotFoundException` |
-| An abstract class or an enum with no binding | `ContainerException`: `Foo is not instantiable; register a binding for it.` |
-| A parameter nothing can fill | `ContainerException`: `Cannot autowire Foo::__construct(): parameter $key (string) is not a class and has no default value.` |
+| `get()` of an interface with no binding, or a typo in an id | `NotFoundException`: `No service registered for "Foo". If it is an interface, bind it with …` |
+| `get()` of an abstract class or an enum with no binding | `ContainerException`: `Foo is not instantiable; register a binding for it.` |
+| A constructor parameter that is an interface with no binding | `ContainerException`: `Cannot autowire Foo::__construct(): parameter $transport (TransportInterface) has no binding and is not instantiable.` |
+| A constructor parameter nothing can fill | `ContainerException`: `Cannot autowire Foo::__construct(): parameter $key (string) is not a class and has no default value.` |
 | A loop | `ContainerException`: `Circular dependency: A -> B -> A.` |
 | `make(Foo::class)` returning something else | `ContainerException`: `Service "Foo" resolved to Bar.` |
+
+Both exceptions are `LogicException`s: they are defects in the wiring, not failures to handle. Read the
+message, fix the binding. Inside a request, `ErrorMiddleware` turns one into a 500.
 
 ## Handlers get services too
 
@@ -128,6 +149,16 @@ final readonly class UserController
 $app->get('/time', static fn(ClockInterface $clock): array =>
     ['now' => $clock->now()->format(DATE_ATOM)]);
 ```
+
+If no step can fill a parameter (an interface nobody bound, a `string $q` that is not in the path), the
+handler throws a `LogicException` and the client gets a 500:
+
+```
+Parameter $u of {closure}() cannot be resolved. Name it after a route parameter ({u} in the path), bind
+its class in the container, or give it a default value.
+```
+
+A controller is autowired on every request, unless you `set()` it: then one instance serves them all.
 
 [Handlers and responses](/guide/handlers) has the full rules, including how route parameters are cast.
 
@@ -198,23 +229,50 @@ when its event is dispatched). Ask for PSR-11's `ContainerInterface`, not
 
 ## What `App` registers
 
-`new App($container)` binds `App`, `Router` and `RouterInterface`, and registers defaults for
-`LoggerInterface` and the six PSR-17 factory interfaces, each only if the id isn't registered yet
-(packages add theirs through `$app->extend(...)`). Replace any of them before or after
-`new App()`, as long as it is before the first request:
+`new Container()` binds itself under `Container` and `ContainerInterface`.
+
+`new App($container)` then binds three ids to the app's own objects, always: `App`, `Router` and
+`RouterInterface`. A binding you made for one of these is overwritten, and one you make afterwards breaks
+routing: leave them alone.
+
+It also registers defaults for `LoggerInterface` (an `ErrorLogger` that writes to `error_log()`) and the six
+PSR-17 factory interfaces (one shared `HttpFactory`), each only if the id isn't registered yet. Replace
+those before or after `new App()`, as long as it is before the first request. The app builds its error
+handling from the logger on the first request and keeps it, so a logger bound later is never used:
 
 ```php
+// MyLogger is any PSR-3 logger of yours.
 $container = new Container();
 $container->set(LoggerInterface::class,
-    static fn(): LoggerInterface => new JsonLogger('php://stderr'));
+    static fn(): LoggerInterface => new MyLogger());
 
 // Keeps your logger instead of its ErrorLogger.
 $app = new App($container);
+
+// Also fine: replace it after the constructor, before the first request.
+$app->container->set(LoggerInterface::class,
+    static fn(): LoggerInterface => new MyLogger());
 ```
 
-::: warning Worker mode
-`set()` services live as long as the worker. Never register per-request state as shared; put it on the
-request instead.
+Packages add their own bindings through `$app->extend(...)`, see [Packages](/guide/packages).
+
+## Worker mode
+
+In [worker mode](/guide/runtimes#worker-mode) the container is built once and serves many requests. What
+you `set()` lives as long as the worker; what is autowired or bound with `factory()` is built again for
+each `get()`.
+
+| Built with | Lifetime in a worker |
+|---|---|
+| `set()` | the worker |
+| `instance()` | the worker |
+| `factory()`, or autowiring | one `get()` |
+
+So a `set()` service must not hold request data. Configuration and collaborators are fine (`RequireApiKey`
+holds its key in `bootstrap.php`), and making the class `readonly` lets the compiler reject a property that
+changes. Two ways it goes wrong:
+
+**Request state in a shared service.** Put it on the request instead:
 
 ```php
 // Wrong: the first request's user is every later request's user.
@@ -227,4 +285,28 @@ $request = $request->withAttribute(
     CurrentUser::fromToken($token),
 );
 ```
-:::
+
+**A shared middleware that remembers.** A middleware class listed by name is autowired per request, so its
+properties start empty each time. Binding it with `set()` (for configuration, say) makes one instance
+serve every request:
+
+```php
+final class Tally implements MiddlewareInterface
+{
+    private int $seen = 0; // grows for the life of the worker once Tally is set()
+
+    public function process(
+        ServerRequestInterface $request,
+        RequestHandlerInterface $handler,
+    ): ResponseInterface {
+        return $handler->handle($request->withAttribute('seen', ++$this->seen));
+    }
+}
+
+// Autowired: two requests, `seen` is 1 and 1.
+// $container->set(Tally::class, ...): `seen` is 1, then 2.
+```
+
+A `static` array or a cache on a shared service lasts as long as the worker too, so key it by values from
+your code, not by input from the client. [Worker mode pitfalls](/frankenphp/#worker-mode-pitfalls) has the
+full examples, including caches that only grow.

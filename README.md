@@ -26,15 +26,29 @@ Everything that needs an extension of its own ships as a separate package, so co
 | [`plumberphp/mcp`](https://plumberphp.dev/mcp/) | an MCP server that lets coding agents read the running app's routes and container, and send it requests |
 
 ```php
-$app = new App(new Container(), debug: true);
+use Plumber\App;
+use Plumber\Http\Exception\HttpException;
+use Plumber\Middleware\JsonBodyParser;
+use Plumber\Runtime\SapiRuntime;
+
+$app = new App();
 
 $app->middleware(JsonBodyParser::class);
 $app->get('/hello/{name?}', static fn(string $name = 'world'): array => ['message' => "Hello, {$name}!"]);
-$app->controllers(UserController::class);
 
-new SapiRuntime()->run($app);              // public/index.php: one request per script
-new FrankenPhpWorkerRuntime()->run($app);  // worker.php: boot once, serve many (plumberphp/frankenphp)
+$orders = [1 => ['id' => 1, 'item' => 'tea']];
+$app->get('/orders/{id:\d+}', static fn(int $id): array => $orders[$id]
+    ?? throw new HttpException(404, "Order {$id} does not exist."));
+
+new SapiRuntime()->run($app); // public/index.php: one request per script
 ```
+
+`GET /hello/ada` answers `{"message":"Hello, ada!"}`, `GET /orders/1` answers `{"id":1,"item":"tea"}` and
+`GET /orders/2` answers `404 {"error":"Order 2 does not exist."}`. A handler returns an array (JSON), a string,
+`null` (204) or a PSR-7 response. For a long-lived worker, `new FrankenPhpWorkerRuntime(maxRequests: 10_000)->run($app)`
+in `worker.php` serves the same `$app` ([plumberphp/frankenphp](https://plumberphp.dev/frankenphp/)).
+A full walk-through: [`packages/core/README.md`](packages/core/README.md) and
+[Getting started](https://plumberphp.dev/guide/getting-started).
 
 ## AI agents
 
@@ -124,11 +138,13 @@ and NUL: constrain or validate them before touching the filesystem.
 `bootstrap.php` is the composition root: it binds interfaces to implementations and nothing else
 knows concrete classes.
 
-- `User\Contract\UserRepositoryInterface` → `User\Repository\PdoUserRepository` or `InMemoryUserRepository` (`USER_STORAGE=memory`)
+- `User\Contract\UserRepositoryInterface` → `User\Repository\PdoUserRepository` or `InMemoryUserRepository`
+  (`USER_STORAGE=memory`; it forgets everything between requests under `SapiRuntime`)
 - `Shared\Contract\ClockInterface` → `SystemClock`; `DatabaseInterface` → `Database` over the `MySql` driver (plumberphp/database)
 - `User\UseCase\RegisterUser` (validates into `User\Dto\NewUser`, stores a `User\Entity\User`, fails with `User\Error\*`) injected into a controller method
 - `RequestId` global middleware, `RequireApiKey` group middleware built by an explicit factory
   (configuration can't be autowired)
+- `Events` (plumberphp/events): `User\Listener\LogRegistration` listens to `User\Event\UserRegistered`
 - attribute routes, a closure route, an `/admin` group, an enum route parameter (`/time/{format}`)
 
 ## Docker
@@ -143,6 +159,17 @@ curl localhost:8080/users
 
 # production image: opcache, worker mode, no dev dependencies, no bind mount; needs API_KEY and DB_PASSWORD
 API_KEY=$(openssl rand -hex 32) DB_PASSWORD=… docker compose -f compose.yaml -f compose.production.yaml up -d --build --wait
+```
+
+Try the API (the development `API_KEY` is `change-me`; the `/admin` routes want it as a Bearer token):
+
+```sh
+curl -i -X POST -H 'Content-Type: application/json' -d '{"name":"Ada","email":"ada@example.com"}' localhost:8080/users
+# 201 {"id":1,"name":"Ada","email":"ada@example.com","created_at":"…"}, header location: /users/1
+# the same body again: 409 {"error":"ada@example.com is already registered."}
+# {"name":"","email":"x"}: 422 {"errors":{"name":"…","email":"…"}}
+curl -i -X DELETE localhost:8080/admin/users/1                                  # 401, header www-authenticate: Bearer
+curl -i -X DELETE -H 'Authorization: Bearer change-me' localhost:8080/admin/users/1   # 204
 ```
 
 Development publishes the port on `127.0.0.1` only (`APP_BIND`), as its error responses carry stack

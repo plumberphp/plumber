@@ -1,18 +1,24 @@
 ---
-description: "PSR-15 middleware globally, per group or per route; writing one; JsonBodyParser."
+description: "PSR-15 middleware globally, per group or per route: order of execution, writing one, errors, worker-mode safety, JsonBodyParser."
 ---
 
 # Middleware
 
-Middleware is plain PSR-15. Add it globally, to a group, or to one route, as an instance, a closure, or
-a class name:
+Middleware is code that runs around a [handler](/guide/handlers). It receives the request and a `$handler`
+for the rest of the pipeline. It can change the request, call `$handler->handle($request)` to continue, change
+the response on the way back, or return a response of its own and stop the request there. It is plain PSR-15:
+any `Psr\Http\Server\MiddlewareInterface` works.
+
+## Adding middleware
+
+Add it globally, to a group, or to one route, as an instance, a closure, or a class name:
 
 ```php
 $app->middleware(RequestId::class, JsonBodyParser::class);            // global, outermost first
 
 $app->group('/admin', $routes, middleware: [RequireApiKey::class]);   // a group
 
-$app->get('/report', ...)->middleware(                                // one route
+$app->get('/report', $handler)->middleware(                           // one route
     static fn(ServerRequestInterface $request, RequestHandlerInterface $next): ResponseInterface
         => $next->handle($request)->withHeader('cache-control', 'no-store'),
 );
@@ -21,7 +27,70 @@ $app->get('/report', ...)->middleware(                                // one rou
 A class name is resolved from the container **when a request reaches it** (`LazyMiddleware`), so
 middleware on rarely used routes costs nothing at boot. A closure is wrapped in `CallableMiddleware`.
 
+## Order
+
+A request passes through, in this order:
+
+1. `ErrorMiddleware`, added by the app: outermost.
+2. Your global middleware, in the order given to `$app->middleware()`.
+3. `RoutingMiddleware`, added by the app: finds the route.
+4. The group's middleware, outer group first.
+5. The route's own middleware.
+6. The handler.
+
+The response comes back the same way in reverse. Here four middleware (`$global1`, `$global2`, `$group` and
+`$route`) each note `<name> in` before they call `$next->handle($request)`, and `<name> out` after:
+
+```php
+$app->middleware($global1, $global2);
+
+$app->group('/admin', static function (Router $routes) use ($handler, $route): void {
+    $routes->get('/ping', $handler)->middleware($route);
+}, middleware: [$group]);
+
+// GET /admin/ping → global1 in, global2 in, group in, route in, handler,
+//                   route out, group out, global2 out, global1 out
+```
+
+Group and route middleware run only for a request that matched a route. `GET /admin/other` matches none, so
+it is a 404 and `group` and `route` never run (an unknown path under a protected group is a 404, not a 401).
+Global middleware runs for every request.
+
+## Failures skip the way back
+
+A failure is an exception, and an exception does not travel back as a response. A 404, a 401 thrown by a
+middleware and a 500 from the handler all unwind through the layers above them, and `ErrorMiddleware` turns
+them into JSON outside the global middleware. A layer sees no response on that path: in the example above,
+`GET /admin/other` is a 404, and the notes read `global1 in, global2 in` with nothing after them.
+
+So an error response carries none of the headers your global middleware adds (the `x-request-id` of the
+`RequestId` below, say). Catch `HttpException` in a global middleware when errors need those headers:
+
+```php
+final readonly class AppHeader implements MiddlewareInterface
+{
+    #[\Override]
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        try {
+            return $handler->handle($request)->withHeader('x-app', 'plumber');
+        } catch (HttpException $e) {
+            return new Responder()->json(['error' => $e->getMessage()], $e->status, [...$e->headers, 'x-app' => 'plumber']);
+        }
+    }
+}
+
+$app->middleware(new AppHeader());
+// GET /ok      → 200, x-app: plumber
+// GET /missing → 404, x-app: plumber
+```
+
+Anything that is not an `HttpException` still reaches `ErrorMiddleware` as a 500 without the header. In your
+own code, `new Responder()` builds with the default factories; inject `Responder` when you have changed them.
+
 ## Writing one
+
+A middleware that decorates the request and the response:
 
 ```php
 final readonly class RequestId implements MiddlewareInterface
@@ -39,10 +108,52 @@ final readonly class RequestId implements MiddlewareInterface
         return $handler->handle($request->withAttribute(self::ATTRIBUTE, $id))->withHeader('x-request-id', $id);
     }
 }
+
+$app->middleware(RequestId::class);
+$app->get('/ping', static fn(ServerRequestInterface $request): array => [
+    'id' => $request->getAttribute(RequestId::ATTRIBUTE),
+]);
+// GET /ping with x-request-id: abc-1 → {"id":"abc-1"}, header x-request-id: abc-1
+// GET /ping with no header           → a fresh id in both
+// GET /nope                          → 404 with no x-request-id (see above)
 ```
 
-`ErrorMiddleware` is outermost, so a failure (a 404, a 401, a 500) is rendered outside the global middleware and
-the response carries none of its headers: here, no `x-request-id`.
+The request is immutable: `withAttribute()` returns a new one, and that is the one to pass on. An attribute is
+how middleware hands data to the handler, which reads it with `getAttribute()`.
+
+A middleware can refuse a request by not calling `$handler`. The usual way is to throw `HttpException`, so
+the answer is the same JSON as every other error:
+
+```php
+final readonly class RequireApiKey implements MiddlewareInterface
+{
+    public function __construct(
+        #[\SensitiveParameter]
+        private string $apiKey,
+    ) {}
+
+    #[\Override]
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        $presented = preg_match('/^Bearer +(\S+)$/iD', $request->getHeaderLine('authorization'), $m) === 1
+            ? $m[1]
+            : null;
+
+        // An empty key disables the routes rather than opening them.
+        if ($this->apiKey === '' || $presented === null || !hash_equals($this->apiKey, $presented)) {
+            throw new HttpException(401, headers: ['www-authenticate' => 'Bearer']);
+        }
+
+        return $handler->handle($request);
+    }
+}
+
+// GET /admin/ping with no key            → 401, www-authenticate: Bearer
+// GET /admin/ping with Bearer <the key>  → 200
+```
+
+Returning a response (`return $responder->json([...], 401)`) works too; it skips the layers inside, and
+the layers outside see it as an ordinary response, with their headers.
 
 Middleware that needs configuration gets an explicit container factory:
 
@@ -50,10 +161,16 @@ Middleware that needs configuration gets an explicit container factory:
 $container->set(RequireApiKey::class, static fn(): RequireApiKey => new RequireApiKey((string) getenv('API_KEY')));
 ```
 
-::: tip Worker mode
-Middleware instances can live across requests. Keep per-request state on the request (attributes), never
-in properties.
-:::
+## Worker mode
+
+In a [worker](/guide/runtimes) the app boots once and serves many requests. An **instance** passed to
+`$app->middleware()` or to a route's `->middleware()` is one object for every request, and so is a class
+bound with `$container->set()`. A property that changes in it (a counter, the signed-in user) is seen by the
+next request: a middleware that does `++$this->seen` counts 1, then 2, where php-fpm counts 1 both times. A
+class name the container autowires is built anew for each request.
+
+Keep per-request state on the request: put it there with `withAttribute()`, as `RequestId` does, and let the
+handler read it. The [container](/guide/container#worker-mode) has the full picture.
 
 ## Included
 
@@ -66,11 +183,28 @@ in properties.
 ### JsonBodyParser
 
 ```php
+use Plumber\Middleware\JsonBodyParser;
+
 $app->middleware(new JsonBodyParser(maxBytes: 262_144, maxDepth: 32));
+$app->post('/echo', static fn(ServerRequestInterface $request): mixed => $request->getParsedBody());
 ```
+
+It acts only on a request whose `Content-Type` is `application/json` or ends in `+json`
+(`application/vnd.api+json`); parameters such as `; charset=utf-8` don't matter. Any other request passes
+through, and its `getParsedBody()` stays `null`.
 
 - reads at most `maxBytes` (default 1 MiB), whatever `Content-Length` claims, else **413**;
 - arrays nested `maxDepth` levels deep or more (default 64), malformed JSON, or JSON that isn't an object or array: **400**;
 - integers beyond `PHP_INT_MAX` stay strings instead of losing precision as floats;
 - a number out of range (`1e999`) is a **400**;
 - an empty body passes through untouched.
+
+```php
+// POST {"id":12345678901234567890,"tags":["a"]} → 200 {"id":"12345678901234567890","tags":["a"]}
+// POST [1]                                      → 200 [1]
+// POST {oops                                    → 400 Malformed or too deeply nested JSON request body.
+// POST "text"                                   → 400 The JSON request body must be an object or an array.
+// POST {"a":1e999}                              → 400 The JSON request body holds a number out of range.
+// POST a body over maxBytes                     → 413
+// POST an empty body                            → 204 (the handler got null and returned it)
+```
