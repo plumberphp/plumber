@@ -52,8 +52,13 @@ final readonly class Partition
      */
     public function find(string $path, int $before): ?array
     {
-        // "/" also reaches a route whose segments are all optional ("/{page?}"): its body is empty.
-        $best = $this->dynamic($path, $before) ?? ($path === '/' ? $this->dynamic('', $before) : null);
+        $best = $this->dynamic($path, $before);
+        if ($path === '/') {
+            // "/" also reaches a route whose segments are all optional ("/{page?}"): its body is empty. It competes
+            // by index, so only a lower one may replace $best.
+            $best = $this->dynamic('', $best[0] ?? $before) ?? $best;
+        }
+
         $limit = $best[0] ?? $before;
 
         foreach ($this->standalone as [$index, $route]) {

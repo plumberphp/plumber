@@ -132,6 +132,29 @@ describe('Route', function (): void {
             'closing' => ['/{a:\\d+)}', 'unmatched closing parenthesis'],
         ]);
 
+        it('names the PCRE error when it cannot even read the placeholders', function (): void {
+            $path = '/{a:' . str_repeat('x', 100) . '}';
+            $limit = ini_set('pcre.backtrack_limit', '5');
+
+            try {
+                expect(static fn() => plumberRouteFor($path))
+                    ->toThrow(InvalidArgumentException::class, "Invalid route pattern {$path}: Backtrack limit exhausted");
+            } finally {
+                ini_set('pcre.backtrack_limit', (string) $limit);
+            }
+        });
+
+        it('names the PCRE error when it cannot count the groups of a constraint', function (): void {
+            // A recursion PCRE refuses at match time, without a warning at compile time. Which error it names depends
+            // on the PCRE build ("Internal error", or "JIT stack limit exhausted" where the JIT is on): ask PCRE.
+            $delimiter = PathCompiler::DELIMITER;
+            expect(preg_match("{$delimiter}(?:x|(?R))|{$delimiter}", subject: ''))->toBeFalse();
+            $reason = preg_last_error_msg();
+
+            expect(static fn() => plumberRouteFor('/{a:x|(?R)}'))
+                ->toThrow(InvalidArgumentException::class, "Invalid route pattern /{a:x|(?R)}: {$reason}");
+        });
+
         it('rejects a parameter name PCRE cannot use as a group name', function (string $path, string $name): void {
             expect(static fn() => plumberRouteFor($path))
                 ->toThrow(InvalidArgumentException::class, "Invalid route pattern {$path}: invalid parameter name {$name}.");
@@ -279,6 +302,28 @@ describe('Route', function (): void {
             };
 
             expect(plumberRouteFor('/x/{v}')->url(['v' => $value]))->toBe('/x/str');
+        });
+
+        it('uses Stringable values in the query string too, not their public properties', function (): void {
+            $value = new class('a b') implements Stringable {
+                public function __construct(
+                    public readonly string $inner,
+                ) {}
+
+                public function __toString(): string
+                {
+                    return 'str';
+                }
+            };
+            $empty = new class implements Stringable {
+                public function __toString(): string
+                {
+                    return 'e';
+                }
+            };
+
+            expect(plumberRouteFor('/x/{v}')->url(['v' => 1, 'q' => $value, 'r' => $empty, 'n' => 2]))
+                ->toBe('/x/1?q=str&r=e&n=2');
         });
 
         it('rejects a missing required parameter', function (): void {

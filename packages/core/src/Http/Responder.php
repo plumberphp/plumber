@@ -6,6 +6,7 @@ namespace Plumber\Http;
 
 use JsonSerializable;
 use LogicException;
+use NandorDudas\Result\Result;
 use Plumber\Http\Factory\HttpFactory;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -72,9 +73,10 @@ final readonly class Responder
 
     /**
      * Converts a handler's return value: responses pass through, null is 204, strings are text, arrays and
-     * JsonSerializable objects are JSON.
+     * JsonSerializable objects are JSON. A Result is refused: it is JsonSerializable, so sending it would answer 200
+     * with its envelope, an Err's payload included. Map it with ->match() first.
      *
-     * @throws LogicException for any other value
+     * @throws LogicException for a Result or any other value
      */
     public function from(mixed $value): ResponseInterface
     {
@@ -82,6 +84,9 @@ final readonly class Responder
             $value instanceof ResponseInterface => $value,
             $value === null => $this->noContent(),
             is_string($value), $value instanceof Stringable => $this->text((string) $value),
+            $value instanceof Result => throw new LogicException(
+                'Handler returned a Result: map it to a response with ->match(ok: ..., err: ...).',
+            ),
             is_array($value), $value instanceof JsonSerializable => $this->json($value),
             default => throw new LogicException(sprintf(
                 'Cannot turn a value of type %s into a response: return a ResponseInterface, an array or JsonSerializable'

@@ -9,6 +9,9 @@ use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 
+use function NandorDudas\Result\err;
+use function NandorDudas\Result\ok;
+
 describe('Responder::json', function (): void {
     it('encodes data with the JSON content type', function (): void {
         $r = (new Responder())->json(['a' => 1, 'b' => [true, null]]);
@@ -160,6 +163,18 @@ describe('Responder::from', function (): void {
         'float' => [1.5, 'float'],
         'bool' => [true, 'bool'],
         'object' => [new stdClass(), 'stdClass'],
+    ]);
+});
+
+describe('Responder::from() with a Result', function (): void {
+    it('refuses a Result instead of sending its envelope as a 200', function (callable $make): void {
+        expect(fn() => (new Responder())->from($make()))->toThrow(
+            LogicException::class,
+            'Handler returned a Result: map it to a response with ->match(ok: ..., err: ...).',
+        );
+    })->with([
+        'ok' => [fn() => ok(['a' => 1])],
+        'err' => [fn() => err(new RuntimeException('internal detail'))],
     ]);
 });
 
