@@ -37,8 +37,7 @@
   "suggest": {
     "plumberphp/events": "PSR-14 events: listeners resolved from the container",
     "plumberphp/database": "PDO database layer with Result values: MySQL, PostgreSQL and SQLite drivers",
-    "plumberphp/frankenphp": "FrankenPHP worker runtime: boot once, serve many requests",
-    "nandordudas/state-machine": "Finite state machines for workflow-heavy domains"
+    "plumberphp/frankenphp": "FrankenPHP worker runtime: boot once, serve many requests"
   },
   "minimum-stability": "stable",
   "prefer-stable": true,
