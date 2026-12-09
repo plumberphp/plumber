@@ -49,7 +49,7 @@ $moved = $db->transaction(fn($db) => $db->execute(/* ... */));                  
   advisory lock (MySQL `GET_LOCK`, Postgres `pg_try_advisory_lock`, SQLite `flock`), or returns
   `Err(LockNotAcquired)`. The lock is released when the work ends, and with the connection if it dies.
 - **Configuration**: `fromEnvironment()` returns `Err(MissingSetting|InvalidSetting)` and refuses
-  values that would inject DSN parameters.
+  values that would inject DSN parameters or cut the DSN short (a NUL byte).
 
 Documentation: [Plumber PHP → Database](https://plumberphp.dev/database/).
 

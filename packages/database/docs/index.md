@@ -62,11 +62,11 @@ new Database(new Sqlite()); // tests
 :::
 
 `fromEnvironment()` returns `Err(MissingSetting)` for an unset variable and `Err(InvalidSetting)` for
-one it can't use: a port that isn't 1–65535, or a character that would add a connection parameter
-(see [Security](/reference/security#database)). Both carry a `$message` that says what to fix ("Set the
-`DB_USERNAME` environment variable.") and never quotes the value, so a boot that can't go on throws it
-as it is. The constructors throw `InvalidArgumentException` for the latter instead: values in code are a
-defect, not configuration.
+one it can't use: a port that isn't 1–65535, or a character that would add a connection parameter or cut
+the DSN short, a NUL byte (see [Security](/reference/security#database)). Both carry a `$message` that
+says what to fix ("Set the `DB_USERNAME` environment variable.") and never quotes the value, so a boot
+that can't go on throws it as it is. The constructors throw `InvalidArgumentException` for the latter
+instead: values in code are a defect, not configuration.
 
 `DB_SSLMODE` is one of `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full` (the
 `SslMode` enum's values). An empty `DB_SSL_CA` or `DB_SSLMODE` counts as unset. On PostgreSQL a
@@ -81,11 +81,13 @@ Each driver takes its parameters in the constructor too (`new Postgres('app', 'u
 statements (no emulation), associative fetches and no stringified numbers. Exceptions are always on.
 `MySql` and `Postgres` also default `PDO::ATTR_TIMEOUT` to a 10-second connect timeout, and
 `$driver->attributes` shows what their `connect()` passes to PDO; `Sqlite` has neither (its
-`PDO::ATTR_TIMEOUT` is how long a write waits for a lock). The connection opens lazily, on the first
-query, and `disconnect()` closes it: the next query connects again. Inside `transaction()` it throws
-`LogicException`, as the rest of the work would run on a new connection, outside the transaction. The
-password is held in a `SensitiveParameterValue`: dumping, logging or serializing a driver never shows
-it.
+`PDO::ATTR_TIMEOUT` is how long a write waits for a lock). `MySql` also turns on
+`Pdo\Mysql::ATTR_FOUND_ROWS`, so that `execute()` counts the rows an `UPDATE` matched, as PostgreSQL and
+SQLite do, not only the ones it changed (MySQL's own default); set it to `false` in `options` to count
+changed rows. The connection opens lazily, on the first query, and `disconnect()` closes it: the next
+query connects again. Inside `transaction()` it throws `LogicException`, as the rest of the work would
+run on a new connection, outside the transaction. The password is held in a `SensitiveParameterValue`:
+dumping, logging or serializing a driver never shows it.
 
 ### Your own driver
 
@@ -105,6 +107,9 @@ failing, so take the codes from your driver's real errors: kill the connection o
 | `query($sql, $params)` | `RowsInterface` (`foreach`, `next()`, `all()`, `close()`) | rows one at a time |
 | `execute($sql, $params)` | `Result<int, ConstraintViolation>`, the affected rows | `INSERT`, `UPDATE`, `DELETE`, DDL |
 | `lastInsertId()` | `string` | the id the last `INSERT` generated |
+
+An `UPDATE` counts the rows it matched on every driver, changed or not: renaming a user to the name they
+already have still returns `1`, and only an id that doesn't exist returns `0`.
 
 Every one is `#[\NoDiscard]`. For a statement that can't violate a constraint (DDL in a migration or a
 test), say so with `(void) $db->execute(…)`, or `->expect('why it can\'t fail')` to turn the impossible
@@ -165,8 +170,8 @@ Mago or PHPStan flag most of them before that:
   the statement and the parameters given; the driver's exception is the previous one.
 
 SQLite binds a placeholder left without a value as `NULL` instead of failing, so a test on SQLite won't
-catch that one. Don't repeat a name in one statement either: SQLite allows it, MySQL and PostgreSQL with
-native prepares don't.
+catch that one. Don't repeat a name in one statement either: MySQL and MariaDB with native prepares
+reject it, PostgreSQL and SQLite allow it, so a query that repeats one isn't portable.
 
 ### Objects as parameters
 
@@ -209,7 +214,9 @@ $db->execute(
 `Row`'s getters return the column's type or throw `LogicException` (a schema mismatch is a bug, not an
 `Err`): `string()`, `int()`, `float()` (an int column too), `bool()` (a boolean, or `0`/`1`),
 `enum($column, Status::class)`. `NUMERIC`/`DECIMAL` arrive as strings to keep their precision: read them
-with `string()`. For a nullable column, ask first. One static hydrator per entity keeps it in one place:
+with `string()`. For a nullable column, ask first. A `Row` is keyed by column name, so two columns with
+the same name (`u.id` and `t.id` in a join) leave only the last, with no error: alias them (`u.id AS
+user_id, t.id AS team_id`). One static hydrator per entity keeps it in one place:
 
 ```php
 private static function hydrate(Row $row): User
@@ -224,7 +231,9 @@ private static function hydrate(Row $row): User
 }
 ```
 
-A page of rows, and a large set read one row at a time (the `foreach` closes the set, even on `break`):
+A page of rows, and a bounded set read one row at a time (the `foreach` closes the set, even on `break`).
+That builds one `Row` at a time, but pdo_mysql and pdo_pgsql have already received the whole set: see
+[Bounded results](#production-checklist).
 
 ```php
 $users = array_map(self::hydrate(...), $db->fetchAll(
@@ -238,7 +247,7 @@ $users = array_map(self::hydrate(...), $db->fetchAll(
     ['status' => Status::Active, 'after' => $afterId],
 ));
 
-foreach ($db->query('SELECT id, email FROM users ORDER BY id') as $row) {
+foreach ($db->query('SELECT id, email FROM users ORDER BY id LIMIT 1000') as $row) {
     $mailer->send($row->string('email'));
 }
 ```
@@ -387,6 +396,14 @@ rollback). Nested transactions are refused, and so is `disconnect()` inside the 
 dies mid-transaction, the rollback failure doesn't hide the exception your work threw. A failure of the
 `COMMIT` itself (a deferred constraint, a dead connection) is not an `Err`: it throws the
 `PDOException`, after the transaction is rolled back, or the connection dropped when it can't be.
+
+On PostgreSQL a failed statement, a constraint violation too, aborts the transaction: nothing more runs in
+it, and its `COMMIT` rolls everything back without an error. So return the `Err` (or `mapErr()` it into
+your own) to roll back, and don't recover from it with `catch()` or `ok()` to carry on. If the work does,
+`transaction()` throws the `PDOException` (SQLSTATE `25P02`, "current transaction is aborted") instead of
+returning an `Ok` for data that was not stored. To carry on after a statement that may fail, avoid the
+failure (`INSERT … ON CONFLICT DO NOTHING`) or wrap the statement in a `SAVEPOINT`, and `ROLLBACK TO
+SAVEPOINT` when it fails; MariaDB, MySQL and SQLite only undo the failed statement.
 
 <ArchifyDiagram name="database-transaction" title="Life of Database::transaction()" :height="740" />
 

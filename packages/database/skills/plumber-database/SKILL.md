@@ -35,7 +35,9 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
 - PDO options in the constructor's `options` merge over `Database::PDO_DEFAULTS`: exceptions, associative
   fetches, native prepares, no stringified numbers. `MySql` and `Postgres` also default `PDO::ATTR_TIMEOUT`
   to a 10 s connect timeout, and `$driver->attributes` is what their `connect()` passes. `Sqlite` has neither:
-  its `PDO::ATTR_TIMEOUT` is how long a write waits for a lock.
+  its `PDO::ATTR_TIMEOUT` is how long a write waits for a lock. `MySql` also sets
+  `Pdo\Mysql::ATTR_FOUND_ROWS` (`false` in `options` undoes it), so `execute()` counts the rows an `UPDATE`
+  matched on every driver, not only the changed ones.
 - TLS: `DB_SSL_CA` / `new MySql(…, sslCa: $path)` verifies the server certificate. PostgreSQL:
   `DB_SSL_CA` / `new Postgres(…, sslRootCert: $path)` verifies it too (`verify-full`); add
   `DB_SSLMODE` / `sslMode: SslMode::VerifyCa` (`Enum\SslMode`) to change the mode, which is kept even
@@ -55,8 +57,8 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
 | --- | --- |
 | `fetchOne(string $sql, array $params = [])` | `Result<Row, RowNotFound>` |
 | `fetchAll(string $sql, array $params = [])` | `list<Row>` |
-| `execute(string $sql, array $params = [])` | `Result<int, ConstraintViolation>`, the affected rows |
-| `query(string $sql, array $params = [])` | `RowsInterface`: `next(): ?Row`, `all(): list<Row>`, `close()`; streams |
+| `execute(string $sql, array $params = [])` | `Result<int, ConstraintViolation>`, the affected rows (an `UPDATE`: the matched ones, changed or not) |
+| `query(string $sql, array $params = [])` | `RowsInterface`: `next(): ?Row`, `all(): list<Row>`, `close()`; one `Row` at a time, but pdo_mysql/pdo_pgsql have already received the whole set (see Production) |
 | `lastInsertId(?string $sequence = null)` | `string` |
 | `transaction(callable(DatabaseInterface): Result $work)` | the work's `Result` |
 | `lock(string $name, callable(DatabaseInterface): Result $work, int $timeout = 0)` | the work's `Result`, or `Err(LockNotAcquired)` |
@@ -64,7 +66,8 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
 `Row` (`ValueObject\Row`): `public array $columns`, `string()`, `int()`, `float()` (int too), `bool()`
 (bool or 0/1), `enum($column, Foo::class)`, `isNull()`. A getter throws `LogicException` when the column
 is missing or has another type. `NUMERIC`/`DECIMAL` arrive as strings: `string()`. Nullable column:
-`$row->isNull('c') ? null : $row->string('c')`.
+`$row->isNull('c') ? null : $row->string('c')`. A `Row` is keyed by column name: two columns with one name
+(`u.id`, `t.id` in a join) leave only the last, with no error, so alias them (`u.id AS user_id`).
 
 ## SQL and parameters
 
@@ -95,8 +98,8 @@ statements.
   0, 1, 2… (after `array_filter()`: wrap it in `array_values()`), a name that can't be a placeholder, a name
   given twice, or values that don't match the placeholders. Mago flags mixed keys and wrong value types
   statically.
-- SQLite binds a placeholder without a value as NULL (MySQL/PostgreSQL throw), and allows a repeated
-  name (they don't): don't rely on either.
+- SQLite binds a placeholder without a value as NULL (MySQL/PostgreSQL throw), and a repeated name works
+  on SQLite and PostgreSQL but throws on MySQL/MariaDB: don't rely on either.
 
 Every query method is `#[\NoDiscard]`: use the return value, or write `(void) $db->execute(…)` for a
 statement whose failure can't happen (DDL in a migration or a test).
@@ -156,6 +159,13 @@ Nested transactions and `disconnect()` inside the work throw `LogicException`; w
 but a `Result` (a block closure without `return`) throws `TypeError`. A failing `COMMIT` (a deferred
 constraint, a dead connection) throws the `PDOException`, never an `Err`: the transaction is rolled back
 first, or the connection dropped.
+
+On PostgreSQL a failed statement (a `ConstraintViolation` too) aborts the transaction: nothing more runs
+in it, and its `COMMIT` rolls back without an error. Return the `Err` (or `mapErr()` it) to roll back;
+never recover with `catch()` or `ok()` to carry on, or `transaction()` throws the `PDOException` (SQLSTATE
+`25P02`) instead of returning an `Ok` for data that was not stored. To carry on after a statement that may
+fail, avoid the failure (`ON CONFLICT DO NOTHING`) or wrap it in `SAVEPOINT` / `ROLLBACK TO SAVEPOINT`.
+MariaDB, MySQL and SQLite only undo the failed statement.
 
 ```php
 $db->transaction(static fn(DatabaseInterface $db): Result => $db
