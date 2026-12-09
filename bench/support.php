@@ -46,6 +46,7 @@ function bench_wants_json(): bool
 function bench_environment(): array
 {
     $cpuinfo = is_readable('/proc/cpuinfo') ? (string) file_get_contents('/proc/cpuinfo') : '';
+    $m = [];
     $cpu = match (PHP_OS_FAMILY) {
         'Darwin' => trim((string) shell_exec('sysctl -n machdep.cpu.brand_string')),
         'Linux' => preg_match('/^model name\s*:\s*(.+)$/m', $cpuinfo, $m) === 1 ? trim($m[1]) : '',

@@ -1,0 +1,151 @@
+variant = "loose"
+
+[[issues]]
+file = "bench/dispatch.php"
+code = "imprecise-type"
+message = "Type `array` in return type of `arrow function` is imprecise, equivalent to `array<array-key, mixed>`."
+count = 3
+
+[[issues]]
+file = "example/bootstrap.php"
+code = "imprecise-type"
+message = "Type `array` in return type of `arrow function` is imprecise, equivalent to `array<array-key, mixed>`."
+count = 1
+
+[[issues]]
+file = "example/src/Http/Controller/UserController.php"
+code = "mixed-assignment"
+message = "Assigning `nonnull` type to a variable may lead to unexpected behavior."
+count = 1
+
+[[issues]]
+file = "examples/fly/bootstrap.php"
+code = "imprecise-type"
+message = "Type `array` in return type of `arrow function` is imprecise, equivalent to `array<array-key, mixed>`."
+count = 2
+
+[[issues]]
+file = "examples/fly/bootstrap.php"
+code = "imprecise-type"
+message = "Type `array` in return type of `closure` is imprecise, equivalent to `array<array-key, mixed>`."
+count = 1
+
+[[issues]]
+file = "examples/fly/bootstrap.php"
+code = "mixed-assignment"
+message = "Assigning `mixed` type to a variable may lead to unexpected behavior."
+count = 1
+
+[[issues]]
+file = "packages/core/src/Http/Internal/ServerHeaders.php"
+code = "mixed-assignment"
+message = "Assigning `mixed` type to a variable may lead to unexpected behavior."
+count = 4
+
+[[issues]]
+file = "packages/core/src/Http/Internal/ServerHeaders.php"
+code = "mixed-assignment"
+message = "Assigning `nonnull` type to a variable may lead to unexpected behavior."
+count = 1
+
+[[issues]]
+file = "packages/core/src/Http/Internal/ServerHost.php"
+code = "mixed-assignment"
+message = "Assigning `mixed` type to a variable may lead to unexpected behavior."
+count = 2
+
+[[issues]]
+file = "packages/core/src/Http/Internal/ServerUri.php"
+code = "mixed-assignment"
+message = "Assigning `mixed` type to a variable may lead to unexpected behavior."
+count = 3
+
+[[issues]]
+file = "packages/core/src/Http/Internal/ServerUri.php"
+code = "mixed-assignment"
+message = "Assigning `nonnull` type to a variable may lead to unexpected behavior."
+count = 1
+
+[[issues]]
+file = "packages/core/src/Http/Internal/UploadedFiles.php"
+code = "mixed-assignment"
+message = "Assigning `mixed` type to a variable may lead to unexpected behavior."
+count = 7
+
+[[issues]]
+file = "packages/core/src/Http/Message/ServerRequest.php"
+code = "imprecise-type"
+message = "Type `array` in property `$parsedBody` is imprecise, equivalent to `array<array-key, mixed>`."
+count = 1
+
+[[issues]]
+file = "packages/core/src/Http/Message/ServerRequest.php"
+code = "mixed-assignment"
+message = "Assigning `mixed` type to a variable may lead to unexpected behavior."
+count = 1
+
+[[issues]]
+file = "packages/core/src/Http/ServerRequestCreator.php"
+code = "mixed-assignment"
+message = "Assigning `nonnull` type to a variable may lead to unexpected behavior."
+count = 2
+
+[[issues]]
+file = "packages/core/src/Http/ValueObject/Headers.php"
+code = "mixed-assignment"
+message = "Assigning `mixed` type to a variable may lead to unexpected behavior."
+count = 3
+
+[[issues]]
+file = "packages/core/src/Log/ErrorLogger.php"
+code = "mixed-assignment"
+message = "Assigning `mixed` type to a variable may lead to unexpected behavior."
+count = 2
+
+[[issues]]
+file = "packages/core/src/Middleware/JsonBodyParser.php"
+code = "mixed-assignment"
+message = "Assigning `mixed` type to a variable may lead to unexpected behavior."
+count = 1
+
+[[issues]]
+file = "packages/core/src/Middleware/LazyMiddleware.php"
+code = "mixed-assignment"
+message = "Assigning `mixed` type to a variable may lead to unexpected behavior."
+count = 1
+
+[[issues]]
+file = "packages/core/src/Middleware/RouteHandler.php"
+code = "mixed-assignment"
+message = "Assigning `mixed` type to a variable may lead to unexpected behavior."
+count = 1
+
+[[issues]]
+file = "packages/core/src/Routing/HandlerInvoker.php"
+code = "mixed-assignment"
+message = "Assigning `mixed` type to a variable may lead to unexpected behavior."
+count = 1
+
+[[issues]]
+file = "packages/core/src/Routing/Internal/CompiledPath.php"
+code = "imprecise-type"
+message = "Type `array` in parameter `$capture` is imprecise, equivalent to `array<array-key, mixed>`."
+count = 1
+
+[[issues]]
+file = "packages/core/src/Routing/Internal/ParameterCaster.php"
+code = "possibly-static-access-on-interface"
+message = "Potential static method call on interface `BackedEnum` via `class-string`."
+count = 1
+
+[[issues]]
+file = "packages/core/src/Routing/Internal/Partition.php"
+code = "imprecise-type"
+message = "Type `array` in parameter `$entry` is imprecise, equivalent to `array<array-key, mixed>`."
+count = 3
+
+[[issues]]
+file = "packages/view/src/View.php"
+code = "imprecise-type"
+message = "Type `array` in parameter `$__data` is imprecise, equivalent to `array<array-key, mixed>`."
+count = 1

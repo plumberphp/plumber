@@ -24,6 +24,7 @@ final readonly class RequireApiKey implements MiddlewareInterface
     #[\Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
+        $m = [];
         $presented = preg_match('/^Bearer +(\S+)$/iD', $request->getHeaderLine('authorization'), $m) === 1
             ? $m[1]
             : null;

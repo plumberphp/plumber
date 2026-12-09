@@ -17,6 +17,9 @@ excessive-parameter-list = { threshold = 10 }
 cyclomatic-complexity = { threshold = 25 }
 
 [analyzer]
+# Known findings live in the baseline; any other warning fails the run. Shrink it, never grow it.
+baseline = "analyzer-baseline.toml"
+minimum-fail-level = "warning"
 find-unused-definitions = true
 find-unused-expressions = true
 find-overly-wide-return-types = true

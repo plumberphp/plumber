@@ -97,7 +97,7 @@ final readonly class Responder
     }
 
     /**
-     * @param array<string, string|list<string>> $headers
+     * @param array<array-key, string|list<string>> $headers a numeric header name arrives as an int key
      */
     private function respond(string $body, string $contentType, int $status, array $headers): ResponseInterface
     {
