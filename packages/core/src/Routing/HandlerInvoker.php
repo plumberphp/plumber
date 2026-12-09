@@ -19,8 +19,8 @@ use ReflectionParameter;
 
 /**
  * Calls a route handler and turns its return value into a response (Responder::from). Arguments, per parameter:
- * the route parameter of that name (cast to the declared int/float/bool/backed enum type, canonical spellings
- * only; a value that doesn't fit is a 404), the request by type, a class from the container, then the default value, then null.
+ * the request by type, the route parameter of that name (cast to the declared int/float/bool/backed enum type,
+ * canonical spellings only; a value that doesn't fit is a 404), a class or interface from the container, then the default value, then null.
  *
  * @phpstan-import-type Handler from Route
  */

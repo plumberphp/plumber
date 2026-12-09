@@ -46,27 +46,24 @@ final readonly class CompiledPath
     }
 
     /**
-     * @param array<array-key, ?string> $groups what preg_match() captured with the regex
+     * @param array<array-key, ?string> $groups what PathCompiler::match() captured with the regex
      *
      * @return array<string, string> the decoded parameters that matched something
      */
     public function namedValues(array $groups): array
     {
-        return $this->values(array_map(
-            static fn(array $capture): ?string => $groups[$capture[0]] ?? null,
-            $this->captures,
-        ));
+        return $this->values(array_map(static fn(array $capture): ?string => $groups[$capture[0]], $this->captures));
     }
 
     /**
-     * @param array<array-key, ?string> $groups what preg_match() captured with the pattern, numbered from 1
+     * @param array<array-key, ?string> $groups what PathCompiler::match() captured with the pattern, numbered from 1
      *
      * @return array<string, string> the decoded parameters that matched something
      */
     public function positionalValues(array $groups): array
     {
         return $this->values(array_map(
-            static fn(int $position): ?string => $groups[$position + 1] ?? null,
+            static fn(int $position): ?string => $groups[$position + 1],
             array_keys($this->captures),
         ));
     }
@@ -80,7 +77,7 @@ final readonly class CompiledPath
     {
         $values = [];
         foreach ($this->captures as $position => [$name, $split]) {
-            $value = $groups[$position] ?? null;
+            $value = $groups[$position];
             if ($value === null) {
                 continue;
             }
