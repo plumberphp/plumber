@@ -178,6 +178,27 @@ describe('FrankenPhpWorkerRuntime', function (): void {
             ->and(http_response_code())->toBe(500);
     });
 
+    it('keeps the worker going when the request cannot be built', function (): void {
+        $GLOBALS['plumber_frankenphp']['budget'] = 2;
+        $emitter = new FakeEmitter();
+        $handler = new CallbackHandler(static function (ServerRequestInterface $request) {
+            $_SERVER = 'not an array'; // makes building the next request throw; afterEach restores the globals
+
+            return new HttpFactory()->createResponse(200);
+        });
+
+        $log = frankenphpCaptureServing(static function () use ($handler, $emitter): void {
+            http_response_code(200);
+            new FrankenPhpWorkerRuntime(emitter: $emitter)->run($handler);
+        });
+
+        expect($handler->requests)->toHaveCount(1)
+            ->and($emitter->emitted)->toHaveCount(1)
+            ->and($log)->toContain('TypeError')
+            ->and(http_response_code())->toBe(500)
+            ->and($GLOBALS['plumber_frankenphp']['calls'])->toBe(3); // the worker kept asking for requests
+    });
+
     it('collects reference cycles after every request', function (): void {
         $GLOBALS['plumber_frankenphp']['budget'] = 1;
         $leak = null;
