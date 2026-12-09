@@ -79,7 +79,7 @@ Anything else throws (a configuration error, 500).
 | string, `Stringable` | 200 `text/plain; charset=utf-8` |
 | `null` | 204 |
 
-Anything else throws.
+Anything else throws, a `Result` too: map it with `->match(ok: …, err: …)` into a `ResponseInterface` first.
 
 `Responder` (`Plumber\Http\Responder`), injected: `json($data, int $status = 200, array $headers = [])`,
 `text(string, int $status = 200, array $headers = [])`, `noContent()`, `redirect(string $location, int $status = 302)`.
