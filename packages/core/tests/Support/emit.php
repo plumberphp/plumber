@@ -24,7 +24,7 @@ $response = $factory->createResponse($spec['status'], $spec['reason'] ?? '')
 
 foreach ($spec['headers'] as $name => $values) {
     foreach ($values as $value) {
-        $response = $response->withAddedHeader($name, $value);
+        $response = $response->withAddedHeader((string) $name, $value);
     }
 }
 
