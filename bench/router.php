@@ -43,16 +43,20 @@ foreach ($steps as $n) {
             exit(1);
         }
 
-        $ns = bench_ns(static function () use ($router, $path): void {
-            (void) $router->match(Method::Get, $path);
-        }, $iterations, warmup: 2_000);
+        $ns = bench_ns(
+            static function () use ($router, $path): void {
+                (void) $router->match(Method::Get, $path);
+            },
+            $iterations,
+            warmup: 2_000,
+        );
         $rows[] = ['routes' => count($router->routes), 'case' => $case, 'us' => round($ns / 1e3, 2)];
     }
 }
 
 if (bench_wants_json()) {
     bench_print_json($rows);
-    exit;
+    exit();
 }
 
 printf("%-7s %-12s %10s\n", 'routes', 'lookup', 'µs/match');

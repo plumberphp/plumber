@@ -52,7 +52,10 @@ foreach (['worker', 'classic'] as $mode) {
         ob_end_clean();
         $answered = http_response_code();
         if ($answered !== $status) {
-            fwrite(STDERR, 'bench: GET ' . $path . ' answered ' . var_export($answered, true) . ", expected {$status}\n");
+            fwrite(
+                STDERR,
+                'bench: GET ' . $path . ' answered ' . var_export($answered, true) . ", expected {$status}\n",
+            );
             exit(1);
         }
 
@@ -67,7 +70,7 @@ foreach (['worker', 'classic'] as $mode) {
 
 if (bench_wants_json()) {
     bench_print_json($rows);
-    exit;
+    exit();
 }
 
 printf("%-8s %-12s %10s %9s\n", 'mode', 'path', 'req/s', 'µs/req');
