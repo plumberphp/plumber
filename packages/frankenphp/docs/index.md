@@ -16,14 +16,23 @@ $app = require __DIR__ . '/bootstrap.php';
 new FrankenPhpWorkerRuntime(maxRequests: 10_000)->run($app); // restart the worker every 10k requests; 0 = never
 ```
 
-`run()` only works in a script FrankenPHP loads as a worker (it calls `frankenphp_handle_request()`); in
-classic mode use the SAPI runtime from [runtimes](/guide/runtimes).
+`run()` only works in a script FrankenPHP loads as a worker (it calls `frankenphp_handle_request()`). Anywhere
+else (php-fpm, the built-in server, the CLI) it throws a `LogicException` that says so; in classic mode use the
+SAPI runtime from [runtimes](/guide/runtimes).
 
 worker.php boots the app once per worker; the runtime then serves requests from it in a loop. It builds each
-request and sends each response with core's public building blocks, see [runtimes](/guide/runtimes).
+request and sends each response with core's public building blocks, see [runtimes](/guide/runtimes); the
+`requests:` and `emitter:` constructor arguments replace them (`ServerRequestCreator`, `EmitterInterface`).
 
-`maxRequests` is `0` (until FrankenPHP stops the worker) or a positive number; a negative one throws an
-`InvalidArgumentException`.
+## maxRequests
+
+`maxRequests` is `0` (the default: the worker runs until FrankenPHP stops it) or a positive number; a
+negative one throws an `InvalidArgumentException`.
+
+A finite value is a safety net against slow leaks. After that many requests `run()` returns, the worker script
+ends and FrankenPHP starts it again, so the fresh boot releases whatever grew in memory (statics, caches, a
+leaking extension). The price is one boot per restart. This page uses `10_000`; lower it if worker memory
+climbs between restarts, and fix the leak rather than relying on the restart.
 
 ## Worker mode
 
