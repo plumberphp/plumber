@@ -58,7 +58,8 @@ outside.
    (`int $id`; a value that doesn't fit is a 404). The request as `ServerRequestInterface`. Any service
    the container has, per call.
 3. **Return the response.** An array or `JsonSerializable` becomes 200 JSON, a string 200 text, `null`
-   204, a `ResponseInterface` passes through. Use `Responder` for another status or headers.
+   204, a `ResponseInterface` passes through. A `Result` is refused (a 500, logged): map it with `->match()`.
+   Use `Responder` for another status or headers.
 4. **Answer expected failures.** Domain code returns `Result` (nandordudas/result-php) with typed
    errors; the controller turns each error type into a status with `->match()` and a `match (true)`
    over the error classes. `throw new HttpException(404, '…')` works from anywhere in the pipeline.
