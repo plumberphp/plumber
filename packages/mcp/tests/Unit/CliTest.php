@@ -23,6 +23,15 @@ it('prints usage for -h and --help', function (string $flag): void {
     expect($status)->toBe(0)->and($out)->toContain('Usage: plumber-mcp [path/to/bootstrap.php]');
 })->with(['-h', '--help']);
 
+it('rejects an unknown option with the usage, not as a missing bootstrap file', function (string $flag): void {
+    [$status, $out] = mcpWithStderr(static fn($stderr): int => Cli::main(['plumber-mcp', $flag], stderr: $stderr));
+
+    expect($status)->toBe(2)
+        ->and($out)->toContain("unknown option {$flag}")
+        ->and($out)->toContain('Usage: plumber-mcp [path/to/bootstrap.php]')
+        ->and($out)->not->toContain('not found');
+})->with(['--version', '-v']);
+
 it('says it looked for bootstrap.php when the current directory has none', function (): void {
     $previous = getcwd() ?: throw new LogicException();
     $empty = sys_get_temp_dir() . '/plumber-mcp-' . bin2hex(random_bytes(4));

@@ -24,10 +24,11 @@ final class Cli
     public static function main(array $argv, $stdin = STDIN, $stdout = STDOUT, $stderr = STDERR): int
     {
         $argument = $argv[1] ?? 'bootstrap.php';
-        if (in_array($argument, ['-h', '--help'], strict: true)) {
-            fwrite($stderr, self::USAGE);
+        if (str_starts_with($argument, '-')) {
+            $help = in_array($argument, ['-h', '--help'], strict: true);
+            fwrite($stderr, ($help ? '' : "plumber-mcp: unknown option {$argument}\n") . self::USAGE);
 
-            return 0;
+            return $help ? 0 : 2;
         }
 
         $app = self::load($argument, $stderr);
