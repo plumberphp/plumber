@@ -40,6 +40,51 @@ function flyPost(App $app, array $body, string $authorization = 'Bearer ci-key')
     );
 }
 
+/**
+ * Runs bin/migrate.php as docker/entrypoint.d/50-migrate.sh does on every start, with $env as its environment, plus
+ * PHP's own settings (PHP_*, PHPRC): a container's php.ini interpolates them (`memory_limit = ${PHP_MEMORY_LIMIT}`) and
+ * warns on stderr when they are missing.
+ * The script requires its own vendor/autoload.php, which doesn't exist in the monorepo: it runs from a copy of the
+ * project's bin/, database/ and a vendor/autoload.php that loads the root autoloader.
+ *
+ * @param array<string, string> $env
+ * @return array{int, string, string} exit code, stdout, stderr
+ */
+function flyMigrate(array $env): array
+{
+    $dir = sys_get_temp_dir() . '/fly-migrate-' . bin2hex(random_bytes(4));
+    foreach (['bin', 'database', 'vendor'] as $folder) {
+        mkdir("{$dir}/{$folder}", recursive: true);
+    }
+    copy(__DIR__ . '/../bin/migrate.php', "{$dir}/bin/migrate.php");
+    copy(__DIR__ . '/../database/schema.sql', "{$dir}/database/schema.sql");
+    file_put_contents(
+        "{$dir}/vendor/autoload.php",
+        '<?php require ' . var_export(dirname(__DIR__, 3) . '/vendor/autoload.php', true) . ';',
+    );
+
+    $php = array_filter(getenv(), static fn(string $name): bool => str_starts_with($name, 'PHP'), ARRAY_FILTER_USE_KEY);
+
+    try {
+        $process = proc_open(
+            [PHP_BINARY, "{$dir}/bin/migrate.php"],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+            env_vars: $env + $php,
+        );
+        expect($process)->not->toBeFalse();
+        $stdout = (string) stream_get_contents($pipes[1]);
+        $stderr = (string) stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+
+        return [proc_close($process), $stdout, $stderr];
+    } finally {
+        array_map(unlink(...), ["{$dir}/bin/migrate.php", "{$dir}/database/schema.sql", "{$dir}/vendor/autoload.php"]);
+        array_map(rmdir(...), ["{$dir}/bin", "{$dir}/database", "{$dir}/vendor", $dir]);
+    }
+}
+
 afterEach(function (): void {
     // The test's $app is gone by now, so its SQLite file (and WAL/SHM files, if a handle outlived it) can go.
     $file = getenv('DB_PATH');
@@ -107,6 +152,42 @@ describe('the Fly example notes', function (): void {
         'a number' => [12],
         'a boolean' => [true],
     ]);
+
+    // The entrypoint migrates on every start, so the second start finds the table, and the notes, on the volume.
+    it('migrates again on a restart: the schema is safe to re-run and keeps the notes', function (): void {
+        $app = flyApp();
+        expect(flyPost($app, ['text' => 'kept'])->getStatusCode())->toBe(201);
+
+        [$exit, $stdout, $stderr] = flyMigrate(['DB_PATH' => (string) getenv('DB_PATH')]);
+
+        expect($stderr)->toBe('');
+        expect($exit)->toBe(0);
+        expect($stdout)->toBe('Schema applied to ' . getenv('DB_PATH') . "\n");
+        expect(array_column(Requests::decode($app->handle(Requests::make('GET', '/notes'))), 'text'))->toBe(['kept']);
+    });
+
+    it('creates the database file and its table on the first start', function (): void {
+        $file = sys_get_temp_dir() . '/fly-first-start-' . bin2hex(random_bytes(4)) . '.sqlite';
+
+        try {
+            [$exit, , $stderr] = flyMigrate(['DB_PATH' => $file]);
+
+            expect($stderr)->toBe('');
+            expect($exit)->toBe(0);
+            $tables = new PDO("sqlite:{$file}")->query("SELECT name FROM sqlite_master WHERE type = 'table'");
+            expect($tables === false ? null : $tables->fetchAll(PDO::FETCH_COLUMN))->toBe(['notes']);
+        } finally {
+            array_map(unlink(...), array_filter([$file, "{$file}-wal", "{$file}-shm"], file_exists(...)));
+        }
+    });
+
+    it('stops the start, with a message, when DB_PATH is not set', function (): void {
+        [$exit, $stdout, $stderr] = flyMigrate([]);
+
+        expect($exit)->toBe(1);
+        expect($stdout)->toBe('');
+        expect($stderr)->toContain('Set DB_PATH');
+    });
 
     it('needs the API key to write', function (string $authorization): void {
         $response = flyPost(flyApp(), ['text' => 'hi'], $authorization);
