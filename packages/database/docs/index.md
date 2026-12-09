@@ -4,27 +4,82 @@ description: "plumberphp/database: MySQL, PostgreSQL and SQLite drivers, Result-
 
 # Database
 
-[`plumberphp/database`](https://github.com/plumberphp/plumber/tree/main/packages/database) follows the
-[result-php database recipe](https://nandordudas.github.io/result-php/recipes/database): a thin PDO
-wrapper where **expected outcomes are `Result` values** (a missing row, a constraint violation) and
-**everything else throws** (bad SQL, a dead server). It is a package of its own, so an app without a
-database doesn't carry it, and it depends on PDO and result-php only: core isn't needed.
+[`plumberphp/database`](https://github.com/plumberphp/plumber/tree/main/packages/database) is a thin layer
+over PDO with two rules:
+
+- An **expected outcome** is a `Result` value: a row that isn't there, a unique key that is already taken.
+- Everything else **throws**: bad SQL, a wrong parameter, a server that can't be reached.
+
+A `Result` is either `Ok(value)` or `Err(error)`; the [result-php](https://nandordudas.github.io/result-php/)
+library provides it (see its [database recipe](https://nandordudas.github.io/result-php/recipes/database)).
+The package depends on PDO and result-php only, so an app without a database doesn't carry it, and it
+works without core.
 
 ```sh
 composer require plumberphp/database
 ```
 
+## Quick start
+
+This runs as it is: SQLite in memory needs no server. After the `composer require` above, save it as
+`quick.php` and run `php quick.php`.
+
+```php
+<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/vendor/autoload.php';
+
+use Plumber\Database\Database;
+use Plumber\Database\Driver\Sqlite;
+
+$db = new Database(new Sqlite()); // a private, in-memory database
+
+// DDL can't violate a constraint: `(void)` says the result is ignored on purpose.
+(void) $db->execute(<<<'SQL'
+    CREATE TABLE users (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        email TEXT NOT NULL UNIQUE
+    )
+    SQL);
+
+// expect() throws if this were an Err, and says why it can't be one.
+$db->execute('INSERT INTO users (name, email) VALUES (?, ?)', ['Ada', 'ada@example.com'])
+    ->expect('The table is empty, so the email is free.');
+
+echo $db->lastInsertId(), "\n"; // 1
+
+// A row that exists, and one that doesn't: an Ok and an Err, nothing is thrown.
+$found = $db->fetchOne('SELECT name FROM users WHERE id = ?', [1]);
+echo $found->map(static fn($row): string => $row->string('name'))->unwrapOr('nobody'), "\n"; // Ada
+
+$missing = $db->fetchOne('SELECT name FROM users WHERE id = ?', [99]);
+var_dump($missing->isErr()); // bool(true): Err(RowNotFound)
+
+// A row the table refuses: an Err(ConstraintViolation) too.
+$again = $db->execute('INSERT INTO users (name, email) VALUES (?, ?)', ['Ada 2', 'ada@example.com']);
+
+if ($again->isErr()) {
+    $violation = $again->unwrapErr();
+    echo $violation->sqlState, "\n"; // 23000
+    echo $violation->message, "\n";  // SQLSTATE[23000]: ... UNIQUE constraint failed: users.email
+}
+```
+
 ## Configure
 
-`Database` talks to the server through a driver. Bind it once in the composition root; repositories ask
-for `DatabaseInterface` and never learn which server it is.
+`Database` talks to the server through a **driver**: the class that knows how to open the connection to
+one kind of server. Bind the `Database` once in the composition root. Repositories ask for
+`DatabaseInterface` and never learn which server it is.
 
 <MagicMove set="drivers" label="Configuring a database driver" />
 
 | Driver | Server | PHP extension | Notes |
 | --- | --- | --- | --- |
 | `Driver\MySql` | MySQL, MariaDB | `pdo_mysql` | `fromEnvironment()` reads `DB_HOST`, `DB_PORT` (3306), `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_CHARSET` (`utf8mb4`), `DB_SSL_CA` |
-| `Driver\Postgres` | PostgreSQL | `pdo_pgsql` | same variables but `DB_CHARSET`, port 5432, plus `DB_SSLMODE`; `lastInsertId()` needs no sequence name |
+| `Driver\Postgres` | PostgreSQL | `pdo_pgsql` | the same variables without `DB_CHARSET`, port 5432, plus `DB_SSLMODE`; `lastInsertId()` needs no sequence name |
 | `Driver\Sqlite` | SQLite | `pdo_sqlite` | `new Sqlite('/path/app.db')`, or `new Sqlite()` in memory for tests; foreign keys enforced |
 
 The environment each driver reads, next to a Compose service that provides it:
@@ -61,42 +116,95 @@ new Database(new Sqlite()); // tests
 
 :::
 
-`fromEnvironment()` returns `Err(MissingSetting)` for an unset variable and `Err(InvalidSetting)` for
-one it can't use: a port that isn't 1–65535, or a character that would add a connection parameter or cut
-the DSN short, a NUL byte (see [Security](/reference/security#database)). Both carry a `$message` that
-says what to fix ("Set the `DB_USERNAME` environment variable.") and never quotes the value, so a boot
-that can't go on throws it as it is. The constructors throw `InvalidArgumentException` for the latter
-instead: values in code are a defect, not configuration.
+### Missing or invalid settings
 
-`DB_SSLMODE` is one of `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full` (the
-`SslMode` enum's values). An empty `DB_SSL_CA` or `DB_SSLMODE` counts as unset. On PostgreSQL a
-`DB_SSL_CA` without a `DB_SSLMODE` means `verify-full`, as on MySQL the CA bundle verifies the server:
-libpq reads it only for `verify-ca` and `verify-full`, so under its default (`prefer`) it would look
-configured and check nothing. A mode of your own is kept, even `prefer`; with no CA bundle either,
-libpq decides (`PGSSLMODE`, else `prefer`). The same goes for `new Postgres(…, sslRootCert: '…')`.
+`fromEnvironment()` never throws. It returns an `Err` that says what to fix:
 
-Each driver takes its parameters in the constructor too (`new Postgres('app', 'user', $password, host:
-'db', sslMode: SslMode::VerifyFull, sslRootCert: '/etc/ssl/certs/db-ca.pem')`, `new MySql(…, sslCa:
-'…')`), with PDO attributes in `options`, merged over `Database::PDO_DEFAULTS`: native prepared
-statements (no emulation), associative fetches and no stringified numbers. Exceptions are always on.
-`MySql` and `Postgres` also default `PDO::ATTR_TIMEOUT` to a 10-second connect timeout, and
-`$driver->attributes` shows what their `connect()` passes to PDO; `Sqlite` has neither (its
-`PDO::ATTR_TIMEOUT` is how long a write waits for a lock). `MySql` also turns on
-`Pdo\Mysql::ATTR_FOUND_ROWS`, so that `execute()` counts the rows an `UPDATE` matched, as PostgreSQL and
-SQLite do, not only the ones it changed (MySQL's own default); set it to `false` in `options` to count
-changed rows. The connection opens lazily, on the first query, and `disconnect()` closes it: the next
-query connects again. Inside `transaction()` it throws `LogicException`, as the rest of the work would
-run on a new connection, outside the transaction. The password is held in a `SensitiveParameterValue`:
-dumping, logging or serializing a driver never shows it.
+- `Err(MissingSetting)` for an unset variable;
+- `Err(InvalidSetting)` for one it can't use: a port outside 1 to 65535, or a character that would add a
+  connection parameter or cut the DSN short, such as a NUL byte (see [Security](/reference/security#database)).
+
+Both carry a `$message` ("Set the `DB_PASSWORD` environment variable.") that never quotes the value, so
+a boot that can't go on throws it as it is, as the examples above do. The constructors throw
+`InvalidArgumentException` for the same characters instead: a value written in code is a defect, not
+configuration.
+
+```php
+$env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'app']; // no DB_PASSWORD
+
+$driver = MySql::fromEnvironment($env);
+
+echo $driver->unwrapErr()->message; // Set the DB_PASSWORD environment variable.
+```
+
+### TLS
+
+`DB_SSL_CA` is the path to the CA bundle that signed the server's certificate. Set, it turns TLS on and
+verifies the certificate. Unset, MySQL connects without TLS and PostgreSQL leaves the choice to libpq. An
+empty `DB_SSL_CA` or `DB_SSLMODE` counts as unset.
+
+On PostgreSQL, `DB_SSLMODE` is one of `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`
+(the `SslMode` enum's values):
+
+- `DB_SSL_CA` without a `DB_SSLMODE` means `verify-full`. libpq reads the bundle only for `verify-ca` and
+  `verify-full`, so under its default (`prefer`) a bundle would look configured and check nothing.
+- A mode of your own is kept, even `prefer`.
+- With neither, libpq decides: `PGSSLMODE`, else `prefer`.
+
+The constructor's `sslRootCert:` argument follows the same rules.
+
+### Constructors and PDO options
+
+Each driver takes its settings as constructor arguments too:
+
+```php
+use Plumber\Database\Driver\MySql;
+use Plumber\Database\Driver\Postgres;
+use Plumber\Database\Enum\SslMode;
+
+new Postgres(
+    'app',
+    'user',
+    $password,
+    host: 'db',
+    sslMode: SslMode::VerifyFull,
+    sslRootCert: '/etc/ssl/certs/db-ca.pem',
+);
+
+new MySql('app', 'user', $password, host: 'db', sslCa: '/etc/ssl/certs/db-ca.pem');
+```
+
+PDO attributes go in `options` and are merged over `Database::PDO_DEFAULTS`: native prepared statements
+(no emulation), associative fetches and numbers that stay numbers. Exceptions are always on.
+
+- `MySql` and `Postgres` also default `PDO::ATTR_TIMEOUT` to a 10-second connect timeout, and
+  `$driver->attributes` shows exactly what their `connect()` passes to PDO. `Sqlite` has neither: there
+  `PDO::ATTR_TIMEOUT` is how long a write waits for a lock.
+- `MySql` turns on `Pdo\Mysql::ATTR_FOUND_ROWS`, so `execute()` counts the rows an `UPDATE` matched, as
+  PostgreSQL and SQLite do, not only the ones it changed (MySQL's own default). Set it to `false` in
+  `options` to count changed rows.
+- The password is held in a `SensitiveParameterValue`: dumping, logging or serializing a driver never shows it.
+
+The connection opens lazily, on the first query. `$db->isConnected` says whether it is open, and
+`connect()` opens it early. `disconnect()` closes it, and the next query connects again. Inside
+`transaction()` it throws `LogicException`: the rest of the work would run on a new connection, outside the
+transaction.
 
 ### Your own driver
 
-Any PDO driver works: implement `DriverInterface`'s four methods: how to connect, how to recognise a
-lost connection (return `false` if the server can't lose one), and `tryLock()` / `unlock()` for
-[`lock()`](#locks), an advisory lock that ends with the connection. The last step above is a complete SQL
-Server driver; it has no locks, so its `tryLock()` throws. `isConnectionLost()` decides whether a worker [reconnects](#long-lived-workers) or keeps
-failing, so take the codes from your driver's real errors: kill the connection on a test server
-(`KILL`, `pg_terminate_backend()`, a restart) and look at `$e->errorInfo`.
+Any PDO driver works. Implement the four methods of `DriverInterface`:
+
+- `connect()`: how to open the PDO connection;
+- `isConnectionLost()`: whether an exception means the connection died (return `false` if the server can't
+  lose one);
+- `tryLock()` and `unlock()`: the advisory lock behind [`lock()`](#locks), which ends with the connection.
+
+The last step of the example above is a complete SQL Server driver. It has no locks, so its `tryLock()`
+throws.
+
+`isConnectionLost()` decides whether a worker [reconnects](#long-lived-workers) or keeps failing. Take the
+codes from your driver's real errors: kill the connection on a test server (`KILL`,
+`pg_terminate_backend()`, a restart) and look at `$e->errorInfo`.
 
 ## Query
 
@@ -111,15 +219,15 @@ failing, so take the codes from your driver's real errors: kill the connection o
 An `UPDATE` counts the rows it matched on every driver, changed or not: renaming a user to the name they
 already have still returns `1`, and only an id that doesn't exist returns `0`.
 
-Every one is `#[\NoDiscard]`. For a statement that can't violate a constraint (DDL in a migration or a
-test), say so with `(void) $db->execute(…)`, or `->expect('why it can\'t fail')` to turn the impossible
-`Err` into an exception.
+Each of these is `#[\NoDiscard]`: PHP warns when you ignore the result. For a statement that can't violate
+a constraint (DDL in a migration or a test), say so with `(void) $db->execute(…)`, or turn the impossible
+`Err` into an exception with `->expect('why it can\'t fail')`.
 
 ### Writing SQL
 
-Write SQL as a nowdoc, `<<<'SQL'`: the quotes turn interpolation off, so a `$variable` can't end up in
-the statement even by accident, and editors highlight the SQL inside. Values go in `$params`, never in
-the string.
+Write SQL as a nowdoc, `<<<'SQL'`. The quotes turn interpolation off, so a `$variable` can't end up in the
+statement even by accident, and editors highlight the SQL inside. Values go in `$params`, never in the
+string.
 
 ```php
 $row = $db->fetchOne(
@@ -133,13 +241,14 @@ $row = $db->fetchOne(
 );
 ```
 
-A heredoc (`<<<SQL`, no quotes) interpolates: don't use it for SQL. The closing `SQL` sets the
-indentation stripped from every line; the layout above is the one Mago's formatter writes.
+A heredoc (`<<<SQL`, no quotes) interpolates: don't use it for SQL. The closing `SQL` sets the indentation
+stripped from every line; the layout above is the one Mago's formatter writes.
 
 ### Parameters
 
-A list for `?` placeholders, or keyed by name for `:name` ones (the colon is optional). Positional reads
-well for one or two obvious values; from three on, names survive a reordered column list.
+`$params` is a list for `?` placeholders, or an array keyed by name for `:name` ones (the colon in the key
+is optional). Positional reads well for one or two obvious values; from three on, names survive a
+reordered column list.
 
 ```php
 $db->fetchOne('SELECT id FROM users WHERE email = ?', [$email]);
@@ -154,10 +263,19 @@ $db->execute(
 );
 ```
 
-Each value is bound with its type: an `int` as an integer, a `bool` as a boolean (`1`/`0` on MySQL and
-SQLite), `null` as `NULL`, a `float` as its exact shortest form (`0.30000000000000004`, never rounded),
-a `string` as text, and a backed enum as its value (`['status' => Status::Active]`). Anything else (an
-array, a `DateTimeImmutable`: format it yourself, `NAN`, `INF`) throws `InvalidArgumentException`.
+Each value is bound with its type:
+
+| PHP value | Bound as |
+| --- | --- |
+| `int` | an integer |
+| `bool` | a boolean (`1` / `0` on MySQL and SQLite) |
+| `null` | `NULL` |
+| `float` | its exact shortest form, never rounded: `0.1 + 0.2` binds `0.30000000000000004` |
+| `string` | text |
+| backed enum | its value: `['status' => Status::Active]` |
+
+Anything else throws `InvalidArgumentException`: an array, a `DateTimeImmutable` (format it yourself),
+`NAN`, `INF`.
 
 Parameters that could bind the wrong value throw `InvalidArgumentException` before the query runs, and
 Mago or PHPStan flag most of them before that:
@@ -169,6 +287,11 @@ Mago or PHPStan flag most of them before that:
 - a value without a placeholder, or (MySQL, PostgreSQL) a placeholder without a value. The message names
   the statement and the parameters given; the driver's exception is the previous one.
 
+```php
+$db->fetchAll('SELECT * FROM users WHERE id = :id', ['x' => 1]);
+// InvalidArgumentException: The parameters don't match the placeholders (given: :x) of: SELECT …
+```
+
 SQLite binds a placeholder left without a value as `NULL` instead of failing, so a test on SQLite won't
 catch that one. Don't repeat a name in one statement either: MySQL and MariaDB with native prepares
 reject it, PostgreSQL and SQLite allow it, so a query that repeats one isn't portable.
@@ -177,8 +300,8 @@ reject it, PostgreSQL and SQLite allow it, so a query that repeats one isn't por
 
 `$params` takes an array, not an object, on purpose. The obvious shortcuts each bind the wrong thing:
 
-- `jsonSerialize()` is the object's **API shape**: rename a JSON field (`email` → `emailAddress`) and
-  the query breaks, or binds another column. It may also return nested arrays and objects.
+- `jsonSerialize()` is the object's **API shape**: rename a JSON field (`email` → `emailAddress`) and the
+  query breaks, or binds another column. It may also return nested arrays and objects.
 - `get_object_vars()` takes **every** public property: a property the statement has no placeholder for
   throws, and a `DateTimeImmutable` property can't be bound.
 
@@ -211,12 +334,31 @@ $db->execute(
 
 ### Reading rows
 
-`Row`'s getters return the column's type or throw `LogicException` (a schema mismatch is a bug, not an
-`Err`): `string()`, `int()`, `float()` (an int column too), `bool()` (a boolean, or `0`/`1`),
-`enum($column, Status::class)`. `NUMERIC`/`DECIMAL` arrive as strings to keep their precision: read them
-with `string()`. For a nullable column, ask first. A `Row` is keyed by column name, so two columns with
-the same name (`u.id` and `t.id` in a join) leave only the last, with no error: alias them (`u.id AS
-user_id, t.id AS team_id`). One static hydrator per entity keeps it in one place:
+A `Row` is one fetched row, keyed by column name. Its getters return the column's type or throw
+`LogicException`: a column that is missing or of another type is a schema mismatch, a bug, not an `Err`.
+
+| Getter | Reads |
+| --- | --- |
+| `string($column)` | text |
+| `int($column)` | an integer |
+| `float($column)` | a float, or an int column as a float |
+| `bool($column)` | a boolean (PostgreSQL) or `0` / `1` (MySQL, SQLite) |
+| `enum($column, Status::class)` | the case of a backed enum whose value the column holds |
+| `isNull($column)` | whether the column is `NULL`; ask before reading a nullable column |
+
+`NUMERIC` and `DECIMAL` arrive as strings, to keep their precision: read them with `string()`.
+
+```php
+$row = $db->fetchOne('SELECT name FROM users WHERE id = 1')->unwrap();
+
+$row->int('name');  // LogicException: Column name holds string, not an int.
+$row->string('nme'); // LogicException: The row has no column nme.
+```
+
+Two columns with the same name (`u.id` and `t.id` in a join) leave only the last, with no error. Alias them:
+`u.id AS user_id, t.id AS team_id`.
+
+Keep the conversion from a row to an entity in one static hydrator per entity:
 
 ```php
 private static function hydrate(Row $row): User
@@ -231,9 +373,8 @@ private static function hydrate(Row $row): User
 }
 ```
 
-A page of rows, and a bounded set read one row at a time (the `foreach` closes the set, even on `break`).
-That builds one `Row` at a time, but pdo_mysql and pdo_pgsql have already received the whole set: see
-[Bounded results](#production-checklist).
+`fetchAll()` returns a page of rows. `query()` returns a set you read one row at a time with `foreach`,
+which closes the set even on `break`:
 
 ```php
 $users = array_map(self::hydrate(...), $db->fetchAll(
@@ -252,12 +393,55 @@ foreach ($db->query('SELECT id, email FROM users ORDER BY id LIMIT 1000') as $ro
 }
 ```
 
+`query()` builds one `Row` at a time, but pdo_mysql and pdo_pgsql have already received the whole set when
+the statement ran: see [Bounded results](#production-checklist).
+
+## Errors and defects
+
+The line between the two decides what a caller writes. A **value** is something the caller can answer: it
+comes back in a `Result`, and the caller narrows it with `isOk()` and `isErr()`. A **defect** is a bug or a
+broken environment: it throws, and nothing local can fix it.
+
+| What happened | You get |
+| --- | --- |
+| `fetchOne()` finds no row | `Err(RowNotFound)` |
+| `execute()` breaks a unique, foreign-key, not-null or check constraint (SQLSTATE class 23) | `Err(ConstraintViolation)` |
+| `lock()` can't take the lock in time | `Err(LockNotAcquired)` |
+| `fromEnvironment()` finds an unset or unusable variable | `Err(MissingSetting)` or `Err(InvalidSetting)` |
+| the SQL is wrong, a table is missing, the server is unreachable | `PDOException` |
+| a parameter can't be bound as given | `InvalidArgumentException`, before anything is sent |
+| a getter asks a column for the wrong type, or for a column the row lacks | `LogicException` |
+| `transaction()` is nested, or its work calls `disconnect()` | `LogicException` |
+
+A constraint violation is a value only through `execute()`. The same violation raised by `query()`,
+`fetchOne()` or `fetchAll()` (an `INSERT … RETURNING` read through them) throws.
+
+The error classes carry what you need to decide, and two of them carry what must not reach a client:
+
+- `ConstraintViolation::$sqlState` is the SQLSTATE (`23000`, `23505` on PostgreSQL), the same on every
+  driver, unlike the drivers' own error codes.
+- `ConstraintViolation::$message` is the driver's, and quotes the offending value and key: "Duplicate entry
+  'a@b.c' for key 'users.email'".
+- `RowNotFound::$sql` and `$params` are the query, and the parameters may be secrets.
+
+Log them; map them to an error of your own before answering ([Security](/reference/security#database)). The
+repository below does exactly that.
+
 ### A repository
 
 The repository is where database errors become the domain's own: callers see `UserNotFound` and
 `EmailTaken`, never `RowNotFound` or a SQLSTATE.
 
 ```php
+use NandorDudas\Result\Result;
+use Plumber\Database\Contract\DatabaseInterface;
+use Plumber\Database\Error\ConstraintViolation;
+use Plumber\Database\Error\RowNotFound;
+use Plumber\Database\ValueObject\Row;
+
+use function NandorDudas\Result\err;
+use function NandorDudas\Result\ok;
+
 final readonly class PdoUserRepository implements UserRepositoryInterface
 {
     public function __construct(
@@ -307,18 +491,23 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
 }
 ```
 
-`lastInsertId()` is portable: MySQL's `LAST_INSERT_ID()`, PostgreSQL's `LASTVAL()`, SQLite's rowid. Read
-it right after an `INSERT` that affected a row. One that inserted nothing (`INSERT IGNORE`,
-`ON CONFLICT DO NOTHING`) leaves an id it didn't insert (an earlier one, `0`, or a skipped sequence
-value), so check the affected rows first (`->ensure(static fn(int $rows): bool => $rows === 1, …)`). An
-`INSERT … RETURNING id` read with `fetchOne()` works too (PostgreSQL, SQLite 3.35+, MariaDB 10.5+), but
-a constraint violation then throws instead of returning `Err(ConstraintViolation)`: only `execute()`
-turns it into a value.
+Each method has a different error path. `find()` turns a missing row into `UserNotFound`. `add()` turns the
+unique key on `email` into `EmailTaken`. `rename()` has no constraint to break (`expect()` states that), so
+the only failure is an id that matched no row, read from the affected-rows count.
+
+`lastInsertId()` is portable: MySQL's `LAST_INSERT_ID()`, PostgreSQL's `LASTVAL()`, SQLite's rowid. Read it
+right after an `INSERT` that affected a row.
+
+- An `INSERT` that inserted nothing (`INSERT IGNORE`, `ON CONFLICT DO NOTHING`) leaves an id it didn't
+  insert: an earlier one, `0`, or a skipped sequence value. Check the affected rows first
+  (`->ensure(static fn(int $rows): bool => $rows === 1, …)`).
+- `INSERT … RETURNING id` read with `fetchOne()` works too (PostgreSQL, SQLite 3.35+, MariaDB 10.5+), but a
+  constraint violation then throws instead of returning `Err(ConstraintViolation)`: only `execute()` turns
+  it into a value.
 
 ### Using Result
 
-Every expected failure is a [result-php](https://nandordudas.github.io/result-php/) `Result`. A handful
-of its methods cover data access; reach for the rest only when the code reads better for it.
+A handful of `Result` methods cover data access; reach for the rest only when the code reads better for it.
 
 | You want to | Write |
 | --- | --- |
@@ -345,8 +534,12 @@ public function show(int $id): User
 
 ## Transactions
 
-Two statements chain with `andThen()`: the second runs only if the first returned `Ok`. A `CHECK
-(balance >= 0)` makes an overdraft a constraint violation, which becomes the domain's error:
+`transaction()` runs the work between `BEGIN` and `COMMIT`. **Only an `Ok` commits.** An `Err` rolls back
+and is returned. An exception rolls back and propagates.
+
+Two statements chain with `andThen()`: the second runs only if the first returned `Ok`. This transfer has a
+`CHECK (balance >= 0)` on the column, so an overdraft is a constraint violation, which becomes the domain's
+error:
 
 ```php
 $result = $db->transaction(static fn(DatabaseInterface $db): Result => $db
@@ -361,9 +554,12 @@ $result = $db->transaction(static fn(DatabaseInterface $db): Result => $db
     )));
 ```
 
+With account 1 at 100 and account 2 at 0, a transfer of 30 commits (70 and 30). A transfer of 500 returns
+`Err(InsufficientFunds)` and both balances stay as they were.
+
 From three steps on, or when a later step needs an earlier value, result-php's `gen()` reads top to
-bottom: `yield from $result->bind()` gives the `Ok` value, or ends the work with the `Err` (which rolls
-back).
+bottom: `yield from $result->bind()` gives the `Ok` value, or ends the work with the `Err`, which rolls
+back. Here the second insert fails on a foreign key, and the first insert is undone with it:
 
 ```php
 use function NandorDudas\Result\gen;
@@ -388,64 +584,130 @@ $result = $db->transaction(static fn(DatabaseInterface $db): Result => gen(
         return ok($id);
     },
 ));
+
+// $result is Err(TeamNotFound), and `users` has no new row.
 ```
 
-Only an `Ok` commits. An `Err` rolls back and is returned; an exception rolls back and propagates. The
-work must return a `Result` (a closure that forgets its `return` throws a `TypeError`, after the
-rollback). Nested transactions are refused, and so is `disconnect()` inside the work. If the connection
-dies mid-transaction, the rollback failure doesn't hide the exception your work threw. A failure of the
-`COMMIT` itself (a deferred constraint, a dead connection) is not an `Err`: it throws the
-`PDOException`, after the transaction is rolled back, or the connection dropped when it can't be.
+The rules around the work:
+
+- It must return a `Result`. A closure that forgets its `return` throws a `TypeError`, after the rollback.
+- Transactions don't nest: a second `transaction()` inside the work throws `LogicException`, and so does
+  `disconnect()`.
+- If the connection dies mid-transaction, the rollback failure doesn't hide the exception your work threw.
+- A failing `COMMIT` (a deferred constraint, a dead connection) is not an `Err`. It throws the
+  `PDOException`, after the transaction is rolled back, or the connection dropped when it can't be.
+
+### PostgreSQL aborts a failed transaction
 
 On PostgreSQL a failed statement, a constraint violation too, aborts the transaction: nothing more runs in
-it, and its `COMMIT` rolls everything back without an error. So return the `Err` (or `mapErr()` it into
-your own) to roll back, and don't recover from it with `catch()` or `ok()` to carry on. If the work does,
-`transaction()` throws the `PDOException` (SQLSTATE `25P02`, "current transaction is aborted") instead of
-returning an `Ok` for data that was not stored. To carry on after a statement that may fail, avoid the
-failure (`INSERT … ON CONFLICT DO NOTHING`) or wrap the statement in a `SAVEPOINT`, and `ROLLBACK TO
-SAVEPOINT` when it fails; MariaDB, MySQL and SQLite only undo the failed statement.
+it, and its `COMMIT` rolls everything back without an error. MariaDB, MySQL and SQLite only undo the failed
+statement.
+
+So return the `Err` (or `mapErr()` it into your own) to roll back, and don't recover from it with `catch()`
+or `ok()` to carry on. If the work does, `transaction()` throws the `PDOException` (SQLSTATE `25P02`,
+"current transaction is aborted") instead of returning an `Ok` for data that was not stored.
+
+To carry on after a statement that may fail, avoid the failure (`INSERT … ON CONFLICT DO NOTHING`), or
+wrap the statement in a `SAVEPOINT` and `ROLLBACK TO SAVEPOINT` when it fails.
 
 <ArchifyDiagram name="database-transaction" title="Life of Database::transaction()" :height="740" />
 
 ## Locks
 
-`lock()` runs work holding a named advisory lock, a mutex across processes and servers (MySQL
-`GET_LOCK`, PostgreSQL `pg_try_advisory_lock`, SQLite `flock`): a scheduled job that must not run twice
-at once.
+`lock()` runs work holding a named advisory lock: a mutex across processes and servers (MySQL `GET_LOCK`,
+PostgreSQL `pg_try_advisory_lock`, SQLite `flock`). Use it for a scheduled job that must not run twice at
+once.
 
 ```php
 $result = $db->lock('nightly-report', static fn(DatabaseInterface $db): Result => $db->transaction(
-    static fn(DatabaseInterface $db): Result => /* ... */,
+    static fn(DatabaseInterface $db): Result => $db->execute('DELETE FROM sessions WHERE expires < ?', [$now]),
 ), timeout: 5);
+
+if ($result->isErr() && $result->unwrapErr() instanceof LockNotAcquired) {
+    return; // another process held the lock for the whole timeout: skip this run
+}
 ```
 
-It waits up to `timeout` seconds (`0`, the default, tries once), then returns `Err(LockNotAcquired)`
-without running the work. The lock is released when the work returns or throws, and when the connection
-dies. Taking a lock the connection already holds throws. Put a transaction inside the lock, as above, so
-the lock is held until after the commit.
+`lock()` waits up to `timeout` seconds (`0`, the default, tries once), then returns `Err(LockNotAcquired)`
+without running the work. An `Err` of the work itself comes back as it is, so tell them apart by type.
+
+- The lock is released when the work returns or throws, and when the connection dies.
+- Taking a lock this connection already holds (the same name) throws `LogicException`.
+- Put a transaction inside the lock, as above, so the lock is held until after the commit.
+- `$timeout` is the only wait. `innodb_lock_wait_timeout` and `lock_timeout` govern the row and table locks
+  the work takes, not this one.
+- SQLite has no named locks: `flock()` on a file in the temp directory, keyed by the database path and the
+  name. Every in-memory database shares one key space.
 
 ## Long-lived workers
 
-A FrankenPHP worker keeps its connection across requests. When the server drops it (`wait_timeout`,
-a restart), the next statement fails with "server has gone away". On any lost connection, as the driver
-recognises it (MySQL errors 2006, 2013 and 4031; PostgreSQL's "server closed the connection
-unexpectedly" and SQLSTATE `57P01`–`57P03`, `57P05`; SQLSTATE class `08` for both), `Database` drops
-it, so the next query reconnects instead of failing until the worker restarts. It retries **only the
-prepare**, once: with server-side prepares (the default) that is the first round trip on a dead
-connection, and a statement that never prepared never ran. A statement that fails while executing may
-have run before the connection died, so it is never sent again, and **nothing is retried inside a
-transaction**, whose earlier statements died with the connection.
+A **worker** (a [FrankenPHP worker](/guide/runtimes), for one) boots the app once and serves many requests.
+The `Database` is built once, so its connection lives across requests. That has three consequences.
 
-Inside `transaction()` or `lock()` the lost connection is not replaced until the work returns: a
-work that catches the failure and queries again fails the same way, rather than writing on a new
-connection, outside the transaction or without the lock. The dead connection is dropped when the
-transaction or the lock ends, and the next query reconnects.
+### A dropped connection is replaced
+
+When the server drops the connection (`wait_timeout`, a restart), the next statement fails with "server has
+gone away". `Database` recognises a lost connection through the driver:
+
+- MySQL errors 2006, 2013 and 4031;
+- PostgreSQL's "server closed the connection unexpectedly" and SQLSTATE `57P01`–`57P03`, `57P05`;
+- SQLSTATE class `08` for both.
+
+It drops the connection, so the next query reconnects instead of failing until the worker restarts.
+
+It retries **only the prepare**, once. With server-side prepares (the default) the prepare is the first
+round trip on a dead connection, and a statement that never prepared never ran. A statement that fails
+while executing may have run before the connection died, so it is never sent again.
 
 <ArchifyDiagram name="database-reconnect" title="How a query survives a lost connection" :height="780" />
 
 On PostgreSQL the prepare costs no round trip (pdo_pgsql sends it with the first execute), so the
-statement that finds the connection dead throws, and the one after it reconnects. Keep the server's
-idle timeouts (`idle_session_timeout`, a pooler's) above the worker's quietest stretch.
+statement that finds the connection dead throws, and the one after it reconnects. Keep the server's idle
+timeouts (`idle_session_timeout`, a pooler's) above the worker's quietest stretch.
+
+### Nothing is replaced inside a transaction or a lock
+
+**Nothing is retried inside a transaction**, whose earlier statements died with the connection. Inside
+`transaction()` or `lock()` the lost connection is not replaced until the work returns: a work that
+catches the failure and queries again fails the same way, rather than writing on a new connection, outside
+the transaction or without the lock. The dead connection is dropped when the transaction or the lock ends,
+and the next query reconnects.
+
+So don't wrap a statement in `try { … } catch (PDOException) { … }` inside the work to carry on: let it
+propagate, and the request fails once instead of half-writing.
+
+### Session state outlives the request
+
+The connection is shared by every request the worker serves, so what a request leaves on it is still there
+for the next one: temporary tables, user variables (`SET @n = 1`), `SET search_path`, `SET time_zone`.
+
+```php
+$db = new Database(new Sqlite()); // built once at boot, as in a worker
+
+// request 1
+(void) $db->execute('CREATE TEMP TABLE cart (item TEXT)');
+(void) $db->execute("INSERT INTO cart VALUES ('book')");
+
+// request 2, same worker: the table, and the row, are still there
+count($db->fetchAll('SELECT * FROM cart')); // 1
+```
+
+It also works the other way. A reconnect starts a fresh session, so state set once at boot is lost the
+first time the connection drops:
+
+```php
+$db->disconnect(); // what a lost connection does to the next query
+
+$db->fetchAll('SELECT * FROM cart');
+// PDOException: SQLSTATE[HY000]: General error: 1 no such table: cart
+```
+
+Two rules follow:
+
+- Per-request state (a temp table, a setting) is created and removed by the same request, or not used.
+- Per-connection state belongs in the driver, so every new connection gets it. For MySQL, put
+  `Pdo\Mysql::ATTR_INIT_COMMAND => "SET time_zone = '+00:00'"` in `options`; for PostgreSQL, set it on the
+  role (`ALTER ROLE app SET timezone = 'UTC'`).
 
 ## Production checklist
 
@@ -461,10 +723,11 @@ idle timeouts (`idle_session_timeout`, a pooler's) above the worker's quietest s
   Bound statements on the server, per user, so a runaway query can't hold a worker:
   `ALTER ROLE app SET statement_timeout = '5s'` (PostgreSQL), `max_execution_time` (MySQL, `SELECT` only).
 - **Bounded results.** pdo_mysql and pdo_pgsql receive the whole result set when the statement runs,
-  `query()` included: bound every list with `LIMIT` (keyset pagination, as in the example), and give
-  `fetchOne()` a `LIMIT 1` when the `WHERE` isn't on a unique key. For a MySQL export too large for
-  memory, use a second `Database` with `Pdo\Mysql::ATTR_USE_BUFFERED_QUERY => false` in `options`: it
-  streams, but runs nothing else until the set is read or closed.
+  `query()` included: bound every list with `LIMIT` (keyset pagination: `WHERE id > :after ORDER BY id
+  LIMIT 50`, as in [Reading rows](#reading-rows)), and give `fetchOne()` a `LIMIT 1` when the `WHERE` isn't
+  on a unique key. For a MySQL export too large for memory, use a second `Database` with
+  `Pdo\Mysql::ATTR_USE_BUFFERED_QUERY => false` in `options`: it streams, but runs nothing else until the
+  set is read or closed.
 - **Poolers.** Statements are prepared on the server. Behind PgBouncer in transaction mode, enable its
   `max_prepared_statements` (1.21+), or add `PDO::ATTR_EMULATE_PREPARES => true` to `options`.
 - **Errors are for logs.** A `ConstraintViolation`'s message quotes the offending value and a

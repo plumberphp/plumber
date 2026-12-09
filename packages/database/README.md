@@ -11,25 +11,41 @@ composer require plumberphp/database
 
 ```php
 use Plumber\Database\Database;
-use Plumber\Database\Driver\Postgres;
+use Plumber\Database\Driver\Sqlite;
+
+$db = new Database(new Sqlite()); // in memory; or Postgres / MySql, see below
+
+// DDL can't violate a constraint: `(void)` says the result is ignored on purpose.
+(void) $db->execute('CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE)');
+
+$added = $db->execute('INSERT INTO users (email) VALUES (?)', ['ada@example.com']);
+// Ok(1): the affected rows
+
+$again = $db->execute('INSERT INTO users (email) VALUES (?)', ['ada@example.com']);
+// Err(ConstraintViolation): the email is taken, nothing was thrown
+
+$user = $db->fetchOne('SELECT id, email FROM users WHERE id = :id', ['id' => 99]);
+// Err(RowNotFound): no such user
+
+$moved = $db->transaction(fn($db) => $db->execute('UPDATE users SET email = ? WHERE id = 1', ['ada@example.org']));
+// Ok(1): committed. An Err (or an exception) would have rolled it back.
+```
+
+A `Result` is `Ok(value)` or `Err(error)`, from [result-php](https://github.com/nandordudas/result-php).
+Bad SQL, a wrong parameter or an unreachable server is not an outcome to handle: it throws.
+
+On a server, read the connection from the environment. An `Err` says which variable to fix, so throw its
+message at boot (`unwrap()` would only say "Called unwrap() on Err"):
+
+```php
+use Plumber\Database\Database;
+use Plumber\Database\Driver\Postgres; // or MySql
 use Plumber\Database\Error\InvalidSetting;
 use Plumber\Database\Error\MissingSetting;
 
-// An Err says which variable to fix; unwrap() would throw "Called unwrap() on Err" and hide it.
-$db = new Database(Postgres::fromEnvironment()->unwrapOrElse( // or new MySql(...), new Sqlite('app.db')
+$db = new Database(Postgres::fromEnvironment()->unwrapOrElse(
     static fn(MissingSetting|InvalidSetting $e): never => throw new LogicException($e->message),
 ));
-
-$user = $db->fetchOne( // Ok(Row) | Err(RowNotFound)
-    <<<'SQL'
-        SELECT id, name
-        FROM users
-        WHERE id = :id
-        SQL,
-    ['id' => $id],
-);
-$added = $db->execute('INSERT INTO users (email) VALUES (?)', [$email]);         // Ok(int) | Err(ConstraintViolation)
-$moved = $db->transaction(fn($db) => $db->execute(/* ... */));                  // commits only an Ok
 ```
 
 - **Drivers**: `MySql` (MySQL, MariaDB), `Postgres`, `Sqlite`. Any other PDO driver is one
@@ -40,11 +56,12 @@ $moved = $db->transaction(fn($db) => $db->execute(/* ... */));                  
   serialization shows.
 - **Long-lived workers**: a lost connection (server restart, idle timeout) is dropped, so the next
   query reconnects instead of failing until the worker restarts. A statement that may have run is
-  never sent twice.
+  never sent twice. Session state (temporary tables, `SET` variables) stays on the connection between
+  requests.
 - **Typed parameters**: `[$id]` for `?`, `['id' => $id]` for `:id`. Ints, bools, nulls, floats (never
   rounded) and backed enums bind with their type; mixed keys, unknown names and other mistakes that would
-  bind the wrong value throw before the query runs. `Row` reads them back: `int()`, `bool()`, `float()`,
-  `enum()`, `isNull()`.
+  bind the wrong value throw before the query runs. `Row` reads them back: `string()`, `int()`, `bool()`,
+  `float()`, `enum()`, `isNull()`.
 - **Locks**: `$db->lock('nightly-report', fn($db) => ..., timeout: 5)` runs the work holding a named
   advisory lock (MySQL `GET_LOCK`, Postgres `pg_try_advisory_lock`, SQLite `flock`), or returns
   `Err(LockNotAcquired)`. The lock is released when the work ends, and with the connection if it dies.
