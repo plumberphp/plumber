@@ -6,6 +6,7 @@ namespace Plumber\Mcp;
 
 use Mcp\Server\Transport\StdioTransport;
 use Plumber\App;
+use Plumber\Mcp\Internal\Quiet;
 
 /**
  * `plumber-mcp [bootstrap.php]`: loads the app the bootstrap file returns and serves it over MCP on STDIO.
@@ -56,13 +57,8 @@ final class Cli
         }
 
         // A bootstrap that prints would corrupt the JSON-RPC stream.
-        ob_start();
-        try {
-            // @mago-expect analysis:mixed-assignment
-            $app = (static fn(): mixed => require $path)();
-        } finally {
-            ob_end_clean();
-        }
+        // @mago-expect analysis:mixed-assignment
+        $app = Quiet::run(static fn(): mixed => require $path);
 
         if (!$app instanceof App) {
             fwrite($stderr, sprintf(

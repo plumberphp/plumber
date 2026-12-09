@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Composer\Autoload\ClassLoader;
 use Composer\InstalledVersions;
 use Mcp\Server\Exception\ToolCallException;
 use Plumber\App;
@@ -31,6 +32,33 @@ function mcpTools(?Closure $configure = null): AppTools
     return new AppTools(...$loaded);
 }
 
+/**
+ * Runs $run with Composer reporting $versions as the only installed packages (the monorepo `replace`s its own, so
+ * the real data cannot show an absent one), then puts Composer's state back exactly as it was.
+ *
+ * @param array<string, array<string, mixed>> $versions
+ */
+function mcpWithInstalled(array $versions, Closure $run): void
+{
+    $properties = [
+        new ReflectionProperty(ClassLoader::class, 'registeredLoaders'),
+        new ReflectionProperty(InstalledVersions::class, 'installed'),
+        new ReflectionProperty(InstalledVersions::class, 'installedByVendor'),
+        new ReflectionProperty(InstalledVersions::class, 'installedIsLocalDir'),
+    ];
+    $saved = array_map(static fn(ReflectionProperty $property): mixed => $property->getValue(), $properties);
+
+    try {
+        $properties[0]->setValue(null, []);
+        InstalledVersions::reload(['root' => [], 'versions' => $versions]);
+        $run();
+    } finally {
+        foreach ($properties as $i => $property) {
+            $property->setValue(null, $saved[$i]);
+        }
+    }
+}
+
 describe('app_info', function (): void {
     it('reports the runtime, the app and the installed plumber packages', function (): void {
         $info = mcpTools()->appInfo();
@@ -44,6 +72,21 @@ describe('app_info', function (): void {
             // tagged dependency, so a real version here shows the lookup works.
             ->and($info['packages']['nandordudas/result-php'])->toBe(InstalledVersions::getPrettyVersion('nandordudas/result-php'))
             ->not->toBe('unknown');
+    });
+
+    it('reports only the packages that are installed, and "unknown" for one Composer has no version for', function (): void {
+        mcpWithInstalled(
+            [
+                'plumberphp/core' => ['pretty_version' => 'v1.2.3', 'dev_requirement' => false],
+                'plumberphp/mcp' => ['dev_requirement' => false, 'replaced' => ['self.version']],
+            ],
+            static function (): void {
+                expect(mcpTools()->appInfo()['packages'])->toBe(['plumberphp/core' => 'v1.2.3', 'plumberphp/mcp' => 'unknown']);
+            },
+        );
+
+        expect(InstalledVersions::isInstalled('plumberphp/database'))->toBeTrue()
+            ->and(InstalledVersions::getPrettyVersion('nandordudas/result-php'))->not->toBeNull();
     });
 
     it('reports a debug app as debug', function (): void {
@@ -227,9 +270,15 @@ describe('send_request', function (): void {
         });
 
         it('carries the Cookie header as cookies', function () use ($echo, $seen): void {
-            $response = $echo()->sendRequest('GET', '/echo', ['Cookie' => 'a=b; c=d%20e; a=ignored; =x; flag']);
+            $response = $echo()->sendRequest('GET', '/echo', ['Cookie' => 'a=b; c=d%20e; a=ignored; =x; flag; sid=abc==; t=a=b']);
 
-            expect($seen($response)['cookies'])->toBe(['a' => 'b', 'c' => 'd e', 'flag' => '']);
+            expect($seen($response)['cookies'])->toBe([
+                'a' => 'b',
+                'c' => 'd e',
+                'flag' => '',
+                'sid' => 'abc==',
+                't' => 'a=b',
+            ]);
         });
 
         it('parses an urlencoded POST body, and only a POST', function () use ($echo, $seen): void {
@@ -238,6 +287,21 @@ describe('send_request', function (): void {
             expect($seen($echo()->sendRequest('POST', '/echo', $form, 'a=1&b[]=2'))['form'])->toBe(['a' => '1', 'b' => ['2']])
                 ->and($seen($echo()->sendRequest('GET', '/echo', $form, 'a=1'))['form'])->toBeNull()
                 ->and($seen($echo()->sendRequest('POST', '/echo', [], 'a=1'))['form'])->toBeNull();
+        });
+
+        it('takes the media type case-insensitively, and only that type', function () use ($echo, $seen): void {
+            $form = static fn(string $type): array => ['content-type' => $type];
+
+            expect($seen($echo()->sendRequest('POST', '/echo', $form('Application/X-WWW-Form-Urlencoded'), 'a=1'))['form'])->toBe(['a' => '1'])
+                ->and($seen($echo()->sendRequest('POST', '/echo', $form('application/x-www-form-urlencodedx'), 'a=1'))['form'])->toBeNull();
+        });
+
+        it('takes the method in any case, so "post" is a POST', function () use ($echo, $seen): void {
+            $form = ['content-type' => 'application/x-www-form-urlencoded'];
+
+            expect($echo()->sendRequest('post', '/echo', $form, 'a=1')['status'])->toBe(200)
+                ->and($seen($echo()->sendRequest('post', '/echo', $form, 'a=1'))['form'])->toBe(['a' => '1'])
+                ->and(mcpTools()->sendRequest('post', '/users', ['content-type' => 'application/json'], '{"name":"Ada"}')['status'])->toBe(200);
         });
     });
 
@@ -248,6 +312,19 @@ describe('send_request', function (): void {
             ->and(static fn() => $tools->sendRequest('GET', 'http://[bad'))->toThrow(ToolCallException::class, 'Unable to parse URI')
             ->and(static fn() => $tools->sendRequest('GET', '/up', ['bad name' => 'x']))->toThrow(ToolCallException::class, 'Invalid header name');
     });
+
+    it('rejects a path without the leading slash instead of answering a false 404', function (string $uri): void {
+        expect(static fn() => mcpTools()->sendRequest('GET', $uri))
+            ->toThrow(ToolCallException::class, 'send_request takes the path with an optional query string, starting with "/"');
+    })->with(['a bare path' => 'up', 'a nested path' => 'users/7', 'a relative path' => './up', 'an asterisk' => '*']);
+
+    it('answers the empty path and an absolute URL as the app does, as the paths they are', function (string $uri): void {
+        $tools = mcpTools(static function (App $app): void {
+            $app->get('/', static fn(): array => ['home' => true]);
+        });
+
+        expect($tools->sendRequest('GET', $uri)['status'])->toBe(200);
+    })->with(['empty' => '', 'a query string only' => '?x=1', 'absolute' => 'http://localhost/', 'host only' => 'http://localhost']);
 
     it('treats a numeric header name, which JSON turns into an int key, as the name it is', function (): void {
         $tools = mcpTools(static function (App $app): void {
@@ -336,13 +413,14 @@ describe('send_request', function (): void {
                 ->and(json_encode($response, JSON_THROW_ON_ERROR))->toBeString();
         });
 
-        it('is the first limit bytes, base64, when a long body is not text', function () use ($body): void {
-            $response = $body(str_repeat("\xff", AppTools::MAX_BODY + 1));
+        // \x80 is a continuation byte: cutting the text back to a character start must not shorten the base64 too.
+        it('is the first limit bytes, base64, when a long body is not text', function (string $byte) use ($body): void {
+            $response = $body(str_repeat($byte, AppTools::MAX_BODY + 1));
 
-            expect(base64_decode($response['body'], strict: true))->toBe(str_repeat("\xff", AppTools::MAX_BODY))
+            expect(base64_decode($response['body'], strict: true))->toBe(str_repeat($byte, AppTools::MAX_BODY))
                 ->and($response['encoding'])->toBe('base64')
                 ->and($response['truncated'])->toBeTrue();
-        });
+        })->with(['an invalid byte' => ["\xff"], 'continuation bytes' => ["\x80"]]);
     });
 
     it('drops what a handler prints, so STDOUT stays JSON-RPC', function (): void {
