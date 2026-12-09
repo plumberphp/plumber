@@ -72,8 +72,6 @@ final readonly class Sqlite implements DriverInterface
         }
 
         if (!flock($file, LOCK_EX | LOCK_NB)) {
-            fclose($file);
-
             return false;
         }
 
