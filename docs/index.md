@@ -96,6 +96,8 @@ $ curl -X POST localhost:8080/echo -H 'Content-Type: application/json' -d '{"a":
 [Getting started](/guide/getting-started) continues with return values, expected failures, services, and a
 mistake that only shows in worker mode.
 
+<!-- The tour, hidden for now: drop this comment line and the closing one to bring it back.
+
 ## The tour
 
 Sixteen seconds of what it is, made with [nippo](https://herringtondarkholme.github.io/nippo/) (its source
@@ -103,6 +105,7 @@ is in `docs/media-src/tour`).
 
 <video src="/media/tour.mp4" poster="/media/tour-poster.webp" controls muted playsinline preload="none"
   width="1920" height="1080" style="width: 100%; height: auto; border-radius: 12px"></video>
+-->
 
 ## From closure to controller
 
