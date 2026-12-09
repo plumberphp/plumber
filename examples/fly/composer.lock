@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "9327a9ebc28dfe86f710b3279318fe65",
+    "content-hash": "8eb876a6f46ad40e45de14f2632c358b",
     "packages": [
         {
             "name": "nandordudas/result-php",
@@ -75,16 +75,16 @@
         },
         {
             "name": "plumberphp/core",
-            "version": "v0.5.0",
+            "version": "v0.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/plumberphp/core.git",
-                "reference": "ac5d39edadb5b3d6e40d847afe63ddf15ec10a7d"
+                "reference": "6bf7b6a0e6390c2da49353303d1745b559bcf860"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/plumberphp/core/zipball/ac5d39edadb5b3d6e40d847afe63ddf15ec10a7d",
-                "reference": "ac5d39edadb5b3d6e40d847afe63ddf15ec10a7d",
+                "url": "https://api.github.com/repos/plumberphp/core/zipball/6bf7b6a0e6390c2da49353303d1745b559bcf860",
+                "reference": "6bf7b6a0e6390c2da49353303d1745b559bcf860",
                 "shasum": ""
             },
             "require": {
@@ -101,10 +101,10 @@
             "provide": {
                 "psr/container-implementation": "2.0",
                 "psr/http-factory-implementation": "1.0",
-                "psr/http-message-implementation": "2.0"
+                "psr/http-message-implementation": "2.0",
+                "psr/log-implementation": "3.0"
             },
             "suggest": {
-                "nandordudas/state-machine": "Finite state machines for workflow-heavy domains",
                 "plumberphp/database": "PDO database layer with Result values: MySQL, PostgreSQL and SQLite drivers",
                 "plumberphp/events": "PSR-14 events: listeners resolved from the container",
                 "plumberphp/frankenphp": "FrankenPHP worker runtime: boot once, serve many requests"
@@ -112,7 +112,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.5.x-dev"
+                    "dev-main": "0.6.x-dev"
                 }
             },
             "autoload": {
@@ -145,21 +145,21 @@
                 "issues": "https://github.com/plumberphp/plumber/issues",
                 "source": "https://github.com/plumberphp/plumber"
             },
-            "time": "2026-12-08T20:12:24+00:00",
-            "published-time": "2026-12-08T20:15:09+00:00"
+            "time": "2026-12-09T21:53:39+00:00",
+            "published-time": "2026-12-09T21:54:50+00:00"
         },
         {
             "name": "plumberphp/database",
-            "version": "v0.5.0",
+            "version": "v0.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/plumberphp/database.git",
-                "reference": "88ba40e4b80ec6d1c77982c484c3b4b24e8a3e7f"
+                "reference": "6b2248b938f8a8c6e657f985cd071e6ac26f35fa"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/plumberphp/database/zipball/88ba40e4b80ec6d1c77982c484c3b4b24e8a3e7f",
-                "reference": "88ba40e4b80ec6d1c77982c484c3b4b24e8a3e7f",
+                "url": "https://api.github.com/repos/plumberphp/database/zipball/6b2248b938f8a8c6e657f985cd071e6ac26f35fa",
+                "reference": "6b2248b938f8a8c6e657f985cd071e6ac26f35fa",
                 "shasum": ""
             },
             "require": {
@@ -176,7 +176,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.5.x-dev"
+                    "dev-main": "0.6.x-dev"
                 }
             },
             "autoload": {
@@ -210,32 +210,32 @@
                 "issues": "https://github.com/plumberphp/plumber/issues",
                 "source": "https://github.com/plumberphp/plumber"
             },
-            "time": "2026-12-08T20:12:24+00:00",
-            "published-time": "2026-12-08T20:15:07+00:00"
+            "time": "2026-12-09T21:53:39+00:00",
+            "published-time": "2026-12-09T21:54:52+00:00"
         },
         {
             "name": "plumberphp/frankenphp",
-            "version": "v0.5.0",
+            "version": "v0.6.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/plumberphp/frankenphp.git",
-                "reference": "610b33663baa722f8af6ef71fcee05a78026c24e"
+                "reference": "969938ec00e3332b892c58434318181c7607e9ca"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/plumberphp/frankenphp/zipball/610b33663baa722f8af6ef71fcee05a78026c24e",
-                "reference": "610b33663baa722f8af6ef71fcee05a78026c24e",
+                "url": "https://api.github.com/repos/plumberphp/frankenphp/zipball/969938ec00e3332b892c58434318181c7607e9ca",
+                "reference": "969938ec00e3332b892c58434318181c7607e9ca",
                 "shasum": ""
             },
             "require": {
                 "php": "^8.5",
-                "plumberphp/core": "^0.5",
+                "plumberphp/core": "^0.6",
                 "psr/http-server-handler": "^1.0"
             },
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.5.x-dev"
+                    "dev-main": "0.6.x-dev"
                 }
             },
             "autoload": {
@@ -266,8 +266,8 @@
                 "issues": "https://github.com/plumberphp/plumber/issues",
                 "source": "https://github.com/plumberphp/plumber"
             },
-            "time": "2026-12-08T20:12:24+00:00",
-            "published-time": "2026-12-08T20:15:07+00:00"
+            "time": "2026-12-09T21:53:39+00:00",
+            "published-time": "2026-12-09T21:54:50+00:00"
         },
         {
             "name": "psr/container",
