@@ -55,8 +55,11 @@ shared (`set()`) or built fresh (autowired). A `[class, method]` pair naming a *
 ordinary callable: it is called as it is, without the container.
 
 An unknown event type, or a listener that is not a callable, a class name or a `[class, method]` pair,
-fails at `listen()`. A class the container cannot build, or one without a public listener method
-(`__invoke()` for a bare class name), fails at dispatch with a `LogicException` that names the method.
+fails at `listen()`; so does a bare class name that does not exist. The class of a `[class, method]` pair
+is an id for the container, so it is not looked up until dispatch (it can be a service id or an interface
+you bound with `set()`). A class the container cannot build fails there with its `NotFoundException`, one
+without a public listener method (`__invoke()` for a bare class name) with a `LogicException` that names
+the method.
 
 ## Stopping propagation
 
@@ -64,6 +67,8 @@ An event implementing `StoppableEventInterface` is asked before **every** listen
 included; once it answers `true`, the remaining listeners are skipped:
 
 ```php
+use Psr\EventDispatcher\StoppableEventInterface;
+
 final class OrderPlaced implements StoppableEventInterface
 {
     private bool $handled = false;
@@ -74,6 +79,9 @@ final class OrderPlaced implements StoppableEventInterface
     public function isPropagationStopped(): bool { return $this->handled; }
 }
 ```
+
+`dispatch()` returns the event it was given, so `$order = $dispatcher->dispatch(new OrderPlaced())` hands the
+caller whatever the listeners set on it.
 
 ## Failures
 
@@ -92,5 +100,10 @@ full autowire for any other class. Register listeners at boot; in worker mode th
 as long as the worker, and so does every listener you registered as an object or a shared service, so
 keep per-request state in the event, not in the listener.
 
-`ListenerProvider` and `EventDispatcher` work on their own too, or with any other PSR-14
-implementation: bind yours to the interfaces before `$app->extend(new Events())`.
+`ListenerProvider` and `EventDispatcher` work on their own too:
+`new EventDispatcher($provider = new ListenerProvider($container))`, then `$provider->listen()`. Without a
+container only callables are accepted.
+
+With any other PSR-14 implementation, bind yours to the interfaces before `$app->extend(new Events())`.
+Register listeners on your own provider then: `Events::listen()` throws a `LogicException` when
+`ListenerProviderInterface` is bound to a provider that isn't Plumber's `ListenerProvider`.

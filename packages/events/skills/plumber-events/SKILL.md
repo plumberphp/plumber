@@ -21,9 +21,15 @@ PSR-14, synchronous. `$app->extend($events = new Events())` at boot, then
 
 - A listener is a closure, any callable, an invokable class name, or `[Class::class, 'method']`. Class
   listeners come from the container on every dispatch; a `[Class::class, 'staticMethod']` is called as it is.
-  A malformed listener fails at `listen()`, a class the container cannot build fails at dispatch.
+  A malformed listener (or a bare class name that doesn't exist) fails at `listen()`; the class of a
+  `[Class::class, 'method']` pair is a container id, checked at dispatch, where a class the container cannot
+  build fails too.
 - Registered for a class: hears that class and its subclasses. For an interface: every event implementing it.
 - Listeners run in registration order. `StoppableEventInterface` is asked before every listener.
+- `dispatch()` returns the event it was given: read what listeners set on it from the return value.
+- With your own PSR-14 provider bound to `ListenerProviderInterface`, register listeners on it:
+  `Events::listen()` throws a `LogicException`. Standalone:
+  `new EventDispatcher($provider = new ListenerProvider($container))`; without a container only callables work.
 - A listener's exception propagates out of `dispatch()` and the remaining listeners don't run; catch it around
   `dispatch()` when a failing side effect must not fail the request.
 
