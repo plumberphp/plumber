@@ -49,7 +49,7 @@ jobs:
           done
       - name: Benchmark, alternating base and head
         run: |
-          case "$ROUNDS" in ''|*[!0-9]*) echo "rounds must be a number" >&2; exit 1;; esac
+          case "$ROUNDS" in ''|*[!0-9]*|0*) echo "rounds must be a positive number without leading zeros" >&2; exit 1;; esac
           for round in $(seq 1 "$ROUNDS"); do
             for side in base head; do
               php -d opcache.enable_cli=1 "$RUNNER_TEMP/$side/bench/dispatch.php" --json > "$RUNNER_TEMP/$side-$round.json"

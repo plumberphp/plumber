@@ -17,6 +17,10 @@ on:
       - package.json
       - pnpm-lock.yaml
       - composer.json
+      - Dockerfile
+      - compose*.yaml
+      - .env.example
+      - docker/**
       - .github/workflows/docs.yml
   pull_request:
     paths:
@@ -29,6 +33,10 @@ on:
       - package.json
       - pnpm-lock.yaml
       - composer.json
+      - Dockerfile
+      - compose*.yaml
+      - .env.example
+      - docker/**
       - .github/workflows/docs.yml
   workflow_dispatch:
 
