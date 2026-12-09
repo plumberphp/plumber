@@ -66,6 +66,8 @@ final class Database implements DatabaseInterface
     #[\Override]
     public function disconnect(): void
     {
+        $this->refuseInsideTransaction("Can't disconnect inside a transaction.");
+
         $pdo = $this->pdo;
         $this->pdo = null;
         if ($pdo?->inTransaction() === true) {
@@ -128,20 +130,13 @@ final class Database implements DatabaseInterface
     #[\NoDiscard('an Err rolled the transaction back')]
     public function transaction(callable $work): Result
     {
-        if ($this->transacting) {
-            throw new LogicException('Transactions cannot be nested.');
-        }
+        $this->refuseInsideTransaction('Transactions cannot be nested.');
 
         $this->reconnecting(fn(): bool => $this->pdo()->beginTransaction());
         $pdo = $this->pdo();
         $this->transacting = true;
         try {
-            $result = $work($this);
-            if ($result->isOk()) {
-                $pdo->commit();
-            }
-
-            return $result;
+            return $this->commitOk($work($this), $pdo);
         } finally {
             $this->transacting = false;
             // Nothing is left open after a commit, or when the work ended the transaction itself (MySQL commits
@@ -197,6 +192,41 @@ final class Database implements DatabaseInterface
                     $this->pdo = null;
                 }
             }
+        }
+    }
+
+    /**
+     * Commits on an Ok. The parameter type is the check that the work returned a Result: a block closure that forgets
+     * its `return` fails here, naming Result, as lock() does, and not as a call on null.
+     *
+     * @template T
+     * @template E
+     *
+     * @param Result<T, E> $result
+     *
+     * @return Result<T, E>
+     *
+     * @throws PDOException when the COMMIT fails
+     */
+    private function commitOk(Result $result, PDO $pdo): Result
+    {
+        if ($result->isOk()) {
+            $pdo->commit();
+        }
+
+        return $result;
+    }
+
+    /**
+     * For what would leave the rest of transaction()'s work outside its transaction: a second one, or a new connection
+     * (which starts in autocommit).
+     *
+     * @throws LogicException while transaction() is running its work
+     */
+    private function refuseInsideTransaction(string $message): void
+    {
+        if ($this->transacting) {
+            throw new LogicException($message);
         }
     }
 

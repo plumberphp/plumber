@@ -12,6 +12,7 @@ use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\LockNotAcquired;
 use Plumber\Database\Error\RowNotFound;
 use Plumber\Database\ValueObject\Row;
+use TypeError;
 
 /**
  * Parameters (`Params`) are a list for `?` placeholders, `[$id, $email]`, or keyed by name for `:name` ones,
@@ -84,7 +85,8 @@ interface DatabaseInterface extends ConnectionInterface
      *
      * @return Result<T, E>
      *
-     * @throws LogicException when a transaction is already open.
+     * @throws LogicException when a transaction is already open, or the work calls disconnect().
+     * @throws TypeError when the work returns anything but a Result (a closure that forgets its `return`).
      * @throws PDOException when the COMMIT fails.
      */
     #[\NoDiscard('an Err rolled the transaction back')]
