@@ -2,12 +2,14 @@
 
 declare(strict_types=1);
 
+use Composer\InstalledVersions;
 use Mcp\Server\Exception\ToolCallException;
 use Plumber\App;
 use Plumber\Container\Container;
 use Plumber\Container\Exception\ContainerException;
 use Plumber\Container\Exception\NotFoundException;
 use Plumber\Http\Message\Response;
+use Plumber\Http\Responder;
 use Plumber\Mcp\AppTools;
 use Plumber\Mcp\Cli;
 use Plumber\Mcp\Tests\Fixtures\AddHeader;
@@ -38,7 +40,10 @@ describe('app_info', function (): void {
             ->and($info['debug'])->toBeFalse()
             ->and($info['routes'])->toBe(4)
             ->and($info['packages'])->toHaveKeys(['plumberphp/core', 'nandordudas/result-php'])
-            ->and(array_filter($info['packages'], static fn(string $version): bool => $version === ''))->toBe([]);
+            // The monorepo's own packages are `replace`d, so Composer has no version for them ('unknown'); result-php is a
+            // tagged dependency, so a real version here shows the lookup works.
+            ->and($info['packages']['nandordudas/result-php'])->toBe(InstalledVersions::getPrettyVersion('nandordudas/result-php'))
+            ->not->toBe('unknown');
     });
 
     it('reports a debug app as debug', function (): void {
@@ -107,6 +112,11 @@ describe('match_route', function (): void {
 
         expect($tools->matchRoute('GET', '')['status'])->toBe(200)->and($tools->matchRoute('GET', '/')['status'])->toBe(200);
     });
+
+    it('rejects a path with a query string, a fragment or no leading slash instead of answering a false 404', function (string $path): void {
+        expect(static fn() => mcpTools()->matchRoute('GET', $path))
+            ->toThrow(ToolCallException::class, 'match_route takes the path only, starting with "/"');
+    })->with(['a query string' => '/users/42?x=1', 'a fragment' => '/users/42#top', 'no leading slash' => 'users/42']);
 });
 
 describe('route_url', function (): void {
@@ -239,6 +249,23 @@ describe('send_request', function (): void {
             ->and(static fn() => $tools->sendRequest('GET', '/up', ['bad name' => 'x']))->toThrow(ToolCallException::class, 'Invalid header name');
     });
 
+    it('treats a numeric header name, which JSON turns into an int key, as the name it is', function (): void {
+        $tools = mcpTools(static function (App $app): void {
+            $app->get('/names', static fn(ServerRequestInterface $request): array => ['zero' => $request->getHeaderLine('0')]);
+        });
+
+        expect($tools->sendRequest('GET', '/names', [0 => 'x'])['body'])->toBe('{"zero":"x"}');
+    });
+
+    it('says why the app cannot answer when the pipeline itself cannot be built', function (): void {
+        $tools = mcpTools(static function (App $app): void {
+            $app->container->set(Responder::class, static fn(): never => throw new RuntimeException('boom responder'));
+        });
+
+        expect(static fn() => $tools->sendRequest('GET', '/up'))
+            ->toThrow(ToolCallException::class, RuntimeException::class . ': boom responder');
+    });
+
     it('reports repeated response headers one by one, so two cookies stay two', function (): void {
         $tools = mcpTools(static function (App $app): void {
             $app->get('/login', static fn(): Response => new Response(headers: [
@@ -251,6 +278,21 @@ describe('send_request', function (): void {
 
         expect($headers['Set-Cookie'] ?? null)->toBe(['a=1; Path=/', 'b=2; Expires=Wed, 21 Oct 2026 07:28:00 GMT'])
             ->and($headers['Vary'] ?? null)->toBe(['Accept', 'Origin']);
+    });
+
+    it('escapes a response header value that is not UTF-8, so the response still reaches the agent', function (): void {
+        $tools = mcpTools(static function (App $app): void {
+            $app->get('/latin1', static fn(): Response => new Response(headers: [
+                'Content-Disposition' => "attachment; filename=\"caf\xe9.txt\"",
+                'X-Plain' => 'caf\u{e9}',
+            ]));
+        });
+
+        $response = $tools->sendRequest('GET', '/latin1');
+
+        expect($response['headers']['Content-Disposition'] ?? null)->toBe(['attachment; filename="caf\351.txt"'])
+            ->and($response['headers']['X-Plain'] ?? null)->toBe(['caf\u{e9}'])
+            ->and(json_encode($response, JSON_THROW_ON_ERROR))->toBeString();
     });
 
     describe('the body', function (): void {
@@ -320,5 +362,35 @@ describe('send_request', function (): void {
         expect($leaked)->toBe('')
             ->and($response['body'])->toBe('{"ok":true}')
             ->and(ob_get_level())->toBe($level);
+    });
+
+    it('closes the buffers a handler leaves open, so they do not pile up in the long-lived server', function (): void {
+        $tools = mcpTools(static function (App $app): void {
+            $app->get('/leaky', static function (): array {
+                ob_start();
+                echo 'never flushed';
+
+                return ['ok' => true];
+            });
+        });
+        $level = ob_get_level();
+
+        $tools->sendRequest('GET', '/leaky');
+        $tools->sendRequest('GET', '/leaky');
+
+        expect(ob_get_level())->toBe($level);
+    });
+
+    it('survives a handler that closes the tool\'s own buffer', function (): void {
+        $tools = mcpTools(static function (App $app): void {
+            $app->get('/over-closes', static function (): array {
+                ob_end_clean();
+
+                return ['ok' => true];
+            });
+        });
+        $level = ob_get_level();
+
+        expect($tools->sendRequest('GET', '/over-closes')['status'])->toBe(200)->and(ob_get_level())->toBe($level);
     });
 });
