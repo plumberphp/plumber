@@ -25,6 +25,17 @@ worker {
 }
 ```
 
+`run()` outside a FrankenPHP worker (php-fpm, the built-in server, the CLI) throws a `LogicException`; use
+`Plumber\Runtime\SapiRuntime` there and in classic FrankenPHP.
+
+## maxRequests
+
+- `0` (the default) never recycles the worker: it runs until FrankenPHP stops it.
+- A finite value is a safety net against slow leaks: after that many requests the worker script ends and
+  FrankenPHP starts a fresh one (one more `bootstrap.php` run), releasing whatever grew. These docs use
+  `10_000`; lower it if worker memory climbs between restarts.
+- A negative value throws `InvalidArgumentException`. The restart does not replace fixing the leak.
+
 ## Worker mode
 
 With `FrankenPhpWorkerRuntime` the app boots once and serves many requests, so every object built
