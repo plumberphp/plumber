@@ -84,7 +84,8 @@ final readonly class Responder
             is_string($value), $value instanceof Stringable => $this->text((string) $value),
             is_array($value), $value instanceof JsonSerializable => $this->json($value),
             default => throw new LogicException(sprintf(
-                'Cannot turn a value of type %s into a response.',
+                'Cannot turn a value of type %s into a response: return a ResponseInterface, an array or JsonSerializable'
+                . ' (JSON), a string (text) or null (204).',
                 get_debug_type($value),
             )),
         };

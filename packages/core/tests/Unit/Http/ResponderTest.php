@@ -163,6 +163,16 @@ describe('Responder::from', function (): void {
     ]);
 });
 
+describe('Responder::from() error', function (): void {
+    it('says what to return instead', function (): void {
+        expect(fn() => (new Responder())->from(42))->toThrow(
+            LogicException::class,
+            'Cannot turn a value of type int into a response: return a ResponseInterface, an array or JsonSerializable'
+            . ' (JSON), a string (text) or null (204).',
+        );
+    });
+});
+
 describe('Responder collaborators', function (): void {
     it('uses the injected factories', function (): void {
         $factory = new HttpFactory();
