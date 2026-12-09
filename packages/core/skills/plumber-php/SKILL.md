@@ -11,11 +11,12 @@ metadata:
 A Plumber PHP app is a **composition root** plus small classes that ask for what they need:
 
 - `bootstrap.php` is the only file that names concrete classes. It creates the `Container` and the `App`,
-  binds interfaces, registers middleware, routes and listeners, and returns `$app`.
+  binds interfaces, registers middleware (`JsonBodyParser` for JSON bodies), routes and listeners, and
+  returns `$app`.
 - Everything else (controllers, use cases, middleware, listeners, repositories) declares its dependencies
   as **constructor parameters** typed with interfaces. The container builds it.
 - Entry scripts only pick a runtime: `public/index.php` runs `new SapiRuntime()->run(require
-  'bootstrap.php')`, a FrankenPHP `worker.php` runs `FrankenPhpWorkerRuntime`.
+  dirname(__DIR__) . '/bootstrap.php')`, a FrankenPHP `worker.php` runs `FrankenPhpWorkerRuntime`.
 
 Read the references when the task needs them:
 
@@ -110,6 +111,9 @@ per-request state. With `plumberphp/frankenphp` installed, the `plumber-frankenp
 - **A nullable interface parameter without a default needs a binding**: `?FooInterface $foo` is an error
   when unbound (a concrete class is autowired); write `?FooInterface $foo = null`.
 - **Configuration can't be autowired**: a class taking a `string $apiKey` needs a `set()` factory.
+- **JSON bodies need `JsonBodyParser`**: `$request->getParsedBody()` is `null` for an `application/json`
+  request until bootstrap.php registers `$app->middleware(JsonBodyParser::class)`. Without it the endpoint
+  above reads an empty array.
 - **Middleware order**: `$app->middleware(A::class, B::class)` runs A outside B. Error handling wraps
   everything; routing runs after global middleware.
 - **Route parameters arrive percent-decoded and client-controlled**: any parameter, not only a catch-all, can

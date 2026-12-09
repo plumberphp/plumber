@@ -17,7 +17,8 @@ Core namespace `Plumber`. PHP ≥ 8.5. Full guide: https://plumberphp.dev/
 | `handle(ServerRequestInterface): ResponseInterface` | PSR-15; tests call it directly |
 | `public readonly Container $container`, `Router $router` | for bootstrap.php and tests |
 
-`debug: true` adds the exception's class, message, file, line and trace to 500 bodies. Development only.
+`debug: true` adds the exception's class, message, file, line and trace to every error response (4xx as well as 5xx).
+Development only.
 
 The constructor always binds `App`, `Router` and `RouterInterface` to itself and its router. It also
 registers `LoggerInterface` (`ErrorLogger`, to `error_log`) and the six PSR-17 factory interfaces, each only
@@ -48,7 +49,11 @@ container when the route is hit.
   `%00`), a default `{id}` included. Constrain (`{id:[A-Za-z0-9_-]+}`) or validate before a file path.
 - `Route::name('users.show')`, `Route::middleware(...)` chain on a registered route.
 - `RouterInterface::url('users.show', ['id' => 42])` → `/users/42`; unknown keys become the query string.
-  A value that is a dot segment (`.`, `..`) is written `%2E` / `%2E%2E`, so the URL keeps it as a value.
+  A value that is a dot segment (`.`, `..`) is written `%2E` / `%2E%2E`, so the URL keeps it as a value, and
+  a value starting with `/` at the very start of the path (`/{path:.+}`) has that slash written `%2F`, so
+  the URL never starts with `//`. An empty value for an optional placeholder leaves it out, like a missing
+  one; a required one throws `InvalidArgumentException`. Pass adjacent optional parameters left to right:
+  `/d/{x?}/{y?}` given only `y` is `/d/q`, which routes `q` to `x`.
 - Attribute: `#[Route(Method|list<Method> $methods, string $path, ?string $name = null, array $middleware = [])]`
   from `Plumber\Routing\Attribute\Route`, `Method` from `Plumber\Http\Enum\Method`.
 
@@ -97,8 +102,14 @@ reaches it), or a closure `fn(ServerRequestInterface $request, RequestHandlerInt
 Order: `ErrorMiddleware` (always outermost) → global middleware in registration order → routing →
 group middleware → route middleware → handler.
 
+Routing stores the match as a request attribute, so group and route middleware (global middleware runs before
+routing and sees `null`) read the route and its parameters, for example to authorize on `{id}`:
+`$request->getAttribute(RouteMatch::class)?->params['id']`, `RouteMatch` from
+`Plumber\Routing\ValueObject\RouteMatch`; `->route` is the matched `Route`.
+
 `JsonBodyParser(int $maxBytes = 1 MiB, int $maxDepth = 64)`, opt-in: decodes `application/json` and
-`+json` bodies into the parsed body. Too large: 413. Malformed, too deep, or not an object/array: 400.
+`+json` bodies into the parsed body; without it `getParsedBody()` is `null` for a JSON request. Too large: 413.
+Malformed, too deep, or not an object/array: 400.
 
 ## Container
 
