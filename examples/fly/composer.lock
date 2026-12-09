@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ec566a3ad1ae11fd62ba0bbecb4fc67d",
+    "content-hash": "9327a9ebc28dfe86f710b3279318fe65",
     "packages": [
         {
             "name": "nandordudas/result-php",
@@ -607,7 +607,8 @@
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.5"
+        "php": "^8.5",
+        "ext-mbstring": "*"
     },
     "platform-dev": {},
     "plugin-api-version": "2.11.0"
