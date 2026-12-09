@@ -199,4 +199,37 @@ describe('the Fly example notes', function (): void {
         'wrong' => ['Bearer nope'],
         'another scheme' => ['Basic Y2kta2V5'],
     ]);
+
+    // The failures table of docs/guide/deployment.md. `curl -d` sends a form content type, so a JSON body without
+    // the JSON header reaches the handler as a form field: PHP finds no `text` in it, and the parsed body stays empty.
+    it('answers the failures the deployment page lists', function (): void {
+        $app = flyApp();
+        $auth = ['Authorization' => 'Bearer ci-key'];
+        $json = $auth + ['Content-Type' => 'application/json'];
+        $answer = static fn(ResponseInterface $response): array => [
+            $response->getStatusCode(),
+            (string) $response->getBody(),
+        ];
+        $send = static fn(string $method, string $uri, array $headers = [], ?string $body = null): array => $answer(
+            $app->handle(Requests::make($method, $uri, $headers, $body)),
+        );
+        $invalid = [422, '{"errors":{"text":"Between 1 and 500 characters."}}'];
+
+        expect($send('POST', '/notes'))
+            ->toBe([401, '{"error":"Unauthorized"}'])
+            ->and($send('POST', '/notes', $json, '{"text": "  "}'))
+            ->toBe($invalid)
+            ->and($send('POST', '/notes', $json, '{"text": "' . str_repeat('x', 501) . '"}'))
+            ->toBe($invalid)
+            ->and($send('POST', '/notes', $json, '{"text":'))
+            ->toBe([400, '{"error":"Malformed or too deeply nested JSON request body."}'])
+            ->and($send('POST', '/notes', $auth, '{"text": "hi"}'))
+            ->toBe($invalid)
+            ->and($send('DELETE', '/notes'))
+            ->toBe([405, '{"error":"Method Not Allowed"}'])
+            ->and($app->handle(Requests::make('DELETE', '/notes'))->getHeaderLine('Allow'))
+            ->toBe('GET, HEAD, POST')
+            ->and($send('GET', '/nope'))
+            ->toBe([404, '{"error":"Not Found"}']);
+    });
 });
