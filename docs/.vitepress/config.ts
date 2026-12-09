@@ -52,7 +52,14 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', type: 'image/png', href: `${base}favicon.png` }],
     ['link', { rel: 'apple-touch-icon', href: `${base}apple-touch-icon.png` }],
-    ['meta', { name: 'theme-color', content: '#2994d2' }],
+    // The browser bar (Android Chrome, older iOS Safari) in the page background, set before the first paint with
+    // VitePress's own appearance check (it runs after these tags); Layout.vue follows the switch from there.
+    ['meta', { name: 'theme-color', content: '#ffffff' }],
+    [
+      'script',
+      {},
+      `{const a=localStorage.getItem('vitepress-theme-appearance')||'auto';if(a==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:a==='dark')document.querySelector('meta[name="theme-color"]').content='#1b1b1f'}`,
+    ],
     ['meta', { property: 'og:title', content: 'Plumber PHP' }],
     ['meta', { property: 'og:description', content: 'A small, strictly typed PHP 8.5 micro-framework for JSON APIs' }],
     ['meta', { property: 'og:image', content: `${site}/logo.png` }],
