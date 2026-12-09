@@ -46,4 +46,23 @@ describe('database errors', function (): void {
         'connection' => ['08006', false],
         'int zero' => [0, false],
     ]);
+
+    // MySQL 8.0.16+ has no SQLSTATE of its own for a failed CHECK: HY000 with error 3819 (MariaDB and PostgreSQL use
+    // class 23).
+    it('maps the failed CHECK that MySQL reports as HY000 to SQLSTATE 23000', function (?int $driverCode, bool $isViolation): void {
+        $e = new PDOException("SQLSTATE[HY000]: General error: {$driverCode} Check constraint 'a_chk_1' is violated.");
+        $e->errorInfo = ['HY000', $driverCode, "Check constraint 'a_chk_1' is violated."];
+        new ReflectionProperty(Exception::class, 'code')->setValue($e, 'HY000');
+
+        $violation = ConstraintViolation::from($e);
+
+        expect($violation !== null)->toBe($isViolation);
+        if ($isViolation) {
+            expect($violation->sqlState)->toBe('23000')->and($violation->message)->toBe($e->getMessage());
+        }
+    })->with([
+        'ER_CHECK_CONSTRAINT_VIOLATED' => [3819, true],
+        'lock wait timeout' => [1205, false],
+        'no driver code' => [null, false],
+    ]);
 });
