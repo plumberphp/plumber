@@ -1,65 +1,74 @@
 # plumber-mcp
 
 An [MCP](https://modelcontextprotocol.io) server for [Plumber PHP](https://github.com/plumberphp/plumber)
-apps. It loads your app from `bootstrap.php` and lets a coding agent (Claude Code, Cursor, Codex, VS Code)
-ask the **running app** instead of guessing from source: which routes exist, which handler a request
-reaches, how the container builds a service, and what an endpoint answers.
+apps. MCP is the protocol a coding agent (Claude Code, Cursor, Codex, VS Code) uses to call tools outside the
+chat.
+
+The server loads your app from `bootstrap.php` and answers from the app's own router and container, so the agent
+asks the **running app** instead of guessing from source: which routes exist, which handler a request reaches,
+how the container builds a service, and what an endpoint answers.
+
+## Install and connect
 
 ```sh
 composer require --dev plumberphp/mcp
-```
-
-## Tools
-
-| Tool | Answers | Side effects |
-| --- | --- | --- |
-| `app_info` | PHP version, bootstrap path, debug flag, route count, installed plumber package versions | none |
-| `list_routes` | every route in matching order: methods, path pattern, name, handler, route middleware; filter by method or path text | none |
-| `match_route` | which route a `METHOD /path` reaches and its parameters, or 404, or 405 with the allowed methods; the path only, no query string | none |
-| `route_url` | a named route's URL; extra values (strings or integers) become the query string | none |
-| `resolve_service` | what the container builds for an id, or its error (an unbound interface, a parameter it can't fill, a cycle) | runs the binding's factory |
-| `send_request` | status, headers and body of a request sent through the app in-process (`/path?query`, starting with `/`); the handler sees the query string, cookies and an urlencoded form body | **real**: a POST that writes to the database writes to it |
-
-`send_request` returns each response header as a list (two `Set-Cookie` stay two) and the body cut at 64 KiB
-(`truncated`); a body that is not UTF-8 text, such as an image, is base64 and `encoding` says so. A header value
-that is not UTF-8 (a Latin-1 filename) has its non-ASCII bytes written as octal escapes (`caf\351`). When the app
-cannot be built at all (a failing `Responder` or logger binding) the tool answers with the exception and its message.
-
-The app is loaded once, when the agent starts the server: restart the server after changing
-`bootstrap.php` or a route. Anything the app prints is dropped (STDOUT carries the protocol); logs go to
-STDERR.
-
-## Set up
-
-The server runs `vendor/bin/plumber-mcp [path/to/bootstrap.php]` (default: `bootstrap.php` in the current
-directory). The file must return the `Plumber\App`, as the
-[example's](https://github.com/plumberphp/plumber/blob/main/example/bootstrap.php) does.
-
-**Claude Code**, shared with the team through `.mcp.json`:
-
-```sh
 claude mcp add --scope project plumber -- php vendor/bin/plumber-mcp bootstrap.php
 ```
 
-**Any client with an `mcpServers` file** (`.mcp.json`, Cursor's `.cursor/mcp.json`):
+`--scope project` writes `.mcp.json`; commit it, and teammates are asked to approve the server on first use.
+
+Another client takes the same `command` and `args` in its own MCP settings. Cursor's `.cursor/mcp.json`, for example:
 
 ```json
 {
     "mcpServers": {
-        "plumber": {
-            "command": "php",
-            "args": ["vendor/bin/plumber-mcp", "bootstrap.php"]
-        }
+        "plumber": { "command": "php", "args": ["vendor/bin/plumber-mcp", "bootstrap.php"] }
     }
 }
 ```
 
-**Docker**: run it where the app's extensions and environment are, for example
-`"command": "docker", "args": ["compose", "exec", "-T", "app", "php", "vendor/bin/plumber-mcp", "bootstrap.php"]`.
+`plumber-mcp [path/to/bootstrap.php]` defaults to `bootstrap.php` in the current directory. The file must
+`return` the `Plumber\App`, as [the example's](https://github.com/plumberphp/plumber/blob/main/example/bootstrap.php)
+does; otherwise the server prints why on STDERR and exits with 1.
 
-Use it on a development database: `send_request` runs the real app.
+If PHP or the database is only reachable inside Docker, run the server in the running container (`app` is the
+service in your `compose.yaml`; `-T` is required because the client's pipe is not a terminal):
 
-Documentation: [Plumber PHP → MCP server](https://plumberphp.dev/mcp/).
+```sh
+claude mcp add --scope project plumber -- docker compose exec -T app php vendor/bin/plumber-mcp bootstrap.php
+```
+
+## Tools
+
+| Tool | Input | Answers | Side effects |
+| --- | --- | --- | --- |
+| `app_info` | none | PHP version, bootstrap path, debug flag, route count, installed `plumberphp/*` versions | none |
+| `list_routes` | optional `method`, `path` (text the pattern contains) | every route in matching order: methods, pattern, name, handler, route middleware | none |
+| `match_route` | `method`, `path` | the route `METHOD /path` reaches and its parameters, or 404, or 405 with the allowed methods; the path only, no query string | none |
+| `route_url` | `name`, optional `params` | a named route's URL; keys the path does not use become the query string | none |
+| `resolve_service` | `id` | what the container builds for an id, or its error (an unbound interface, a parameter it can't fill, a cycle) | runs the binding's factory |
+| `send_request` | `method`, `uri`, optional `headers`, `body` | status, headers and body of a request sent through the app in-process | **real**: the handler runs, so a database write happens |
+
+For example, `match_route` with `{"method": "DELETE", "path": "/users/42"}` on an app that only has
+`GET /users/{id:\d+}` answers a 405, not a 404:
+
+```json
+{"status": 405, "allowed": ["GET", "HEAD"]}
+```
+
+## Good to know
+
+- **`send_request` runs the real app.** Use a development database.
+- **The app is built once and lives as long as the server**, like a FrankenPHP worker: a service that keeps a
+  value keeps it between requests. After changing `bootstrap.php` or a route, restart (reconnect) the server.
+- **`send_request` takes `uri` as `/path?query`**, starting with `/`. A JSON body needs the `content-type`
+  header, or the handler sees no input.
+- **A 500 body is only `{"error":"Internal Server Error"}`**; the cause goes to the app's logger (STDERR by
+  default). With `debug: true` the body carries the exception and trace.
+- **The body is cut at 64 KiB** (`truncated`); a body that is not UTF-8 text is base64 and `encoding` says so.
+- **Anything the app prints is dropped**: STDOUT carries the protocol.
+
+Every tool with a worked example: [Plumber PHP → MCP server](https://plumberphp.dev/mcp/).
 
 ## Requirements
 
