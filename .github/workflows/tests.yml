@@ -35,6 +35,23 @@ jobs:
       - run: composer validate-packages
       - run: composer coverage
 
+  # The suite against the lowest versions the constraints allow: a floor that is too low shows up here, not in
+  # a user's install. No lock file, so composer resolves from composer.json alone.
+  prefer-lowest:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          tools: composer
+      - run: composer update --prefer-lowest --no-interaction --no-progress --prefer-dist
+      - run: composer test
+
   # The database package against real servers (Docker Compose on the runner): the drivers' TLS settings (the
   # connect() arguments, a foreign CA, a wrong host name, a plaintext attempt) and the behaviour the scripted unit
   # tests cannot show (advisory locks, UNIQUE violation SQLSTATEs, lastInsertId(), a missing placeholder value,

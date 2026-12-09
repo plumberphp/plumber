@@ -20,7 +20,9 @@
     "php": "^8.5",
     "composer-runtime-api": "^2.2",
     "mcp/sdk": "^0.10",
-    "plumberphp/core": "^0.6"
+    "opis/json-schema": "^2.5",
+    "plumberphp/core": "^0.6",
+    "symfony/uid": "^7.3 || ^8.0"
   },
   "minimum-stability": "stable",
   "prefer-stable": true,
