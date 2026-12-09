@@ -75,13 +75,17 @@ libpq reads it only for `verify-ca` and `verify-full`, so under its default (`pr
 configured and check nothing. A mode of your own is kept, even `prefer`; with no CA bundle either,
 libpq decides (`PGSSLMODE`, else `prefer`). The same goes for `new Postgres(…, sslRootCert: '…')`.
 
-Each driver takes its parameters in the constructor too (`new Postgres('app', 'user', $password, host: 'db',
-sslMode: SslMode::VerifyFull, sslRootCert: '/etc/ssl/certs/db-ca.pem')`, `new MySql(…, sslCa: '…')`),
-with PDO attributes in `options`, merged over a 10-second connect timeout and `Database::PDO_DEFAULTS`:
-native prepared statements (no emulation), associative fetches and no stringified numbers. Exceptions
-are always on. `$driver->attributes` shows what `connect()` passes to PDO. The connection opens lazily,
-on the first query. The password is held in a `SensitiveParameterValue`: dumping, logging or serializing
-a driver never shows it.
+Each driver takes its parameters in the constructor too (`new Postgres('app', 'user', $password, host:
+'db', sslMode: SslMode::VerifyFull, sslRootCert: '/etc/ssl/certs/db-ca.pem')`, `new MySql(…, sslCa:
+'…')`), with PDO attributes in `options`, merged over `Database::PDO_DEFAULTS`: native prepared
+statements (no emulation), associative fetches and no stringified numbers. Exceptions are always on.
+`MySql` and `Postgres` also default `PDO::ATTR_TIMEOUT` to a 10-second connect timeout, and
+`$driver->attributes` shows what their `connect()` passes to PDO; `Sqlite` has neither (its
+`PDO::ATTR_TIMEOUT` is how long a write waits for a lock). The connection opens lazily, on the first
+query, and `disconnect()` closes it: the next query connects again. Inside `transaction()` it throws
+`LogicException`, as the rest of the work would run on a new connection, outside the transaction. The
+password is held in a `SensitiveParameterValue`: dumping, logging or serializing a driver never shows
+it.
 
 ### Your own driver
 
@@ -154,6 +158,8 @@ Parameters that could bind the wrong value throw `InvalidArgumentException` befo
 Mago or PHPStan flag most of them before that:
 
 - list and named keys mixed (`['a' => 1, 2]`): PDO would silently shift the values;
+- a list that isn't keyed 0, 1, 2… (`[1 => 'a', 2 => 'b']`, or what `array_filter()` leaves): wrap it in
+  `array_values()`;
 - a name that can't be a placeholder (`'user-id'`), or one given twice (`'id'` and `':id'`);
 - a value without a placeholder, or (MySQL, PostgreSQL) a placeholder without a value. The message names
   the statement and the parameters given; the driver's exception is the previous one.
@@ -375,11 +381,12 @@ $result = $db->transaction(static fn(DatabaseInterface $db): Result => gen(
 ));
 ```
 
-Only an `Ok` commits. An `Err` rolls back and is returned; an exception rolls back and propagates.
-Nested transactions are refused. If the connection dies mid-transaction, the rollback failure doesn't
-hide the exception your work threw. A failure of the `COMMIT` itself (a deferred constraint, a dead
-connection) is not an `Err`: it throws the `PDOException`, after the transaction is rolled back, or the
-connection dropped when it can't be.
+Only an `Ok` commits. An `Err` rolls back and is returned; an exception rolls back and propagates. The
+work must return a `Result` (a closure that forgets its `return` throws a `TypeError`, after the
+rollback). Nested transactions are refused, and so is `disconnect()` inside the work. If the connection
+dies mid-transaction, the rollback failure doesn't hide the exception your work threw. A failure of the
+`COMMIT` itself (a deferred constraint, a dead connection) is not an `Err`: it throws the
+`PDOException`, after the transaction is rolled back, or the connection dropped when it can't be.
 
 <ArchifyDiagram name="database-transaction" title="Life of Database::transaction()" :height="740" />
 
