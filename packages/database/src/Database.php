@@ -48,6 +48,9 @@ final class Database implements DatabaseInterface
      */
     private bool $transacting = false;
 
+    /** Statements that failed so far: transaction() compares it before its COMMIT, to know one failed in the work. */
+    private int $failedStatements = 0;
+
     #[\Override]
     public bool $isConnected {
         get => $this->pdo !== null;
@@ -135,8 +138,9 @@ final class Database implements DatabaseInterface
         $this->reconnecting(fn(): bool => $this->pdo()->beginTransaction());
         $pdo = $this->pdo();
         $this->transacting = true;
+        $failedBefore = $this->failedStatements;
         try {
-            return $this->commitOk($work($this), $pdo);
+            return $this->commitOk($work($this), $pdo, $failedBefore);
         } finally {
             $this->transacting = false;
             // Nothing is left open after a commit, or when the work ended the transaction itself (MySQL commits
@@ -199,22 +203,31 @@ final class Database implements DatabaseInterface
      * Commits on an Ok. The parameter type is the check that the work returned a Result: a block closure that forgets
      * its `return` fails here, naming Result, as lock() does, and not as a call on null.
      *
+     * PostgreSQL aborts a transaction when a statement fails (a constraint violation too), and turns its COMMIT into a
+     * ROLLBACK without an error: an Ok whose work recovered from that failure would report data that was not stored.
+     * After a failed statement, one more statement tells the two apart: it throws SQLSTATE 25P02 in an aborted
+     * transaction, and runs in any other (MySQL, SQLite, or PostgreSQL after a rollback to a savepoint).
+     *
      * @template T
      * @template E
      *
      * @param Result<T, E> $result
+     * @param int $failedBefore $failedStatements when the work began
      *
      * @return Result<T, E>
      *
-     * @throws PDOException when the COMMIT fails
+     * @throws PDOException when the COMMIT fails, or the work recovered from a failed statement that aborted the
+     * transaction
      */
-    private function commitOk(Result $result, PDO $pdo): Result
+    private function commitOk(Result $result, PDO $pdo, int $failedBefore): Result
     {
-        if ($result->isOk()) {
-            $pdo->commit();
-        }
+        return $result->inspect(function () use ($pdo, $failedBefore): void {
+            if ($this->failedStatements !== $failedBefore) {
+                $pdo->query('SELECT 1');
+            }
 
-        return $result;
+            $pdo->commit();
+        });
     }
 
     /**
@@ -264,6 +277,7 @@ final class Database implements DatabaseInterface
         try {
             Parameters::execute($statement, $sql, $params);
         } catch (PDOException $e) {
+            ++$this->failedStatements;
             $this->forgetLostConnection($e);
 
             throw $e;

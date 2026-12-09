@@ -24,6 +24,15 @@ function databasePdoError(string $sqlState, ?int $driverCode, string $message = 
     return $e;
 }
 
+/** A PDOException with its SQLSTATE as the code only, and no errorInfo: what a wrapper or a proxy throws. */
+function databasePdoCodeOnly(string $sqlState): PDOException
+{
+    $e = new PDOException('code only');
+    new ReflectionProperty(Exception::class, 'code')->setValue($e, $sqlState);
+
+    return $e;
+}
+
 /**
  * A sqlite PDO standing in for a server: $answer is what the lock function returns, $calls records its arguments.
  *
@@ -64,6 +73,7 @@ describe('fromEnvironment()', function (): void {
 
     it('defaults host and port', function (string $driver, int $port) use ($required): void {
         $config = $driver::fromEnvironment($required)->unwrap();
+        $matchedRows = $driver === MySql::class ? [Pdo\Mysql::ATTR_FOUND_ROWS => true] : [];
 
         expect($config->host)->toBe('localhost')
             ->and($config->port)->toBe($port)
@@ -71,7 +81,7 @@ describe('fromEnvironment()', function (): void {
             ->and($config->username)->toBe('root')
             ->and(databaseDriverPassword($config))->toBe('secret')
             ->and($config->options)->toBe([])
-            ->and($config->attributes)->toBe([PDO::ATTR_TIMEOUT => 10] + Database::PDO_DEFAULTS);
+            ->and($config->attributes)->toBe([PDO::ATTR_TIMEOUT => 10] + $matchedRows + Database::PDO_DEFAULTS);
     })->with('server drivers');
 
     it('allows an empty password', function (string $driver) use ($required): void {
@@ -106,13 +116,14 @@ describe('fromEnvironment()', function (): void {
         string $driver,
         int $_,
         string $name,
+        string $value,
     ) use ($required): void {
-        $error = $driver::fromEnvironment([...$required, $name => 'x;password=leak'])->unwrapErr();
+        $error = $driver::fromEnvironment([...$required, $name => $value])->unwrapErr();
 
         expect($error)->toBeInstanceOf(InvalidSetting::class)
             ->and($error->name)->toBe($name)
             ->and($error->reason)->not->toContain('leak');
-    })->with('server drivers')->with(['DB_HOST', 'DB_DATABASE']);
+    })->with('server drivers')->with(['DB_HOST', 'DB_DATABASE'])->with(['x;password=leak', "x\0password=leak"]);
 
     it('reads getenv() when no environment is given', function (string $driver) use ($required): void {
         $previous = getenv();
@@ -186,6 +197,21 @@ describe('MySql', function (): void {
             ->and(new MySql('app', 'root', '')->attributes)->not->toHaveKey(Pdo\Mysql::ATTR_SSL_CA);
     });
 
+    it('puts options of your own over the TLS settings', function (): void {
+        $mine = [Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT => false, Pdo\Mysql::ATTR_SSL_CA => '/other.pem'];
+        $driver = new MySql('app', 'root', '', sslCa: '/ca.pem', options: $mine);
+
+        expect($driver->attributes[Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT])->toBeFalse()
+            ->and($driver->attributes[Pdo\Mysql::ATTR_SSL_CA])->toBe('/other.pem');
+    });
+
+    it('counts the rows an UPDATE matched, as PostgreSQL and SQLite do, unless options say otherwise', function (): void {
+        $changed = new MySql('app', 'root', '', options: [Pdo\Mysql::ATTR_FOUND_ROWS => false]);
+
+        expect(new MySql('app', 'root', '')->attributes[Pdo\Mysql::ATTR_FOUND_ROWS])->toBeTrue()
+            ->and($changed->attributes[Pdo\Mysql::ATTR_FOUND_ROWS])->toBeFalse();
+    });
+
     it('builds the DSN', function (): void {
         $env = [
             'DB_DATABASE' => 'app',
@@ -200,10 +226,14 @@ describe('MySql', function (): void {
             ->and(new MySql('app', 'root', '')->dsn)->toBe('mysql:host=localhost;port=3306;dbname=app;charset=utf8mb4');
     });
 
-    it('rejects a semicolon that would inject a DSN parameter', function (string $name): void {
-        expect(fn() => new MySql(...['database' => 'app', 'username' => 'u', 'password' => 'p', $name => 'x;y=z']))
-            ->toThrow(InvalidArgumentException::class, "{$name} must not contain \";\".");
-    })->with(['host', 'database', 'charset']);
+    // pdo_mysql reads the DSN as a C string: what follows a NUL (the charset, say) is silently dropped
+    it('rejects a semicolon that would inject a DSN parameter, and a NUL byte that would cut the DSN', function (
+        string $name,
+        string $value,
+    ): void {
+        expect(fn() => new MySql(...['database' => 'app', 'username' => 'u', 'password' => 'p', $name => $value]))
+            ->toThrow(InvalidArgumentException::class, "{$name} must not contain \";\" or NUL bytes.");
+    })->with(['host', 'database', 'charset'])->with(['x;y=z', "x\0y"]);
 
     it('reports an unsafe DB_CHARSET', function (): void {
         $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => '', 'DB_CHARSET' => 'utf8;x=y'];
@@ -223,6 +253,7 @@ describe('MySql', function (): void {
         'lock wait timeout' => [databasePdoError('HY000', 1205), false],
         'deadlock' => [databasePdoError('40001', 1213), false],
         'no errorInfo' => [new PDOException('plain'), false],
+        'SQLSTATE class 08 as the code only' => [databasePdoCodeOnly('08006'), true],
     ]);
 });
 
@@ -279,7 +310,13 @@ describe('Postgres', function (): void {
     it('rejects characters that would inject a connection parameter', function (string $name, string $value): void {
         expect(fn() => new Postgres(...['database' => 'app', 'username' => 'u', 'password' => 'p', $name => $value]))
             ->toThrow(InvalidArgumentException::class, "{$name} must not contain");
-    })->with(['host', 'database', 'sslRootCert'])->with(['x;sslmode=disable', 'x sslmode=disable', "x'", 'x\\']);
+    })->with(['host', 'database', 'sslRootCert'])->with([
+        'x;sslmode=disable',
+        'x sslmode=disable',
+        "x'",
+        'x\\',
+        "x\0y", // libpq stops reading the DSN at a NUL: sslmode and sslrootcert after it would be dropped
+    ]);
 
     // errorInfo as pdo_pgsql reports it, captured against PostgreSQL 17
     it('tells a lost connection from a failed statement', function (PDOException $e, bool $lost): void {
@@ -298,6 +335,7 @@ describe('Postgres', function (): void {
         'deadlock' => [databasePdoError('40P01', 7), false],
         'other HY000' => [databasePdoError('HY000', 1), false],
         'no errorInfo' => [new PDOException('plain'), false],
+        'SQLSTATE class 08 as the code only' => [databasePdoCodeOnly('08006'), true],
     ]);
 });
 
@@ -473,5 +511,18 @@ describe('advisory locks', function (): void {
         $driver = new Sqlite();
 
         expect(fn() => $driver->unlock($driver->connect(), 'never-taken'))->not->toThrow(Throwable::class);
+    });
+
+    it('Sqlite ignores a second unlock of the same lock, and can take it again', function (): void {
+        $driver = new Sqlite();
+        $name = uniqid('job-', true);
+        $pdo = $driver->connect();
+        expect($driver->tryLock($pdo, $name))->toBeTrue();
+
+        $driver->unlock($pdo, $name);
+
+        // the closed file must not stay behind, or fclose() would be called on it again
+        expect(fn() => $driver->unlock($pdo, $name))->not->toThrow(Throwable::class)
+            ->and($driver->tryLock($pdo, $name))->toBeTrue();
     });
 });

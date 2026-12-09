@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Plumber\Database\Tests\Support;
 
+use PDOException;
 use PDOStatement;
 
 final class ScriptedStatement extends PDOStatement
@@ -26,11 +27,19 @@ final class ScriptedStatement extends PDOStatement
     public function execute(?array $params = null): bool
     {
         ++$this->pdo->executes;
-        if ($this->pdo->executeFailure !== null) {
-            throw $this->pdo->executeFailure;
-        }
+        $this->pdo->refuseWhenAborted();
 
-        return parent::execute($params);
+        try {
+            if ($this->pdo->executeFailure !== null) {
+                throw $this->pdo->executeFailure;
+            }
+
+            return parent::execute($params);
+        } catch (PDOException $e) {
+            $this->pdo->statementFailed();
+
+            throw $e;
+        }
     }
 
     #[\Override]

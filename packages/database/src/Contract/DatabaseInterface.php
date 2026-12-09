@@ -28,7 +28,9 @@ use TypeError;
 interface DatabaseInterface extends ConnectionInterface
 {
     /**
-     * Runs a write. A constraint violation is an Err; any other SQL error throws.
+     * Runs a write. A constraint violation is an Err; any other SQL error throws. The affected rows of an UPDATE are
+     * the ones it matched, changed or not, on every driver (MySQL's default counts only the changed ones: MySql asks
+     * for matched).
      *
      * @throws InvalidArgumentException when the parameters can't be bound as given
      *
@@ -78,6 +80,13 @@ interface DatabaseInterface extends ConnectionInterface
      * dead connection) throws its PDOException, never an Err: the transaction is rolled back first, or the
      * connection dropped when that fails too.
      *
+     * PostgreSQL aborts the transaction when a statement fails (a ConstraintViolation too): it can only be rolled
+     * back, and a COMMIT does that without an error. Return the Err to roll back; don't recover from it with
+     * catch() or ok() to carry on. If the work does, this throws the PDOException (SQLSTATE 25P02) instead of
+     * returning an Ok for data that was not stored. To carry on after a statement that may fail, avoid the failure
+     * (ON CONFLICT DO NOTHING) or wrap it in SAVEPOINT / ROLLBACK TO SAVEPOINT. MySQL and SQLite only undo the
+     * failed statement.
+     *
      * @template T
      * @template E
      *
@@ -87,7 +96,8 @@ interface DatabaseInterface extends ConnectionInterface
      *
      * @throws LogicException when a transaction is already open, or the work calls disconnect().
      * @throws TypeError when the work returns anything but a Result (a closure that forgets its `return`).
-     * @throws PDOException when the COMMIT fails.
+     * @throws PDOException when the COMMIT fails, or the work recovered from a statement that aborted the
+     * transaction (PostgreSQL).
      */
     #[\NoDiscard('an Err rolled the transaction back')]
     public function transaction(callable $work): Result;

@@ -41,6 +41,39 @@ function databaseCurrentPdo(Database $db): ?PDO
     return new ReflectionProperty(Database::class, 'pdo')->getValue($db);
 }
 
+/**
+ * A users table holding 'dup', on a connection that aborts a transaction on a failed statement (PostgreSQL) or only
+ * undoes that statement (MySQL, SQLite).
+ *
+ * @return array{Database, ScriptedPdo}
+ */
+function databaseUsersDb(bool $abortsTransaction): array
+{
+    $db = new Database(new Sqlite());
+    $pdo = new ScriptedPdo();
+    $pdo->abortsTransactionOnFailure = $abortsTransaction;
+    databaseInjectPdo($db, $pdo);
+    $db->execute('CREATE TABLE users (email TEXT NOT NULL UNIQUE)')->unwrap();
+    $db->execute('INSERT INTO users (email) VALUES (?)', ['dup'])->unwrap();
+
+    return [$db, $pdo];
+}
+
+/** Inserts 'first', then 'dup' again: the violation is recovered from, so the work still returns an Ok. */
+function databaseRecoverFromDuplicate(Database $db): Result
+{
+    return $db
+        ->execute('INSERT INTO users (email) VALUES (?)', ['first'])
+        ->andThen(fn(): Result => $db->execute('INSERT INTO users (email) VALUES (?)', ['dup']))
+        ->catch(ConstraintViolation::class, fn(): Result => ok(0));
+}
+
+/** @return list<string> */
+function databaseEmails(Database $db): array
+{
+    return array_map(fn(Row $row): string => $row->string('email'), $db->fetchAll('SELECT email FROM users ORDER BY email'));
+}
+
 describe('connection lifecycle', function (): void {
     it('connects lazily and reports the state', function (): void {
         $db = new Database(new Sqlite());
@@ -367,6 +400,41 @@ describe('transactions', function (): void {
 
         expect($db->fetchAll('SELECT * FROM users'))->toBe([])
             ->and(databaseCurrentPdo($db)->inTransaction())->toBeFalse();
+    });
+
+    it('throws instead of returning an Ok that stored nothing when a recovered failure aborted the transaction', function (): void {
+        // PostgreSQL turns the COMMIT of an aborted transaction into a ROLLBACK, without an error
+        [$db, $pdo] = databaseUsersDb(abortsTransaction: true);
+
+        expect(fn() => $db->transaction(fn(Database $db): Result => databaseRecoverFromDuplicate($db)))
+            ->toThrow(PDOException::class, 'current transaction is aborted');
+
+        expect($pdo->inTransaction())->toBeFalse()
+            ->and(databaseEmails($db))->toBe(['dup'])
+            ->and($db->transaction(fn(): Result => ok('next'))->unwrap())->toBe('next')
+            ->and($pdo->queries)->toBe(1); // the failure of the first transaction is not held against the next
+    });
+
+    it('commits a recovered failure where the server only undoes the failed statement (MySQL, SQLite)', function (): void {
+        [$db, $pdo] = databaseUsersDb(abortsTransaction: false);
+
+        $result = $db->transaction(fn(Database $db): Result => databaseRecoverFromDuplicate($db));
+
+        expect($result->unwrap())->toBe(0)
+            ->and(databaseEmails($db))->toBe(['dup', 'first'])
+            ->and($pdo->queries)->toBe(1); // the one probe, sent because a statement failed
+    });
+
+    it('sends no extra statement unless one failed inside the transaction', function (): void {
+        [$db, $pdo] = databaseUsersDb(abortsTransaction: true);
+
+        // a violation outside a transaction aborts nothing
+        expect($db->execute('INSERT INTO users (email) VALUES (?)', ['dup'])->isErr())->toBeTrue();
+        $result = $db->transaction(fn(Database $db): Result => $db->execute('INSERT INTO users (email) VALUES (?)', ['a']));
+
+        expect($result->isOk())->toBeTrue()
+            ->and(databaseEmails($db))->toBe(['a', 'dup'])
+            ->and($pdo->queries)->toBe(0);
     });
 
     it('refuses nested transactions', function (): void {

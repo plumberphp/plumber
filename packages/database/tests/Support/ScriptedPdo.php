@@ -10,7 +10,8 @@ use PDOStatement;
 
 /**
  * A sqlite PDO whose prepare/execute/beginTransaction/commit/rollBack can be scripted to fail, to simulate a dropped
- * connection (assign it to Database::$pdo with reflection).
+ * connection (assign it to Database::$pdo with reflection), or a server that aborts a transaction on a failed
+ * statement.
  */
 final class ScriptedPdo extends PDO
 {
@@ -43,9 +44,20 @@ final class ScriptedPdo extends PDO
     /** pdo_pgsql's inTransaction() is true on a dead connection, whether or not a transaction was begun. */
     public bool $reportsTransactionWhenDead = false;
 
+    /** query() calls: Database runs everything else through prepare(), so these are its probes */
+    public int $queries = 0;
+
+    /**
+     * PostgreSQL's way: a failed statement aborts the open transaction. Every statement after it fails with SQLSTATE
+     * 25P02, and COMMIT rolls back without an error. MySQL and SQLite only undo the failed statement.
+     */
+    public bool $abortsTransactionOnFailure = false;
+
     public bool $prepareReturnsFalse = false;
 
     public bool $lastInsertIdReturnsFalse = false;
+
+    private bool $aborted = false;
 
     public function __construct()
     {
@@ -58,6 +70,17 @@ final class ScriptedPdo extends PDO
     {
         $e = new PDOException('MySQL server has gone away');
         $e->errorInfo = [$sqlState, $driverCode, 'MySQL server has gone away'];
+
+        return $e;
+    }
+
+    /** What pdo_pgsql throws from a statement sent inside an aborted transaction. */
+    public static function aborted(): PDOException
+    {
+        $detail = 'ERROR:  current transaction is aborted, commands ignored until end of transaction block';
+        $e = new PDOException("SQLSTATE[25P02]: In failed sql transaction: 7 {$detail}");
+        $e->errorInfo = ['25P02', 7, $detail];
+        new \ReflectionProperty(\Exception::class, 'code')->setValue($e, '25P02');
 
         return $e;
     }
@@ -98,6 +121,29 @@ final class ScriptedPdo extends PDO
     }
 
     #[\Override]
+    public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false
+    {
+        ++$this->queries;
+        $this->refuseWhenAborted();
+
+        return parent::query(...func_get_args());
+    }
+
+    /** @throws PDOException inside a transaction a failed statement aborted */
+    public function refuseWhenAborted(): void
+    {
+        if ($this->aborted) {
+            throw self::aborted();
+        }
+    }
+
+    /** Called by a statement that failed. */
+    public function statementFailed(): void
+    {
+        $this->aborted = $this->abortsTransactionOnFailure && parent::inTransaction();
+    }
+
+    #[\Override]
     public function beginTransaction(): bool
     {
         ++$this->begins;
@@ -115,6 +161,13 @@ final class ScriptedPdo extends PDO
             throw $this->commitFailure;
         }
 
+        if ($this->aborted) {
+            // what PostgreSQL does: no error, and the transaction is gone with its changes
+            $this->aborted = false;
+
+            return parent::rollBack();
+        }
+
         return parent::commit();
     }
 
@@ -130,6 +183,8 @@ final class ScriptedPdo extends PDO
         if ($this->rollBackFailure !== null) {
             throw $this->rollBackFailure;
         }
+
+        $this->aborted = false;
 
         return parent::rollBack();
     }
