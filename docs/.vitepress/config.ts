@@ -22,7 +22,15 @@ const packages = [
 // Every package is released together under one tag (see AGENTS.md); the site shows that tag and the commit it was
 // built from. The docs workflow checks out the full history, tags included.
 const git = (...args: string[]): string => execFileSync('git', args, { encoding: 'utf8' }).trim()
-const release = git('describe', '--tags', '--abbrev=0', '--match', 'v*')
+const latestRelease = (): string => {
+  try {
+    return git('describe', '--tags', '--abbrev=0', '--match', 'v*')
+  } catch (cause) {
+    // A fork or a shallow clone has no tags: say how to get them instead of leaving git's bare error.
+    throw new Error(`The docs name the latest release, and this clone has no v* tag. Fetch them: git fetch --tags ${repo}.git`, { cause })
+  }
+}
+const release = latestRelease()
 const releaseCommit = git('rev-list', '-n', '1', release)
 const commit = git('rev-parse', 'HEAD')
 const commitsSinceRelease = Number(git('rev-list', '--count', `${release}..HEAD`))
