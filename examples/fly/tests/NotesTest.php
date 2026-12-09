@@ -41,11 +41,24 @@ function flyPost(App $app, array $body, string $authorization = 'Bearer ci-key')
 }
 
 afterEach(function (): void {
+    // The test's $app is gone by now, so its SQLite file (and WAL/SHM files, if a handle outlived it) can go.
+    $file = getenv('DB_PATH');
+    if (is_string($file)) {
+        array_map(unlink(...), array_filter([$file, "{$file}-wal", "{$file}-shm"], file_exists(...)));
+    }
+
     putenv('DB_PATH');
     putenv('API_KEY');
 });
 
 describe('the Fly example notes', function (): void {
+    it('answers /up, the health check Fly polls, with ok', function (): void {
+        $response = flyApp()->handle(Requests::make('GET', '/up'));
+
+        expect($response->getStatusCode())->toBe(200);
+        expect(Requests::decode($response))->toBe(['status' => 'ok']);
+    });
+
     it('stores a note and lists it', function (): void {
         $app = flyApp();
 
@@ -54,6 +67,29 @@ describe('the Fly example notes', function (): void {
         expect($created->getStatusCode())->toBe(201);
         expect(Requests::decode($created)['text'])->toBe('hello');
         expect(Requests::decode($app->handle(Requests::make('GET', '/notes')))[0]['text'])->toBe('hello');
+    });
+
+    it('stores a note of 500 characters, counting characters and not bytes', function (string $text): void {
+        $app = flyApp();
+
+        expect(flyPost($app, ['text' => $text])->getStatusCode())->toBe(201);
+        expect(Requests::decode($app->handle(Requests::make('GET', '/notes')))[0]['text'])->toBe($text);
+    })->with([
+        'ascii' => [str_repeat('x', 500)],
+        'two-byte characters' => [str_repeat('é', 500)],
+    ]);
+
+    it('lists the newest 50 notes first', function (): void {
+        $app = flyApp();
+        foreach (range(1, 51) as $n) {
+            expect(flyPost($app, ['text' => "note {$n}"])->getStatusCode())->toBe(201);
+        }
+
+        $texts = array_column(Requests::decode($app->handle(Requests::make('GET', '/notes'))), 'text');
+
+        expect($texts)->toHaveCount(50);
+        expect($texts[0])->toBe('note 51');
+        expect($texts[49])->toBe('note 2');
     });
 
     it('answers 422, and stores nothing, when text is not a string of 1 to 500 characters', function (mixed $text): void {
