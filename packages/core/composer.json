@@ -31,7 +31,8 @@
   "provide": {
     "psr/container-implementation": "2.0",
     "psr/http-factory-implementation": "1.0",
-    "psr/http-message-implementation": "2.0"
+    "psr/http-message-implementation": "2.0",
+    "psr/log-implementation": "3.0"
   },
   "suggest": {
     "plumberphp/events": "PSR-14 events: listeners resolved from the container",
