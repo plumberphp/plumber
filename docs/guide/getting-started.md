@@ -102,7 +102,7 @@ use Plumber\FrankenPhp\FrankenPhpWorkerRuntime; // composer require plumberphp/f
 
 $app = require __DIR__ . '/bootstrap.php';
 
-new FrankenPhpWorkerRuntime()->run($app);
+new FrankenPhpWorkerRuntime(maxRequests: 10_000)->run($app); // restart the worker every 10k requests; 0 = never
 ```
 
 :::
