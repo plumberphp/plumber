@@ -94,6 +94,26 @@ describe('EventDispatcher', function (): void {
         expect($log)->toBe(['first:0', 'first:1', 'second:1', 'second:0']);
     });
 
+    it('hears a listener registered during a dispatch from the next dispatch on', function (): void {
+        $provider = new ListenerProvider();
+        $registered = false;
+        $provider->listen(UserRegistered::class, static function (UserRegistered $e) use ($provider, &$registered): void {
+            $e->heardBy[] = 'early';
+            if ($registered) {
+                return;
+            }
+
+            $registered = true;
+            $provider->listen(UserRegistered::class, static function (UserRegistered $e): void {
+                $e->heardBy[] = 'late';
+            });
+        });
+        $dispatcher = new EventDispatcher($provider);
+
+        expect($dispatcher->dispatch(new UserRegistered())->heardBy)->toBe(['early'])
+            ->and($dispatcher->dispatch(new UserRegistered())->heardBy)->toBe(['early', 'late']);
+    });
+
     it('works with any PSR-14 listener provider, generators included', function (): void {
         $provider = new class implements ListenerProviderInterface {
             public function getListenersForEvent(object $event): iterable

@@ -7,6 +7,7 @@ use Plumber\Container\Exception\ContainerException;
 use Plumber\Events\ListenerProvider;
 use Plumber\Events\Tests\Support\Fixture\Event\AuditableEvent;
 use Plumber\Events\Tests\Support\Fixture\Event\AuditTrail;
+use Plumber\Events\Tests\Support\Fixture\Event\HiddenListener;
 use Plumber\Events\Tests\Support\Fixture\Event\Mailbox;
 use Plumber\Events\Tests\Support\Fixture\Event\NotAListener;
 use Plumber\Events\Tests\Support\Fixture\Event\SendWelcomeEmail;
@@ -154,8 +155,22 @@ describe('ListenerProvider', function (): void {
 
         expect(fn(): array => eventsHeard($provider, new stdClass()))->toThrow(LogicException::class, $message);
     })->with([
-        'not invokable' => [NotAListener::class, NotAListener::class . ' has no listener method __invoke.'],
-        'missing method' => [[NotAListener::class, 'handle'], NotAListener::class . ' has no listener method handle.'],
+        'not invokable' => [
+            NotAListener::class,
+            NotAListener::class . " is not an invokable class: add a public __invoke(object \$event), or register [" . NotAListener::class . "::class, 'method'].",
+        ],
+        'missing method' => [
+            [NotAListener::class, 'handle'],
+            NotAListener::class . '::handle() is missing or not public; a listener method must be public.',
+        ],
+        'private method' => [
+            [HiddenListener::class, 'record'],
+            HiddenListener::class . '::record() is missing or not public; a listener method must be public.',
+        ],
+        'protected method' => [
+            [HiddenListener::class, 'notify'],
+            HiddenListener::class . '::notify() is missing or not public; a listener method must be public.',
+        ],
     ]);
 
     it('refuses an unknown event type', function (): void {
