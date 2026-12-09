@@ -7,11 +7,13 @@ namespace Plumber\Mcp;
 use Closure;
 use Composer\InstalledVersions;
 use InvalidArgumentException;
+use Mcp\Server\Capability\Attribute\Schema;
 use Mcp\Server\Exception\ToolCallException;
 use Plumber\App;
 use Plumber\Http\Enum\Method;
 use Plumber\Http\Factory\HttpFactory;
 use Plumber\Mcp\Internal\Describe;
+use Plumber\Mcp\Internal\JsonText;
 use Plumber\Routing\Error\MethodNotAllowed;
 use Plumber\Routing\Route;
 use Psr\Http\Message\ResponseInterface;
@@ -92,13 +94,21 @@ final readonly class AppTools
 
     /**
      * @param string $method the request's HTTP method, e.g. GET
-     * @param string $path the request path without the query string, e.g. /users/42
+     * @param string $path the request path, starting with "/", without a query string or fragment, e.g. /users/42
      *
      * @return array{status: int, route?: RouteInfo, params?: array<string, string>, allowed?: list<string>}
      */
     public function matchRoute(string $method, string $path): array
     {
-        $result = $this->app->router->match(self::method($method), $path === '' ? '/' : $path);
+        $path = $path === '' ? '/' : $path;
+        if (preg_match('#^/[^?\#]*$#D', $path) !== 1) {
+            throw new ToolCallException(sprintf(
+                'match_route takes the path only, starting with "/" (e.g. "/users/42"), got "%s"; send_request takes a query string.',
+                $path,
+            ));
+        }
+
+        $result = $this->app->router->match(self::method($method), $path);
         if ($result->isOk()) {
             return [
                 'status' => 200,
@@ -122,8 +132,11 @@ final readonly class AppTools
      * @param string $name the route's name, e.g. users.show
      * @param array<string, string|int> $params placeholder values; keys the path doesn't use become the query string
      */
-    public function routeUrl(string $name, array $params = []): string
-    {
+    public function routeUrl(
+        string $name,
+        #[Schema(additionalProperties: ['type' => ['string', 'integer']])]
+        array $params = [],
+    ): string {
         try {
             return $this->app->router->url($name, $params);
         } catch (Throwable $e) {
@@ -160,7 +173,8 @@ final readonly class AppTools
      * string, the Cookie header as cookies and, for an urlencoded POST, the form fields.
      *
      * The body is the first MAX_BODY bytes, cut between characters. When that is not UTF-8 text (an image, a gzip)
-     * it is base64 and `encoding` says so.
+     * it is base64 and `encoding` says so. A header value that is not UTF-8 has its non-ASCII bytes written as
+     * octal escapes (`caf\351`), so the response is still JSON.
      *
      * @param string $method the HTTP method, e.g. POST
      * @param string $uri the path with an optional query string, e.g. /users?after=50
@@ -178,24 +192,30 @@ final readonly class AppTools
     public function sendRequest(string $method, string $uri, array $headers = [], string $body = ''): array
     {
         $request = self::request(strtoupper($method), $uri, $headers, $body);
-        $response = self::quietly(fn(): ResponseInterface => $this->app->handle($request));
+        try {
+            $response = self::quietly(fn(): ResponseInterface => $this->app->handle($request));
+        } catch (Throwable $e) {
+            // handle() throws only when the pipeline can't be built (a Responder or logger binding that fails): say why.
+            throw new ToolCallException($e::class . ': ' . $e->getMessage(), previous: $e);
+        }
+
         $content = (string) $response->getBody();
 
         $responseHeaders = [];
         foreach ($response->getHeaders() as $name => $values) {
-            $responseHeaders[(string) $name] = array_values($values);
+            $responseHeaders[(string) $name] = array_map(JsonText::header(...), array_values($values));
         }
 
         return [
             'status' => $response->getStatusCode(),
             'headers' => $responseHeaders,
-            ...self::text($content),
+            ...JsonText::body($content, self::MAX_BODY),
             'truncated' => strlen($content) > self::MAX_BODY,
         ];
     }
 
     /**
-     * @param array<string, string> $headers
+     * @param array<array-key, string> $headers a JSON object's numeric keys are ints
      */
     private static function request(string $method, string $uri, array $headers, string $body): ServerRequestInterface
     {
@@ -203,7 +223,7 @@ final readonly class AppTools
         try {
             $request = $factory->createServerRequest($method, $uri);
             foreach ($headers as $name => $value) {
-                $request = $request->withHeader($name, $value);
+                $request = $request->withHeader((string) $name, $value);
             }
         } catch (InvalidArgumentException $e) {
             throw new ToolCallException($e->getMessage(), previous: $e);
@@ -245,29 +265,6 @@ final readonly class AppTools
         return $cookies;
     }
 
-    /**
-     * The first MAX_BODY bytes of a body as JSON can carry them: text cut before a character the limit would split,
-     * or, when that is not UTF-8, the raw bytes in base64.
-     *
-     * @return array{body: string, encoding: 'utf-8'|'base64'}
-     */
-    private static function text(string $content): array
-    {
-        $text = substr($content, offset: 0, length: self::MAX_BODY);
-        if (strlen($content) > self::MAX_BODY) {
-            // A UTF-8 character is at most 4 bytes: stepping back over at most 3 continuation bytes reaches its start.
-            for ($i = 0; $i < 3 && (ord($content[strlen($text)]) & 0xC0) === 0x80; $i++) {
-                $text = substr($text, offset: 0, length: -1);
-            }
-        }
-
-        return (
-            preg_match('//u', $text) === 1
-                ? ['body' => $text, 'encoding' => 'utf-8']
-                : ['body' => base64_encode(substr($content, offset: 0, length: self::MAX_BODY)), 'encoding' => 'base64']
-        );
-    }
-
     private static function method(string $method): Method
     {
         return (
@@ -280,7 +277,8 @@ final readonly class AppTools
     }
 
     /**
-     * Anything the app prints would corrupt the JSON-RPC stream on STDOUT, so it is dropped.
+     * Anything the app prints would corrupt the JSON-RPC stream on STDOUT, so it is dropped, along with any output
+     * buffer the app opened and left open.
      *
      * @template T
      *
@@ -290,11 +288,15 @@ final readonly class AppTools
      */
     private static function quietly(Closure $work): mixed
     {
+        $level = ob_get_level();
         ob_start();
         try {
             return $work();
         } finally {
-            ob_end_clean();
+            // Down to where we started, not just one: a handler can leave a buffer open (or close ours).
+            for ($open = ob_get_level(); $open > $level; $open--) {
+                ob_end_clean();
+            }
         }
     }
 }
