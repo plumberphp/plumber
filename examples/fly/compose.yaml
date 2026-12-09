@@ -6,7 +6,7 @@ services:
     ports:
       - "127.0.0.1:${APP_PORT:-8080}:8080"
     environment:
-      API_KEY: ${API_KEY:?set API_KEY in .env (cp .env.example .env)}
+      API_KEY: ${API_KEY:?set API_KEY in .env (cp .env.example .env, then fill it in)}
     volumes:
       - storage:/storage # the SQLite file, like the Fly volume
     # Like a Fly Machine: code baked in, nothing writable but the volume and scratch space.
