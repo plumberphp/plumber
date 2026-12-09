@@ -283,6 +283,14 @@ describe('get()', function (): void {
         expect(new NotFoundException())->toBeInstanceOf(NotFoundExceptionInterface::class);
     });
 
+    it('says how to fix an unbound interface or a mistyped class', function (): void {
+        expect(static fn() => new Container()->get(Contract::class))->toThrow(
+            NotFoundException::class,
+            'If it is an interface, bind it with $container->set(Foo::class, fn() => …); if it is a class, check its'
+            . ' spelling and the autoloader.',
+        );
+    });
+
     it('autowires nested dependencies', function (): void {
         $object = new Container()->get(NeedsNeedsPlain::class);
 
