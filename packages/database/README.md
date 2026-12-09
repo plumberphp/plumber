@@ -12,8 +12,13 @@ composer require plumberphp/database
 ```php
 use Plumber\Database\Database;
 use Plumber\Database\Driver\Postgres;
+use Plumber\Database\Error\InvalidSetting;
+use Plumber\Database\Error\MissingSetting;
 
-$db = new Database(Postgres::fromEnvironment()->unwrap()); // or new MySql(...), new Sqlite('app.db')
+// An Err says which variable to fix; unwrap() would throw "Called unwrap() on Err" and hide it.
+$db = new Database(Postgres::fromEnvironment()->unwrapOrElse( // or new MySql(...), new Sqlite('app.db')
+    static fn(MissingSetting|InvalidSetting $e): never => throw new LogicException($e->message),
+));
 
 $user = $db->fetchOne( // Ok(Row) | Err(RowNotFound)
     <<<'SQL'

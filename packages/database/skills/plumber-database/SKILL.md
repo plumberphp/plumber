@@ -32,9 +32,10 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
   (`$name`, `$reason`); both carry a `$message` to throw as it is ("Set the DB_USERNAME environment
   variable.", "The DB_PORT environment variable must be a port number, 1 to 65535."). Constructors take the
   same values and throw `InvalidArgumentException` for an unusable one.
-- PDO options in the constructor's `options` merge over a 10 s connect timeout and
-  `Database::PDO_DEFAULTS`: exceptions, associative fetches, native prepares, no stringified numbers.
-  `$driver->attributes` is what `connect()` passes.
+- PDO options in the constructor's `options` merge over `Database::PDO_DEFAULTS`: exceptions, associative
+  fetches, native prepares, no stringified numbers. `MySql` and `Postgres` also default `PDO::ATTR_TIMEOUT`
+  to a 10 s connect timeout, and `$driver->attributes` is what their `connect()` passes. `Sqlite` has neither:
+  its `PDO::ATTR_TIMEOUT` is how long a write waits for a lock.
 - TLS: `DB_SSL_CA` / `new MySql(…, sslCa: $path)` verifies the server certificate. PostgreSQL:
   `DB_SSL_CA` / `new Postgres(…, sslRootCert: $path)` verifies it too (`verify-full`); add
   `DB_SSLMODE` / `sslMode: SslMode::VerifyCa` (`Enum\SslMode`) to change the mode, which is kept even
@@ -44,7 +45,8 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
 - `DB_SSLMODE` is one of `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`; an empty
   `DB_SSL_CA` or `DB_SSLMODE` counts as unset.
 - The connection opens on the first query. `connect()`, `disconnect()` and `isConnected` are on the
-  interface too.
+  interface too. `disconnect()` throws `LogicException` inside `transaction()`: the rest of the work would
+  run on a new connection, outside the transaction.
 - Repositories depend on `Contract\DatabaseInterface`, never on a driver.
 
 ## Query
@@ -89,9 +91,10 @@ statements.
 
 - Bound with their type: int, bool (1/0 on MySQL/SQLite), null, float (exact shortest form), string,
   backed enum (its value). Anything else (array, `DateTimeImmutable`: format it, `NAN`, `INF`) throws.
-- `InvalidArgumentException` before the query runs for mixed list/named keys, a name that can't be a
-  placeholder, a name given twice, or values that don't match the placeholders. Mago flags mixed keys
-  and wrong value types statically.
+- `InvalidArgumentException` before the query runs for mixed list/named keys, a list that isn't keyed
+  0, 1, 2… (after `array_filter()`: wrap it in `array_values()`), a name that can't be a placeholder, a name
+  given twice, or values that don't match the placeholders. Mago flags mixed keys and wrong value types
+  statically.
 - SQLite binds a placeholder without a value as NULL (MySQL/PostgreSQL throw), and allows a repeated
   name (they don't): don't rely on either.
 
@@ -149,8 +152,10 @@ public function rename(int $id, string $name): Result // Result<null, UserNotFou
 ## Transactions
 
 Only an `Ok` commits. An `Err` rolls back and is returned; an exception rolls back and propagates.
-Nested transactions are refused. A failing `COMMIT` (a deferred constraint, a dead connection) throws the
-`PDOException`, never an `Err`: the transaction is rolled back first, or the connection dropped.
+Nested transactions and `disconnect()` inside the work throw `LogicException`; work that returns anything
+but a `Result` (a block closure without `return`) throws `TypeError`. A failing `COMMIT` (a deferred
+constraint, a dead connection) throws the `PDOException`, never an `Err`: the transaction is rolled back
+first, or the connection dropped.
 
 ```php
 $db->transaction(static fn(DatabaseInterface $db): Result => $db
