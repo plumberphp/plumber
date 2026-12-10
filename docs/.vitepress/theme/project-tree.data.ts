@@ -67,7 +67,22 @@ const fly: Omit<ProjectFile, 'html' | 'icon'>[] = [
   { path: 'examples/fly/docker/caddy/worker.caddyfile', note: 'Sends every request that isn\'t a file in public/ to worker.php.', link: '/frankenphp/#worker-mode' },
 ]
 
-const trees = { example, fly }
+// The SSE and WebSocket recipe on the Examples page: the files of the example app that make it work.
+const realtime: Omit<ProjectFile, 'html' | 'icon'>[] = [
+  { path: 'example/src/Http/Controller/EventController.php', note: 'GET /events: a route that returns a streamed Response, one `tick` event per second.', link: '/guide/examples#server-sent-events-and-websockets' },
+  { path: 'example/src/Realtime/Sse/EventStream.php', note: 'The response body: each event the generator yields becomes one SSE message, flushed before the next one is awaited.', link: '/guide/runtimes' },
+  { path: 'example/bin/ws-server.php', note: 'Entry script of the WebSocket server: its own long-running process, started with php, never behind php-fpm or a worker.', link: '/guide/runtimes' },
+  { path: 'example/bin/ws-client.php', note: 'Sends one message in JSON or CBOR and prints the broadcast, with its size on the wire.' },
+  { path: 'example/src/Realtime/WebSocket/Server.php', note: 'The stream_select() loop: accepts, reads, writes, broadcasts to the clients of the same path.' },
+  { path: 'example/src/Realtime/WebSocket/Endpoint.php', note: '/json: text frames, JSON. /cbor: binary frames only, CBOR; a text frame there closes with 1003.' },
+  { path: 'example/src/Realtime/WebSocket/Handshake.php', note: 'Validates the upgrade request (RFC 6455 §4.2.1) and builds the 101 answer.' },
+  { path: 'example/src/Realtime/WebSocket/Frame.php', note: 'Frame encode and decode: masking, 7, 16 and 64-bit lengths, size limit.' },
+  { path: 'example/src/Realtime/WebSocket/Connection.php', note: 'One client: its buffers and the fragmented message in progress.' },
+  { path: 'example/src/Realtime/WebSocket/Opcode.php', note: 'The frame opcodes.' },
+  { path: 'example/src/Realtime/Cbor.php', note: 'A small RFC 8949 codec: integers, floats, text, bytes, booleans, null, lists and maps.' },
+]
+
+const trees = { example, fly, realtime }
 
 // Fence languages by file name, then extension; anything else is plain text.
 const languages: Record<string, string> = {
@@ -122,6 +137,9 @@ const folderIcons: Record<string, string> = {
   Contract: 'contract',
   Repository: 'repository',
   Listener: 'event',
+  Realtime: 'client',
+  Sse: 'event',
+  WebSocket: 'server',
 }
 
 const svg = (name: string): string => {

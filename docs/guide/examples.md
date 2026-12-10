@@ -469,3 +469,5 @@ formats on one port: `/json` speaks JSON in text frames, `/cbor` speaks [CBOR](h
 frames only and closes a client that sends a text frame (1003). `php example/bin/ws-client.php cbor hello`
 sends one message and prints the broadcast; for the same message CBOR is about 30% smaller than JSON on the
 wire. Put it behind your proxy's WebSocket upgrade, next to the HTTP app.
+
+<ProjectTree tree="realtime" initial="example/src/Realtime/WebSocket/Endpoint.php" />
