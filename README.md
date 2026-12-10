@@ -198,7 +198,6 @@ This is a monorepo. Each `packages/<name>` is published from a read-only split
 |---|---|
 | `packages/core/` | the framework (`Plumber\`), its tests and the `plumber-php` agent skill |
 | `packages/events/`, `database/`, `frankenphp/`, `mcp/` | the extensions: each with `src/`, `tests/`, `docs/` (served at `/<name>/`) and `skills/` |
-| `packages/view/` | parked template renderer, not wired in and not published |
 | `docs/` | the VitePress site: core guide, reference, and the package pages pulled in from `packages/*/docs` |
 | `example/` | runnable API using the packages through a Composer path repository |
 | `examples/fly/` | standalone SQLite app that installs the packages from Packagist, [deployed to Fly.io](https://plumberphp.dev/guide/deployment) |

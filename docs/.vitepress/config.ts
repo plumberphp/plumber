@@ -17,7 +17,6 @@ const packages = [
   { id: 'events', text: 'Events' },
   { id: 'frankenphp', text: 'FrankenPHP worker' },
   { id: 'mcp', text: 'MCP server' },
-  { id: 'view', text: 'View (parked)' },
 ]
 
 // Every package is released together under one tag (see AGENTS.md); the site shows that tag and the commit it was
@@ -36,7 +35,7 @@ const releaseCommit = git('rev-list', '-n', '1', release)
 const commit = git('rev-parse', 'HEAD')
 const commitsSinceRelease = Number(git('rev-list', '--count', `${release}..HEAD`))
 const short = (sha: string): string => sha.slice(0, 7)
-const published = ['core', ...packages.filter(p => p.id !== 'view').map(p => p.id)]
+const published = ['core', ...packages.map(p => p.id)]
 
 export default defineConfig({
   title: 'Plumber PHP',

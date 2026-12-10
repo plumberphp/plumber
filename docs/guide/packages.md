@@ -25,9 +25,6 @@ composer require --dev plumberphp/mcp
 
 `plumberphp/mcp` is a tool for coding agents, not part of the running app, so it goes in `require-dev`.
 
-The repository also holds `plumberphp/view`, plain PHP templates. It is parked: not wired into the
-framework and not published, so there is nothing to install.
-
 <ArchifyDiagram name="packages" title="Core, the packages, and where yours plug in" :height="640" />
 
 ## Extension points

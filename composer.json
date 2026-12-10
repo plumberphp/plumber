@@ -29,8 +29,7 @@
     "plumberphp/database": "self.version",
     "plumberphp/events": "self.version",
     "plumberphp/frankenphp": "self.version",
-    "plumberphp/mcp": "self.version",
-    "plumberphp/view": "self.version"
+    "plumberphp/mcp": "self.version"
   },
   "provide": {
     "psr/container-implementation": "2.0",
@@ -47,7 +46,6 @@
       "Plumber\\Database\\": "packages/database/src/",
       "Plumber\\FrankenPhp\\": "packages/frankenphp/src/",
       "Plumber\\Mcp\\": "packages/mcp/src/",
-      "Plumber\\View\\": "packages/view/src/",
       "Plumber\\Events\\": "packages/events/src/"
     }
   },

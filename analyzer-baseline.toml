@@ -144,8 +144,3 @@ code = "imprecise-type"
 message = "Type `array` in parameter `$entry` is imprecise, equivalent to `array<array-key, mixed>`."
 count = 3
 
-[[issues]]
-file = "packages/view/src/View.php"
-code = "imprecise-type"
-message = "Type `array` in parameter `$__data` is imprecise, equivalent to `array<array-key, mixed>`."
-count = 1

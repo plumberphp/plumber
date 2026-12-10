@@ -64,7 +64,7 @@ The six dimensions:
 
 | Key | Default | Meaning |
 |---|---|---|
-| `packages` | `["core","database","events","frankenphp","mcp"]` | Packages to audit (`view` is parked) |
+| `packages` | `["core","database","events","frankenphp","mcp"]` | Packages to audit |
 | `repo` | `true` | Also audit Dockerfile, compose, workflows, the examples, bench and docs tooling |
 | `dimensions` | all six | Subset, e.g. `["security","worker-memory"]` |
 | `maxRounds` / `dryRounds` | `3` / `1` | Loop bounds |
