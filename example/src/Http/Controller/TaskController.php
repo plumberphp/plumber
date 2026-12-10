@@ -129,6 +129,8 @@ final readonly class TaskController
             return;
         }
 
+        // max_execution_time (30 s by default) would kill a stream that is meant to live longer than that.
+        set_time_limit(self::STREAM_SECONDS + 10);
         $until = time() + self::STREAM_SECONDS;
         $beat = time();
 
