@@ -5,11 +5,15 @@ declare(strict_types=1);
 use App\Generated\User;
 use App\Http\Controller\EventController;
 use App\Http\Controller\HomeController;
+use App\Http\Controller\PageController;
+use App\Http\Controller\TaskController;
 use App\Http\Controller\UserController;
 use App\Http\Middleware\RequestId;
 use App\Http\Middleware\RequireApiKey;
 use App\Shared\Contract\ClockInterface;
 use App\Shared\SystemClock;
+use App\Task\Contract\TaskRepositoryInterface;
+use App\Task\Repository\PdoTaskRepository;
 use App\User\Contract\UserRepositoryInterface;
 use App\User\Event\UserRegistered;
 use App\User\Listener\LogRegistration;
@@ -46,6 +50,10 @@ $container->set(UserRepositoryInterface::class, static fn(Container $c): UserRep
     'memory' => new InMemoryUserRepository(),
     default => $c->make(PdoUserRepository::class), // autowired: DatabaseInterface comes from the binding above
 });
+// Tasks need the database: the realtime feed is shared by every worker, so there is no in-memory variant.
+$container->set(TaskRepositoryInterface::class, static fn(Container $c): TaskRepositoryInterface => $c->make(
+    PdoTaskRepository::class,
+));
 // Configuration can't be autowired, so this middleware gets an explicit factory.
 $container->set(RequireApiKey::class, static fn(): RequireApiKey => new RequireApiKey((string) getenv('API_KEY')));
 
@@ -55,7 +63,13 @@ $app = new App($container, debug: filter_var(getenv('APP_DEBUG'), FILTER_VALIDAT
 $app->middleware(RequestId::class, JsonBodyParser::class);
 
 // Attribute routes.
-$app->controllers(EventController::class, HomeController::class, UserController::class);
+$app->controllers(
+    EventController::class,
+    HomeController::class,
+    PageController::class,
+    TaskController::class,
+    UserController::class,
+);
 
 // Side effects of a use case listen to its events; a class listener is built only when its event happens.
 $app->extend($events = new Events());

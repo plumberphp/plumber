@@ -14,7 +14,7 @@ use RuntimeException;
  * SapiEmitter echoes what read() returns and never flushes, so read() flushes the previous event first: the
  * client gets every event as it is produced, not when PHP's output buffer fills.
  *
- * @phpstan-type Event array{data: mixed, event?: string, id?: string|int}
+ * @phpstan-type Event array{data: mixed, event?: string, id?: string|int, retry?: int}
  */
 final class EventStream implements StreamInterface
 {
@@ -44,6 +44,10 @@ final class EventStream implements StreamInterface
 
         if (isset($event['event'])) {
             $out .= "event: {$event['event']}\n";
+        }
+
+        if (isset($event['retry'])) {
+            $out .= "retry: {$event['retry']}\n"; // milliseconds the browser waits before it reconnects
         }
 
         $data = is_string($event['data']) ? $event['data'] : json_encode($event['data'], JSON_THROW_ON_ERROR);

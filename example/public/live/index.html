@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Live tasks · plumber</title>
+    <meta name="description" content="A realtime task list on plumberphp: REST writes, a Server-Sent Events change feed, no framework on the client." />
+    <link rel="icon" href="data:," />
+
+    <!--
+      Everything the first paint needs is requested up front, in parallel, instead of being discovered one import
+      at a time: the stylesheet, the whole module graph, and the snapshot app.js is about to fetch.
+    -->
+    <link rel="stylesheet" href="/live/css/app.css" />
+    <link rel="modulepreload" href="/live/js/lib/feed.js" />
+    <link rel="modulepreload" href="/live/js/lib/collection.js" />
+    <link rel="modulepreload" href="/live/js/app.js" />
+    <link rel="preload" as="fetch" href="/api/tasks" crossorigin="anonymous" fetchpriority="high" />
+    <script type="module" src="/live/js/app.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Tasks</h1>
+        <p id="status" class="status" data-status="connecting" role="status">
+          <span class="dot" aria-hidden="true"></span><span id="status-text">Connecting</span>
+        </p>
+      </header>
+
+      <form id="add" autocomplete="off">
+        <label class="visually-hidden" for="new-title">New task</label>
+        <input id="new-title" name="title" placeholder="What needs doing?" maxlength="200" required autofocus />
+        <button type="submit">Add</button>
+      </form>
+
+      <p id="summary" class="summary" aria-live="polite"></p>
+      <ul id="list" class="list"></ul>
+      <p id="empty" class="empty" hidden>Nothing here. Open this page in a second window and add something.</p>
+
+      <details class="activity">
+        <summary>Change feed</summary>
+        <ol id="activity" reversed></ol>
+      </details>
+    </main>
+
+    <div id="toast" popover="manual" role="alert"></div>
+
+    <template id="task-row">
+      <li class="task">
+        <input class="done" type="checkbox" aria-label="Done" />
+        <span class="title" contenteditable="plaintext-only" spellcheck="false" role="textbox" aria-label="Title"></span>
+        <button class="remove" type="button" aria-label="Delete">×</button>
+      </li>
+    </template>
+  </body>
+</html>

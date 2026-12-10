@@ -1,0 +1,158 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controller;
+
+use App\Realtime\Sse\EventStream;
+use App\Shared\Contract\ClockInterface;
+use App\Task\Contract\TaskRepositoryInterface;
+use App\Task\Dto\TaskDraft;
+use App\Task\Entity\Task;
+use App\Task\Error\InvalidTask;
+use App\Task\Error\TaskConflict;
+use Generator;
+use Plumber\Database\Error\LockNotAcquired;
+use Plumber\Http\Enum\Method;
+use Plumber\Http\Exception\HttpException;
+use Plumber\Http\Message\Response;
+use Plumber\Http\Responder;
+use Plumber\Routing\Attribute\Route;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+
+/**
+ * A realtime collection, Firebase style: read a snapshot with its cursor, write through REST, and tail the change
+ * feed from that cursor. Every write is a change in a log, so a stream that drops resumes exactly where it was.
+ */
+final readonly class TaskController
+{
+    /** Clients choose their ids (a UUID) so a create can be retried: the same PUT twice is a conflict, not a copy. */
+    private const string ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
+
+    /** The longest a stream lives. A worker is tied up per open stream, so they are recycled; clients resume. */
+    private const int STREAM_SECONDS = 55;
+
+    private const int HEARTBEAT_SECONDS = 15;
+
+    private const int POLL_MICROSECONDS = 200_000;
+
+    public function __construct(
+        private TaskRepositoryInterface $tasks,
+        private Responder $respond,
+        private ClockInterface $clock,
+    ) {}
+
+    /**
+     * @return array{cursor: int, items: list<Task>}
+     */
+    #[Route(Method::Get, '/api/tasks', name: 'tasks.index')]
+    public function index(): array
+    {
+        $cursor = $this->tasks->head(); // before the list: see TaskRepositoryInterface::all()
+
+        return ['cursor' => $cursor, 'items' => $this->tasks->all()];
+    }
+
+    /**
+     * Body `{title, done, rev}`: `rev` is the revision the client saw (0 to create). 409 carries the current task
+     * so the client can show what won.
+     */
+    #[Route(Method::Put, '/api/tasks/{id:' . self::ID . '}', name: 'tasks.save')]
+    public function save(string $id, ServerRequestInterface $request): ResponseInterface
+    {
+        $input = $request->getParsedBody();
+
+        return TaskDraft::fromInput($id, is_array($input) ? $input : [])->match(
+            ok: fn(TaskDraft $draft): ResponseInterface => $this->tasks
+                ->save($draft, $this->clock->now())
+                ->match(
+                    ok: fn(Task $task): ResponseInterface => $this->respond->json(
+                        $task,
+                        $draft->baseRev === 0 ? 201 : 200,
+                    ),
+                    err: fn(TaskConflict|LockNotAcquired $error): ResponseInterface => (
+                        $error instanceof TaskConflict
+                            ? $this->respond->json([
+                                'error' => 'Out of date.',
+                                'current' => $this->tasks->find($id)->unwrapOr(null),
+                            ], 409)
+                            : throw new HttpException(503, 'Busy, try again.')
+                    ),
+                ),
+            err: fn(InvalidTask $error): ResponseInterface => $this->respond->json(['errors' => $error->errors], 422),
+        );
+    }
+
+    #[Route(Method::Delete, '/api/tasks/{id:' . self::ID . '}', name: 'tasks.delete')]
+    public function delete(string $id): ResponseInterface
+    {
+        return $this->tasks
+            ->remove($id)
+            ->match(
+                ok: fn(): ResponseInterface => $this->respond->noContent(),
+                err: static fn(LockNotAcquired $_): never => throw new HttpException(503, 'Busy, try again.'),
+            );
+    }
+
+    /**
+     * Server-Sent Events: every change after the cursor, then new ones as they are written. The cursor is
+     * `Last-Event-ID` (a reconnecting EventSource sends it) or `?cursor=` (the first connect, after a snapshot).
+     *
+     * Try: `curl -N 'localhost:8080/api/tasks/stream?cursor=0'`
+     */
+    #[Route(Method::Get, '/api/tasks/stream', name: 'tasks.stream')]
+    public function stream(ServerRequestInterface $request): ResponseInterface
+    {
+        $query = $request->getQueryParams();
+        $header = $request->getHeaderLine('last-event-id');
+        $cursor = max(0, (int) ($header !== '' ? $header : $query['cursor'] ?? 0));
+
+        return new Response(headers: [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache',
+            'X-Accel-Buffering' => 'no',
+        ], body: new EventStream($this->changes($cursor)));
+    }
+
+    /**
+     * @return Generator<int, array{data: mixed, event?: string, id?: string|int, retry?: int}>
+     */
+    private function changes(int $cursor): Generator
+    {
+        // `hello` tells the client the stream is up (and to retry fast); `reset` that its cursor is from another
+        // life of the data (a wiped database), so it must load a snapshot again.
+        $head = $this->tasks->head();
+        yield ['event' => $cursor > $head ? 'reset' : 'hello', 'retry' => 1000, 'data' => ['head' => $head]];
+
+        if ($cursor > $head) {
+            return;
+        }
+
+        $until = time() + self::STREAM_SECONDS;
+        $beat = time();
+
+        while (time() < $until) {
+            $batch = $this->tasks->changesSince($cursor, 100);
+
+            foreach ($batch as $change) {
+                $cursor = $change->seq;
+                $beat = time();
+
+                yield ['id' => $change->seq, 'event' => 'change', 'data' => $change];
+            }
+
+            if ($batch !== []) {
+                continue; // maybe more behind this page
+            }
+
+            if ((time() - $beat) >= self::HEARTBEAT_SECONDS) {
+                $beat = time();
+
+                yield ['event' => 'ping', 'data' => new \stdClass()]; // keeps proxies from closing an idle stream
+            }
+
+            usleep(self::POLL_MICROSECONDS);
+        }
+    }
+}
