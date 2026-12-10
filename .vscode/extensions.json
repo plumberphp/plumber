@@ -1,0 +1,19 @@
+{
+  "recommendations": [
+    "michael4d45.mago-vscode",
+    "bmewburn.vscode-intelephense-client",
+    "streetsidesoftware.code-spell-checker",
+    "vue.volar",
+    "redhat.vscode-yaml",
+    "anthropic.claude-code"
+  ],
+  "unwantedRecommendations": [
+    // A second mago extension reads the same mago.* keys; one is enough.
+    "kellymears.vscode-mago",
+    // CI and `composer check` run mago analyze, not PHPStan.
+    "sanderronde.phpstan-vscode",
+    // Mago owns formatting.
+    "esbenp.prettier-vscode",
+    "junstyle.php-cs-fixer"
+  ]
+}
