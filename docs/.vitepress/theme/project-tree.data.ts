@@ -82,7 +82,20 @@ const realtime: Omit<ProjectFile, 'html' | 'icon'>[] = [
   { path: 'example/src/Realtime/Cbor.php', note: 'A small RFC 8949 codec: integers, floats, text, bytes, booleans, null, lists and maps.' },
 ]
 
-const trees = { example, fly, realtime }
+// The realtime collection recipe on the Examples page: write over REST, tail a change feed, a plain ES-module client.
+const live: Omit<ProjectFile, 'html' | 'icon'>[] = [
+  { path: 'example/src/Http/Controller/TaskController.php', note: 'Snapshot with a cursor, PUT/DELETE writes, and the SSE feed that resumes from Last-Event-ID.', link: '/guide/examples#a-realtime-collection' },
+  { path: 'example/src/Task/Repository/PdoTaskRepository.php', note: 'Every write and its change-log row in one transaction, under a write lock so commit order is seq order.', link: '/database/' },
+  { path: 'example/database/002_tasks.sql', note: 'The tasks table and the append-only changes table the stream tails.', link: '/database/' },
+  { path: 'example/src/Http/Controller/PageController.php', note: 'Serves the document with its CSP header; the assets are static files.', link: '/guide/handlers' },
+  { path: 'example/public/live/index.html', note: 'Preloads the stylesheet, the module graph and the snapshot fetch so nothing waits on discovery.' },
+  { path: 'example/public/live/js/lib/collection.js', note: 'Server state plus pending edits: optimistic updates, revision-idempotent changes, offline queue.' },
+  { path: 'example/public/live/js/lib/feed.js', note: 'One EventSource per browser: a Web Lock elects the leader, a BroadcastChannel fans out.' },
+  { path: 'example/public/live/js/app.js', note: 'Keyed DOM updates once per frame, inside a view transition; closes the stream on pagehide.' },
+  { path: 'example/public/live/css/app.css', note: 'Cascade layers, nesting, light-dark(), popover and view-transition styling.' },
+]
+
+const trees = { example, fly, realtime, live }
 
 // Fence languages by file name, then extension; anything else is plain text.
 const languages: Record<string, string> = {
@@ -91,6 +104,9 @@ const languages: Record<string, string> = {
   yaml: 'yaml',
   json: 'json',
   sql: 'sql',
+  js: 'js',
+  css: 'css',
+  html: 'html',
   sh: 'sh',
   toml: 'toml',
   example: 'dotenv',
@@ -117,6 +133,9 @@ const fileIcons: Record<string, string> = {
   yaml: 'yaml',
   json: 'json',
   sql: 'database',
+  js: 'javascript',
+  css: 'css',
+  html: 'html',
   sh: 'console',
 }
 

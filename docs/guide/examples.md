@@ -1,5 +1,5 @@
 ---
-description: "Recipes: send a request without a server, health check, input validation, a duplicate as a 409, bearer tokens, per-request state in workers, CORS, timing, ETags, uploads, events."
+description: "Recipes: send a request without a server, health check, input validation, a duplicate as a 409, bearer tokens, per-request state in workers, CORS, timing, ETags, uploads, events, SSE and WebSockets, a realtime collection."
 ---
 
 # Examples
@@ -471,3 +471,42 @@ sends one message and prints the broadcast; for the same message CBOR is about 3
 wire. Put it behind your proxy's WebSocket upgrade, next to the HTTP app.
 
 <ProjectTree tree="realtime" initial="example/src/Realtime/WebSocket/Endpoint.php" />
+
+## A realtime collection
+
+A Firebase-style live list needs three things: a snapshot to start from, writes that other clients see, and a feed
+of changes that resumes after a dropped connection. The example app has all three at `/live`; open it in two
+windows. Nothing here is a new package, just a route, a table and a page.
+
+Every write goes through `PdoTaskRepository`, which updates the row and appends a row to the `changes` table in
+**one transaction**, under `DatabaseInterface::lock()`. The lock matters: an auto-increment `seq` is handed out on
+insert, not on commit, so two concurrent writers could make a higher `seq` visible first and a reader past it would
+never see the lower one. One writer at a time makes commit order the `seq` order.
+
+`GET /api/tasks/stream` is an SSE route that tails that table. The cursor is `Last-Event-ID` (a reconnecting
+`EventSource` sends it) or `?cursor=`; `GET /api/tasks` returns the snapshot together with the cursor to continue
+from. A client that asks for a cursor the database has never reached (it was wiped) gets a `reset` event and loads a
+snapshot again. Each stream lives about a minute and the browser reconnects with the id of the last event, so a
+worker is never tied up for long and nothing is lost in the gap. Writes are `PUT /api/tasks/{id}` with the
+`rev` the client saw (0 creates): a stale one is a `409` that carries the current task.
+
+The client is plain ES modules, no build step and no framework (`example/public/live/`):
+
+- `index.html` preloads what the first paint needs in parallel: the stylesheet, `modulepreload` for the whole
+  module graph, and the snapshot request `app.js` is about to make.
+- `lib/collection.js` keeps the server's copy and a map of pending edits; the view is the two merged, so an edit
+  shows at once, an unreachable server just leaves it pending, and applying a change twice is harmless because
+  changes are compared by revision.
+- `lib/feed.js` opens one `EventSource` per browser, not per tab: a Web Lock elects the leader and a
+  `BroadcastChannel` hands the changes to the other tabs. Close the leader and the next tab takes over from its
+  own cursor.
+- `app.js` writes the DOM once per frame, wraps it in a view transition, and closes the stream on `pagehide` so
+  the page can enter the back/forward cache.
+
+<ProjectTree tree="live" initial="example/src/Http/Controller/TaskController.php" />
+
+It holds a worker per open stream, like the SSE example above, and polls the table about five times a second.
+That is the right size for a demo and a modest number of viewers; past that, put a broker (Redis, Postgres
+`LISTEN`) behind the same feed or move it to the WebSocket process. Run it with `docker compose down -v && docker
+compose up` the first time, so MariaDB applies `example/database/002_tasks.sql`.
+

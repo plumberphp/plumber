@@ -145,6 +145,8 @@ knows concrete classes.
 - `RequestId` global middleware, `RequireApiKey` group middleware built by an explicit factory
   (configuration can't be autowired)
 - `Events` (plumberphp/events): `User\Listener\LogRegistration` listens to `User\Event\UserRegistered`
+- `Task\Repository\PdoTaskRepository` + `TaskController`: a realtime collection (REST writes, a resumable SSE
+  change feed) behind the plain ES-module page at `/live`
 - attribute routes, a closure route, an `/admin` group, an enum route parameter (`/time/{format}`)
 
 ## Docker
