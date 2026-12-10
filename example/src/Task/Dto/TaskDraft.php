@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\Task\Dto;
 
 use App\Task\Error\InvalidTask;
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 /**
  * A validated write: the new title and state, and the revision it is based on (0: create).

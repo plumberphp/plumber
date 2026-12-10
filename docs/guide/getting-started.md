@@ -113,7 +113,7 @@ stack trace are logged through the PSR-3 logger, which writes to stderr by defau
 response also carries the exception class, message, file and trace, so never enable it on a public server.
 
 An _expected_ failure, such as a taken email or an empty title, is not an exception. Code that can fail
-returns a [result-php](https://nandordudas.github.io/result-php/) `Result`, and the handler maps each outcome
+returns a [result-php](https://plumberphp.github.io/result-php/) `Result`, and the handler maps each outcome
 to a response.
 
 ## Services and expected failures
@@ -122,15 +122,15 @@ The container builds classes from their constructor types. Bind an interface to 
 `set()`, then ask for the interface anywhere:
 
 ```php
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 use Plumber\App;
 use Plumber\Container\Container;
 use Plumber\Http\Responder;
 use Plumber\Middleware\JsonBodyParser;
 use Psr\Http\Message\ServerRequestInterface;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 enum NoteError
 {

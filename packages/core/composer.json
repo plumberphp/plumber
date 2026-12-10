@@ -20,7 +20,7 @@
   "require": {
     "php": "^8.5",
     "ext-uri": "*",
-    "nandordudas/result-php": "^1.1",
+    "plumberphp/result-php": "^2.0",
     "psr/container": "^2.0",
     "psr/http-factory": "^1.1",
     "psr/http-message": "^2.0",

@@ -8,9 +8,9 @@ use Plumber\Database\Driver\Postgres;
 use Plumber\Database\Enum\SslMode;
 use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\LockNotAcquired;
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 
-use function NandorDudas\Result\ok;
+use function Plumber\Result\ok;
 
 /*
  * Against the TLS-only servers of ./compose.yaml, with the certificates of ./certs.sh. Run them with ./run.sh

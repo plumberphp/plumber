@@ -3,7 +3,7 @@
 A thin PDO layer for PHP 8.5 where **expected outcomes are `Result` values** (a missing row, a constraint
 violation) and **everything else throws** (bad SQL, a dead server). Built for
 [Plumber PHP](https://github.com/plumberphp/plumber), usable anywhere: it depends on PDO and
-[result-php](https://github.com/nandordudas/result-php) only.
+[result-php](https://github.com/plumberphp/result-php) only.
 
 ```bash
 composer require plumberphp/database
@@ -31,7 +31,7 @@ $moved = $db->transaction(fn($db) => $db->execute('UPDATE users SET email = ? WH
 // Ok(1): committed. An Err (or an exception) would have rolled it back.
 ```
 
-A `Result` is `Ok(value)` or `Err(error)`, from [result-php](https://github.com/nandordudas/result-php).
+A `Result` is `Ok(value)` or `Err(error)`, from [result-php](https://github.com/plumberphp/result-php).
 Bad SQL, a wrong parameter or an unreachable server is not an outcome to handle: it throws.
 
 On a server, read the connection from the environment. An `Err` says which variable to fix, so throw its

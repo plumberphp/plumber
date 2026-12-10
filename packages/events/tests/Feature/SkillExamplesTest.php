@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Plumber\Events\Tests\Feature\SkillExamples;
 
 use InvalidArgumentException;
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 use Plumber\App;
 use Plumber\Container\Container;
 use Plumber\Container\Exception\ContainerException;
@@ -17,8 +17,8 @@ use Psr\EventDispatcher\ListenerProviderInterface;
 use Psr\EventDispatcher\StoppableEventInterface;
 use RuntimeException;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 // The samples of packages/events/skills/plumber-events/SKILL.md, with the answers it prints.
 // Change a sample there and change it here.

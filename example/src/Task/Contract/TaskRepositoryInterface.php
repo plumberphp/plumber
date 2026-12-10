@@ -9,9 +9,9 @@ use App\Task\Entity\Change;
 use App\Task\Entity\Task;
 use App\Task\Error\TaskConflict;
 use DateTimeImmutable;
-use NandorDudas\Result\Result;
 use Plumber\Database\Error\LockNotAcquired;
 use Plumber\Database\Error\RowNotFound;
+use Plumber\Result\Result;
 
 interface TaskRepositoryInterface
 {

@@ -6,7 +6,6 @@ namespace Plumber\Database;
 
 use InvalidArgumentException;
 use LogicException;
-use NandorDudas\Result\Result;
 use PDO;
 use PDOException;
 use PDOStatement;
@@ -18,9 +17,10 @@ use Plumber\Database\Error\LockNotAcquired;
 use Plumber\Database\Error\RowNotFound;
 use Plumber\Database\Internal\Parameters;
 use Plumber\Database\Internal\Rows;
+use Plumber\Result\Result;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 /**
  * Connects lazily, on the first query, through any driver: MySql, Postgres, Sqlite, or your own DriverInterface.

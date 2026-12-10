@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Plumber\Routing\Contract;
 
 use InvalidArgumentException;
-use NandorDudas\Result\Result;
 use Plumber\Http\Enum\Method;
+use Plumber\Result\Result;
 use Plumber\Routing\Error\MethodNotAllowed;
 use Plumber\Routing\Error\RouteNotFound;
 use Plumber\Routing\ValueObject\RouteMatch;

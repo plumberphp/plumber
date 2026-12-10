@@ -116,10 +116,10 @@ When the checks grow, move them into a class that returns a `Result`, so the han
 failure case (the example app's `NewUser::fromInput()` does this):
 
 ```php
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 final readonly class Contact
 {

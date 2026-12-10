@@ -63,11 +63,11 @@ curl -s -X POST -H 'Content-Type: application/json' -d '{"a":1}' localhost:8080/
 ## Expected failures are values
 
 A taken name or an empty title is not an exception. Code that can fail returns a
-[`Result`](https://github.com/nandordudas/result-php) (core depends on it), and the controller maps each error
+[`Result`](https://github.com/plumberphp/result-php) (core depends on it), and the controller maps each error
 to a status. Services are asked for by interface; the container injects what you bound.
 
 ```php
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 use Plumber\App;
 use Plumber\Container\Container;
 use Plumber\Http\Responder;
@@ -75,8 +75,8 @@ use Plumber\Middleware\JsonBodyParser;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 enum NoteError
 {

@@ -348,7 +348,7 @@
       "id": "result",
       "type": "external",
       "label": "result-php",
-      "sublabel": "nandordudas/result-php ^1.1",
+      "sublabel": "plumberphp/result-php ^2.0",
       "row": 6,
       "col": 0,
       "size": [

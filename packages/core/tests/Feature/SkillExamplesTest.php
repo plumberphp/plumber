@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Plumber\Tests\Feature\SkillExamples;
 
 use DateTimeImmutable;
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 use Plumber\App;
 use Plumber\Container\Container;
 use Plumber\Contract\ExtensionInterface;
@@ -27,8 +27,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 use RuntimeException;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 // The samples of packages/core/skills/plumber-php (SKILL.md and references/api.md), with the answers they print.
 // Change a sample there and change it here.

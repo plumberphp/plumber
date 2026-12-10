@@ -14,7 +14,7 @@ through an **extension**: a small class that adds services, middleware or routes
 | [`plumberphp/core`](https://packagist.org/packages/plumberphp/core) | the framework | PHP 8.5, `ext-uri`, PSR interfaces, result-php |
 | [`plumberphp/database`](https://packagist.org/packages/plumberphp/database) | [Database](/database/): `Result`-based PDO layer, MySQL, PostgreSQL and SQLite drivers | `ext-pdo`, result-php (not core) |
 | [`plumberphp/events`](https://packagist.org/packages/plumberphp/events) | [Events](/events/): PSR-14 dispatcher and listener provider, listeners from the container | core `^0.6`, `psr/event-dispatcher`, `psr/container` |
-| `plumberphp/codegen` | [Codegen](/codegen/): one constant per controller method, so `User::store` is `[UserController::class, 'store']` | `php ^8.5`, `nandordudas/result-php` |
+| `plumberphp/codegen` | [Codegen](/codegen/): one constant per controller method, so `User::store` is `[UserController::class, 'store']` | `php ^8.5`, `plumberphp/result-php` |
 | [`plumberphp/frankenphp`](https://packagist.org/packages/plumberphp/frankenphp) | [`FrankenPhpWorkerRuntime`](/frankenphp/): boot once, serve many | core `^0.6` |
 | [`plumberphp/mcp`](https://packagist.org/packages/plumberphp/mcp) | [MCP server](/mcp/) for coding agents: routes, container, requests of the running app | core `^0.6`, `mcp/sdk` `^0.10` |
 
@@ -220,5 +220,14 @@ composer require plumberphp/core plumberphp/database plumberphp/frankenphp
 grep -rl 'NandorDudas\\Plumber\\' src bootstrap.php public | xargs perl -pi -e 's/NandorDudas\\Plumber\\/Plumber\\/g'
 ```
 
+The Result library moved too: `nandordudas/result-php` is now `plumberphp/result-php` (^2.0) and its namespace
+`NandorDudas\Result` is `Plumber\Result`.
+
+```sh
+composer remove nandordudas/result-php
+composer require plumberphp/result-php:^2.0
+grep -rl 'NandorDudas\\Result\\' src bootstrap.php public | xargs perl -pi -e 's/NandorDudas\\Result\\/Plumber\\Result\\/g'
+```
+
 For 0.1 to 0.2 (database and the worker runtime leaving core), see the
-[0.2 docs](https://github.com/nandordudas/plumber-php/blob/v0.2.1/docs/guide/packages.md#upgrading-from-0-1).
+[0.2 docs](https://github.com/plumberphp/plumber/blob/v0.2.1/docs/guide/packages.md#upgrading-from-0-1).

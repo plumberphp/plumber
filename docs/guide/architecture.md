@@ -107,7 +107,7 @@ One type per file. Inside each module, types are grouped by role (core has no `D
 | `Internal\` | `@internal` helpers, not part of the public API |
 
 **Expected failures are values, defects are exceptions.** A missing row, a taken email or a route that
-doesn't match comes back as an `Err` from [result-php](https://nandordudas.github.io/result-php/); a
+doesn't match comes back as an `Err` from [result-php](https://plumberphp.github.io/result-php/); a
 broken invariant, an unreachable database or a bug throws. [Getting started](/guide/getting-started#services-and-expected-failures)
 shows a handler that maps each outcome of a `Result` to a response.
 

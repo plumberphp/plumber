@@ -30,7 +30,7 @@ Cursor, Codex, OpenCode and GitHub Copilot. Install the ones for the packages yo
 ```sh [skills CLI]
 # from GitHub, for the agents you use; pick the skills (see `npx skills add --help`)
 npx skills add plumberphp/plumber
-npx skills add nandordudas/result-php # the Result library Plumber PHP's errors build on
+npx skills add plumberphp/result-php # the Result library Plumber PHP's errors build on
 ```
 
 ```sh [Composer]
@@ -94,7 +94,7 @@ composer require --dev plumberphp/mcp pestphp/pest carthage-software/mago
 
 ```sh
 npx skills add plumberphp/plumber
-npx skills add nandordudas/result-php
+npx skills add plumberphp/result-php
 ```
 
 Then start Claude Code in the folder: `claude`.

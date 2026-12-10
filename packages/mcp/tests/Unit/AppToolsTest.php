@@ -67,10 +67,10 @@ describe('app_info', function (): void {
             ->and($info['bootstrap'])->toEndWith('Fixtures/bootstrap.php')
             ->and($info['debug'])->toBeFalse()
             ->and($info['routes'])->toBe(4)
-            ->and($info['packages'])->toHaveKeys(['plumberphp/core', 'nandordudas/result-php'])
+            ->and($info['packages'])->toHaveKeys(['plumberphp/core', 'plumberphp/result-php'])
             // The monorepo's own packages are `replace`d, so Composer has no version for them ('unknown'); result-php is a
             // tagged dependency, so a real version here shows the lookup works.
-            ->and($info['packages']['nandordudas/result-php'])->toBe(InstalledVersions::getPrettyVersion('nandordudas/result-php'))
+            ->and($info['packages']['plumberphp/result-php'])->toBe(InstalledVersions::getPrettyVersion('plumberphp/result-php'))
             ->not->toBe('unknown');
     });
 
@@ -86,7 +86,7 @@ describe('app_info', function (): void {
         );
 
         expect(InstalledVersions::isInstalled('plumberphp/database'))->toBeTrue()
-            ->and(InstalledVersions::getPrettyVersion('nandordudas/result-php'))->not->toBeNull();
+            ->and(InstalledVersions::getPrettyVersion('plumberphp/result-php'))->not->toBeNull();
     });
 
     it('reports a debug app as debug', function (): void {

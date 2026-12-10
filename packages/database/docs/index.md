@@ -10,8 +10,8 @@ over PDO with two rules:
 - An **expected outcome** is a `Result` value: a row that isn't there, a unique key that is already taken.
 - Everything else **throws**: bad SQL, a wrong parameter, a server that can't be reached.
 
-A `Result` is either `Ok(value)` or `Err(error)`; the [result-php](https://nandordudas.github.io/result-php/)
-library provides it (see its [database recipe](https://nandordudas.github.io/result-php/recipes/database)).
+A `Result` is either `Ok(value)` or `Err(error)`; the [result-php](https://plumberphp.github.io/result-php/)
+library provides it (see its [database recipe](https://plumberphp.github.io/result-php/recipes/database)).
 The package depends on PDO and result-php only, so an app without a database doesn't carry it, and it
 works without core.
 
@@ -433,14 +433,14 @@ The repository is where database errors become the domain's own: callers see `Us
 `EmailTaken`, never `RowNotFound` or a SQLSTATE.
 
 ```php
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 use Plumber\Database\Contract\DatabaseInterface;
 use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\RowNotFound;
 use Plumber\Database\ValueObject\Row;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 final readonly class PdoUserRepository implements UserRepositoryInterface
 {
@@ -562,7 +562,7 @@ bottom: `yield from $result->bind()` gives the `Ok` value, or ends the work with
 back. Here the second insert fails on a foreign key, and the first insert is undone with it:
 
 ```php
-use function NandorDudas\Result\gen;
+use function Plumber\Result\gen;
 
 $result = $db->transaction(static fn(DatabaseInterface $db): Result => gen(
     static function () use ($db, $user, $teamId): Generator {

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Plumber\Database\Driver;
 
 use InvalidArgumentException;
-use NandorDudas\Result\Result;
 use Override;
 use PDO;
 use Pdo\Mysql as PdoMysql;
@@ -14,9 +13,10 @@ use Plumber\Database\Contract\DriverInterface;
 use Plumber\Database\Database;
 use Plumber\Database\Error\InvalidSetting;
 use Plumber\Database\Error\MissingSetting;
+use Plumber\Result\Result;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 /**
  * MySQL and MariaDB, through pdo_mysql. The password is kept in a SensitiveParameterValue, so dumping, logging or

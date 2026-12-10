@@ -6,7 +6,7 @@ namespace Plumber\Database\Tests\Unit\SkillExamples;
 
 use Generator;
 use LogicException;
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 use Plumber\Database\Contract\DatabaseInterface;
 use Plumber\Database\Database;
 use Plumber\Database\Driver\MySql;
@@ -18,9 +18,9 @@ use Plumber\Database\Error\MissingSetting;
 use Plumber\Database\Error\RowNotFound;
 use Plumber\Database\ValueObject\Row;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\gen;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\gen;
+use function Plumber\Result\ok;
 
 // The samples of packages/database/skills/plumber-database/SKILL.md, run on SQLite, with the answers it prints.
 // Change a sample there and change it here.

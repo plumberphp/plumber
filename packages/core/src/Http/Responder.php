@@ -6,8 +6,8 @@ namespace Plumber\Http;
 
 use JsonSerializable;
 use LogicException;
-use NandorDudas\Result\Result;
 use Plumber\Http\Factory\HttpFactory;
+use Plumber\Result\Result;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamFactoryInterface;

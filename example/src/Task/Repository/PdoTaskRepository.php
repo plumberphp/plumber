@@ -12,12 +12,12 @@ use App\Task\Enum\ChangeKind;
 use App\Task\Error\TaskConflict;
 use DateTimeImmutable;
 use DateTimeZone;
-use NandorDudas\Result\Result;
 use Plumber\Database\Contract\DatabaseInterface;
 use Plumber\Database\ValueObject\Row;
+use Plumber\Result\Result;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 final readonly class PdoTaskRepository implements TaskRepositoryInterface
 {

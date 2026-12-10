@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Plumber\Tests\Feature\ReadmeExamples;
 
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 use Plumber\App;
 use Plumber\Container\Container;
 use Plumber\Http\Exception\HttpException;
@@ -16,8 +16,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 // The samples of README.md and packages/core/README.md, with the output those pages print. The classes below are
 // the README's, verbatim. Change a sample there and change it here.

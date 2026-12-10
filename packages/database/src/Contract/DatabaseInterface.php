@@ -6,12 +6,12 @@ namespace Plumber\Database\Contract;
 
 use InvalidArgumentException;
 use LogicException;
-use NandorDudas\Result\Result;
 use PDOException;
 use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\LockNotAcquired;
 use Plumber\Database\Error\RowNotFound;
 use Plumber\Database\ValueObject\Row;
+use Plumber\Result\Result;
 use TypeError;
 
 /**

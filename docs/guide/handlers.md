@@ -161,9 +161,9 @@ purpose, a `Result`. A `Result` is `JsonSerializable`, so sending it would answe
 error's payload included. Map it with `->match(ok: …, err: …)` first:
 
 ```php
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 
-use function NandorDudas\Result\ok;
+use function Plumber\Result\ok;
 
 $app->get('/a', static fn(): array => ['id' => 7]);  // 200 {"id":7}
 $app->get('/b', static fn(): string => 'pong');      // 200 pong

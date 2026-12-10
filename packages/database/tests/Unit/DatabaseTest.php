@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 use Plumber\Database\Contract\DatabaseInterface;
 use Plumber\Database\Contract\DriverInterface;
 use Plumber\Database\Contract\RowsInterface;
@@ -19,8 +19,8 @@ use Plumber\Database\Tests\Support\ScriptedDriver;
 use Plumber\Database\Tests\Support\ScriptedPdo;
 use Plumber\Database\Tests\Support\SqliteLosingLike;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 function databaseMemoryDb(): Database
 {

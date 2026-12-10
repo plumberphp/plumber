@@ -108,7 +108,7 @@ export default defineConfig({
       { text: 'Benchmarks', link: '/reference/benchmarks', activeMatch: '/reference/benchmarks' },
       { text: 'Security', link: '/reference/security', activeMatch: '/reference/security' },
       { text: 'Packages', items: packages.map(p => ({ text: p.text, link: `/${p.id}/` })) },
-      { text: 'result-php', link: 'https://nandordudas.github.io/result-php/' },
+      { text: 'result-php', link: 'https://plumberphp.github.io/result-php/' },
       {
         text: release,
         items: [

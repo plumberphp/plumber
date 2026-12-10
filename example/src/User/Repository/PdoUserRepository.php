@@ -10,14 +10,14 @@ use App\User\Entity\User;
 use App\User\Error\EmailTaken;
 use App\User\Error\UserNotFound;
 use DateTimeImmutable;
-use NandorDudas\Result\Result;
 use Plumber\Database\Contract\DatabaseInterface;
 use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\RowNotFound;
 use Plumber\Database\ValueObject\Row;
+use Plumber\Result\Result;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 final readonly class PdoUserRepository implements UserRepositoryInterface
 {

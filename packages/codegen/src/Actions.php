@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Plumber\Codegen;
 
-use NandorDudas\Result\Result;
 use Plumber\Codegen\Error\GenerationFailed;
 use Plumber\Codegen\Internal\ClassLocator;
 use Plumber\Codegen\Internal\Output;
 use Plumber\Codegen\Internal\Renderer;
+use Plumber\Result\Result;
 use ReflectionClass;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 /**
  * Writes one class per controller whose constants are the route handlers of its public methods:

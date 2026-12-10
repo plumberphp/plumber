@@ -7,17 +7,17 @@ namespace Plumber\Routing;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
-use NandorDudas\Result\Result;
 use Override;
 use Plumber\Http\Enum\Method;
+use Plumber\Result\Result;
 use Plumber\Routing\Contract\RouterInterface;
 use Plumber\Routing\Error\MethodNotAllowed;
 use Plumber\Routing\Error\RouteNotFound;
 use Plumber\Routing\Internal\CompiledMatcher;
 use ReflectionClass;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 /**
  * The first registered route matching the method and path wins; lookups go through a compiled

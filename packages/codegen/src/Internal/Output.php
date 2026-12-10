@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Plumber\Codegen\Internal;
 
-use NandorDudas\Result\Result;
 use Plumber\Codegen\Actions;
 use Plumber\Codegen\Error\GenerationFailed;
+use Plumber\Result\Result;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 /**
  * @internal

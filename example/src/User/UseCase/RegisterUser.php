@@ -11,7 +11,7 @@ use App\User\Entity\User;
 use App\User\Error\EmailTaken;
 use App\User\Error\InvalidInput;
 use App\User\Event\UserRegistered;
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 use Psr\EventDispatcher\EventDispatcherInterface;
 
 /**

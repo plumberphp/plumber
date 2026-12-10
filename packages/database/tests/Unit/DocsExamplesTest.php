@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 use Plumber\Database\Contract\DatabaseInterface;
 use Plumber\Database\Database;
 use Plumber\Database\Driver\Sqlite;
@@ -10,8 +10,8 @@ use Plumber\Database\Driver\MySql;
 use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\InvalidSetting;
 
-use function NandorDudas\Result\gen;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\gen;
+use function Plumber\Result\ok;
 
 // The SQLite examples of the Transactions and Long-lived workers sections of docs/index.md, and the database
 // examples of docs/reference/security.md and docs/guide/deployment.md in the root docs.

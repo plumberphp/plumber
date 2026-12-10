@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Plumber\Tests\Feature\DocsExamples;
 
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 use Plumber\App;
 use Plumber\Container\Container;
 use Plumber\Contract\ExtensionInterface;
@@ -29,8 +29,8 @@ use Psr\Log\LoggerInterface;
 use RuntimeException;
 use Stringable;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 // The samples of docs/guide/getting-started.md, docs/guide/architecture.md, docs/reference/security.md and
 // docs/reference/benchmarks.md, with the output the pages print. Change a sample there and change it here.

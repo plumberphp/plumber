@@ -19,7 +19,7 @@ A Plumber PHP app is a **composition root** plus small classes that ask for what
   `public/index.php` runs `new SapiRuntime()->run(require dirname(__DIR__) . '/bootstrap.php')`, a FrankenPHP
   `worker.php` runs `FrankenPhpWorkerRuntime`.
 
-Expected failures are `Result` values (nandordudas/result-php); defects throw.
+Expected failures are `Result` values (plumberphp/result-php); defects throw.
 
 ## A whole app
 

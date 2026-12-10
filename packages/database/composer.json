@@ -21,7 +21,7 @@
   "require": {
     "php": "^8.5",
     "ext-pdo": "*",
-    "nandordudas/result-php": "^1.1"
+    "plumberphp/result-php": "^2.0"
   },
   "suggest": {
     "ext-pdo_mysql": "for the MySql driver",

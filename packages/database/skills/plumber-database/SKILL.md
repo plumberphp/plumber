@@ -16,7 +16,7 @@ depends on `Contract\DatabaseInterface`, never on a driver.
 
 ## Result or exception?
 
-Outcomes the caller can handle are `Result` values (nandordudas/result-php). Defects throw.
+Outcomes the caller can handle are `Result` values (plumberphp/result-php). Defects throw.
 
 | Situation | You get |
 | --- | --- |
@@ -253,7 +253,7 @@ $db->transaction(static fn(DatabaseInterface $db): Result => $db
     )));
 ```
 
-Three steps or more, or a later step needing an earlier value: `NandorDudas\Result\gen()`, where
+Three steps or more, or a later step needing an earlier value: `Plumber\Result\gen()`, where
 `yield from $result->bind()` gives the Ok value or ends the work with the Err (rolling back):
 
 ```php

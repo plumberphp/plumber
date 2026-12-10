@@ -9,7 +9,7 @@ use App\User\Entity\User;
 use App\User\Error\EmailTaken;
 use App\User\Error\UserNotFound;
 use DateTimeImmutable;
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 
 /**
  * The application depends on this interface; bootstrap.php decides which implementation the

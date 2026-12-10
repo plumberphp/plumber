@@ -8,7 +8,7 @@
     "ext-pdo": "*",
     "ext-uri": "*",
     "mcp/sdk": "^0.10",
-    "nandordudas/result-php": "^1.1",
+    "plumberphp/result-php": "^2.0",
     "opis/json-schema": "^2.5",
     "psr/container": "^2.0",
     "psr/event-dispatcher": "^1.0",

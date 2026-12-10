@@ -143,7 +143,7 @@ const glance = computed(() => {
   <tbody>
     <tr><td>Framework cost per request (worker mode, in-process)</td><td><strong>≈ {{ glance.worker }} µs</strong>, about {{ glance.rps }} requests/s on one core</td></tr>
     <tr><td>Route match, {{ glance.routesMin }} to {{ glance.routesMax }} routes</td><td><strong>{{ glance.routeMin }} to {{ glance.routeMax }} µs</strong>, flat in the route count for distinct literal prefixes</td></tr>
-    <tr><td>Runtime dependencies</td><td>PHP 8.5 with <code>ext-uri</code>, the PSR interfaces, <code>nandordudas/result-php</code>; the database layer, events, FrankenPHP workers and the MCP server are <a href="/guide/packages">opt-in packages</a></td></tr>
+    <tr><td>Runtime dependencies</td><td>PHP 8.5 with <code>ext-uri</code>, the PSR interfaces, <code>plumberphp/result-php</code>; the database layer, events, FrankenPHP workers and the MCP server are <a href="/guide/packages">opt-in packages</a></td></tr>
   </tbody>
 </table>
 

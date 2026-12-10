@@ -39,7 +39,7 @@ final readonly class AppTools
         'plumberphp/events',
         'plumberphp/frankenphp',
         'plumberphp/mcp',
-        'nandordudas/result-php',
+        'plumberphp/result-php',
     ];
 
     public function __construct(

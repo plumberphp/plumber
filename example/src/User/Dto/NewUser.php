@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace App\User\Dto;
 
 use App\User\Error\InvalidInput;
-use NandorDudas\Result\Result;
+use Plumber\Result\Result;
 
-use function NandorDudas\Result\err;
-use function NandorDudas\Result\ok;
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
 
 final readonly class NewUser
 {
