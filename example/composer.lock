@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f767be8b388daacb27bbb52efb703222",
+    "content-hash": "8644ca1a30091e7a47b7b35b43598fbf",
     "packages": [
         {
             "name": "nandordudas/result-php",
@@ -691,10 +691,65 @@
             "published-time": "2024-09-11T13:21:14+00:00"
         }
     ],
-    "packages-dev": [],
+    "packages-dev": [
+        {
+            "name": "plumberphp/codegen",
+            "version": "dev-main",
+            "dist": {
+                "type": "path",
+                "url": "../packages/codegen",
+                "reference": "62126d053179d3a2025e717e27d55259a41825c2"
+            },
+            "require": {
+                "nandordudas/result-php": "^1.1",
+                "php": "^8.5"
+            },
+            "bin": [
+                "bin/plumber-codegen"
+            ],
+            "type": "library",
+            "extra": {
+                "branch-alias": {
+                    "dev-main": "0.6.x-dev"
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Plumber\\Codegen\\": "src/"
+                }
+            },
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Nandor Dudas",
+                    "homepage": "https://github.com/nandordudas"
+                }
+            ],
+            "description": "Code generation for Plumber PHP: typed route-handler constants for controllers, so an IDE completes [UserController::class, 'store']",
+            "homepage": "https://plumberphp.dev",
+            "keywords": [
+                "codegen",
+                "controllers",
+                "plumber",
+                "routing"
+            ],
+            "support": {
+                "issues": "https://github.com/plumberphp/plumber/issues",
+                "source": "https://github.com/plumberphp/plumber",
+                "docs": "https://plumberphp.dev"
+            },
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
+        }
+    ],
     "aliases": [],
     "minimum-stability": "stable",
     "stability-flags": {
+        "plumberphp/codegen": 20,
         "plumberphp/core": 20,
         "plumberphp/database": 20,
         "plumberphp/events": 20,

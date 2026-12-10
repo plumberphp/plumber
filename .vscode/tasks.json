@@ -1,0 +1,13 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "plumber: generate route constants",
+      "type": "shell",
+      "command": "vendor/bin/plumber-codegen actions src/Http/Controller src/Generated 'App\\Generated'",
+      "options": { "cwd": "${workspaceFolder}/example" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent" }
+    }
+  ]
+}

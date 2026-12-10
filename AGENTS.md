@@ -59,7 +59,7 @@ CI also enforces **98% line coverage** (`composer coverage`, needs pcov or Xdebu
 ## Agent skills (`packages/*/skills/`)
 
 Each ships in its package's Composer archive and is linked into `.claude/skills/` for this repository:
-`plumber-php` (core, with `references/api.md`), `plumber-events`, `plumber-database`, `plumber-frankenphp`,
+`plumber-php` (core, with `references/api.md`), `plumber-events`, `plumber-codegen`, `plumber-database`, `plumber-frankenphp`,
 `plumber-mcp`. Keep them in sync with the API; run every changed code sample against the packages before
 committing.
 

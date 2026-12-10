@@ -29,5 +29,11 @@
   },
   "config": {
     "sort-packages": true
+  },
+  "scripts": {
+    "post-autoload-dump": "[ ! -x vendor/bin/plumber-codegen ] || vendor/bin/plumber-codegen actions src/Http/Controller src/Generated 'App\\Generated'"
+  },
+  "require-dev": {
+    "plumberphp/codegen": "*@dev"
   }
 }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Generated\User;
 use App\Http\Controller\EventController;
 use App\Http\Controller\HomeController;
 use App\Http\Controller\UserController;
@@ -67,7 +68,7 @@ $app->get('/up', static fn(): array => ['status' => 'ok']);
 $app->group(
     '/admin',
     static function (Router $routes): void {
-        $routes->delete('/users/{id:\d+}', [UserController::class, 'destroy'])->name('admin.users.destroy');
+        $routes->delete('/users/{id:\d+}', User::destroy)->name('admin.users.destroy');
     },
     middleware: [RequireApiKey::class],
 );
