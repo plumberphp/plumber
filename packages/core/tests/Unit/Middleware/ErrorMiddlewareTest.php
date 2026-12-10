@@ -170,12 +170,13 @@ describe('ErrorMiddleware', function (): void {
             $response = null;
 
             $log = ErrorLog::capture(function () use ($middleware, &$response): void {
-                $response = $middleware->process(Requests::make('GET', '/'), plumberFailingWith(new RuntimeException('boom')));
+                $response = $middleware->process(Requests::make('GET', '/'), plumberFailingWith(new RuntimeException("boom\nroot cause")));
             });
 
             $assertBare500($response);
-            // the control character in the render failure's message is escaped: one line
+            // both messages are logged, control characters escaped: one line
             expect($log)->toContain('[plumber] rendering an error failed: logger down\nline two')
+                ->and($log)->toContain('the error was RuntimeException: boom\nroot cause in ')
                 ->and(substr_count($log, "\n"))->toBe(1);
         });
 

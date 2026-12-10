@@ -37,11 +37,16 @@ final readonly class ErrorMiddleware implements MiddlewareInterface
             try {
                 return $this->render($e, $request);
             } catch (Throwable $renderFailure) {
-                // The logger or the responder failed too: a bare 500 is all that is left.
-                error_log(
-                    '[plumber] rendering an error failed: '
-                        . addcslashes($renderFailure->getMessage(), characters: "\0..\37\177"),
-                );
+                // The logger or the responder failed too: a bare 500 is all that is left. Name the original failure
+                // as well, since the logger may never have recorded it. Control characters escaped: one line.
+                error_log(sprintf(
+                    '[plumber] rendering an error failed: %s; the error was %s: %s in %s:%d',
+                    addcslashes($renderFailure->getMessage(), characters: "\0..\37\177"),
+                    $e::class,
+                    addcslashes($e->getMessage(), characters: "\0..\37\177"),
+                    $e->getFile(),
+                    $e->getLine(),
+                ));
 
                 // Not through the responder: its factories may be what failed.
                 return new Response(

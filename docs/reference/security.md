@@ -18,7 +18,7 @@ runtime catches whatever escapes it.
 | any exception in a handler or middleware | `ErrorMiddleware`: JSON `{"error": …}`, status from `HttpException` or 500 |
 | an exception that is not an `HttpException` | `500 {"error":"Internal Server Error"}`; the real message is logged with the stack trace and the `Caused by` chain, never sent |
 | an `HttpException` | its status, message and headers, sent as given. Logged only when its status is 500 or above and it wraps a cause |
-| the error rendering itself fails | a bare `500` with a plain-text body `Internal Server Error`, built without the responder; the failure goes to `error_log` |
+| the error rendering itself fails | a bare `500` with a plain-text body `Internal Server Error`, built without the responder; the rendering failure and the original exception go to `error_log` |
 | a failure outside the pipeline (a misconfigured container, an outer middleware, the emitter) | `LastResort` logs it to `error_log` and answers 500 if no headers went out; a worker keeps serving |
 | a route constraint hitting PCRE's backtrack or JIT stack limit | a logged 500, never a silent 404 or another route's match |
 | a route parameter that doesn't fit the declared type | 404 (`042`, `+1`, `-0` don't fit an `int`; `yes` doesn't fit a `bool`) |
