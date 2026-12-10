@@ -1,0 +1,10 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+// Composer's bin proxy sets $_composer_autoload_path to the project's autoloader; run from the monorepo,
+// its root autoloader is used.
+require $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__, 3) . '/vendor/autoload.php';
+
+exit(Plumber\Codegen\Cli::main(array_values($argv)));

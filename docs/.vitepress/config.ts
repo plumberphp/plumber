@@ -12,6 +12,7 @@ const site = 'https://plumberphp.dev'
 
 // Extensions: each lives in packages/<id>, owns its docs in packages/<id>/docs and is served at /<id>/.
 const packages = [
+  { id: 'codegen', text: 'Codegen' },
   { id: 'database', text: 'Database' },
   { id: 'events', text: 'Events' },
   { id: 'frankenphp', text: 'FrankenPHP worker' },

@@ -13,6 +13,9 @@
             <directory>packages/core/tests/Unit</directory>
             <directory>packages/core/tests/Feature</directory>
         </testsuite>
+        <testsuite name="codegen">
+            <directory>packages/codegen/tests/Unit</directory>
+        </testsuite>
         <testsuite name="database">
             <directory>packages/database/tests/Unit</directory>
         </testsuite>

@@ -24,6 +24,7 @@
     "pestphp/pest": "^5.4"
   },
   "replace": {
+    "plumberphp/codegen": "self.version",
     "plumberphp/core": "self.version",
     "plumberphp/database": "self.version",
     "plumberphp/events": "self.version",
@@ -42,6 +43,7 @@
   "autoload": {
     "psr-4": {
       "Plumber\\": "packages/core/src/",
+      "Plumber\\Codegen\\": "packages/codegen/src/",
       "Plumber\\Database\\": "packages/database/src/",
       "Plumber\\FrankenPhp\\": "packages/frankenphp/src/",
       "Plumber\\Mcp\\": "packages/mcp/src/",
@@ -53,6 +55,7 @@
     "psr-4": {
       "App\\": "example/src/",
       "Plumber\\Tests\\": "packages/core/tests/",
+      "Plumber\\Codegen\\Tests\\": "packages/codegen/tests/",
       "Plumber\\Database\\Tests\\": "packages/database/tests/",
       "Plumber\\FrankenPhp\\Tests\\": "packages/frankenphp/tests/",
       "Plumber\\Mcp\\Tests\\": "packages/mcp/tests/",
