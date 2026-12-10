@@ -274,7 +274,10 @@ per-request state. With `plumberphp/frankenphp` installed, the `plumber-frankenp
 - **Group and route middleware never see a 404 or 405**: they run after routing matched. Register middleware
   that must see every request (a request id, access log) with `$app->middleware()`.
 - **Middleware order**: `$app->middleware(A::class, B::class)` runs A outside B. Error handling wraps
-  everything; routing runs after global middleware.
+  global middleware; routing runs after it.
+- **Error responses skip global middleware**: a 404, an `HttpException` or a 500 unwinds past
+  `$app->middleware()` layers, so their headers are missing. Headers every response needs (CORS, a request id)
+  go in `$app->outerMiddleware()`, which runs outside error handling; it must not throw.
 - **Route parameters arrive percent-decoded and client-controlled**: any parameter, not only a catch-all, can
   hold `/`, `..` and NUL (`%2F`, `%2e%2e`, `%00`). Before using one as a file path, resolve it with `realpath()`
   and check the base directory prefix, or constrain it: `{id:[A-Za-z0-9_-]+}`.

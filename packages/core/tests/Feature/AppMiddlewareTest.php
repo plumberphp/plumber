@@ -100,6 +100,59 @@ describe('middleware order', function (): void {
         expect($response->getStatusCode())->toBe(404)
             ->and($trace->events)->toBe(['global:before']);
     });
+
+    it('runs outer middleware around error handling, in order, before global middleware', function (): void {
+        $trace = new Trace();
+        $app = TestApp::make();
+        $app->middleware(plumberOrderMiddleware($trace, 'global'));
+        $app->outerMiddleware(plumberOrderMiddleware($trace, 'outer1'));
+        $app->outerMiddleware(plumberOrderMiddleware($trace, 'outer2'));
+        $app->get('/x', static fn() => 'x');
+
+        $app->handle(Requests::make('GET', '/x'));
+
+        expect($trace->events)->toBe([
+            'outer1:before', 'outer2:before', 'global:before',
+            'global:after', 'outer2:after', 'outer1:after',
+        ]);
+    });
+
+    it('lets outer middleware add headers to error responses: 404, HttpException and 500', function (string $path, int $status): void {
+        $app = TestApp::make();
+        $app->outerMiddleware(static fn(ServerRequestInterface $request, RequestHandlerInterface $next): ResponseInterface
+            => $next->handle($request)->withHeader('X-Outer', 'yes'));
+        $app->get('/401', static fn() => throw new HttpException(401, 'Unauthorized'));
+        $app->get('/500', static fn() => throw new RuntimeException('boom'));
+
+        $response = $app->handle(Requests::make('GET', $path));
+
+        expect($response->getStatusCode())->toBe($status)
+            ->and($response->getHeaderLine('X-Outer'))->toBe('yes');
+    })->with([
+        'no route' => ['/missing', 404],
+        'HttpException' => ['/401', 401],
+        'unexpected failure' => ['/500', 500],
+    ]);
+
+    it('lets an outer middleware failure escape the app', function (): void {
+        $app = TestApp::make();
+        $app->outerMiddleware(static fn(): ResponseInterface => throw new RuntimeException('outer broke'));
+        $app->get('/x', static fn() => 'x');
+
+        expect(static fn() => $app->handle(Requests::make('GET', '/x')))
+            ->toThrow(RuntimeException::class, 'outer broke');
+    });
+
+    it('applies outer middleware added after the pipeline already ran', function (): void {
+        $app = TestApp::make();
+        $app->get('/x', static fn() => 'x');
+        $app->handle(Requests::make('GET', '/x'));
+
+        $app->outerMiddleware(static fn(ServerRequestInterface $request, RequestHandlerInterface $next): ResponseInterface
+            => $next->handle($request)->withHeader('X-Outer', 'late'));
+
+        expect($app->handle(Requests::make('GET', '/x'))->getHeaderLine('X-Outer'))->toBe('late');
+    });
 });
 
 describe('middleware kinds', function (): void {

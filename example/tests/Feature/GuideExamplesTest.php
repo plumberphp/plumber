@@ -287,7 +287,7 @@ namespace App\Tests\Feature\GuideExamples {
                 ->toBe([204, '', 'Origin'])
                 ->and($call('GET', '/things', ['Origin' => $origin]))->toBe([200, $origin, 'Origin'])
                 ->and($call('GET', '/things', ['Origin' => 'https://evil.example']))->toBe([200, '', 'Origin'])
-                ->and($call('GET', '/missing', ['Origin' => $origin]))->toBe([404, '', '']);
+                ->and($call('GET', '/missing', ['Origin' => $origin]))->toBe([404, $origin, 'Origin']);
         });
 
         it('adds Server-Timing to a response, not to an error', function (): void {

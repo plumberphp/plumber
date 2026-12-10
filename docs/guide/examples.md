@@ -310,14 +310,13 @@ $app->container->set(Cors::class, static fn(Container $c): Cors => new Cors(
     ['https://app.example.com'],
     $c->make(ResponseFactoryInterface::class),
 ));
-$app->middleware(Cors::class);
+$app->outerMiddleware(Cors::class);
 ```
 
 An origin that isn't in the list gets no `Access-Control-Allow-Origin`, so the browser blocks the
-response. An error thrown below the middleware (a 404, a thrown `HttpException`) is rendered by
-`ErrorMiddleware`, which runs outside every middleware, so error responses carry no CORS headers. If your
-client must read them, set the headers in a proxy or in a middleware that catches `HttpException` and
-renders it itself.
+response. `outerMiddleware()` puts it outside `ErrorMiddleware`, so error responses (a 404, a thrown
+`HttpException`, a 500) carry the CORS headers too and the browser lets the client read them. With
+`middleware()` instead, they would carry none.
 
 ## Timing header
 

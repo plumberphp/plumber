@@ -34,8 +34,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 
 /**
- * The application: a PSR-15 handler running error handling → global middleware → routing → route middleware →
- * route handler. The entry script picks the runtime that feeds it requests (see Runtime\*).
+ * The application: a PSR-15 handler running outer middleware → error handling → global middleware → routing →
+ * route middleware → route handler. The entry script picks the runtime that feeds it requests (see Runtime\*).
  *
  * The constructor binds RouterInterface to its router, and registers defaults unless the id is already registered:
  * LoggerInterface (ErrorLogger) and the six PSR-17 factory interfaces (one shared HttpFactory). Responder is autowired
@@ -47,6 +47,9 @@ use Psr\Log\LoggerInterface;
  */
 final class App implements RequestHandlerInterface
 {
+    /** @var list<MiddlewareSpec> */
+    private array $outerMiddleware = [];
+
     /** @var list<MiddlewareSpec> */
     private array $middleware = [];
 
@@ -95,7 +98,8 @@ final class App implements RequestHandlerInterface
 
     /**
      * ErrorMiddleware turns every failure inside the pipeline into a response; this throws only when the pipeline
-     * itself can't be built (a misconfigured container), which the runtimes answer with a bare 500.
+     * itself can't be built (a misconfigured container) or an outer middleware fails, which the runtimes answer
+     * with a bare 500.
      *
      * A HEAD request is routed like a GET, and its response loses the body (RFC 9110 §9.3.2) but keeps the size
      * the GET would have sent.
@@ -122,6 +126,21 @@ final class App implements RequestHandlerInterface
     public function middleware(MiddlewareInterface|Closure|string ...$middleware): static
     {
         $this->middleware = [...$this->middleware, ...array_values($middleware)];
+        $this->pipeline = null;
+
+        return $this;
+    }
+
+    /**
+     * Middleware outside error handling: it sees every response, error responses included, so headers it adds
+     * (CORS, a request id) reach a 404 or a 500 too. It must not throw: nothing outside it turns an exception into
+     * a response, so the runtime answers with a bare 500.
+     *
+     * @param MiddlewareSpec ...$middleware runs around error handling, in the given order
+     */
+    public function outerMiddleware(MiddlewareInterface|Closure|string ...$middleware): static
+    {
+        $this->outerMiddleware = [...$this->outerMiddleware, ...array_values($middleware)];
         $this->pipeline = null;
 
         return $this;
@@ -202,6 +221,7 @@ final class App implements RequestHandlerInterface
         return Pipeline::of(
             $container,
             [
+                ...$this->outerMiddleware,
                 new ErrorMiddleware(
                     $container->make(Responder::class),
                     $container->make(LoggerInterface::class),

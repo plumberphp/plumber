@@ -9,6 +9,7 @@ Core namespace `Plumber`. PHP ≥ 8.5. Full guide: https://plumberphp.dev/
 | Method | Does |
 | --- | --- |
 | `middleware(MiddlewareInterface\|Closure\|string ...$m): static` | global middleware, outermost first |
+| `outerMiddleware(MiddlewareInterface\|Closure\|string ...$m): static` | runs outside `ErrorMiddleware`: its headers reach error responses too; must not throw |
 | `get / post / put / patch / delete / any(string $path, $handler): Route` | one route |
 | `map(Method\|list<Method> $methods, string $path, $handler): Route` | a chosen set of methods |
 | `group(string $prefix, Closure(Router): void $routes, array $middleware = []): void` | shared prefix and middleware; nests |
@@ -143,8 +144,8 @@ $app->middleware(static fn(ServerRequestInterface $request, RequestHandlerInterf
     => $next->handle($request)->withHeader('X-Powered-By', 'plumber'));
 ```
 
-Order: `ErrorMiddleware` (always outermost) → global middleware in registration order → routing →
-group middleware → route middleware → handler.
+Order: outer middleware (`outerMiddleware()`) → `ErrorMiddleware` → global middleware in registration order →
+routing → group middleware → route middleware → handler.
 
 Routing stores the match as a request attribute, so group and route middleware (global middleware runs before
 routing and sees `null`) read the route and its parameters, for example to authorize on `{id}`:

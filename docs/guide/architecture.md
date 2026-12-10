@@ -12,11 +12,12 @@ middleware (code that wraps the rest of the pipeline) or the final handler you w
 Every request runs through:
 
 ```
-ErrorMiddleware → your global middleware → RoutingMiddleware → route middleware → handler
+[outer middleware →] ErrorMiddleware → your global middleware → RoutingMiddleware → route middleware → handler
 ```
 
 | Stage | Does |
 |---|---|
+| outer middleware | Optional, added with `$app->outerMiddleware(...)`: sees every response, error responses included; must not throw |
 | `ErrorMiddleware` | Turns any `Throwable` into a JSON response; logs unexpected ones; in debug mode adds exception details |
 | global middleware | Whatever you add with `$app->middleware(...)`, outermost first |
 | `RoutingMiddleware` | Matches method and path; 404, 405 with `Allow`, 501 for unknown methods; stores the `RouteMatch` as a request attribute |
@@ -67,7 +68,8 @@ GET /missing  404  no X-Global header
 ```
 
 For `/missing` the route middleware never ran, and the 404 response was built by `ErrorMiddleware`, outside the
-global middleware, so it carries none of its headers.
+global middleware, so it carries none of its headers. Headers every response needs, errors included (CORS, a
+request id), go in [outer middleware](/guide/middleware#failures-skip-the-way-back).
 
 ## Modules
 

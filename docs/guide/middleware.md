@@ -31,12 +31,14 @@ middleware on rarely used routes costs nothing at boot. A closure is wrapped in 
 
 A request passes through, in this order:
 
-1. `ErrorMiddleware`, added by the app: outermost.
-2. Your global middleware, in the order given to `$app->middleware()`.
-3. `RoutingMiddleware`, added by the app: finds the route.
-4. The group's middleware, outer group first.
-5. The route's own middleware.
-6. The handler.
+1. Your outer middleware, in the order given to `$app->outerMiddleware()` (none by default; see
+   [below](#failures-skip-the-way-back)).
+2. `ErrorMiddleware`, added by the app: turns every failure below it into a response.
+3. Your global middleware, in the order given to `$app->middleware()`.
+4. `RoutingMiddleware`, added by the app: finds the route.
+5. The group's middleware, outer group first.
+6. The route's own middleware.
+7. The handler.
 
 The response comes back the same way in reverse. Here four middleware (`$global1`, `$global2`, `$group` and
 `$route`) each note `<name> in` before they call `$next->handle($request)`, and `<name> out` after:
@@ -64,29 +66,21 @@ them into JSON outside the global middleware. A layer sees no response on that p
 `GET /admin/other` is a 404, and the notes read `global1 in, global2 in` with nothing after them.
 
 So an error response carries none of the headers your global middleware adds (the `x-request-id` of the
-`RequestId` below, say). Catch `HttpException` in a global middleware when errors need those headers:
+`RequestId` below, say). Register a middleware with `outerMiddleware()` when error responses need its headers:
+it runs outside `ErrorMiddleware` and sees every response, a 404 or a 500 included.
 
 ```php
-final readonly class AppHeader implements MiddlewareInterface
-{
-    #[\Override]
-    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
-    {
-        try {
-            return $handler->handle($request)->withHeader('x-app', 'plumber');
-        } catch (HttpException $e) {
-            return new Responder()->json(['error' => $e->getMessage()], $e->status, [...$e->headers, 'x-app' => 'plumber']);
-        }
-    }
-}
-
-$app->middleware(new AppHeader());
+$app->outerMiddleware(static fn(ServerRequestInterface $request, RequestHandlerInterface $next): ResponseInterface
+    => $next->handle($request)->withHeader('x-app', 'plumber'));
 // GET /ok      → 200, x-app: plumber
 // GET /missing → 404, x-app: plumber
+// GET /boom    → 500, x-app: plumber
 ```
 
-Anything that is not an `HttpException` still reaches `ErrorMiddleware` as a 500 without the header. In your
-own code, `new Responder()` builds with the default factories; inject `Responder` when you have changed them.
+Outer middleware runs in registration order, before global middleware and before routing, so it sees no
+`RouteMatch`. It must not throw: nothing outside it turns an exception into a response, so the runtime answers
+with a bare 500. Keep it to headers (CORS, a request id, security headers); authentication and anything that can
+fail belong in `middleware()`.
 
 ## Writing one
 
