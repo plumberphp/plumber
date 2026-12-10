@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controller\EventController;
 use App\Http\Controller\HomeController;
 use App\Http\Controller\UserController;
 use App\Http\Middleware\RequestId;
@@ -53,7 +54,7 @@ $app = new App($container, debug: filter_var(getenv('APP_DEBUG'), FILTER_VALIDAT
 $app->middleware(RequestId::class, JsonBodyParser::class);
 
 // Attribute routes.
-$app->controllers(HomeController::class, UserController::class);
+$app->controllers(EventController::class, HomeController::class, UserController::class);
 
 // Side effects of a use case listen to its events; a class listener is built only when its event happens.
 $app->extend($events = new Events());

@@ -1,0 +1,78 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Realtime\WebSocket;
+
+use OverflowException;
+use UnexpectedValueException;
+
+/**
+ * One client of the Server: its socket, what it has sent but the server has not parsed yet, what the server
+ * has queued but the socket has not taken yet, and the message it is in the middle of.
+ */
+final class Connection
+{
+    public string $in = '';
+
+    public string $out = '';
+
+    /** Set once the handshake is done. */
+    public ?Endpoint $endpoint = null;
+
+    /** Close once the queued output is written. */
+    public bool $closing = false;
+
+    private ?Opcode $fragmentOpcode = null;
+
+    private string $fragments = '';
+
+    /**
+     * @param resource $socket
+     */
+    public function __construct(
+        public readonly int $id,
+        public readonly mixed $socket,
+    ) {}
+
+    /**
+     * Adds a data frame to the message in progress.
+     *
+     * @return array{Opcode, string}|null the message (its first frame's opcode and the whole payload) once its
+     *                                    final frame is in, null while more is to come
+     *
+     * @throws UnexpectedValueException for a frame out of order
+     * @throws OverflowException when the message grows past $max bytes
+     */
+    public function assemble(Frame $frame, int $max): ?array
+    {
+        if ($frame->opcode === Opcode::Continuation) {
+            $this->fragmentOpcode ?? throw new UnexpectedValueException('Continuation without a message.');
+        } elseif ($this->fragmentOpcode !== null) {
+            throw new UnexpectedValueException('New message inside a fragmented one.');
+        } else {
+            $this->fragmentOpcode = $frame->opcode;
+        }
+
+        $this->fragments .= $frame->payload;
+
+        if (strlen($this->fragments) > $max) {
+            throw new OverflowException('Message too big.');
+        }
+
+        if (!$frame->final) {
+            return null;
+        }
+
+        $message = [$this->fragmentOpcode, $this->fragments];
+        $this->fragmentOpcode = null;
+        $this->fragments = '';
+
+        return $message;
+    }
+
+    public function send(string $bytes): void
+    {
+        $this->out .= $bytes;
+    }
+}

@@ -1,0 +1,234 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Realtime\Cbor;
+use App\Realtime\WebSocket\Frame;
+use App\Realtime\WebSocket\Opcode;
+use App\Realtime\WebSocket\Server;
+
+/**
+ * A client on a real socket against the Server in the same process: the test pumps server->tick() between its
+ * own reads and writes.
+ */
+final class WsClient
+{
+    /** @var resource */
+    public $socket;
+
+    public string $buffer = '';
+
+    public function __construct(
+        private Server $server,
+        string $path,
+        string $extra = '',
+        ?string $request = null,
+    ) {
+        $this->socket = stream_socket_client('tcp://' . $server->address());
+        stream_set_blocking($this->socket, false);
+        $key = base64_encode(str_repeat('k', 16));
+        fwrite($this->socket, $request ?? "GET {$path} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\n"
+            . "Connection: keep-alive, Upgrade\r\nSec-WebSocket-Key: {$key}\r\nSec-WebSocket-Version: 13\r\n{$extra}\r\n");
+    }
+
+    public function send(string $bytes): void
+    {
+        fwrite($this->socket, $bytes);
+    }
+
+    public function pump(): void
+    {
+        for ($i = 0; $i < 4; $i++) {
+            $this->server->tick(0.01);
+            $this->buffer .= (string) fread($this->socket, 65536);
+        }
+    }
+
+    /** The HTTP head, removed from the buffer. */
+    public function head(): string
+    {
+        for ($i = 0; $i < 20 && !str_contains($this->buffer, "\r\n\r\n") && !$this->closed(); $i++) {
+            $this->pump();
+        }
+
+        $end = strpos($this->buffer, "\r\n\r\n");
+        $head = substr($this->buffer, 0, (int) $end);
+        $this->buffer = substr($this->buffer, (int) $end + 4);
+
+        return $head;
+    }
+
+    /** @return array{Opcode, string} next unmasked server frame */
+    public function frame(): array
+    {
+        for ($i = 0; $i < 20 && strlen($this->buffer) < 2; $i++) {
+            $this->pump();
+        }
+
+        $length = ord($this->buffer[1]);
+        $head = 2;
+
+        if ($length === 126) {
+            $length = unpack('n', substr($this->buffer, 2, 2))[1];
+            $head = 4;
+        }
+
+        $opcode = Opcode::from(ord($this->buffer[0]) & 0x0F);
+        $payload = substr($this->buffer, $head, $length);
+        $this->buffer = substr($this->buffer, $head + $length);
+
+        return [$opcode, $payload];
+    }
+
+    public function closed(): bool
+    {
+        $this->pump();
+
+        return feof($this->socket);
+    }
+}
+
+function wsServer(int $max = 1_048_576): Server
+{
+    return new Server('tcp://127.0.0.1:0', $max);
+}
+
+describe('WebSocket Server', function (): void {
+    it('upgrades and says hello in the format of the path', function (): void {
+        $server = wsServer();
+        $json = new WsClient($server, '/json?x=1');
+        $cbor = new WsClient($server, '/cbor');
+
+        expect($json->head())->toContain('101 Switching Protocols')
+            ->toContain('Sec-WebSocket-Accept: ' . Frame::accept(base64_encode(str_repeat('k', 16))));
+        expect($json->frame())->toBe([Opcode::Text, '{"welcome":1}']);
+        $cbor->head();
+        [$opcode, $payload] = $cbor->frame();
+        expect($opcode)->toBe(Opcode::Binary)->and(Cbor::decode($payload))->toBe(['welcome' => 2]);
+        $server->close();
+    });
+
+    it('broadcasts to the clients of the same path only, binary CBOR on /cbor', function (): void {
+        $server = wsServer();
+        $a = new WsClient($server, '/cbor');
+        $b = new WsClient($server, '/cbor');
+        $json = new WsClient($server, '/json');
+        foreach ([$a, $b, $json] as $client) {
+            $client->head();
+            $client->frame();
+        }
+
+        $a->send(Frame::encode(Opcode::Binary, Cbor::encode(['n' => 1, 'ok' => true]), mask: true));
+
+        foreach ([$a, $b] as $client) {
+            [$opcode, $payload] = $client->frame();
+            expect($opcode)->toBe(Opcode::Binary)
+                ->and(Cbor::decode($payload))->toBe(['from' => 1, 'data' => ['n' => 1, 'ok' => true]]);
+        }
+
+        $json->pump();
+        expect($json->buffer)->toBe('');
+        $server->close();
+    });
+
+    it('answers ping with pong, reassembles fragments and handles 16-bit lengths', function (): void {
+        $server = wsServer();
+        $c = new WsClient($server, '/json');
+        $c->head();
+        $c->frame();
+
+        $c->send(Frame::encode(Opcode::Ping, 'hi', mask: true));
+        expect($c->frame())->toBe([Opcode::Pong, 'hi']);
+
+        $c->send(Frame::encode(Opcode::Pong, '', mask: true));
+
+        // `{"a":"` + 200 x + `"}` in three frames: Text (not final), Continuation (not final), Continuation (final)
+        $text = '{"a":"' . str_repeat('x', 200) . '"}';
+        $parts = [substr($text, 0, 10), substr($text, 10, 100), substr($text, 110)];
+        $frames = '';
+        foreach ($parts as $i => $part) {
+            $raw = Frame::encode($i === 0 ? Opcode::Text : Opcode::Continuation, $part, mask: true);
+            $frames .= $i < 2 ? chr(ord($raw[0]) & 0x7F) . substr($raw, 1) : $raw;
+        }
+        $c->send($frames);
+
+        [, $payload] = $c->frame();
+        expect(json_decode($payload, true))->toBe(['from' => 1, 'data' => ['a' => str_repeat('x', 200)]]);
+        $server->close();
+    });
+
+    it('closes with the right code', function (string $path, string $frame, int $code): void {
+        $server = wsServer(1000);
+        $c = new WsClient($server, $path);
+        $c->head();
+        $c->frame();
+        $c->send($frame);
+
+        [$opcode, $payload] = $c->frame();
+        expect($opcode)->toBe(Opcode::Close)->and(unpack('n', $payload)[1])->toBe($code)->and($c->closed())->toBeTrue();
+        $server->close();
+    })->with(function (): array {
+        $m = static fn(Opcode $o, string $p): string => Frame::encode($o, $p, mask: true);
+
+        return [
+            'text on /cbor' => ['/cbor', $m(Opcode::Text, '{}'), 1003],
+            'binary on /json' => ['/json', $m(Opcode::Binary, '{}'), 1003],
+            'bad CBOR' => ['/cbor', $m(Opcode::Binary, "\x19\x03"), 1007],
+            'bad JSON' => ['/json', $m(Opcode::Text, '{'), 1007],
+            'unmasked frame' => ['/json', Frame::encode(Opcode::Text, '{}'), 1002],
+            'frame over the limit' => ['/json', $m(Opcode::Text, str_repeat('x', 2000)), 1002],
+            'unknown opcode' => ['/json', "\x83\x80xxxx", 1002],
+            'reserved bits' => ['/json', "\xc1\x80xxxx", 1002],
+            'continuation without a message' => ['/json', $m(Opcode::Continuation, 'x'), 1002],
+            'fragmented ping' => ['/json', chr(0x09) . "\x80xxxx", 1002],
+            'client close' => ['/json', $m(Opcode::Close, pack('n', 1000)), 1000],
+        ];
+    });
+
+    it('closes a message that grows past the limit over fragments, and a data frame inside one', function (): void {
+        $server = wsServer(150);
+        $c = new WsClient($server, '/json');
+        $c->head();
+        $c->frame();
+        $part = static fn(Opcode $o): string => chr($o->value) . "\x80xxxx" . ''; // non-final, empty payload
+        $big = chr(0x01) . chr(0x80 | 100) . 'kkkk' . str_repeat('x', 100);
+        $c->send($big . chr(0x00) . chr(0x80 | 100) . 'kkkk' . str_repeat('x', 100));
+
+        [$opcode, $payload] = $c->frame();
+        expect($opcode)->toBe(Opcode::Close)->and(unpack('n', $payload)[1])->toBe(1009);
+
+        $d = new WsClient($server, '/json');
+        $d->head();
+        $d->frame();
+        $d->send($big . Frame::encode(Opcode::Text, '{}', mask: true));
+        [, $payload] = $d->frame();
+        expect(unpack('n', $payload)[1])->toBe(1002);
+        $server->close();
+    });
+
+    it('refuses what is not a WebSocket upgrade to a known path', function (string $request, string $status): void {
+        $server = wsServer();
+        $c = new WsClient($server, '', request: $request);
+
+        expect($c->head())->toContain($status)->and($c->closed())->toBeTrue();
+        $server->close();
+    })->with([
+        'unknown path' => ["GET /nope HTTP/1.1\r\n\r\n", '404'],
+        'plain GET' => ["GET /json HTTP/1.1\r\nHost: x\r\n\r\n", '400'],
+        'bad key' => ["GET /json HTTP/1.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: x\r\nSec-WebSocket-Version: 13\r\n\r\n", '400'],
+        'POST' => ["POST /json HTTP/1.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: " . 'a2tra2tra2tra2tra2tra2s=' . "\r\nSec-WebSocket-Version: 13\r\n\r\n", '400'],
+        'endless headers' => ["GET /json HTTP/1.1\r\nX: " . str_repeat('a', 9000), '431'],
+    ]);
+
+    it('drops a client that hangs up and refuses to bind a taken address', function (): void {
+        $server = wsServer();
+        $c = new WsClient($server, '/json');
+        $c->head();
+        fclose($c->socket);
+        $server->tick(0.01);
+        $server->tick(0.01);
+
+        expect(fn() => new Server('tcp://' . $server->address()))->toThrow(RuntimeException::class);
+        $server->close();
+    });
+});
