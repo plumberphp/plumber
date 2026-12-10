@@ -451,3 +451,21 @@ so a slow mailer slows the request; hand slow work to a queue from the listener.
 A listener that throws stops the ones after it, and the exception reaches `ErrorMiddleware`: a 500. To keep
 a failing side effect from failing the request, catch it around `dispatch()`; [Events](/events/#failures)
 shows how.
+
+## Server-Sent Events and WebSockets
+
+Both live in the [example app](https://github.com/plumberphp/plumber/tree/main/example).
+
+**SSE** is a plain route that returns a streamed body: `EventController::stream()` hands
+`new Response(body: new EventStream($generator))` back, and `SapiEmitter` writes each event as the generator
+yields it. `EventStream` flushes the previous event before it asks the generator for the next one, so a slow
+generator never holds back what is already produced. The route holds its PHP worker for as long as the stream
+runs, so cap it (the example stops after `?count=` events) and size the worker pool for it. Try
+`curl -N localhost:8080/events`.
+
+**WebSockets** need a process that owns sockets, which a request-per-worker runtime (php-fpm, FrankenPHP) is
+not. `example/bin/ws-server.php` is a dependency-free server (`stream_select()`, no extension) that serves two
+formats on one port: `/json` speaks JSON in text frames, `/cbor` speaks [CBOR](https://cbor.io) in binary
+frames only and closes a client that sends a text frame (1003). `php example/bin/ws-client.php cbor hello`
+sends one message and prints the broadcast; for the same message CBOR is about 30% smaller than JSON on the
+wire. Put it behind your proxy's WebSocket upgrade, next to the HTTP app.
