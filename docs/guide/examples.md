@@ -478,6 +478,16 @@ A Firebase-style live list needs three things: a snapshot to start from, writes 
 of changes that resumes after a dropped connection. The example app has all three at `/live`; open it in two
 windows. Nothing here is a new package, just a route, a table and a page.
 
+::: tip Try it
+```sh
+docker compose down -v   # first time only: MariaDB applies example/database/002_tasks.sql on an empty volume
+docker compose up --build
+```
+
+Open `http://localhost:8080/live` in two windows, change a task in one and watch the other. To see the raw
+feed, run `curl -N 'localhost:8080/api/tasks/stream?cursor=0'` in a terminal.
+:::
+
 Every write goes through `PdoTaskRepository`, which updates the row and appends a row to the `changes` table in
 **one transaction**, under `DatabaseInterface::lock()`. The lock matters: an auto-increment `seq` is handed out on
 insert, not on commit, so two concurrent writers could make a higher `seq` visible first and a reader past it would
@@ -507,6 +517,5 @@ The client is plain ES modules, no build step and no framework (`example/public/
 
 It holds a worker per open stream, like the SSE example above, and polls the table about five times a second.
 That is the right size for a demo and a modest number of viewers; past that, put a broker (Redis, Postgres
-`LISTEN`) behind the same feed or move it to the WebSocket process. Run it with `docker compose down -v && docker
-compose up` the first time, so MariaDB applies `example/database/002_tasks.sql`.
+`LISTEN`) behind the same feed or move it to the WebSocket process.
 
