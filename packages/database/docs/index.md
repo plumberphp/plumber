@@ -482,8 +482,9 @@ $total = $db->fetchOne('SELECT COUNT(*) AS n FROM users WHERE status = ?', [Stat
 ```
 
 `COUNT(*)` is an integer on every driver. `SUM()` and `AVG()` of integers arrive as strings on MySQL and
-PostgreSQL (exact decimals): read them with `string()`. Alias the column (`AS n`): unaliased, its name
-differs per driver.
+PostgreSQL (exact decimals): read them with `string()`. So does `COALESCE(MAX(id), 0)` on MySQL when `id` is
+`BIGINT UNSIGNED`: the signed `0` widens it to a decimal. Select `MAX(id)` alone and test `isNull()` instead. Alias
+the column (`AS n`): unaliased, its name differs per driver.
 
 ### Timing queries
 

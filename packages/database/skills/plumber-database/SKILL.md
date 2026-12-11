@@ -207,7 +207,8 @@ the pattern is in the `plumber-php` skill.
   `PDOException` and `return err(ConstraintViolation::from($e) ?? throw $e);` to get the `Err`.
 - An aggregate always returns a row: `$db->fetchOne('SELECT COUNT(*) AS n FROM users')->expect('an
   aggregate always returns a row')->int('n')`. `COUNT(*)` is an int everywhere; `SUM()`/`AVG()` are strings
-  on MySQL and PostgreSQL (read with `string()`). Alias aggregate columns.
+  on MySQL and PostgreSQL (read with `string()`), and so is `COALESCE(MAX(id), 0)` on MySQL over `BIGINT
+  UNSIGNED` (select `MAX(id)` alone, then `isNull()`). Alias aggregate columns.
 - One statement per `execute()`: SQLite silently runs only the first of two, MySQL and PostgreSQL throw. Load
   a schema file statement by statement, or with `$driver->connect()->exec($schema)` (a file or server, not
   `:memory:`).

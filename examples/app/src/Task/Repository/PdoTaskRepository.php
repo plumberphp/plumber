@@ -40,8 +40,9 @@ final readonly class PdoTaskRepository implements TaskRepositoryInterface
     public function head(): int
     {
         return $this->db
-            ->fetchOne('SELECT COALESCE(MAX(seq), 0) AS head FROM changes')
-            ->map(static fn(Row $row): int => $row->int('head'))
+            // Not COALESCE(MAX(seq), 0): MariaDB widens BIGINT UNSIGNED mixed with a signed 0 to DECIMAL, a string.
+            ->fetchOne('SELECT MAX(seq) AS head FROM changes')
+            ->map(static fn(Row $row): int => $row->isNull('head') ? 0 : $row->int('head'))
             ->expect('An aggregate always returns a row.');
     }
 
