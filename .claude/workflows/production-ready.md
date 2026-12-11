@@ -68,7 +68,7 @@ The six dimensions:
 | `repo` | `true` | Also audit Dockerfile, compose, workflows, the examples, bench and docs tooling |
 | `dimensions` | all six | Subset, e.g. `["security","worker-memory"]` |
 | `maxRounds` / `dryRounds` | `3` / `1` | Loop bounds |
-| `votes` | `3` | Lenses per finding (1–3) |
+| `votes` | `3` | Lenses per finding (1-3) |
 | `minSeverity` | `"low"` | Drop findings below this severity |
 | `fix` | `true` | `false` runs an audit only and returns the confirmed findings |
 | `docs` | `true` | Run the docs and media phases |
@@ -80,7 +80,7 @@ The six dimensions:
 ## Scale
 
 One round with every package and the repo files is 36 finders plus 3 verifiers per finding plus fixers and gates:
-roughly 100–300 agents per run, 8 running at a time. Raise **Dynamic workflow size** in `/config`, because the
+roughly 100-300 agents per run, 8 running at a time. Raise **Dynamic workflow size** in `/config`, because the
 default guideline keeps workflows under 10 agents. A run takes hours; watch it with `/workflows`.
 
 ## After a run

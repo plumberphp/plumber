@@ -116,7 +116,7 @@
       "col": 3,
       "type": "backend",
       "label": "Path prefixes",
-      "sublabel": "'', a, a/b — no deeper than any route",
+      "sublabel": "'', a, a/b - no deeper than any route",
       "explanation": "Dynamic routes are partitioned by the literal segments before their first placeholder. A lookup only visits the partitions of the request path's own prefixes, and stops at the deepest prefix any route has: a 64 KiB path of '/a/a/a…' costs a few lookups, not a copy of every prefix.",
       "sources": [
         {

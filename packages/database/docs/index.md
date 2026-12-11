@@ -1152,7 +1152,7 @@ When the server drops the connection (`wait_timeout`, a restart), the next state
 gone away". `Database` recognises a lost connection through the driver:
 
 - MySQL errors 2006, 2013 and 4031;
-- PostgreSQL's "server closed the connection unexpectedly" and SQLSTATE `57P01`–`57P03`, `57P05`;
+- PostgreSQL's "server closed the connection unexpectedly" and SQLSTATE `57P01`-`57P03`, `57P05`;
 - SQLSTATE class `08` for both.
 
 It drops the connection, so the next query reconnects instead of failing until the worker restarts.
