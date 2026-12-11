@@ -3,6 +3,7 @@ import { TreeItem, TreeRoot } from 'reka-ui'
 import { withBase } from 'vitepress'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
+import { track } from './analytics'
 import { data, type ProjectFile } from './project-tree.data'
 import { transition } from './view-transitions'
 
@@ -56,7 +57,10 @@ const expanded = ref<string[]>(folders(props.initial))
 
 // A folder toggles open; only a file changes what the viewer shows.
 watch(selected, (node) => {
-  if (node?.file) current.value = node.file
+  if (node?.file && node.file !== current.value) {
+    current.value = node.file
+    track('project_tree_file', { tree: props.tree, file: node.path })
+  }
 })
 
 // Expanded, the panel morphs into a wide dialog over a dimmed, blurred page (a view transition where the

@@ -8,7 +8,7 @@ import ConsentBanner from './ConsentBanner.vue'
 import HeroVideo from './HeroVideo.vue'
 import { markMounted, transition } from './view-transitions'
 
-const { isDark } = useData()
+const { isDark, page } = useData()
 
 onMounted(() => {
   markMounted()
@@ -19,6 +19,17 @@ onMounted(() => {
     (dark) => {
       for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
         meta.setAttribute('content', dark ? '#1b1b1f' : '#ffffff')
+      }
+    },
+    { immediate: true },
+  )
+
+  // A 404 is still a page view, but GA can't tell it from a page named "404": this event names the missing path.
+  watch(
+    () => page.value.isNotFound,
+    (notFound) => {
+      if (notFound) {
+        track('page_not_found', { page_path: location.pathname })
       }
     },
     { immediate: true },

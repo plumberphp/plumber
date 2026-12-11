@@ -2,7 +2,7 @@
 // Until then no Google script runs and no cookie is set. GA4's enhanced measurement counts the router's page
 // changes from the history API (plus scrolls, outbound links and downloads), so nothing hooks into VitePress navigation.
 // Custom events go through track(); a parameter shows in GA's reports once it is registered as a custom dimension
-// (Admin → Custom definitions).
+// (Admin → Custom definitions). GA adds page_location and page_title to every event, so none of these repeat them.
 const measurementId = 'G-2RG82VVJQP'
 const key = 'plumber-analytics'
 
@@ -19,13 +19,29 @@ export function choose(choice: Consent | null): void {
   loadAnalytics()
 }
 
-// Custom events and their parameters. Not every one is sent yet: a name here reserves it, so the reports keep one
-// spelling when it is wired.
+// Every event the site sends, with its parameters: one place to keep the names stable across the reports.
+// `search` and `select_content` are GA recommended events, so GA's own reports (search terms) pick them up.
 export interface Events {
+  // The local search box, once typing pauses: what readers look for and don't find in the nav.
+  search: { search_term: string }
+  // A search result opened: which page answered the search.
+  select_content: { content_type: 'search_result', item_id: string }
+  // The copy button of a code block.
   copy_code: { language: string }
+  // A tab of a code group (::: code-group), e.g. which install method readers pick.
+  code_tab_select: { tab: string }
+  // A step of a <MagicMove> walkthrough: how far readers follow it.
+  magic_move_step: { set: string, step: number }
+  // A file opened in a <ProjectTree>.
+  project_tree_file: { tree: string, file: string }
+  // The appearance switch.
   theme_toggle: { theme: 'dark' | 'light' }
-  search: { search_term: string } // GA's recommended event; not sent yet (the local search box has no hook).
+  // A 404: a dead link from somewhere, or a page that moved.
+  page_not_found: { page_path: string }
 }
+
+// A search is sent once the visitor stops typing for this long, so "r", "ro", "rou"... count as one "route".
+const searchPause = 1000
 
 let gtag: ((...args: unknown[]) => void) | null = null
 
@@ -53,12 +69,51 @@ export function loadAnalytics(): void {
   script.src = `https://www.googletagmanager.com/gtag/js?id=${measurementId}`
   document.head.append(script)
 
-  // The default theme's copy button sits in `div.language-<lang>` code blocks.
+  // The default theme's elements have no hooks of their own: one listener on the document reads the clicks.
   document.addEventListener('click', (event) => {
-    const button = (event.target as Element).closest('button.copy')
-    const block = button?.parentElement
+    const target = event.target as Element
+
+    // The copy button sits in `div.language-<lang>` code blocks.
+    const block = target.closest('button.copy')?.parentElement
     if (block) {
       track('copy_code', { language: [...block.classList].find(c => c.startsWith('language-'))?.slice(9) ?? '' })
+      return
+    }
+
+    const tab = target.closest('.vp-code-group .tabs label')
+    if (tab) {
+      track('code_tab_select', { tab: tab.getAttribute('data-title') ?? tab.textContent?.trim() ?? '' })
+      return
+    }
+
+    // A result of the local search box (open while its input exists).
+    const result = target.closest<HTMLAnchorElement>('a.result')
+    if (result && document.getElementById('localsearch-input')) {
+      flushSearch()
+      track('select_content', { content_type: 'search_result', item_id: new URL(result.href).pathname })
     }
   })
+
+  document.addEventListener('input', (event) => {
+    const input = event.target as HTMLInputElement
+    if (input.id === 'localsearch-input') {
+      pendingSearch = input.value
+      clearTimeout(searchTimer)
+      searchTimer = setTimeout(flushSearch, searchPause)
+    }
+  })
+}
+
+let pendingSearch = ''
+let lastSearch = ''
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+
+// Sends the term typed last, unless it is too short to mean anything or was just sent.
+function flushSearch(): void {
+  clearTimeout(searchTimer)
+  const term = pendingSearch.trim().toLowerCase().slice(0, 100)
+  if (term.length >= 2 && term !== lastSearch) {
+    lastSearch = term
+    track('search', { search_term: term })
+  }
 }
