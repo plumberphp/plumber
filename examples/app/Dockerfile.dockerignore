@@ -6,11 +6,11 @@
 **/.env.*
 **/.DS_Store
 .github
-Dockerfile
-compose*.yaml
+examples/app/Dockerfile*
+examples/app/compose*.yaml
+examples/fly
 stubs
 mago.toml
-.env.example
 cspell.json
 README.md
 docs
@@ -19,5 +19,5 @@ bench
 packages/*/tests
 packages/*/docs
 packages/*/skills
-example/tests
-node_modules
+examples/app/tests
+**/node_modules

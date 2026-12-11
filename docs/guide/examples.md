@@ -6,7 +6,7 @@ description: "Recipes: send a request without a server, health check, input vali
 
 Each recipe is one problem and a snippet for `bootstrap.php`, after `$app = new App($container)`. Names
 the page doesn't define (`ArticleRepository`, `MailerInterface`, `User`, `UserRepository`) stand for your
-own classes. The [example app](https://github.com/plumberphp/plumber/tree/main/example) puts several recipes
+own classes. The [example app](https://github.com/plumberphp/plumber/tree/main/examples/app) puts several recipes
 together.
 
 The snippets leave out the `use` lines of these core and PSR classes. A class from another package comes
@@ -453,7 +453,7 @@ shows how.
 
 ## Server-Sent Events and WebSockets
 
-Both live in the [example app](https://github.com/plumberphp/plumber/tree/main/example).
+Both live in the [example app](https://github.com/plumberphp/plumber/tree/main/examples/app).
 
 **SSE** is a plain route that returns a streamed body: `EventController::stream()` hands
 `new Response(body: new EventStream($generator))` back, and `SapiEmitter` writes each event as the generator
@@ -463,13 +463,13 @@ runs, so cap it (the example stops after `?count=` events) and size the worker p
 `curl -N localhost:8080/events`.
 
 **WebSockets** need a process that owns sockets, which a request-per-worker runtime (php-fpm, FrankenPHP) is
-not. `example/bin/ws-server.php` is a dependency-free server (`stream_select()`, no extension) that serves two
+not. `examples/app/bin/ws-server.php` is a dependency-free server (`stream_select()`, no extension) that serves two
 formats on one port: `/json` speaks JSON in text frames, `/cbor` speaks [CBOR](https://cbor.io) in binary
-frames only and closes a client that sends a text frame (1003). `php example/bin/ws-client.php cbor hello`
+frames only and closes a client that sends a text frame (1003). `php examples/app/bin/ws-client.php cbor hello`
 sends one message and prints the broadcast; for the same message CBOR is about 30% smaller than JSON on the
 wire. Put it behind your proxy's WebSocket upgrade, next to the HTTP app.
 
-<ProjectTree tree="realtime" initial="example/src/Realtime/WebSocket/Endpoint.php" />
+<ProjectTree tree="realtime" initial="examples/app/src/Realtime/WebSocket/Endpoint.php" />
 
 ## A realtime collection
 
@@ -479,7 +479,7 @@ windows. Nothing here is a new package, just a route, a table and a page.
 
 ::: tip Try it
 ```sh
-docker compose down -v   # first time only: MariaDB applies example/database/002_tasks.sql on an empty volume
+docker compose down -v   # first time only: MariaDB applies examples/app/database/002_tasks.sql on an empty volume
 docker compose up --build
 ```
 
@@ -499,7 +499,7 @@ snapshot again. Each stream lives about a minute and the browser reconnects with
 worker is never tied up for long and nothing is lost in the gap. Writes are `PUT /api/tasks/{id}` with the
 `rev` the client saw (0 creates): a stale one is a `409` that carries the current task.
 
-The client is plain ES modules, no build step and no framework (`example/public/live/`):
+The client is plain ES modules, no build step and no framework (`examples/app/public/live/`):
 
 - `index.html` preloads what the first paint needs in parallel: the stylesheet, `modulepreload` for the whole
   module graph, and the snapshot request `app.js` is about to make.
@@ -512,7 +512,7 @@ The client is plain ES modules, no build step and no framework (`example/public/
 - `app.js` writes the DOM once per frame, wraps it in a view transition, and closes the stream on `pagehide` so
   the page can enter the back/forward cache.
 
-<ProjectTree tree="live" initial="example/src/Http/Controller/TaskController.php" />
+<ProjectTree tree="live" initial="examples/app/src/Http/Controller/TaskController.php" />
 
 It holds a worker per open stream, like the SSE example above, and polls the table about five times a second.
 That is the right size for a demo and a modest number of viewers; past that, put a broker (Redis, Postgres

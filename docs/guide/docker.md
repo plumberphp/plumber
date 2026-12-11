@@ -4,9 +4,10 @@ description: "Run the example app in Docker: a development image with a bind mou
 
 # Docker
 
-The repository's `Dockerfile` has two targets built on
+The example app's `Dockerfile` (`examples/app/`) has two targets built on
 [`serversideup/php:8.5-frankenphp`](https://serversideup.net/open-source/docker-php/). Compose runs either one
-next to MariaDB 11.8.
+next to MariaDB 11.8. Every command below runs from `examples/app/`; the image itself is built from the repository
+root, because the app installs the packages from `packages/` through a Composer path repository.
 
 - **`development`** serves the repository from a bind mount, with debug output on.
 - **`production`** bakes the code into the image and runs it in [worker mode](/guide/runtimes): FrankenPHP boots
@@ -18,6 +19,7 @@ and both ask `/up` for their health check.
 ## Development
 
 ```sh
+cd examples/app
 cp .env.example .env      # optional: USER_ID/GROUP_ID, DB_*, USER_STORAGE, …
 docker compose up -d --wait
 curl localhost:8080/users
@@ -34,7 +36,7 @@ What you get:
 - opcache off and `APP_DEBUG=true`, so error responses carry the exception and its stack trace;
 - `composer install` on the first start (`docker/entrypoint.d/60-composer-install.sh`);
 - the port bound to `127.0.0.1` only (`APP_BIND`), because of those stack traces;
-- MariaDB applies `example/database/*.sql` the first time it starts on an empty volume. Later changes to those
+- MariaDB applies `database/*.sql` the first time it starts on an empty volume. Later changes to those
   files are not applied: `docker compose down -v` deletes the volume, and the next `up` starts from the files.
 
 When something goes wrong:
@@ -46,7 +48,7 @@ When something goes wrong:
 | `500` with `"exception"` in the body | That is debug mode working: read `class`, `message`, `file` and `line`. `docker compose logs app` has the same trace. |
 
 `USER_STORAGE=memory` swaps the user repository for an in-memory one (the binding is in
-`example/bootstrap.php`). Users are lost on restart, and MariaDB still starts.
+`bootstrap.php`). Users are lost on restart, and MariaDB still starts.
 
 ### Profiling and load testing
 
@@ -85,7 +87,7 @@ again, with the same values. Put them in `.env` to keep them. Started the develo
 
 | | |
 |---|---|
-| Worker mode | wired in Caddy, not detected by the app: `CADDY_PHP_SERVER_OPTIONS` imports `docker/caddy/worker.caddyfile`, which sends every request to `example/worker.php` |
+| Worker mode | wired in Caddy, not detected by the app: `CADDY_PHP_SERVER_OPTIONS` imports `docker/caddy/worker.caddyfile`, which sends every request to `examples/app/worker.php` |
 | PHP | opcache on; the base image does not recheck file timestamps (`PHP_OPCACHE_VALIDATE_TIMESTAMPS=0` is its default); `composer install --no-dev`; authoritative classmap |
 | Secrets | the overlay refuses to start without `API_KEY` and `DB_PASSWORD` |
 | Filesystem | code and `vendor/` root-owned and baked in; the container is read-only, with tmpfs for `/tmp`, `/config` and `/data` |
@@ -131,7 +133,7 @@ development every request boots the app again, so the bug only shows up in produ
 [Getting started](/guide/getting-started#a-worker-mode-pitfall) has the bug and the fix, and the
 [runtimes guide](/guide/runtimes#worker-mode) lists the other places state hides: statics, caches, connections.
 
-`example/worker.php` restarts the worker after 10,000 requests (`maxRequests: 10_000`), so a slow leak ends in a
+`examples/app/worker.php` restarts the worker after 10,000 requests (`maxRequests: 10_000`), so a slow leak ends in a
 fresh process instead of a full container.
 
 To see why a container is not healthy:
@@ -149,10 +151,11 @@ Fly.io.
 ## Layout
 
 ```
-packages/       the plumberphp/* packages: src/, tests/, docs/, skills/ each
-example/        demo app (App\): bootstrap.php, public/index.php, worker.php, src/, database/
-examples/fly/   standalone SQLite app for Fly.io (see Deployment)
-bench/          router and dispatch benchmarks
-docker/         Caddy worker config, entrypoint hook, SPX ini
-docs/           this site
+packages/                   the plumberphp/* packages: src/, tests/, docs/, skills/ each
+examples/app/               demo app (App\): bootstrap.php, public/index.php, worker.php, src/, database/
+examples/app/Dockerfile     development and production targets; compose*.yaml and .env.example beside it
+examples/app/docker/        Caddy worker config, entrypoint hook, SPX ini
+examples/fly/               standalone SQLite app for Fly.io (see Deployment)
+bench/                      router and dispatch benchmarks
+docs/                       this site
 ```

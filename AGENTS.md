@@ -2,9 +2,10 @@
 
 Monorepo of the `plumberphp/*` packages: a strictly typed PHP 8.5 micro-framework for JSON APIs (`core`: its
 own PSR-7/17 messages, PSR-15 middleware, a PSR-11 container, PSR-3 logging, `$app->extend()` for packages)
-and its extensions (events, database, frankenphp, mcp). Everything else is the example app (`example/`),
-the Fly.io example (`examples/fly/`, a standalone project shown on `/guide/deployment`), Docker, benchmarks
-(`bench/`) and the docs site (`docs/`).
+and its extensions (events, database, frankenphp, mcp). Everything else is `examples/` (each one self-contained, Docker
+files included: `app/`, the showcase on a Composer path repository to `packages/`, built from the repository root;
+`fly/`, a standalone Packagist project shown on `/guide/deployment`), benchmarks (`bench/`) and the docs site
+(`docs/`).
 
 ## Layout
 
@@ -14,7 +15,7 @@ the Fly.io example (`examples/fly/`, a standalone project shown on `/guide/deplo
 - Each package is published from a read-only split (`.github/workflows/split.yml` →
   `github.com/plumberphp/<name>`). Never add a file a package needs outside its folder.
 - Tooling lives at the root only: one `composer.json` (merged autoload, `replace` of every package), one
-  `mago.toml`, one test config with a testsuite per package (plus `example`, for `example/` and `examples/fly/`). A
+  `mago.toml`, one test config with a testsuite per package (plus `example`, for `examples/app/` and `examples/fly/`). A
   new package adds its paths to all three, its name and key to `split.yml`'s matrix (plus a `plumberphp/<name>` repo,
   a write deploy key and the `SPLIT_KEY_<NAME>` secret, then the repo on Packagist), and its docs to `packages` in
   `docs/.vitepress/config.ts`.

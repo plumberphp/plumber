@@ -12,15 +12,10 @@ on:
       - packages/*/docs/**
       - packages/core/src/**
       - bench/**
-      - example/**
       - examples/**
       - package.json
       - pnpm-lock.yaml
       - composer.json
-      - Dockerfile
-      - compose*.yaml
-      - .env.example
-      - docker/**
       - .github/workflows/docs.yml
   pull_request:
     paths:
@@ -28,15 +23,10 @@ on:
       - packages/*/docs/**
       - packages/core/src/**
       - bench/**
-      - example/**
       - examples/**
       - package.json
       - pnpm-lock.yaml
       - composer.json
-      - Dockerfile
-      - compose*.yaml
-      - .env.example
-      - docker/**
       - .github/workflows/docs.yml
   workflow_dispatch:
 

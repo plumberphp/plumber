@@ -78,7 +78,7 @@ namespace App\Tests\Feature\GuideExamples {
         $sections = [];
         $current = '';
         $inCode = false;
-        foreach (explode("\n", (string) file_get_contents(__DIR__ . '/../../../docs/guide/examples.md')) as $line) {
+        foreach (explode("\n", (string) file_get_contents(__DIR__ . '/../../../../docs/guide/examples.md')) as $line) {
             if (!$inCode && str_starts_with($line, '## ')) {
                 $current = substr($line, 3);
             } elseif (!$inCode && $line === '```php') {

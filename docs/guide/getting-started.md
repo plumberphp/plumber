@@ -307,7 +307,7 @@ new FrankenPhpWorkerRuntime(maxRequests: 10_000)->run($app); // restart the work
 
 :::
 
-That is exactly how the [example app](https://github.com/plumberphp/plumber/tree/main/example) is laid out.
+That is exactly how the [example app](https://github.com/plumberphp/plumber/tree/main/examples/app) is laid out.
 Running `php worker.php` yourself throws a `LogicException` that points you to `SapiRuntime`.
 
 ## A complete project
@@ -319,7 +319,7 @@ the repository, read when the docs are built.
 <ProjectTree />
 
 `docker compose up` runs it on `http://127.0.0.1:8080` in classic mode; the production target serves
-the same app from `example/worker.php` (see [Docker](/guide/docker)).
+the same app from `examples/app/worker.php` (see [Docker](/guide/docker)).
 
 ## Next
 

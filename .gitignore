@@ -1,6 +1,6 @@
 /vendor/
 /composer.lock
-/example/vendor/
+/examples/app/vendor/
 .env
 .env.*
 !.env.example

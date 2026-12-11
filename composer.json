@@ -51,7 +51,7 @@
   },
   "autoload-dev": {
     "psr-4": {
-      "App\\": "example/src/",
+      "App\\": "examples/app/src/",
       "Plumber\\Tests\\": "packages/core/tests/",
       "Plumber\\Codegen\\Tests\\": "packages/codegen/tests/",
       "Plumber\\Database\\Tests\\": "packages/database/tests/",

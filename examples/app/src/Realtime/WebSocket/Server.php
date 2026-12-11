@@ -18,7 +18,7 @@ use UnexpectedValueException;
  * same path, in that path's format.
  *
  * It is a separate long-running process on purpose: a request-per-worker runtime (php-fpm, FrankenPHP) holds a
- * worker for as long as a socket stays open. Run it with `php example/bin/ws-server.php`.
+ * worker for as long as a socket stays open. Run it with `php examples/app/bin/ws-server.php`.
  */
 // A protocol state machine: it branches on input by nature.
 // @mago-expect lint:cyclomatic-complexity

@@ -131,7 +131,7 @@ final readonly class UserController
 }
 ```
 
-The `App\User\*` types are the app's own: the [example app](https://github.com/plumberphp/plumber/tree/main/example)
+The `App\User\*` types are the app's own: the [example app](https://github.com/plumberphp/plumber/tree/main/examples/app)
 has them. Expected failures (bad input, a taken e-mail, an unknown user) come back as `Result` values. The
 controller maps each one to a status, or throws an `HttpException` ([HTTP errors](#http-errors)). Reading the
 request body as JSON needs [`JsonBodyParser`](/guide/middleware#jsonbodyparser).

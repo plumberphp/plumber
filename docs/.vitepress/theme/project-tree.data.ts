@@ -30,24 +30,24 @@ const root = fileURLToPath(new URL('../../../', import.meta.url))
 
 // Repository paths, in display order within each folder; each note says why the file exists.
 const example: Omit<ProjectFile, 'html' | 'icon'>[] = [
-  { path: 'Dockerfile', note: 'FrankenPHP on serversideup/php: a development target with SPX, a read-only production target in worker mode.', link: '/guide/docker' },
-  { path: 'compose.yaml', note: 'Development: the app on 127.0.0.1:8080 with the repository bind-mounted, MariaDB, and oha for load tests.', link: '/guide/docker' },
-  { path: 'compose.production.yaml', note: 'Production overrides: the production target, required secrets, no bind mount.', link: '/guide/docker#production' },
-  { path: '.env.example', note: 'The settings compose.yaml reads; copy to .env.', link: '/guide/docker' },
-  { path: 'docker/caddy/worker.caddyfile', note: 'Sends every request to example/worker.php: the app boots once per worker, not once per request.', link: '/frankenphp/#worker-mode' },
-  { path: 'docker/entrypoint.d/60-composer-install.sh', note: 'Development only: installs the example\'s dependencies on the first start of a fresh bind mount.', link: '/guide/docker' },
-  { path: 'example/composer.json', note: 'The app\'s dependencies: core (here through a path repository, from Packagist in your project), plumberphp/events, plumberphp/database, plumberphp/frankenphp.', link: '/guide/packages' },
-  { path: 'example/bootstrap.php', note: 'The composition root: binds interfaces to implementations, adds middleware and routes, returns the App. Shared by both entry scripts.', link: '/guide/container' },
-  { path: 'example/public/index.php', note: 'Classic entry script: SapiRuntime, one boot per request (php-fpm, the built-in server).', link: '/guide/runtimes' },
-  { path: 'example/worker.php', note: 'Worker entry script: FrankenPhpWorkerRuntime from plumberphp/frankenphp, boot once, serve many.', link: '/guide/runtimes' },
-  { path: 'example/database/001_users.sql', note: 'Schema MariaDB applies on the first start of an empty volume.', link: '/database/' },
-  { path: 'example/src/Http/Controller/UserController.php', note: 'Attribute routes; Result errors become 404, 409 and 422 answers.', link: '/guide/handlers' },
-  { path: 'example/src/Http/Middleware/RequestId.php', note: 'A global PSR-15 middleware: echoes or creates an X-Request-Id.', link: '/guide/middleware' },
-  { path: 'example/src/Http/Middleware/RequireApiKey.php', note: 'Group middleware for the /admin routes, built by an explicit factory: configuration can\'t be autowired.', link: '/guide/middleware' },
-  { path: 'example/src/User/UseCase/RegisterUser.php', note: 'Validates, stores and dispatches UserRegistered, as one Result chain.', link: '/events/' },
-  { path: 'example/src/User/Contract/UserRepositoryInterface.php', note: 'What the use case needs; bootstrap.php picks PDO or in-memory.', link: '/guide/container' },
-  { path: 'example/src/User/Repository/PdoUserRepository.php', note: 'Maps plumberphp/database results to domain errors: RowNotFound to UserNotFound, ConstraintViolation to EmailTaken.', link: '/database/' },
-  { path: 'example/src/User/Listener/LogRegistration.php', note: 'An event listener the container builds on demand.', link: '/events/' },
+  { path: 'examples/app/Dockerfile', note: 'FrankenPHP on serversideup/php: a development target with SPX, a read-only production target in worker mode.', link: '/guide/docker' },
+  { path: 'examples/app/compose.yaml', note: 'Development: the app on 127.0.0.1:8080 with the repository bind-mounted, MariaDB, and oha for load tests.', link: '/guide/docker' },
+  { path: 'examples/app/compose.production.yaml', note: 'Production overrides: the production target, required secrets, no bind mount.', link: '/guide/docker#production' },
+  { path: 'examples/app/.env.example', note: 'The settings compose.yaml reads; copy to .env.', link: '/guide/docker' },
+  { path: 'examples/app/docker/caddy/worker.caddyfile', note: 'Sends every request to examples/app/worker.php: the app boots once per worker, not once per request.', link: '/frankenphp/#worker-mode' },
+  { path: 'examples/app/docker/entrypoint.d/60-composer-install.sh', note: 'Development only: installs the example\'s dependencies on the first start of a fresh bind mount.', link: '/guide/docker' },
+  { path: 'examples/app/composer.json', note: 'The app\'s dependencies: core (here through a path repository, from Packagist in your project), plumberphp/events, plumberphp/database, plumberphp/frankenphp.', link: '/guide/packages' },
+  { path: 'examples/app/bootstrap.php', note: 'The composition root: binds interfaces to implementations, adds middleware and routes, returns the App. Shared by both entry scripts.', link: '/guide/container' },
+  { path: 'examples/app/public/index.php', note: 'Classic entry script: SapiRuntime, one boot per request (php-fpm, the built-in server).', link: '/guide/runtimes' },
+  { path: 'examples/app/worker.php', note: 'Worker entry script: FrankenPhpWorkerRuntime from plumberphp/frankenphp, boot once, serve many.', link: '/guide/runtimes' },
+  { path: 'examples/app/database/001_users.sql', note: 'Schema MariaDB applies on the first start of an empty volume.', link: '/database/' },
+  { path: 'examples/app/src/Http/Controller/UserController.php', note: 'Attribute routes; Result errors become 404, 409 and 422 answers.', link: '/guide/handlers' },
+  { path: 'examples/app/src/Http/Middleware/RequestId.php', note: 'A global PSR-15 middleware: echoes or creates an X-Request-Id.', link: '/guide/middleware' },
+  { path: 'examples/app/src/Http/Middleware/RequireApiKey.php', note: 'Group middleware for the /admin routes, built by an explicit factory: configuration can\'t be autowired.', link: '/guide/middleware' },
+  { path: 'examples/app/src/User/UseCase/RegisterUser.php', note: 'Validates, stores and dispatches UserRegistered, as one Result chain.', link: '/events/' },
+  { path: 'examples/app/src/User/Contract/UserRepositoryInterface.php', note: 'What the use case needs; bootstrap.php picks PDO or in-memory.', link: '/guide/container' },
+  { path: 'examples/app/src/User/Repository/PdoUserRepository.php', note: 'Maps plumberphp/database results to domain errors: RowNotFound to UserNotFound, ConstraintViolation to EmailTaken.', link: '/database/' },
+  { path: 'examples/app/src/User/Listener/LogRegistration.php', note: 'An event listener the container builds on demand.', link: '/events/' },
 ]
 
 // The Fly.io example on the Deployment page: a project of its own, copied as is.
@@ -69,30 +69,30 @@ const fly: Omit<ProjectFile, 'html' | 'icon'>[] = [
 
 // The SSE and WebSocket recipe on the Examples page: the files of the example app that make it work.
 const realtime: Omit<ProjectFile, 'html' | 'icon'>[] = [
-  { path: 'example/src/Http/Controller/EventController.php', note: 'GET /events: a route that returns a streamed Response, one `tick` event per second.', link: '/guide/examples#server-sent-events-and-websockets' },
-  { path: 'example/src/Realtime/Sse/EventStream.php', note: 'The response body: each event the generator yields becomes one SSE message, flushed before the next one is awaited.', link: '/guide/runtimes' },
-  { path: 'example/bin/ws-server.php', note: 'Entry script of the WebSocket server: its own long-running process, started with php, never behind php-fpm or a worker.', link: '/guide/runtimes' },
-  { path: 'example/bin/ws-client.php', note: 'Sends one message in JSON or CBOR and prints the broadcast, with its size on the wire.' },
-  { path: 'example/src/Realtime/WebSocket/Server.php', note: 'The stream_select() loop: accepts, reads, writes, broadcasts to the clients of the same path.' },
-  { path: 'example/src/Realtime/WebSocket/Endpoint.php', note: '/json: text frames, JSON. /cbor: binary frames only, CBOR; a text frame there closes with 1003.' },
-  { path: 'example/src/Realtime/WebSocket/Handshake.php', note: 'Validates the upgrade request (RFC 6455 §4.2.1) and builds the 101 answer.' },
-  { path: 'example/src/Realtime/WebSocket/Frame.php', note: 'Frame encode and decode: masking, 7, 16 and 64-bit lengths, size limit.' },
-  { path: 'example/src/Realtime/WebSocket/Connection.php', note: 'One client: its buffers and the fragmented message in progress.' },
-  { path: 'example/src/Realtime/WebSocket/Opcode.php', note: 'The frame opcodes.' },
-  { path: 'example/src/Realtime/Cbor.php', note: 'A small RFC 8949 codec: integers, floats, text, bytes, booleans, null, lists and maps.' },
+  { path: 'examples/app/src/Http/Controller/EventController.php', note: 'GET /events: a route that returns a streamed Response, one `tick` event per second.', link: '/guide/examples#server-sent-events-and-websockets' },
+  { path: 'examples/app/src/Realtime/Sse/EventStream.php', note: 'The response body: each event the generator yields becomes one SSE message, flushed before the next one is awaited.', link: '/guide/runtimes' },
+  { path: 'examples/app/bin/ws-server.php', note: 'Entry script of the WebSocket server: its own long-running process, started with php, never behind php-fpm or a worker.', link: '/guide/runtimes' },
+  { path: 'examples/app/bin/ws-client.php', note: 'Sends one message in JSON or CBOR and prints the broadcast, with its size on the wire.' },
+  { path: 'examples/app/src/Realtime/WebSocket/Server.php', note: 'The stream_select() loop: accepts, reads, writes, broadcasts to the clients of the same path.' },
+  { path: 'examples/app/src/Realtime/WebSocket/Endpoint.php', note: '/json: text frames, JSON. /cbor: binary frames only, CBOR; a text frame there closes with 1003.' },
+  { path: 'examples/app/src/Realtime/WebSocket/Handshake.php', note: 'Validates the upgrade request (RFC 6455 §4.2.1) and builds the 101 answer.' },
+  { path: 'examples/app/src/Realtime/WebSocket/Frame.php', note: 'Frame encode and decode: masking, 7, 16 and 64-bit lengths, size limit.' },
+  { path: 'examples/app/src/Realtime/WebSocket/Connection.php', note: 'One client: its buffers and the fragmented message in progress.' },
+  { path: 'examples/app/src/Realtime/WebSocket/Opcode.php', note: 'The frame opcodes.' },
+  { path: 'examples/app/src/Realtime/Cbor.php', note: 'A small RFC 8949 codec: integers, floats, text, bytes, booleans, null, lists and maps.' },
 ]
 
 // The realtime collection recipe on the Examples page: write over REST, tail a change feed, a plain ES-module client.
 const live: Omit<ProjectFile, 'html' | 'icon'>[] = [
-  { path: 'example/src/Http/Controller/TaskController.php', note: 'Snapshot with a cursor, PUT/DELETE writes, and the SSE feed that resumes from Last-Event-ID.', link: '/guide/examples#a-realtime-collection' },
-  { path: 'example/src/Task/Repository/PdoTaskRepository.php', note: 'Every write and its change-log row in one transaction, under a write lock so commit order is seq order.', link: '/database/' },
-  { path: 'example/database/002_tasks.sql', note: 'The tasks table and the append-only changes table the stream tails.', link: '/database/' },
-  { path: 'example/src/Http/Controller/PageController.php', note: 'Serves the document with its CSP header; the assets are static files.', link: '/guide/handlers' },
-  { path: 'example/public/live/index.html', note: 'Preloads the stylesheet, the module graph and the snapshot fetch so nothing waits on discovery.' },
-  { path: 'example/public/live/js/lib/collection.js', note: 'Server state plus pending edits: optimistic updates, revision-idempotent changes, offline queue.' },
-  { path: 'example/public/live/js/lib/feed.js', note: 'One EventSource per browser: a Web Lock elects the leader, a BroadcastChannel fans out.' },
-  { path: 'example/public/live/js/app.js', note: 'Keyed DOM updates once per frame, inside a view transition; closes the stream on pagehide.' },
-  { path: 'example/public/live/css/app.css', note: 'Cascade layers, nesting, light-dark(), popover and view-transition styling.' },
+  { path: 'examples/app/src/Http/Controller/TaskController.php', note: 'Snapshot with a cursor, PUT/DELETE writes, and the SSE feed that resumes from Last-Event-ID.', link: '/guide/examples#a-realtime-collection' },
+  { path: 'examples/app/src/Task/Repository/PdoTaskRepository.php', note: 'Every write and its change-log row in one transaction, under a write lock so commit order is seq order.', link: '/database/' },
+  { path: 'examples/app/database/002_tasks.sql', note: 'The tasks table and the append-only changes table the stream tails.', link: '/database/' },
+  { path: 'examples/app/src/Http/Controller/PageController.php', note: 'Serves the document with its CSP header; the assets are static files.', link: '/guide/handlers' },
+  { path: 'examples/app/public/live/index.html', note: 'Preloads the stylesheet, the module graph and the snapshot fetch so nothing waits on discovery.' },
+  { path: 'examples/app/public/live/js/lib/collection.js', note: 'Server state plus pending edits: optimistic updates, revision-idempotent changes, offline queue.' },
+  { path: 'examples/app/public/live/js/lib/feed.js', note: 'One EventSource per browser: a Web Lock elects the leader, a BroadcastChannel fans out.' },
+  { path: 'examples/app/public/live/js/app.js', note: 'Keyed DOM updates once per frame, inside a view transition; closes the stream on pagehide.' },
+  { path: 'examples/app/public/live/css/app.css', note: 'Cascade layers, nesting, light-dark(), popover and view-transition styling.' },
 ]
 
 const trees = { example, fly, realtime, live }

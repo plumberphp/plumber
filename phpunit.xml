@@ -30,8 +30,8 @@
             <directory>packages/mcp/tests/Unit</directory>
         </testsuite>
         <testsuite name="example">
-            <directory>example/tests/Unit</directory>
-            <directory>example/tests/Feature</directory>
+            <directory>examples/app/tests/Unit</directory>
+            <directory>examples/app/tests/Feature</directory>
             <directory>examples/fly/tests</directory>
         </testsuite>
     </testsuites>

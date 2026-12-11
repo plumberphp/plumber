@@ -12,7 +12,7 @@ use Plumber\Database\Driver\Sqlite;
 
 /**
  * The repository on a private in-memory SQLite database, so no server is needed. This pins the SQL and the mapping
- * of the database's errors, not MySQL itself: example/database/001_users.sql is MySQL, so the table below is its
+ * of the database's errors, not MySQL itself: examples/app/database/001_users.sql is MySQL, so the table below is its
  * SQLite counterpart, and COLLATE NOCASE stands in for the case-insensitive utf8mb4_unicode_ci of the UNIQUE email.
  */
 function examplePdoRepository(): PdoUserRepository

@@ -133,7 +133,7 @@ and NUL: constrain or validate them before touching the filesystem.
   and never re-sends a statement that may have run or replaces a connection inside a transaction or
   lock: a long-lived worker survives a database restart.
 
-## Example app (`example/`)
+## Example app (`examples/app/`)
 
 `bootstrap.php` is the composition root: it binds interfaces to implementations and nothing else
 knows concrete classes.
@@ -152,9 +152,11 @@ knows concrete classes.
 ## Docker
 
 Built on [`serversideup/php:8.5-frankenphp`](https://serversideup.net/open-source/docker-php/):
-unprivileged `www-data` on port 8080, Caddy, health check on `/up`.
+unprivileged `www-data` on port 8080, Caddy, health check on `/up`. The Dockerfile, compose files and
+`docker/` live in `examples/app/`; the image is built from the repository root, which holds `packages/`.
 
 ```sh
+cd examples/app
 cp .env.example .env                  # optional; API_KEY, USER_STORAGE, DB_*, USER_ID/GROUP_ID
 docker compose up -d --wait           # development: bind mount, classic mode, debug, installs vendor on first start
 curl localhost:8080/users
@@ -183,11 +185,11 @@ limiting belong to the proxy in front.
 
 Worker mode is wired in Caddy, not detected in PHP: the production stage sets
 `CADDY_PHP_SERVER_OPTIONS="import /etc/frankenphp/plumber/worker.caddyfile"`, whose
-`worker { file …/example/worker.php  match * }` sends every request to the worker entry.
+`worker { file …/examples/app/worker.php  match * }` sends every request to the worker entry.
 Shared container services live across requests there: keep per-request state on the request
 (attributes), never in shared services.
 
-MariaDB applies `example/database/*.sql` on the first start of an empty volume.
+MariaDB applies `examples/app/database/*.sql` on the first start of an empty volume.
 
 ## Layout
 
@@ -199,9 +201,9 @@ This is a monorepo. Each `packages/<name>` is published from a read-only split
 | `packages/core/` | the framework (`Plumber\`), its tests and the `plumber-php` agent skill |
 | `packages/events/`, `database/`, `frankenphp/`, `mcp/` | the extensions: each with `src/`, `tests/`, `docs/` (served at `/<name>/`) and `skills/` |
 | `docs/` | the VitePress site: core guide, reference, and the package pages pulled in from `packages/*/docs` |
-| `example/` | runnable API using the packages through a Composer path repository |
+| `examples/app/` | runnable API using the packages through a Composer path repository, with its Docker setup |
 | `examples/fly/` | standalone SQLite app that installs the packages from Packagist, [deployed to Fly.io](https://plumberphp.dev/guide/deployment) |
-| `bench/`, `docker/` | benchmarks; dev entrypoint script, Caddy worker snippet |
+| `bench/` | benchmarks |
 
 ## Quality
 

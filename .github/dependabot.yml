@@ -22,9 +22,9 @@ updates:
     commit-message:
       prefix: build
 
-  # The digest-pinned serversideup/php base image of the root Dockerfile and the Fly example's.
+  # The digest-pinned serversideup/php base image of both examples' Dockerfiles.
   - package-ecosystem: docker
-    directories: [/, /examples/fly]
+    directories: [/examples/app, /examples/fly]
     schedule:
       interval: weekly
     groups:

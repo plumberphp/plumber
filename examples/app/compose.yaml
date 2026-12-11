@@ -3,7 +3,9 @@ name: plumber
 services:
   app:
     build:
-      context: .
+      # The repository root: the image needs packages/ next to the app (its composer.json path repository).
+      context: ../..
+      dockerfile: examples/app/Dockerfile
       target: ${APP_TARGET:-development}
       args:
         USER_ID: ${USER_ID:-1000}
@@ -21,7 +23,7 @@ services:
       USER_STORAGE: ${USER_STORAGE:-pdo}
       SPX_KEY: ${SPX_KEY:-dev}
     volumes:
-      - .:/var/www/html
+      - ../..:/var/www/html
     depends_on:
       db:
         condition: service_healthy
@@ -42,7 +44,7 @@ services:
       MARIADB_RANDOM_ROOT_PASSWORD: "1"
     volumes:
       - db:/var/lib/mysql
-      - ./example/database:/docker-entrypoint-initdb.d:ro
+      - ./database:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
       interval: 5s

@@ -14,7 +14,7 @@ interface Node {
   children?: Node[]
 }
 
-const props = withDefaults(defineProps<{ tree?: string; initial?: string }>(), { tree: 'example', initial: 'example/bootstrap.php' })
+const props = withDefaults(defineProps<{ tree?: string; initial?: string }>(), { tree: 'example', initial: 'examples/app/bootstrap.php' })
 const project = computed(() => data[props.tree])
 
 const tree = computed<Node[]>(() => {

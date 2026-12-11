@@ -7,13 +7,13 @@ message = "Type `array` in return type of `arrow function` is imprecise, equival
 count = 3
 
 [[issues]]
-file = "example/bootstrap.php"
+file = "examples/app/bootstrap.php"
 code = "imprecise-type"
 message = "Type `array` in return type of `arrow function` is imprecise, equivalent to `array<array-key, mixed>`."
 count = 1
 
 [[issues]]
-file = "example/src/Http/Controller/UserController.php"
+file = "examples/app/src/Http/Controller/UserController.php"
 code = "mixed-assignment"
 message = "Assigning `nonnull` type to a variable may lead to unexpected behavior."
 count = 1

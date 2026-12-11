@@ -8,7 +8,7 @@ use App\Realtime\WebSocket\Opcode;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-// php example/bin/ws-client.php [cbor|json] [message]: sends one message, prints what the server sends for 2s.
+// php examples/app/bin/ws-client.php [cbor|json] [message]: sends one message, prints what the server sends for 2s.
 $format = $argv[1] ?? 'cbor';
 $message = ['hello' => $argv[2] ?? 'world', 'n' => 42, 'pi' => 3.14, 'ok' => true];
 

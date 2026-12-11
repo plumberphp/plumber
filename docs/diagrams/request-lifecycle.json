@@ -24,7 +24,7 @@
       "type": "cloud",
       "label": "FrankenPHP",
       "sublabel": "Caddy :8080",
-      "explanation": "Caddy serves static files from example/public; every other path goes to the worker script.",
+      "explanation": "Caddy serves static files from examples/app/public; every other path goes to the worker script.",
       "sources": [
         {
           "path": "docker/caddy/worker.caddyfile",
