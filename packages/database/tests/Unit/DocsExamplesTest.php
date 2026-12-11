@@ -72,6 +72,107 @@ describe('the documented transaction examples', function (): void {
     });
 });
 
+/**
+ * transactionWithRetry() of the "Deadlocks, serialization failures and a busy SQLite file" section.
+ */
+function databaseTransactionWithRetry(DatabaseInterface $db, callable $work, int $attempts = 3): Result
+{
+    for ($attempt = 1; ; ++$attempt) {
+        try {
+            return $db->transaction($work);
+        } catch (PDOException $e) {
+            $retry = in_array($e->getCode(), ['40001', '40P01'], true)
+                || in_array($e->errorInfo[1] ?? null, [5, 6], true) && $e->getCode() === 'HY000';
+            if (!$retry || $attempt >= $attempts) {
+                throw $e;
+            }
+
+            usleep(random_int(10_000, 50_000) * $attempt);
+        }
+    }
+}
+
+describe('the documented retry of a deadlock or a busy SQLite file', function (): void {
+    it('runs the work again after a serialization failure, and commits', function (): void {
+        $db = new Database(new Sqlite());
+        $db->execute('CREATE TABLE t (id INTEGER)')->unwrap();
+        $runs = 0;
+
+        $result = databaseTransactionWithRetry($db, function (DatabaseInterface $db) use (&$runs): Result {
+            $db->execute('INSERT INTO t VALUES (1)')->unwrap();
+            if (++$runs === 1) {
+                $e = new PDOException('could not serialize access');
+                new ReflectionProperty(Exception::class, 'code')->setValue($e, '40001');
+
+                throw $e;
+            }
+
+            return ok($runs);
+        });
+
+        expect($result->unwrap())->toBe(2)
+            ->and($db->fetchAll('SELECT id FROM t'))->toHaveCount(1); // the first attempt was rolled back
+    });
+
+    it('throws anything else at once, and gives up after the last attempt', function (): void {
+        $db = new Database(new Sqlite());
+        $runs = 0;
+        $fail = function (string $sqlState) use (&$runs): callable {
+            return function () use ($sqlState, &$runs): never {
+                ++$runs;
+                $e = new PDOException('failed');
+                new ReflectionProperty(Exception::class, 'code')->setValue($e, $sqlState);
+
+                throw $e;
+            };
+        };
+
+        expect(fn(): Result => databaseTransactionWithRetry($db, $fail('42S02')))->toThrow(PDOException::class);
+        expect($runs)->toBe(1);
+        $runs = 0;
+        expect(fn(): Result => databaseTransactionWithRetry($db, $fail('40P01'), attempts: 2))
+            ->toThrow(PDOException::class);
+        expect($runs)->toBe(2);
+    });
+
+    it('fails a SQLite transaction that read first at once, whatever the timeout, and retries it', function (): void {
+        $path = sys_get_temp_dir() . '/plumber-busy-' . getmypid() . '.sqlite';
+        $writer = new Database(new Sqlite($path, [PDO::ATTR_TIMEOUT => 5]));
+        $reader = new Database(new Sqlite($path, [PDO::ATTR_TIMEOUT => 5]));
+        try {
+            $writer->execute('CREATE TABLE t (id INTEGER)')->unwrap();
+            $readThenWrite = static function (DatabaseInterface $db): Result {
+                $count = $db->fetchOne('SELECT COUNT(*) AS n FROM t')->unwrap()->int('n');
+
+                return $db->execute('INSERT INTO t VALUES (?)', [$count + 10]);
+            };
+            $busy = null;
+            $waited = 0.0;
+
+            $writer->transaction(function (DatabaseInterface $db) use ($reader, $readThenWrite, &$busy, &$waited): Result {
+                $db->execute('INSERT INTO t VALUES (1)')->unwrap();
+                $start = hrtime(true);
+                try {
+                    (void) $reader->transaction($readThenWrite);
+                } catch (PDOException $e) {
+                    $busy = $e->errorInfo[1] ?? null;
+                }
+                $waited = (hrtime(true) - $start) / 1e9;
+
+                return ok(null);
+            })->unwrap();
+
+            expect($busy)->toBe(5)
+                ->and($waited)->toBeLessThan(1.0) // not the 5 s of PDO::ATTR_TIMEOUT
+                ->and(databaseTransactionWithRetry($reader, $readThenWrite)->unwrap())->toBe(1);
+        } finally {
+            $writer->disconnect();
+            $reader->disconnect();
+            @unlink($path);
+        }
+    });
+});
+
 describe('the documented session state of a worker', function (): void {
     it('keeps a temporary table between requests, and loses it when the connection is replaced', function (): void {
         $db = new Database(new Sqlite());

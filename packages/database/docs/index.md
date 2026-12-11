@@ -179,7 +179,8 @@ PDO attributes go in `options` and are merged over `Database::PDO_DEFAULTS`: nat
 
 - `MySql` and `Postgres` also default `PDO::ATTR_TIMEOUT` to a 10-second connect timeout, and
   `$driver->attributes` shows exactly what their `connect()` passes to PDO. `Sqlite` has neither: there
-  `PDO::ATTR_TIMEOUT` is how long a write waits for a lock.
+  `PDO::ATTR_TIMEOUT` is how long a statement waits for another connection's write, except in a
+  transaction that read first ([it fails at once](#deadlocks-serialization-failures-and-a-busy-sqlite-file)).
 - `MySql` turns on `Pdo\Mysql::ATTR_FOUND_ROWS`, so `execute()` counts the rows an `UPDATE` matched, as
   PostgreSQL and SQLite do, not only the ones it changed (MySQL's own default). Set it to `false` in
   `options` to count changed rows.
@@ -600,6 +601,9 @@ The rules around the work:
 - Transactions don't nest: a second `transaction()` inside the work throws `LogicException`, and so does
   `disconnect()`.
 - If the connection dies mid-transaction, the rollback failure doesn't hide the exception your work threw.
+- A deadlock or a serialization failure throws, and is never retried for you:
+  [retry it yourself](#deadlocks-serialization-failures-and-a-busy-sqlite-file) when the work only touches
+  the database.
 - A failing `COMMIT` (a deferred constraint, a dead connection) is not an `Err`. It throws the
   `PDOException`, after the transaction is rolled back, or the connection dropped when it can't be.
 
@@ -617,6 +621,53 @@ To carry on after a statement that may fail, avoid the failure (`INSERT … ON C
 wrap the statement in a `SAVEPOINT` and `ROLLBACK TO SAVEPOINT` when it fails.
 
 <ArchifyDiagram name="database-transaction" title="Life of Database::transaction()" :height="740" />
+
+### Deadlocks, serialization failures and a busy SQLite file
+
+Two transactions that wait for each other end with the server rolling one back, and `transaction()` throws
+its `PDOException` after the rollback. Nothing retries it: the work may have done something outside the
+database (sent an email, dispatched an event) that must not happen twice. When it hasn't, run it again:
+
+| Driver | Exception | Means |
+|---|---|---|
+| MySQL, MariaDB | SQLSTATE `40001`, code `1213` | deadlock: the transaction was rolled back |
+| PostgreSQL | SQLSTATE `40P01` | deadlock |
+| PostgreSQL | SQLSTATE `40001` | serialization failure (`REPEATABLE READ`, `SERIALIZABLE`), at a statement or at `COMMIT` |
+| SQLite | SQLSTATE `HY000`, `errorInfo[1]` `5` or `6` | `SQLITE_BUSY` or `SQLITE_LOCKED`: another connection is writing |
+
+MySQL's lock wait timeout (code `1205`) only undoes the statement that waited, unless the server runs with
+`innodb_rollback_on_timeout`: retrying the whole transaction is your call.
+
+```php
+use Plumber\Database\Contract\DatabaseInterface;
+use Plumber\Result\Result;
+
+/**
+ * $work runs again after a deadlock or a serialization failure, so it must only touch the database.
+ */
+function transactionWithRetry(DatabaseInterface $db, callable $work, int $attempts = 3): Result
+{
+    for ($attempt = 1; ; ++$attempt) {
+        try {
+            return $db->transaction($work);
+        } catch (PDOException $e) {
+            $retry = in_array($e->getCode(), ['40001', '40P01'], true)
+                || in_array($e->errorInfo[1] ?? null, [5, 6], true) && $e->getCode() === 'HY000';
+            if (!$retry || $attempt >= $attempts) {
+                throw $e;
+            }
+
+            usleep(random_int(10_000, 50_000) * $attempt); // back off, so both don't collide again
+        }
+    }
+}
+```
+
+On SQLite, `PDO::ATTR_TIMEOUT` is how long a statement waits for another connection's write to end, but a
+transaction that **reads, then writes** while another connection writes fails at once with `SQLITE_BUSY`,
+whatever the timeout: waiting could deadlock the two. Begin the work with its write (the `UPDATE` before the
+`SELECT`), or retry it as above.
+
 
 ## Locks
 
@@ -745,4 +796,4 @@ Two rules follow:
   and read them back the same way, so the server's or the session's time zone never shifts them.
 - **SQLite files.** Run `PRAGMA journal_mode = WAL` once (it is stored in the file): readers then
   don't wait for a writer, which matters with several workers. `PDO::ATTR_TIMEOUT` is how long a write
-  waits for another one.
+  waits for another one, except in a transaction that read first: [retry it](#deadlocks-serialization-failures-and-a-busy-sqlite-file).
