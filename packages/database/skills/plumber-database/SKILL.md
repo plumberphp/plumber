@@ -129,7 +129,9 @@ statement whose failure can't happen (DDL in a migration or a test).
 ## A repository
 
 The repository turns database errors into the domain's own. `RowNotFound` and `ConstraintViolation` carry SQL,
-parameters and quoted values for logs, never for clients.
+parameters and quoted values for logs, never for clients (`json_encode()` leaves the parameters and the message
+out). `ConstraintViolation::$driverCode` tells violations apart on MySQL/MariaDB, where every one is SQLSTATE
+`23000`: `1062` duplicate key, `1452` missing parent row, `1451` row still referenced, `1048` NOT NULL.
 
 ```php
 final readonly class UserRepository
