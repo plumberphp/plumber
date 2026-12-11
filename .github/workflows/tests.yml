@@ -16,6 +16,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -33,12 +34,14 @@ jobs:
       - run: vendor/bin/mago lint
       - run: vendor/bin/mago analyze
       - run: composer validate-packages
+      - run: composer check-versions
       - run: composer coverage
 
   # The suite against the lowest versions the constraints allow: a floor that is too low shows up here, not in
   # a user's install. No lock file, so composer resolves from composer.json alone.
   prefer-lowest:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -58,6 +61,7 @@ jobs:
   # reconnecting after the server ends the connection). Without the servers these tests are skipped.
   tls:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:

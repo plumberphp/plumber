@@ -24,6 +24,7 @@ concurrency:
 jobs:
   production:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
@@ -57,8 +58,46 @@ jobs:
         if: failure()
         run: docker logs plumber
 
+  # The development stack as a contributor starts it: the development target, compose.yaml, MariaDB with the schema
+  # files, and the entrypoint's composer install into the bind mount. The example tests run on SQLite, so this is
+  # where MariaDB's own behaviour (column types, DDL) and the server's output buffering show up.
+  development:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: examples/app
+    env:
+      WITH_SPX: 'false'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the stack
+        run: USER_ID="$(id -u)" GROUP_ID="$(id -g)" docker compose up --detach --build --wait --wait-timeout 300
+      - name: Check users, the realtime collection and SSE
+        run: |
+          base=http://127.0.0.1:8080
+          status() { curl --silent --output /dev/null --write-out '%{http_code}' "$@"; }
+          json=(--header 'content-type: application/json')
+          test "$(curl --silent "$base/up")" = '{"status":"ok"}'
+          test "$(status --request POST "${json[@]}" --data '{"name":"Ada","email":"ada@example.com"}' "$base/users")" = 201
+          test "$(status --request POST "${json[@]}" --data '{"name":"Ada","email":"ada@example.com"}' "$base/users")" = 409
+          test "$(status "$base/api/tasks")" = 200
+          id=0b9f5c1e-8d2a-4c3b-9e7f-1a2b3c4d5e6f
+          test "$(status --request PUT "${json[@]}" --data '{"title":"CI","done":false,"rev":0}' "$base/api/tasks/$id")" = 201
+          # Streamed, not buffered until the end: /events sends one event a second, so 2 s must see some.
+          events=$(curl --silent --no-buffer --max-time 2 "$base/events?count=5" | grep --count '^id:' || true)
+          test "$events" -ge 1
+      - name: Container log
+        if: failure()
+        run: docker compose logs
+
   fly:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
     steps:
