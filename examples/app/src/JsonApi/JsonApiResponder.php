@@ -50,7 +50,7 @@ final readonly class JsonApiResponder
             ? [[...$base, 'detail' => $problem->getMessage()]]
             : array_map(
                 /**
-                 * @param array{detail: string, source?: array<string, string>} $issue
+                 * @param array{detail: string, code?: string, source?: array<string, string>} $issue
                  *
                  * @return array<string, mixed>
                  */

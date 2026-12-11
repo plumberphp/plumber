@@ -13,11 +13,15 @@ use App\Shared\Validation\Validation;
 use App\User\Contract\UserRepositoryInterface;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
+use App\User\Enum\UserAction;
 use App\User\Error\EmailTaken;
+use App\User\Error\TransitionRefused;
 use App\User\Error\UserNotFound;
 use App\User\Error\VersionMismatch;
+use App\User\Lifecycle\UserLifecycle;
 use App\User\UseCase\RegisterUser;
 use DateTimeInterface;
+use Dudas\StateMachine\Blocker;
 use Plumber\Http\Enum\Method;
 use Plumber\Routing\Attribute\Route;
 use Plumber\Routing\Router;
@@ -34,7 +38,8 @@ use Respect\Validation\ValidatorBuilder as v;
  * - GET /v1/users: cursor pagination (page[size], page[after], page[before]) with first/prev/next links;
  * - GET /v1/users/{id}: an ETag (the user's version), 304 for a matching If-None-Match;
  * - POST /v1/users: 201 with Location and ETag, field errors pointing into the document;
- * - PATCH /v1/users/{id}: optimistic concurrency, If-Match required (428), a stale one refused (412).
+ * - PATCH /v1/users/{id}: optimistic concurrency, If-Match required (428), a stale one refused (412);
+ * - POST /v1/users/{id}/{suspend|reactivate|close}: the lifecycle, a state machine (UserLifecycle).
  */
 final readonly class UserResourceController
 {
@@ -130,15 +135,7 @@ final readonly class UserResourceController
     #[Route(Method::Patch, '/users/{id:\d+}', name: 'v1.users.update')]
     public function update(int $id, ServerRequestInterface $request): ResponseInterface
     {
-        $ifMatch = $request->getHeaderLine('If-Match');
-        if ($ifMatch === '') {
-            throw new ApiProblem(428, 'Precondition Required', 'Send If-Match with the ETag of the user you changed.');
-        }
-
-        $current = $this->find($id);
-        if (!self::matches($ifMatch, self::etag($current))) {
-            throw self::stale(new VersionMismatch($id, $current->version));
-        }
+        $current = $this->findUnchanged($id, $request);
 
         // PATCH sends only what changes: the rest comes from the stored user, then the whole is validated again.
         $changes = NewUser::fromInput([
@@ -161,6 +158,57 @@ final readonly class UserResourceController
         return $this->responder->resource($this->resource($user), headers: ['ETag' => self::etag($user)]);
     }
 
+    /**
+     * POST /v1/users/{id}/suspend, /reactivate, /close: a step of the user's lifecycle (UserLifecycle, a state
+     * machine). Like PATCH, it needs If-Match. A step the current status doesn't allow is a 409; a refused guard is
+     * a 422 naming its reason, e.g. {"meta": {"reason": "..."}} missing from a suspension.
+     */
+    #[Route(Method::Post, '/users/{id:\d+}/{action:suspend|reactivate|close}', name: 'v1.users.action')]
+    public function act(
+        int $id,
+        string $action,
+        ServerRequestInterface $request,
+        UserLifecycle $lifecycle,
+    ): ResponseInterface {
+        $current = $this->findUnchanged($id, $request);
+
+        /** @var array{meta?: array<string, mixed>} $document */
+        $document = Validation::check(
+            v::keyOptional('meta', v::named('meta', v::arrayType())),
+            $request->getParsedBody() ?? [],
+        )->unwrapOrElse(static fn(InvalidInput $e): never => throw ApiProblem::invalid($e, pointer: ''));
+
+        $user = $lifecycle
+            ->apply($current, UserAction::from($action), $document['meta'] ?? [])
+            ->unwrapOrElse(
+                static fn(TransitionRefused|VersionMismatch|UserNotFound $e): never => throw match (true) {
+                    $e instanceof TransitionRefused => self::refused($e),
+                    $e instanceof VersionMismatch => self::stale($e),
+                    $e instanceof UserNotFound => self::notFound($e->id),
+                },
+            );
+
+        return $this->responder->resource($this->resource($user), headers: ['ETag' => self::etag($user)]);
+    }
+
+    /**
+     * The user, as long as the client's If-Match names its current version: 428 without one, 412 when stale.
+     */
+    private function findUnchanged(int $id, ServerRequestInterface $request): User
+    {
+        $ifMatch = $request->getHeaderLine('If-Match');
+        if ($ifMatch === '') {
+            throw new ApiProblem(428, 'Precondition Required', 'Send If-Match with the ETag of the user you changed.');
+        }
+
+        $current = $this->find($id);
+        if (!self::matches($ifMatch, self::etag($current))) {
+            throw self::stale(new VersionMismatch($id, $current->version));
+        }
+
+        return $current;
+    }
+
     private function find(int $id): User
     {
         return $this->users->find($id)->unwrapOrElse(static fn(UserNotFound $e): never => throw self::notFound($e->id));
@@ -174,6 +222,7 @@ final readonly class UserResourceController
             [
                 'name' => $user->name,
                 'email' => $user->email,
+                'status' => $user->status->value,
                 'createdAt' => $user->createdAt->format(DateTimeInterface::ATOM),
             ],
             $this->router->url('v1.users.show', ['id' => $user->id]),
@@ -244,6 +293,30 @@ final readonly class UserResourceController
     private static function conflict(string $pointer, string $detail): ApiProblem
     {
         return new ApiProblem(409, 'Conflict', $detail, [['detail' => $detail, 'source' => ['pointer' => $pointer]]]);
+    }
+
+    private static function refused(TransitionRefused $e): ApiProblem
+    {
+        if ($e->blockers === []) {
+            return new ApiProblem(409, 'Conflict', "A {$e->from->value} user can't {$e->action->value}.");
+        }
+
+        return new ApiProblem(
+            422,
+            'Action refused',
+            "The {$e->action->value} was refused.",
+            array_map(
+                /** @return array{detail: string, code: string, source: array{pointer: string}} */
+                static fn(Blocker $b): array => [
+                    'detail' => $b->message,
+                    'code' => $b->code,
+                    'source' => [
+                        'pointer' => is_string($b->parameters['pointer'] ?? null) ? $b->parameters['pointer'] : '',
+                    ],
+                ],
+                $e->blockers,
+            ),
+        );
     }
 
     private static function stale(VersionMismatch $e): ApiProblem

@@ -13,7 +13,7 @@ use RuntimeException;
  * or, when the client asks for it, as RFC 9457 problem details: one exception, two wire formats.
  *
  * @phpstan-type Source array{pointer?: string, parameter?: string, header?: string}
- * @phpstan-type Issue array{detail: string, source?: Source}
+ * @phpstan-type Issue array{detail: string, code?: string, source?: Source}
  */
 final class ApiProblem extends RuntimeException
 {

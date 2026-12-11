@@ -36,8 +36,12 @@ final readonly class PdoIdempotencyStore implements IdempotencyStoreInterface
         $this->db
             ->execute(
                 <<<'SQL'
-                    DELETE FROM idempotency_keys
-                    WHERE principal = :principal AND idempotency_key = :key AND created_at <= :expired
+                    DELETE FROM
+                      idempotency_keys
+                    WHERE 1=1
+                      AND principal = :principal
+                      AND idempotency_key = :key
+                      AND created_at <= :expired
                     SQL,
                 [...$id, 'expired' => $now - self::KEEP_SECONDS],
             )
@@ -45,8 +49,10 @@ final readonly class PdoIdempotencyStore implements IdempotencyStoreInterface
 
         $claimed = $this->db->execute(
             <<<'SQL'
-                INSERT INTO idempotency_keys (principal, idempotency_key, fingerprint, created_at)
-                VALUES (:principal, :key, :fingerprint, :now)
+                INSERT INTO
+                  idempotency_keys (principal, idempotency_key, fingerprint, created_at)
+                VALUES
+                  (:principal, :key, :fingerprint, :now)
                 SQL,
             [...$id, 'fingerprint' => $fingerprint, 'now' => $now],
         );
@@ -57,9 +63,16 @@ final readonly class PdoIdempotencyStore implements IdempotencyStoreInterface
         // Taken: by an earlier run of this request, or by another one.
         return $this->db
             ->fetchOne(<<<'SQL'
-                SELECT fingerprint, status, headers, body
-                FROM idempotency_keys
-                WHERE principal = :principal AND idempotency_key = :key
+                SELECT
+                  fingerprint,
+                  status,
+                  headers,
+                  body
+                FROM
+                  idempotency_keys
+                WHERE 1=1
+                  AND principal = :principal
+                  AND idempotency_key = :key
                 SQL, $id)
             ->mapErr(static fn(RowNotFound $_): RequestInProgress => new RequestInProgress()) // released meanwhile
             ->andThen(static fn(Row $row): Result => match (true) {
@@ -75,9 +88,15 @@ final readonly class PdoIdempotencyStore implements IdempotencyStoreInterface
         $this->db
             ->execute(
                 <<<'SQL'
-                    UPDATE idempotency_keys
-                    SET status = :status, headers = :headers, body = :body
-                    WHERE principal = :principal AND idempotency_key = :key
+                    UPDATE
+                      idempotency_keys
+                    SET
+                      status = :status,
+                      headers = :headers,
+                      body = :body
+                    WHERE 1=1
+                      AND principal = :principal
+                      AND idempotency_key = :key
                     SQL,
                 [
                     'principal' => $principal,
@@ -94,10 +113,19 @@ final readonly class PdoIdempotencyStore implements IdempotencyStoreInterface
     public function release(string $principal, string $key): void
     {
         $this->db
-            ->execute('DELETE FROM idempotency_keys WHERE principal = :principal AND idempotency_key = :key', [
-                'principal' => $principal,
-                'key' => $key,
-            ])
+            ->execute(
+                <<<'SQL'
+                    DELETE FROM
+                      idempotency_keys
+                    WHERE 1=1
+                      AND principal = :principal
+                      AND idempotency_key = :key
+                    SQL,
+                [
+                    'principal' => $principal,
+                    'key' => $key,
+                ],
+            )
             ->expect('A DELETE from idempotency_keys violates no constraint.');
     }
 

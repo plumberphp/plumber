@@ -6,6 +6,7 @@ namespace App\User\Contract;
 
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
+use App\User\Enum\UserStatus;
 use App\User\Error\EmailTaken;
 use App\User\Error\UserNotFound;
 use App\User\Error\VersionMismatch;
@@ -61,4 +62,13 @@ interface UserRepositoryInterface
      */
     #[\NoDiscard('a stale or conflicting write would go unnoticed')]
     public function update(int $id, int $version, NewUser $changes): Result;
+
+    /**
+     * Compare-and-set, like update(): sets the status only while the stored version is still $version, and raises
+     * it. UserLifecycle decides which status may follow which; this only writes.
+     *
+     * @return Result<User, UserNotFound|VersionMismatch>
+     */
+    #[\NoDiscard('a stale write would go unnoticed')]
+    public function changeStatus(int $id, int $version, UserStatus $status): Result;
 }

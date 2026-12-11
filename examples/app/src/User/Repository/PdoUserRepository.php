@@ -7,6 +7,7 @@ namespace App\User\Repository;
 use App\User\Contract\UserRepositoryInterface;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
+use App\User\Enum\UserStatus;
 use App\User\Error\EmailTaken;
 use App\User\Error\UserNotFound;
 use App\User\Error\VersionMismatch;
@@ -31,11 +32,21 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
     {
         return array_map(self::hydrate(...), $this->db->fetchAll(
             <<<'SQL'
-                SELECT id, name, email, created_at, version
-                FROM users
-                WHERE id > :after
-                ORDER BY id
-                LIMIT :limit
+                SELECT
+                  id,
+                  name,
+                  email,
+                  created_at,
+                  version,
+                  status
+                FROM
+                  users
+                WHERE 1=1
+                  AND id > :after
+                ORDER BY
+                  id
+                LIMIT
+                  :limit
                 SQL,
             ['after' => $afterId, 'limit' => $limit],
         ));
@@ -47,11 +58,21 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
         // The rows next to the cursor come first in descending order; flipped back to id order for the page.
         return array_reverse(array_map(self::hydrate(...), $this->db->fetchAll(
             <<<'SQL'
-                SELECT id, name, email, created_at, version
-                FROM users
-                WHERE id < :before
-                ORDER BY id DESC
-                LIMIT :limit
+                SELECT
+                  id,
+                  name,
+                  email,
+                  created_at,
+                  version,
+                  status
+                FROM
+                  users
+                WHERE 1=1
+                  AND id < :before
+                ORDER BY
+                  id DESC
+                LIMIT
+                  :limit
                 SQL,
             ['before' => $beforeId, 'limit' => $limit],
         )));
@@ -64,9 +85,17 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
         return $this->db
             ->fetchOne(
                 <<<'SQL'
-                    SELECT id, name, email, created_at, version
-                    FROM users
-                    WHERE id = :id
+                    SELECT
+                      id,
+                      name,
+                      email,
+                      created_at,
+                      version,
+                      status
+                    FROM
+                      users
+                    WHERE 1=1
+                      AND id = :id
                     SQL,
                 ['id' => $id],
             )
@@ -81,8 +110,10 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
         return $this->db
             ->execute(
                 <<<'SQL'
-                    INSERT INTO users (name, email, created_at)
-                    VALUES (:name, :email, :created_at)
+                    INSERT INTO
+                      users (name, email, created_at)
+                    VALUES
+                      (:name, :email, :created_at)
                     SQL,
                 [
                     'name' => $user->name,
@@ -100,7 +131,15 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
     {
         // No foreign keys point at users, so a constraint violation here would be a defect.
         $deleted = $this->db
-            ->execute('DELETE FROM users WHERE id = :id', ['id' => $id])
+            ->execute(
+                <<<'SQL'
+                    DELETE FROM
+                      users
+                    WHERE 1=1
+                      AND id = :id
+                    SQL,
+                ['id' => $id],
+            )
             ->expect('Deleting a user cannot violate a constraint.');
 
         return $deleted > 0 ? ok(null) : err(new UserNotFound($id));
@@ -114,9 +153,15 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
         return $this->db
             ->execute(
                 <<<'SQL'
-                    UPDATE users
-                    SET name = :name, email = :email, version = version + 1
-                    WHERE id = :id AND version = :version
+                    UPDATE
+                      users
+                    SET
+                      name = :name,
+                      email = :email,
+                      version = version + 1
+                    WHERE 1=1
+                      AND id = :id
+                      AND version = :version
                     SQL,
                 ['id' => $id, 'version' => $version, 'name' => $changes->name, 'email' => $changes->email],
             )
@@ -130,6 +175,31 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
                     : err(new VersionMismatch($id, $user->version))));
     }
 
+    #[\Override]
+    #[\NoDiscard('a stale write would go unnoticed')]
+    public function changeStatus(int $id, int $version, UserStatus $status): Result
+    {
+        $changed = $this->db
+            ->execute(
+                <<<'SQL'
+                    UPDATE
+                      users
+                    SET
+                      status = :status,
+                      version = version + 1
+                    WHERE 1=1
+                      AND id = :id
+                      AND version = :version
+                    SQL,
+                ['id' => $id, 'version' => $version, 'status' => $status],
+            )
+            ->expect('A status change violates no constraint.');
+
+        return $this->find($id)->andThen(static fn(User $user): Result => $changed === 1
+            ? ok($user)
+            : err(new VersionMismatch($id, $user->version)));
+    }
+
     private static function hydrate(Row $row): User
     {
         return new User(
@@ -138,6 +208,7 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
             $row->string('email'),
             new DateTimeImmutable($row->string('created_at')),
             $row->int('version'),
+            $row->enum('status', UserStatus::class),
         );
     }
 }

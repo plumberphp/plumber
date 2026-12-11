@@ -81,7 +81,7 @@ describe('/v1/users', function (): void {
                 'data' => [
                     'type' => 'users',
                     'id' => '1',
-                    'attributes' => ['name' => 'Ada', 'email' => 'ada@example.com', 'createdAt' => Requests::decode($response)['data']['attributes']['createdAt']],
+                    'attributes' => ['name' => 'Ada', 'email' => 'ada@example.com', 'status' => 'active', 'createdAt' => Requests::decode($response)['data']['attributes']['createdAt']],
                     'links' => ['self' => '/v1/users/1'],
                 ],
             ]);

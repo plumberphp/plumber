@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\User\Contract\UserRepositoryInterface;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
+use App\User\Enum\UserStatus;
 use App\User\Error\EmailTaken;
 use App\User\Error\UserNotFound;
 use App\User\Error\VersionMismatch;
@@ -41,7 +42,8 @@ dataset('repositories', [
                     name TEXT NOT NULL,
                     email TEXT NOT NULL UNIQUE COLLATE NOCASE,
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    version INTEGER NOT NULL DEFAULT 1
+                    version INTEGER NOT NULL DEFAULT 1,
+                    status TEXT NOT NULL DEFAULT 'active'
                 )
                 SQL,
         )->expect('A new database accepts the table.');
@@ -82,5 +84,16 @@ describe('UserRepositoryInterface', function (): void {
             ->and($repository->update(99, 1, $changes)->unwrapErr())->toEqual(new UserNotFound(99))
             ->and($repository->update(1, 1, $taken)->unwrapErr())->toEqual(new EmailTaken('USER2@example.com'))
             ->and($repository->find(1)->unwrap()->version)->toBe(1);
+    })->with('repositories');
+
+    it('changes the status from the current version only', function (Closure $make): void {
+        $repository = exampleRepositoryWithUsers($make, 1);
+
+        $suspended = $repository->changeStatus(1, 1, UserStatus::Suspended)->expect('Version 1 is current.');
+
+        expect([$suspended->status, $suspended->version])->toBe([UserStatus::Suspended, 2])
+            ->and($repository->find(1)->unwrap()->status)->toBe(UserStatus::Suspended)
+            ->and($repository->changeStatus(1, 1, UserStatus::Closed)->unwrapErr())->toEqual(new VersionMismatch(1, 2))
+            ->and($repository->changeStatus(99, 1, UserStatus::Closed)->unwrapErr())->toEqual(new UserNotFound(99));
     })->with('repositories');
 });

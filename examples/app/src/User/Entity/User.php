@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\User\Entity;
 
+use App\User\Enum\UserStatus;
 use DateTimeImmutable;
 use DateTimeInterface;
 use JsonSerializable;
@@ -17,6 +18,8 @@ final readonly class User implements JsonSerializable
         public DateTimeImmutable $createdAt,
         // Raised by every update: the ETag of /v1/users/{id}, compared on PATCH (If-Match). Not in the JSON.
         public int $version = 1,
+        // Moved only by UserLifecycle. Not in the /users JSON either.
+        public UserStatus $status = UserStatus::Active,
     ) {}
 
     /**

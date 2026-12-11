@@ -21,10 +21,18 @@ final readonly class PdoRateLimitStore implements RateLimitStoreInterface
     public function hit(string $bucket, int $windowStart): int
     {
         if (!$this->increment($bucket, $windowStart)) {
-            $inserted = $this->db->execute('INSERT INTO rate_limits (bucket, window_start, hits) VALUES (:bucket, :start, 1)', [
-                'bucket' => $bucket,
-                'start' => $windowStart,
-            ]);
+            $inserted = $this->db->execute(
+                <<<'SQL'
+                    INSERT INTO
+                      rate_limits (bucket, window_start, hits)
+                    VALUES
+                      (:bucket, :start, 1)
+                    SQL,
+                [
+                    'bucket' => $bucket,
+                    'start' => $windowStart,
+                ],
+            );
             if ($inserted->isOk()) {
                 return 1;
             }
@@ -34,7 +42,17 @@ final readonly class PdoRateLimitStore implements RateLimitStoreInterface
         }
 
         return $this->db
-            ->fetchOne('SELECT hits FROM rate_limits WHERE bucket = :bucket', ['bucket' => $bucket])
+            ->fetchOne(
+                <<<'SQL'
+                    SELECT
+                      hits
+                    FROM
+                      rate_limits
+                    WHERE 1=1
+                      AND bucket = :bucket
+                    SQL,
+                ['bucket' => $bucket],
+            )
             ->expect('The row was just written.')
             ->int('hits');
     }
@@ -46,9 +64,13 @@ final readonly class PdoRateLimitStore implements RateLimitStoreInterface
         $matched = $this->db
             ->execute(
                 <<<'SQL'
-                    UPDATE rate_limits
-                    SET hits = CASE WHEN window_start = :window THEN hits + 1 ELSE 1 END, window_start = :start
-                    WHERE bucket = :bucket
+                    UPDATE
+                      rate_limits
+                    SET
+                      hits = CASE WHEN window_start = :window THEN hits + 1 ELSE 1 END,
+                      window_start = :start
+                    WHERE 1=1
+                      AND bucket = :bucket
                     SQL,
                 ['bucket' => $bucket, 'window' => $windowStart, 'start' => $windowStart],
             )
