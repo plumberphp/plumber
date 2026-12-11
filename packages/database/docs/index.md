@@ -201,7 +201,15 @@ Any PDO driver works. Implement the four methods of `DriverInterface`:
 - `tryLock()` and `unlock()`: the advisory lock behind [`lock()`](#locks), which ends with the connection.
 
 The last step of the example above is a complete SQL Server driver. It has no locks, so its `tryLock()`
-throws.
+throws. It is not tested against pdo_sqlsrv: check it against your server.
+
+`Database` decides the rest itself, whatever the driver:
+
+- it turns on `PDO::ERRMODE_EXCEPTION` after `connect()`;
+- transactions use PDO's `beginTransaction()`, `commit()` and `rollBack()`;
+- a `PDOException` whose code is a SQLSTATE of class `23` is a `ConstraintViolation`. A PDO driver whose
+  codes aren't SQLSTATEs throws on a violation instead of returning an `Err`;
+- `Database::PDO_DEFAULTS` is a starting point: merge your options over it, as the built-in drivers do.
 
 `isConnectionLost()` decides whether a worker [reconnects](#long-lived-workers) or keeps failing. Take the
 codes from your driver's real errors: kill the connection on a test server (`KILL`,
@@ -244,6 +252,12 @@ $row = $db->fetchOne(
 
 A heredoc (`<<<SQL`, no quotes) interpolates: don't use it for SQL. The closing `SQL` sets the indentation
 stripped from every line; the layout above is the one Mago's formatter writes.
+
+**One statement per call.** A string with two statements runs only the first on SQLite, without an
+error; MySQL and PostgreSQL refuse it (statements are prepared on the server). To load a schema file, in a
+test for example, split it into statements, or run it with `PDO::exec()` on a connection of its own:
+`$driver->connect()->exec($schema)`. That works for a SQLite file or a server, not for `:memory:`, which is
+a private database per connection.
 
 ### Parameters
 
@@ -397,6 +411,113 @@ foreach ($db->query('SELECT id, email FROM users ORDER BY id LIMIT 1000') as $ro
 `query()` builds one `Row` at a time, but pdo_mysql and pdo_pgsql have already received the whole set when
 the statement ran: see [Bounded results](#production-checklist).
 
+An aggregate always returns one row, so `expect()` states that the `Err` can't happen:
+
+```php
+$total = $db->fetchOne('SELECT COUNT(*) AS n FROM users WHERE status = ?', [Status::Active])
+    ->expect('an aggregate always returns a row')
+    ->int('n');
+```
+
+`COUNT(*)` is an integer on every driver. `SUM()` and `AVG()` of integers arrive as strings on MySQL and
+PostgreSQL (exact decimals): read them with `string()`. Alias the column (`AS n`): unaliased, its name
+differs per driver.
+
+### Timing queries
+
+To log slow queries, wrap the `Database` in a decorator of your own. It hands itself to the work of
+`transaction()` and `lock()`, so the statements inside them are timed too:
+
+```php
+use Closure;
+use Plumber\Database\Contract\DatabaseInterface;
+use Plumber\Database\Contract\RowsInterface;
+use Plumber\Result\Result;
+
+final class TimedDatabase implements DatabaseInterface
+{
+    public bool $isConnected {
+        get => $this->db->isConnected;
+    }
+
+    /** @param Closure(string $sql, float $milliseconds): void $onQuery */
+    public function __construct(
+        private readonly DatabaseInterface $db,
+        private readonly Closure $onQuery,
+    ) {}
+
+    public function execute(string $sql, array $params = []): Result
+    {
+        return $this->timed($sql, fn(): Result => $this->db->execute($sql, $params));
+    }
+
+    public function query(string $sql, array $params = []): RowsInterface
+    {
+        return $this->timed($sql, fn(): RowsInterface => $this->db->query($sql, $params));
+    }
+
+    public function fetchOne(string $sql, array $params = []): Result
+    {
+        return $this->timed($sql, fn(): Result => $this->db->fetchOne($sql, $params));
+    }
+
+    public function fetchAll(string $sql, array $params = []): array
+    {
+        return $this->timed($sql, fn(): array => $this->db->fetchAll($sql, $params));
+    }
+
+    public function transaction(callable $work): Result
+    {
+        return $this->db->transaction(fn(): Result => $work($this));
+    }
+
+    public function lock(string $name, callable $work, int $timeout = 0): Result
+    {
+        return $this->db->lock($name, fn(): Result => $work($this), $timeout);
+    }
+
+    public function lastInsertId(?string $sequence = null): string
+    {
+        return $this->db->lastInsertId($sequence);
+    }
+
+    public function connect(): void
+    {
+        $this->db->connect();
+    }
+
+    public function disconnect(): void
+    {
+        $this->db->disconnect();
+    }
+
+    /**
+     * @template T
+     * @param Closure(): T $run
+     * @return T
+     */
+    private function timed(string $sql, Closure $run): mixed
+    {
+        $start = hrtime(true);
+        try {
+            return $run();
+        } finally {
+            ($this->onQuery)($sql, (hrtime(true) - $start) / 1e6);
+        }
+    }
+}
+
+$db = new TimedDatabase(new Database($driver), static function (string $sql, float $ms) use ($logger): void {
+    if ($ms > 100) {
+        $logger->warning('Slow query', ['sql' => $sql, 'ms' => round($ms)]);
+    }
+});
+```
+
+Bind the decorator as `DatabaseInterface`, once, like the `Database` itself. `query()` times running the
+statement, not reading its rows. The callback runs for every statement: keep it cheap, and keep request
+data out of what it captures, since it lives as long as the worker.
+
 ## Errors and defects
 
 The line between the two decides what a caller writes. A **value** is something the caller can answer: it
@@ -508,9 +629,28 @@ right after an `INSERT` that affected a row.
 - An `INSERT` that inserted nothing (`INSERT IGNORE`, `ON CONFLICT DO NOTHING`) leaves an id it didn't
   insert: an earlier one, `0`, or a skipped sequence value. Check the affected rows first
   (`->ensure(static fn(int $rows): bool => $rows === 1, …)`).
-- `INSERT … RETURNING id` read with `fetchOne()` works too (PostgreSQL, SQLite 3.35+, MariaDB 10.5+), but a
-  constraint violation then throws instead of returning `Err(ConstraintViolation)`: only `execute()` turns
+- `INSERT … RETURNING id` read with `fetchOne()` works too (PostgreSQL, SQLite 3.35+, MariaDB 10.5+; not
+  MySQL), but a constraint violation then throws: only `execute()` turns
   it into a value.
+
+`ConstraintViolation::from()` turns the exception into the `Err`, and returns `null` for any other one:
+
+```php
+/** @return Result<int, ConstraintViolation> the new user's id */
+function insertUser(DatabaseInterface $db, string $email): Result
+{
+    try {
+        return ok($db
+            ->fetchOne('INSERT INTO users (email) VALUES (?) RETURNING id', [$email])
+            ->expect('RETURNING returns the inserted row')
+            ->int('id'));
+    } catch (PDOException $e) {
+        return err(ConstraintViolation::from($e) ?? throw $e);
+    }
+}
+```
+
+Inside `transaction()` on PostgreSQL, return that `Err`: the violation aborted the transaction.
 
 ### Using Result
 
@@ -618,7 +758,21 @@ or `ok()` to carry on. If the work does, `transaction()` throws the `PDOExceptio
 "current transaction is aborted") instead of returning an `Ok` for data that was not stored.
 
 To carry on after a statement that may fail, avoid the failure (`INSERT … ON CONFLICT DO NOTHING`), or
-wrap the statement in a `SAVEPOINT` and `ROLLBACK TO SAVEPOINT` when it fails.
+wrap the statement in a savepoint and roll back to it when it fails, which undoes only that statement:
+
+```php
+$result = $db->transaction(static function (DatabaseInterface $db) use ($userId): Result {
+    (void) $db->execute('SAVEPOINT badge');
+    $badge = $db->execute('INSERT INTO badges (user_id, name) VALUES (?, ?)', [$userId, 'early']);
+    // a badge the user already has is fine: undo that insert only, and carry on
+    (void) $db->execute($badge->isOk() ? 'RELEASE SAVEPOINT badge' : 'ROLLBACK TO SAVEPOINT badge');
+
+    return $db->execute('UPDATE users SET onboarded = 1 WHERE id = ?', [$userId]);
+});
+```
+
+It works the same on MySQL, MariaDB and SQLite, where it is rarely needed: they only undo the failed
+statement anyway. There is no helper for it: a savepoint is two statements you can see.
 
 <ArchifyDiagram name="database-transaction" title="Life of Database::transaction()" :height="740" />
 
@@ -668,6 +822,63 @@ transaction that **reads, then writes** while another connection writes fails at
 whatever the timeout: waiting could deadlock the two. Begin the work with its write (the `UPDATE` before the
 `SELECT`), or retry it as above.
 
+### Isolation levels
+
+`transaction()` runs at the server's default level: `REPEATABLE READ` on MySQL and MariaDB, `READ
+COMMITTED` on PostgreSQL. For one transaction that needs another, set it where each server expects it:
+
+```php
+// MySQL, MariaDB: right before transaction(), for the next transaction only
+(void) $db->execute('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE');
+$result = $db->transaction($work);
+
+// PostgreSQL: the first statement of the work, before any query
+$result = $db->transaction(static function (DatabaseInterface $db) use ($work): Result {
+    (void) $db->execute('SET TRANSACTION ISOLATION LEVEL SERIALIZABLE');
+
+    return $work($db);
+});
+```
+
+- On MySQL nothing may run between the two: each statement in autocommit is a transaction of its own, and
+  would use the level up. Inside a transaction the `SET` fails (error `1568`). Never use `SET SESSION`: the
+  connection, and so the level, outlives the request in a worker.
+- SQLite has no levels: its transactions are serializable.
+- A stricter level fails more often with a serialization failure (`40001`):
+  [retry it](#deadlocks-serialization-failures-and-a-busy-sqlite-file).
+
+### A job queue
+
+Several workers can each claim a different pending job with `FOR UPDATE SKIP LOCKED` (MySQL 8.0+,
+MariaDB 10.6+, PostgreSQL 9.5+). The claim and the update must run in one `transaction()`: outside one, each
+statement commits at once and `FOR UPDATE` locks nothing.
+
+```php
+$job = $db->transaction(static fn(DatabaseInterface $db): Result => $db
+    ->fetchOne(<<<'SQL'
+        SELECT id, payload FROM jobs
+        WHERE status = 'pending'
+        ORDER BY id
+        LIMIT 1
+        FOR UPDATE SKIP LOCKED
+        SQL)
+    ->andThen(static fn(Row $job): Result => $db
+        ->execute("UPDATE jobs SET status = 'running' WHERE id = ?", [$job->int('id')])
+        ->map(static fn(): Row => $job)));
+// Err(RowNotFound): no pending job
+```
+
+SQLite has no `FOR UPDATE`, and needs none: one connection writes at a time. Claim with one statement:
+
+```php
+$job = $db->fetchOne(<<<'SQL'
+    UPDATE jobs SET status = 'running'
+    WHERE id = (SELECT id FROM jobs WHERE status = 'pending' ORDER BY id LIMIT 1)
+    RETURNING id, payload
+    SQL);
+```
+
+A worker that dies leaves its job `running`: store when it started, and put old ones back to `pending`.
 
 ## Locks
 

@@ -72,10 +72,8 @@ Documentation: [Plumber PHP → Database](https://plumberphp.dev/database/).
 
 ## Development
 
-```bash
-composer install
-composer check   # validate, format, lint, analyze, test
-```
+Development happens in the monorepo: clone [plumberphp/plumber](https://github.com/plumberphp/plumber) and run
+`composer check` (validate, format, lint, analyze, test) from its root.
 
 MIT licensed.
 
