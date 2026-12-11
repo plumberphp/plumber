@@ -420,11 +420,17 @@ The error classes carry what you need to decide, and two of them carry what must
 
 - `ConstraintViolation::$sqlState` is the SQLSTATE (`23000`, `23505` on PostgreSQL), the same on every
   driver, unlike the drivers' own error codes.
+- `ConstraintViolation::$driverCode` is the driver's own code, for MySQL and MariaDB, which report every
+  violation as `23000`: `1062` a duplicate key, `1452` a missing parent row, `1451` a row still
+  referenced, `1048` a `NULL` in a `NOT NULL` column. PostgreSQL's SQLSTATE already tells them apart
+  (`23505`, `23503`, `23502`); SQLite reports `19` for all of them.
 - `ConstraintViolation::$message` is the driver's, and quotes the offending value and key: "Duplicate entry
   'a@b.c' for key 'users.email'".
 - `RowNotFound::$sql` and `$params` are the query, and the parameters may be secrets.
 
-Log them; map them to an error of your own before answering ([Security](/reference/security#database)). The
+`json_encode()` leaves the message and the parameters out (`{"sqlState":"23000","driverCode":1062}`,
+`{"sql":"SELECT …"}`), so an `Err` encoded by mistake doesn't leak them; a log of the object itself still
+shows them. Log them; map them to an error of your own before answering ([Security](/reference/security#database)). The
 repository below does exactly that.
 
 ### A repository

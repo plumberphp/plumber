@@ -23,6 +23,25 @@ describe('database errors', function (): void {
             ->and($violation->message)->toBe('dup');
     });
 
+    it('keeps the parameters and the driver\'s message out of JSON', function (): void {
+        $notFound = new RowNotFound('SELECT id FROM users WHERE token = ?', ['secret-token']);
+        $violation = new ConstraintViolation('23000', "Duplicate entry 'secret@x.io' for key 'users.email'", 1062);
+
+        expect(json_encode($notFound))->toBe('{"sql":"SELECT id FROM users WHERE token = ?"}')
+            ->and(json_encode($violation))->toBe('{"sqlState":"23000","driverCode":1062}');
+    });
+
+    it('carries the driver\'s code, which tells MySQL violations apart', function (int $code): void {
+        $e = new PDOException('violation', 23000);
+        $e->errorInfo = ['23000', $code, 'violation'];
+
+        expect(ConstraintViolation::from($e)?->driverCode)->toBe($code);
+    })->with(['duplicate key' => [1062], 'missing parent row' => [1452], 'NOT NULL' => [1048]]);
+
+    it('has no driver code when the driver gave none', function (): void {
+        expect(ConstraintViolation::from(new PDOException('violation', 23000))?->driverCode)->toBeNull();
+    });
+
     it('says what to do about a setting, ready for an exception', function (): void {
         expect(new MissingSetting('DB_USERNAME')->message)->toBe('Set the DB_USERNAME environment variable.')
             ->and(new InvalidSetting('DB_PORT', 'must be a port number, 1 to 65535')->message)
