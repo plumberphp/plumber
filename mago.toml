@@ -2,7 +2,7 @@
 php-version = "8.5.0"
 
 [source]
-paths = ["packages/codegen/src", "packages/core/src", "packages/database/src", "packages/events/src", "packages/frankenphp/src", "packages/mcp/src", "examples/app/src", "examples/app/bootstrap.php", "examples/app/bin", "examples/app/worker.php", "examples/app/public", "examples/fly/bootstrap.php", "examples/fly/worker.php", "examples/fly/bin", "examples/fly/public", "bench"]
+paths = ["packages/codegen/src", "packages/core/src", "packages/database/src", "packages/events/src", "packages/frankenphp/src", "packages/mcp/src", "examples/app/src", "examples/app/bootstrap.php", "examples/app/bin", "examples/app/worker.php", "examples/app/public", "examples/fly/bootstrap.php", "examples/fly/worker.php", "examples/fly/bin", "examples/fly/public", "bench", "bin"]
 includes = ["vendor", "packages/frankenphp/stubs"]
 
 [formatter]

@@ -75,12 +75,14 @@
     "check": [
       "@composer validate --strict",
       "@validate-packages",
+      "@check-versions",
       "mago format --check",
       "@lint",
       "@analyze",
       "@test"
     ],
     "validate-packages": "for f in packages/*/composer.json; do composer validate --strict --no-check-lock --no-check-publish \"$f\" || exit 1; done",
+    "check-versions": "php bin/check-versions.php",
     "test": "pest --test-directory=packages",
     "coverage": "pest --test-directory=packages --coverage --min=98"
   }
