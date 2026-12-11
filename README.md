@@ -149,7 +149,7 @@ knows concrete classes.
 - `Task\Repository\PdoTaskRepository` + `TaskController`: a realtime collection (REST writes, a resumable SSE
   change feed) behind the plain ES-module page at `/live`
 - `/v1`: a JSON:API resource ([API patterns](https://plumberphp.dev/guide/api-patterns)): cursor pagination
-  (`User\UseCase\ListUsers`, `JsonApi\Page`, `JsonApi\CursorLinks`), ETag and `If-Match`, field errors that
+  (`User\UseCase\ListUsers`, `JsonApi\Page`, `JsonApi\CursorLinks`; the controller calls one use case per endpoint and maps errors in `Http\Presenter\UserProblems`), ETag and `If-Match`, field errors that
   point into the document, `Idempotency-Key`, rate limits, signed webhooks, health, tracing and API-key
   extensions (`Extension\`), and a user lifecycle as a state machine
 - `Realtime\`: the SSE feed (`Sse\EventStream`) and a WebSocket server (`WebSocket\`)

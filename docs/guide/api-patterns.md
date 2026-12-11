@@ -289,15 +289,33 @@ public function index(
     $page = $list($query);
 
     return $this->responder->collection(
-        array_map($this->resource(...), $page->items),
+        array_map($this->presenter->resource(...), $page->items),
         $links->for('v1.users.index', $request, $query, $page),
         ['page' => ['size' => $query->size]],
     );
 }
 ```
 
-`ListUsers` takes the repository interface, so a test can swap `InMemoryUserRepository` in at the bottom. None of
-the layers holds per-request state, so all of them are safe in a FrankenPHP worker.
+### One rule for every endpoint
+
+The controller never holds a repository: each endpoint calls one use case (`ListUsers`, `GetUser`, `RegisterUser`,
+`UpdateUser`; the lifecycle's `UserLifecycle` is one too) and gets a `Result` back. Two small classes keep the
+rest out of the controller:
+
+- `UserPresenter` shapes a `User` as the JSON:API resource object and as its ETag.
+- `UserProblems` is the one place the domain's errors (`UserNotFound`, `VersionMismatch`, `EmailTaken`,
+  `TransitionRefused`, `InvalidInput`) become HTTP answers, so a use case's `Result` ends in
+  `->unwrapOrElse(UserProblems::raise(...))`.
+
+```php
+$user = $get($id)->unwrapOrElse(UserProblems::raise(...));          // GET /v1/users/{id}
+$user = $update($current, $changes)->unwrapOrElse(UserProblems::raise(...));   // PATCH
+```
+
+Use cases know neither HTTP nor a concrete repository: they take `UserRepositoryInterface`, so a test can swap
+`InMemoryUserRepository` in at the bottom. Pest architecture tests (`tests/Unit/ArchitectureTest.php`) keep the
+layers apart: the controller can't use a repository or `Plumber\Database`, and use cases and entities can't use
+anything HTTP. None of the layers holds per-request state, so all of them are safe in a FrankenPHP worker.
 
 ## Validation with Respect\Validation
 
