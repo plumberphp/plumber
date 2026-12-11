@@ -36,6 +36,20 @@ describe('EventStream', function (): void {
             ->and($log)->toBe(['flush', 'make 1', 'flush', 'make 2', 'flush']);
     });
 
+    it('flushes PHP\'s output buffer by default, which flush() alone leaves full', function (): void {
+        // output_buffering (4096 in serversideup/php and php.ini-production) starts every web request with one.
+        ob_start();
+        ob_start();
+        echo "data: 1\n\n";
+
+        new EventStream((static fn(): Generator => yield ['data' => 2])())->read(8192);
+
+        $buffered = (string) ob_get_clean();
+        $sent = (string) ob_get_clean();
+
+        expect($buffered)->toBe('')->and($sent)->toBe("data: 1\n\n");
+    });
+
     it('is a forward-only read stream', function (): void {
         $stream = new EventStream((static fn(): Generator => yield ['data' => 'x'])(), static fn() => null);
 
