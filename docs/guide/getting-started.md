@@ -318,7 +318,7 @@ the repository, read when the docs are built.
 
 <ProjectTree />
 
-`docker compose up` runs it on `http://127.0.0.1:8080` in classic mode; the production target serves
+`docker compose up` in `examples/app/` runs it on `http://127.0.0.1:8080` in classic mode; the production target serves
 the same app from `examples/app/worker.php` (see [Docker](/guide/docker)).
 
 ## Next

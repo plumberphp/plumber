@@ -481,7 +481,8 @@ windows. Nothing here is a new package, just a route, a table and a page.
 
 ::: tip Try it
 ```sh
-docker compose down -v   # first time only: MariaDB applies examples/app/database/002_tasks.sql on an empty volume
+cd examples/app
+docker compose down -v   # first time only: MariaDB applies database/002_tasks.sql on an empty volume
 docker compose up --build
 ```
 
