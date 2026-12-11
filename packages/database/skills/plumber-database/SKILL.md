@@ -306,12 +306,17 @@ LIMIT 1 FOR UPDATE SKIP LOCKED")` then `execute("UPDATE jobs SET status = 'runni
 MariaDB 10.6+, PostgreSQL 9.5+). Outside a transaction `FOR UPDATE` locks nothing. SQLite: one
 `UPDATE … WHERE id = (SELECT … LIMIT 1) RETURNING id, payload` through `fetchOne()`.
 
-Order reservation pattern (docs: "Example: reserving an order's stock"): `lock("reserve-order-{$id}")` around
-`transactionWithRetry()`; claim with `UPDATE orders SET status = 'reserved' WHERE id = ? AND status = 'pending'`
-(0 rows: read the status → `OrderNotFound` or `OrderNotPending`, `reserved` = idempotent success); take each line
-in product id order with `UPDATE products SET stock = stock - :quantity WHERE id = :product AND stock >= :needed`
-(0 rows → `return err(new OutOfStock(...))`, which rolls back the claim and earlier lines); side effects only after
-`Ok`. `LockNotAcquired` → `OrderBusy` (409); `PDOException` → 503, safe to resend thanks to the claim.
+Order reservation pattern (docs: "Example: reserving an order's stock", class `OrderStock`):
+- Status machine `pending → reserved → paid | released`; every step is a compare-and-set
+  `UPDATE orders SET status = :to … WHERE id = :id AND status = :from`. 0 rows → read the status →
+  `Err(OrderNotFound)` or `Err(WrongStatus($status))`. A resend gets `WrongStatus(reserved|paid)`: answer 200.
+- Each step runs in `lock("order-{$id}")` (→ `Err(OrderBusy)`, 409) around `transactionWithRetry()`; the lock stays
+  outside the transaction so it outlives the `COMMIT`.
+- Stock: per line, in product id order, `UPDATE products SET stock = stock - :quantity WHERE id = :product AND
+  stock >= :needed` (two names: MySQL refuses a repeated one). 0 rows → `return err(new OutOfStock(...))`, which
+  rolls back the claim and earlier lines. `release()` adds the quantities back.
+- `releaseExpired($now)` for a scheduled job, no lock of its own. Caller passes times; store them in UTC. Side
+  effects only after `Ok`; `PDOException` (lost connection, failed `COMMIT`, a third deadlock) → 503.
 
 ## Locks
 

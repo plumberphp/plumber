@@ -1,0 +1,20 @@
+{"schema_version":3,"diagram_type":"lifecycle","meta":{"title":"An order's status: every step checks the one before","locale":"en","output":"docs/public/diagrams/database-order-status.html","quality_profile":"showcase"},
+"mainPath":["pending","reserved","paid"],
+"states":[
+{"id":"pending","type":"start","label":"pending","sublabel":"created, nothing held","explanation":"A new order holds no stock. reserve() is the only way out, and it either takes every line or none."},
+{"id":"short","type":"failure","label":"Err(OutOfStock)","sublabel":"product, requested, available","explanation":"A line asked for more than was left. The Err rolls back the transaction: the claim and every line taken before the short one. The order is pending again, and the customer can change it and reserve once more."},
+{"id":"reserved","type":"waiting","label":"reserved","sublabel":"stock held until reserved_until","explanation":"Every line's stock is taken from products. The hold waits for a payment (confirm()) or ends with release(): a cancel, or the expiry job once reserved_until has passed. Whichever commits first wins; the other gets WrongStatus."},
+{"id":"paid","type":"success","label":"paid","sublabel":"stock sold","explanation":"confirm() moved it from reserved. The stock stays taken. A resent webhook gets WrongStatus(paid): answer it as a success."},
+{"id":"released","type":"neutral","label":"released","sublabel":"stock returned","explanation":"release() moved it from reserved and added every line's quantity back to products, in the same transaction. A payment that arrives now gets WrongStatus(released): refund it, or reserve again."}
+],
+"transitions":[
+{"id":"t-reserve","from":"pending","to":"reserved","label":"reserve(): every line in stock","variant":"emphasis"},
+{"id":"t-short","from":"pending","to":"short","label":"a line is short","variant":"security"},
+{"id":"t-back","from":"short","to":"pending","label":"rolled back"},
+{"id":"t-confirm","from":"reserved","to":"paid","label":"confirm(): payment","variant":"emphasis"},
+{"id":"t-release","from":"reserved","to":"released","label":"release(): cancel or expired"}
+],
+"cards":[
+{"dot":"cyan","title":"One UPDATE per arrow","items":["UPDATE orders SET status = :to WHERE id = :id AND status = :from","1 row: moved. 0 rows: read the status, answer WrongStatus or OrderNotFound","No SELECT … FOR UPDATE: the UPDATE locks the row itself"]},
+{"dot":"emerald","title":"Sent twice, done once","items":["reserve() again: WrongStatus(reserved), the same reservation","confirm() again: WrongStatus(paid), a resent webhook","confirm() racing the expiry job: the first COMMIT wins"]}
+]}

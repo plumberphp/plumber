@@ -13,6 +13,12 @@ use Plumber\Database\Error\LockNotAcquired;
 use Plumber\Database\Error\RowNotFound;
 use Plumber\Database\Tests\Support\TimedDatabase;
 use Plumber\Database\ValueObject\Row;
+use DocsReservation\OrderBusy;
+use DocsReservation\OrderNotFound;
+use DocsReservation\OrderStatus;
+use DocsReservation\OrderStock;
+use DocsReservation\OutOfStock;
+use DocsReservation\WrongStatus;
 
 use function Plumber\Result\err;
 use function Plumber\Result\gen;
@@ -271,9 +277,10 @@ describe('the documented lock example', function (): void {
 });
 
 /**
- * Loads transactionWithRetry() and ReserveOrder from docs/index.md as they are written, once.
+ * The code blocks of the "Example: reserving an order's stock" section of docs/index.md, as they are written.
+ * The classes are loaded once, into the DocsReservation namespace, with transactionWithRetry() from its own section.
  *
- * @return list<string> the statements of the reservation example's schema
+ * @return array{schema: list<string>, controller: string}
  */
 function databaseDocsReservation(): array
 {
@@ -284,14 +291,17 @@ function databaseDocsReservation(): array
     }
 
     preg_match("/## Example: reserving an order's stock(.*?)\n## /s", $docs, $section);
-    if (!class_exists('ReserveOrder')) {
-        preg_match('/```php\n(.*?)```/s', $section[1], $code);
-        eval($code[1]);
+    preg_match_all('/```php\n(.*?)```/s', $section[1], $php);
+    if (!class_exists(OrderStock::class)) {
+        eval('namespace DocsReservation; ' . $php[1][0]);
     }
 
     preg_match('/```sql\n(.*?)```/s', $section[1], $schema);
 
-    return array_values(array_filter(array_map('trim', explode(';', $schema[1]))));
+    return [
+        'schema' => array_values(array_filter(array_map('trim', explode(';', $schema[1])))),
+        'controller' => 'namespace DocsReservation; use DateTimeImmutable; ' . $php[1][1],
+    ];
 }
 
 describe('the documented order reservation', function (): void {
@@ -301,20 +311,24 @@ describe('the documented order reservation', function (): void {
             unlink($this->path);
         }
         $this->db = new Database(new Sqlite($this->path));
-        foreach (databaseDocsReservation() as $statement) {
+        $this->docs = databaseDocsReservation();
+        foreach ($this->docs['schema'] as $statement) {
             (void) $this->db->execute($statement);
         }
-        (void) $this->db->execute("INSERT INTO orders (id) VALUES (1), (2), (3)");
+        (void) $this->db->execute('INSERT INTO orders (id) VALUES (1), (2), (3), (4)');
         (void) $this->db->execute('INSERT INTO products (id, stock) VALUES (10, 5), (20, 1)');
-        (void) $this->db->execute('INSERT INTO order_lines VALUES (1, 10, 2), (1, 20, 1), (2, 10, 1), (2, 20, 1), (3, 10, 1)');
-        $this->stock = fn(): array => array_map(
+        (void) $this->db->execute(
+            'INSERT INTO order_lines VALUES (1, 10, 2), (1, 20, 1), (2, 10, 1), (2, 20, 1), (3, 10, 1), (4, 10, 1)',
+        );
+        $this->stock = new OrderStock($this->db);
+        $this->until = new DateTimeImmutable('2026-01-01 12:15:00', new DateTimeZone('Europe/Budapest'));
+        $this->stocks = fn(): array => array_map(
             static fn(Row $row): int => $row->int('stock'),
             $this->db->fetchAll('SELECT stock FROM products ORDER BY id'),
         );
-        $this->status = fn(int $id): string => $this->db
-            ->fetchOne('SELECT status FROM orders WHERE id = ?', [$id])
-            ->unwrap()
-            ->string('status');
+        $this->order = fn(int $id): Row => $this->db
+            ->fetchOne('SELECT status, reserved_until FROM orders WHERE id = ?', [$id])
+            ->unwrap();
     });
 
     afterEach(function (): void {
@@ -324,40 +338,93 @@ describe('the documented order reservation', function (): void {
         }
     });
 
-    it('reserves every line, and answers OrderNotPending to a second try', function (): void {
-        $reserve = new ReserveOrder($this->db);
-
-        expect($reserve(1)->unwrap())->toBe(2)
-            ->and(($this->stock)())->toBe([3, 0])
-            ->and(($this->status)(1))->toBe('reserved')
-            ->and($this->db->fetchAll('SELECT * FROM reservations'))->toHaveCount(2)
-            ->and($reserve(1)->unwrapErr())->toEqual(new OrderNotPending(1, 'reserved'));
+    it('reserves every line until the given time, stored in UTC, and answers WrongStatus to a second try', function (): void {
+        expect($this->stock->reserve(1, $this->until)->unwrap())->toBeNull()
+            ->and(($this->stocks)())->toBe([3, 0])
+            ->and(($this->order)(1)->columns)->toBe(['status' => 'reserved', 'reserved_until' => '2026-01-01 11:15:00'])
+            ->and($this->stock->reserve(1, $this->until)->unwrapErr())->toEqual(new WrongStatus(1, OrderStatus::Reserved))
+            ->and(($this->stocks)())->toBe([3, 0]);
     });
 
-    it('rolls back the claim and the lines taken before a short one', function (): void {
-        $reserve = new ReserveOrder($this->db);
-        $reserve(1)->unwrap(); // takes the last unit of product 20
+    it('rolls back the claim and the lines taken before a short one, saying what is left', function (): void {
+        $this->stock->reserve(1, $this->until)->unwrap(); // takes the last unit of product 20
 
-        expect($reserve(2)->unwrapErr())->toEqual(new OutOfStock(20))
-            ->and(($this->stock)())->toBe([3, 0]) // product 10's unit came back
-            ->and(($this->status)(2))->toBe('pending')
-            ->and($this->db->fetchAll('SELECT * FROM reservations WHERE order_id = 2'))->toBe([]);
+        expect($this->stock->reserve(2, $this->until)->unwrapErr())->toEqual(new OutOfStock(20, 1, 0))
+            ->and(($this->stocks)())->toBe([3, 0]) // product 10's unit came back
+            ->and(($this->order)(2)->string('status'))->toBe('pending');
     });
 
     it('answers OrderNotFound for an order that does not exist', function (): void {
-        expect(new ReserveOrder($this->db)(99)->unwrapErr())->toEqual(new OrderNotFound(99));
+        expect($this->stock->reserve(99, $this->until)->unwrapErr())->toEqual(new OrderNotFound(99))
+            ->and($this->stock->confirm(99)->unwrapErr())->toEqual(new OrderNotFound(99));
+    });
+
+    it('confirms a reserved order once, and nothing else', function (): void {
+        $this->stock->reserve(1, $this->until)->unwrap();
+
+        expect($this->stock->confirm(2)->unwrapErr())->toEqual(new WrongStatus(2, OrderStatus::Pending))
+            ->and($this->stock->confirm(1)->unwrap())->toBeNull()
+            ->and(($this->order)(1)->columns)->toBe(['status' => 'paid', 'reserved_until' => null])
+            ->and($this->stock->confirm(1)->unwrapErr())->toEqual(new WrongStatus(1, OrderStatus::Paid))
+            ->and($this->stock->release(1)->unwrapErr())->toEqual(new WrongStatus(1, OrderStatus::Paid))
+            ->and(($this->stocks)())->toBe([3, 0]); // sold, not returned
+    });
+
+    it('returns the stock of a released order once, and refuses to confirm it afterwards', function (): void {
+        $this->stock->reserve(1, $this->until)->unwrap();
+
+        expect($this->stock->release(1)->unwrap())->toBeNull()
+            ->and(($this->stocks)())->toBe([5, 1])
+            ->and($this->stock->release(1)->unwrapErr())->toEqual(new WrongStatus(1, OrderStatus::Released))
+            ->and(($this->stocks)())->toBe([5, 1])
+            ->and($this->stock->confirm(1)->unwrapErr())->toEqual(new WrongStatus(1, OrderStatus::Released));
+    });
+
+    it('releases only the holds that ran out, and leaves paid orders alone', function (): void {
+        $this->stock->reserve(1, $this->until)->unwrap();
+        $this->stock->reserve(3, $this->until->modify('+1 hour'))->unwrap();
+        $this->stock->reserve(4, $this->until)->unwrap();
+        $this->stock->confirm(4)->unwrap();
+
+        expect($this->stock->releaseExpired($this->until->modify('+1 minute')))->toBe(1)
+            ->and(($this->order)(1)->string('status'))->toBe('released')
+            ->and(($this->order)(3)->string('status'))->toBe('reserved')
+            ->and(($this->order)(4)->string('status'))->toBe('paid')
+            ->and(($this->stocks)())->toBe([3, 1]) // order 1's 2 + 1 came back; 3 and 4 hold one each
+            ->and($this->stock->releaseExpired($this->until->modify('+1 minute')))->toBe(0);
     });
 
     it('answers OrderBusy without running the work while another connection holds the order', function (): void {
         $other = new Database(new Sqlite($this->path));
-        $reserve = new ReserveOrder($this->db, lockTimeout: 0);
+        $stock = new OrderStock($this->db, lockTimeout: 0);
 
-        $busy = $other->lock('reserve-order-3', static fn(): Result => ok($reserve(3)))->unwrap();
+        $busy = $other->lock('order-3', static fn(): Result => ok($stock->reserve(3, new DateTimeImmutable())))->unwrap();
+        $skipped = $other->lock('order-3', static fn(): Result => ok($stock->releaseExpired(new DateTimeImmutable('2030-01-01'))));
         $other->disconnect();
 
         expect($busy->unwrapErr())->toEqual(new OrderBusy(3))
-            ->and(($this->status)(3))->toBe('pending')
-            ->and($reserve(3)->unwrap())->toBe(1); // free again
+            ->and(($this->order)(3)->string('status'))->toBe('pending')
+            ->and($skipped->unwrap())->toBe(0)
+            ->and($stock->reserve(3, new DateTimeImmutable())->isOk())->toBeTrue(); // free again
+    });
+
+    it('answers the controller sample\'s status codes', function (): void {
+        $stock = $this->stock;
+        $answer = function (int $orderId) use ($stock): int {
+            $status = 0;
+            eval($this->docs['controller']);
+
+            return $status;
+        };
+        (void) $this->db->execute('UPDATE products SET stock = 0 WHERE id = 10');
+
+        expect($answer(99))->toBe(404)
+            ->and($answer(1))->toBe(409); // out of stock
+        (void) $this->db->execute('UPDATE products SET stock = 5 WHERE id = 10');
+        expect($answer(3))->toBe(200)
+            ->and($answer(3))->toBe(200); // sent again
+        $stock->confirm(3)->unwrap();
+        expect($answer(3))->toBe(409); // paid
     });
 });
 
