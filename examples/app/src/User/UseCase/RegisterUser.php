@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace App\User\UseCase;
 
 use App\Shared\Contract\ClockInterface;
+use App\Shared\Error\InvalidInput;
 use App\User\Contract\UserRepositoryInterface;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Error\EmailTaken;
-use App\User\Error\InvalidInput;
 use App\User\Event\UserRegistered;
 use Plumber\Result\Result;
 use Psr\EventDispatcher\EventDispatcherInterface;

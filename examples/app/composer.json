@@ -9,7 +9,8 @@
     "plumberphp/core": "*@dev",
     "plumberphp/database": "*@dev",
     "plumberphp/events": "*@dev",
-    "plumberphp/frankenphp": "*@dev"
+    "plumberphp/frankenphp": "*@dev",
+    "respect/validation": "^3.1"
   },
   "repositories": [
     {

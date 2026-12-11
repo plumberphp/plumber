@@ -21,7 +21,8 @@
   },
   "require-dev": {
     "carthage-software/mago": "^1.65",
-    "pestphp/pest": "^5.4"
+    "pestphp/pest": "^5.4",
+    "respect/validation": "^3.1"
   },
   "replace": {
     "plumberphp/codegen": "self.version",

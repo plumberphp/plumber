@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\User\Dto;
 
-use App\User\Error\InvalidInput;
+use App\Shared\Error\InvalidInput;
+use App\Shared\Validation\Validation;
 use Plumber\Result\Result;
-
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use Respect\Validation\Validator;
+use Respect\Validation\ValidatorBuilder as v;
 
 final readonly class NewUser
 {
@@ -18,6 +18,9 @@ final readonly class NewUser
     ) {}
 
     /**
+     * Trims, then validates with Respect\Validation (see Validation::check()): one message per wrong field. Fields
+     * other than name and email are ignored.
+     *
      * @param array<array-key, mixed> $input
      *
      * @return Result<self, InvalidInput>
@@ -25,23 +28,22 @@ final readonly class NewUser
     #[\NoDiscard]
     public static function fromInput(array $input): Result
     {
-        $name = is_string($input['name'] ?? null) ? trim($input['name']) : '';
-        $email = is_string($input['email'] ?? null) ? filter_var(trim($input['email']), FILTER_VALIDATE_EMAIL) : false;
+        $input = array_map(static fn(mixed $value): mixed => is_string($value) ? trim($value) : $value, $input);
 
-        $errors = array_filter([
-            // \p{C}: control, format (bidi overrides, zero-width) and unassigned characters; false is invalid UTF-8.
-            'name' =>
-                $name === '' || mb_strlen($name) > 100 || preg_match('/\p{C}/u', $name) !== 0
-                    ? 'Required, at most 100 characters, no control or formatting characters.'
-                    : null,
-            'email' => $email === false ? 'A valid email address is required.' : null,
-        ]);
+        return Validation::check(self::rules(), $input)->map(
+            /** @param array<array-key, mixed> $valid strings: the rules checked them */
+            static fn(array $valid): self => new self((string) $valid['name'], (string) $valid['email']),
+        );
+    }
 
-        if ($errors !== [] || $email === false) {
-            /** @var non-empty-array<string, string> $errors an invalid email always sets one */
-            return err(new InvalidInput($errors));
-        }
-
-        return ok(new self($name, $email));
+    private static function rules(): Validator
+    {
+        return v::key('name', v::named('Name', v::stringType()
+            ->lengthBetween(1, 100)
+            ->templated(
+                // \p{C}: control, format (bidi overrides, zero-width) and unassigned characters; invalid UTF-8 fails too.
+                '{{subject}} must not contain control or formatting characters',
+                v::regex('/^\P{C}*$/u'),
+            )))->key('email', v::named('Email', v::stringType()->email()));
     }
 }
