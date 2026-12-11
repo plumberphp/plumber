@@ -117,8 +117,8 @@ export default defineConfig({
   themeConfig: {
     logo: { src: '/logo-mark.png', alt: 'Plumber PHP' },
     nav: [
-      { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/(?!examples)' },
-      { text: 'Examples', link: '/guide/examples', activeMatch: '/guide/examples' },
+      { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/(?!examples|api-patterns)' },
+      { text: 'Examples', link: '/guide/examples', activeMatch: '/guide/(examples|api-patterns)' },
       { text: 'Benchmarks', link: '/reference/benchmarks', activeMatch: '/reference/benchmarks' },
       { text: 'Security', link: '/reference/security', activeMatch: '/reference/security' },
       { text: 'Packages', items: packages.map(p => ({ text: p.text, link: `/${p.id}/` })) },
@@ -160,6 +160,7 @@ export default defineConfig({
           { text: 'Middleware', link: '/guide/middleware' },
           { text: 'Container', link: '/guide/container' },
           { text: 'Examples', link: '/guide/examples' },
+          { text: 'API patterns', link: '/guide/api-patterns' },
           { text: 'Runtimes', link: '/guide/runtimes' },
           { text: 'Docker', link: '/guide/docker' },
           { text: 'Deployment', link: '/guide/deployment' },

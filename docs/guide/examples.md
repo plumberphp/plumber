@@ -7,7 +7,8 @@ description: "Recipes: send a request without a server, health check, input vali
 Each recipe is one problem and a snippet for `bootstrap.php`, after `$app = new App($container)`. Names
 the page doesn't define (`ArticleRepository`, `MailerInterface`, `User`, `UserRepository`) stand for your
 own classes. The [example app](https://github.com/plumberphp/plumber/tree/main/examples/app) puts several recipes
-together.
+together; [API patterns](/guide/api-patterns) walks through its `/v1` API (JSON:API, pagination, idempotency,
+rate limits, webhooks, a state machine).
 
 The snippets leave out the `use` lines of these core and PSR classes. A class from another package comes
 with its `use` line.
