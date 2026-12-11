@@ -120,7 +120,7 @@ interface DatabaseInterface extends ConnectionInterface
      * @return Result<T, E|LockNotAcquired> Err(LockNotAcquired) when the work never ran
      *
      * @throws InvalidArgumentException when $timeout is negative.
-     * @throws LogicException when this connection already holds the lock.
+     * @throws LogicException when this connection already holds the lock, or the work calls disconnect().
      */
     #[\NoDiscard('an Err means the work never ran')]
     public function lock(string $name, callable $work, int $timeout = 0): Result;

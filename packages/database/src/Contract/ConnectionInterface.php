@@ -19,7 +19,8 @@ interface ConnectionInterface
     /**
      * Rolls back what the connection left open, and closes it; the next query connects again.
      *
-     * @throws LogicException inside transaction(): the rest of the work would run outside it
+     * @throws LogicException inside transaction() or lock(): the rest of the work would run outside the transaction
+     * or without the lock
      */
     public function disconnect(): void;
 }
