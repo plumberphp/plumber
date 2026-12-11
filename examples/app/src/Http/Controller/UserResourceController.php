@@ -27,8 +27,9 @@ use Psr\Http\Message\ServerRequestInterface;
 use Respect\Validation\ValidatorBuilder as v;
 
 /**
- * Users as a JSON:API resource, mounted under /v1 in bootstrap.php with JsonApiMiddleware around it. The same domain
- * as UserController (the same repository, the same RegisterUser use case), another wire format:
+ * Users as a JSON:API resource, mounted under /v1 in bootstrap.php with JsonApiMiddleware, Authenticate and RequireScope
+ * around it (reads need the users:read scope, writes users:write). The same domain as UserController (the same repository, the
+ * same RegisterUser use case), another wire format:
  *
  * - GET /v1/users: cursor pagination (page[size], page[after], page[before]) with first/prev/next links;
  * - GET /v1/users/{id}: an ETag (the user's version), 304 for a matching If-None-Match;
