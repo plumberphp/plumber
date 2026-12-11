@@ -28,7 +28,7 @@ Another client takes the same `command` and `args` in its own MCP settings. Curs
 ```
 
 `plumber-mcp [path/to/bootstrap.php]` defaults to `bootstrap.php` in the current directory. The file must
-`return` the `Plumber\App`, as [the example's](https://github.com/plumberphp/plumber/blob/main/example/bootstrap.php)
+`return` the `Plumber\App`, as [the example's](https://github.com/plumberphp/plumber/blob/main/examples/app/bootstrap.php)
 does; otherwise the server prints why on STDERR and exits with 1.
 
 If PHP or the database is only reachable inside Docker, run the server in the running container (`app` is the
