@@ -8,7 +8,17 @@ use App\Extension\ApiAuth\Middleware\RequireScope;
 use App\Extension\ApiAuth\ValueObject\ApiKeys;
 use App\Extension\Health\Check\DatabaseCheck;
 use App\Extension\Health\Health;
+use App\Extension\Idempotency\Idempotency;
+use App\Extension\Idempotency\Middleware\Idempotent;
+use App\Extension\Idempotency\Store\InMemoryIdempotencyStore;
+use App\Extension\Idempotency\Store\PdoIdempotencyStore;
+use App\Extension\RateLimit\Middleware\Throttle;
+use App\Extension\RateLimit\RateLimiting;
+use App\Extension\RateLimit\Store\InMemoryRateLimitStore;
+use App\Extension\RateLimit\Store\PdoRateLimitStore;
 use App\Extension\Tracing\Tracing;
+use App\Extension\Webhooks\ValueObject\WebhookSecret;
+use App\Extension\Webhooks\Webhooks;
 use App\Generated\User;
 use App\Http\Controller\EventController;
 use App\Http\Controller\HomeController;
@@ -26,6 +36,7 @@ use App\Task\Repository\PdoTaskRepository;
 use App\User\Contract\UserRepositoryInterface;
 use App\User\Event\UserRegistered;
 use App\User\Listener\LogRegistration;
+use App\User\Listener\SendUserWebhook;
 use App\User\Repository\InMemoryUserRepository;
 use App\User\Repository\PdoUserRepository;
 use Plumber\App;
@@ -45,6 +56,8 @@ require __DIR__ . '/vendor/autoload.php';
 // interfaces (UserRepositoryInterface, ClockInterface, DatabaseInterface, RouterInterface, PSR-3/PSR-17) and the
 // container injects what is bound here. Runs once per worker in worker mode.
 $container = new Container();
+// USER_STORAGE=memory (tests, a quick try) keeps everything in the worker; anything else needs the database.
+$memory = getenv('USER_STORAGE') === 'memory';
 
 $container->set(
     DatabaseInterface::class,
@@ -53,12 +66,9 @@ $container->set(
     )),
 );
 $container->set(ClockInterface::class, static fn(): ClockInterface => new SystemClock());
-$container->set(UserRepositoryInterface::class, static fn(Container $c): UserRepositoryInterface => match (getenv(
-    'USER_STORAGE',
-)) {
-    'memory' => new InMemoryUserRepository(),
-    default => $c->make(PdoUserRepository::class), // autowired: DatabaseInterface comes from the binding above
-});
+$container->set(UserRepositoryInterface::class, static fn(Container $c): UserRepositoryInterface => $memory
+    ? new InMemoryUserRepository()
+    : $c->make(PdoUserRepository::class)); // autowired: DatabaseInterface comes from the binding above
 // Tasks need the database: the realtime feed is shared by every worker, so there is no in-memory variant.
 $container->set(TaskRepositoryInterface::class, static fn(Container $c): TaskRepositoryInterface => $c->make(
     PdoTaskRepository::class,
@@ -76,10 +86,19 @@ if ($apiKeys === '' && $apiKey !== '') {
     $apiKeys = "default:{$apiKey}:users:read users:write";
 }
 
+// RATE_LIMIT is requests per minute and API key (default 120).
+$rateLimit = (int) getenv('RATE_LIMIT');
+
 $app->extend(
     new Tracing(), // traceparent in, traceresponse and Server-Timing out, one log line per request
     new Health(['database' => DatabaseCheck::class]), // GET /health/live, GET /health/ready
     new ApiAuth(ApiKeys::parse($apiKeys)),
+    new Idempotency($memory ? InMemoryIdempotencyStore::class : PdoIdempotencyStore::class),
+    new RateLimiting(
+        limit: $rateLimit > 0 ? $rateLimit : 120,
+        window: 60,
+        store: $memory ? InMemoryRateLimitStore::class : PdoRateLimitStore::class,
+    ),
 );
 
 // Global middleware, outermost first (the framework renders errors around all of them).
@@ -98,6 +117,17 @@ $app->controllers(
 $app->extend($events = new Events());
 $events->listen(UserRegistered::class, LogRegistration::class);
 
+// Signed webhooks (Standard Webhooks): POST /webhooks/inbound verifies them; with WEBHOOK_URL set, each new user is
+// sent there as user.registered. WEBHOOK_SECRET is "whsec_" and base64 of 24 or more random bytes.
+$webhookSecret = (string) getenv('WEBHOOK_SECRET');
+if ($webhookSecret !== '') {
+    $webhookUrl = (string) getenv('WEBHOOK_URL');
+    $app->extend(new Webhooks(WebhookSecret::fromString($webhookSecret), $webhookUrl));
+    if ($webhookUrl !== '') {
+        $events->listen(UserRegistered::class, SendUserWebhook::class);
+    }
+}
+
 // Closure route.
 $app->get('/up', static fn(): array => ['status' => 'ok']);
 
@@ -111,7 +141,8 @@ $app->group(
 );
 
 // The same users as a JSON:API resource: cursor pagination, ETags, optimistic concurrency. JsonApiMiddleware renders
-// the group's errors as JSON:API error objects, or RFC 9457 problem details when the client asks for those.
+// the group's errors as JSON:API error objects, or RFC 9457 problem details when the client asks for those. Every
+// caller is rate limited (Throttle), and a POST or PATCH with an Idempotency-Key is safe to retry (Idempotent).
 $app->group(
     '/v1',
     static function (Router $routes): void {
@@ -120,7 +151,9 @@ $app->group(
     middleware: [
         JsonApiMiddleware::class,
         Authenticate::class,
+        Throttle::class,
         new RequireScope(read: 'users:read', write: 'users:write'),
+        Idempotent::class,
     ],
 );
 
