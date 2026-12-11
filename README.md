@@ -23,6 +23,7 @@ Everything that needs an extension of its own ships as a separate package, so co
 | [`plumberphp/events`](https://plumberphp.dev/events/) | PSR-14 events: a listener provider resolving listeners from the container, a synchronous dispatcher |
 | [`plumberphp/database`](https://plumberphp.dev/database/) | a Result-based PDO layer with MySQL, PostgreSQL and SQLite drivers, worker-safe reconnects |
 | [`plumberphp/frankenphp`](https://plumberphp.dev/frankenphp/) | the FrankenPHP worker runtime: boot once, serve many requests |
+| [`plumberphp/codegen`](https://plumberphp.dev/codegen/) | typed route-handler constants for controllers, so an IDE completes `[UserController::class, 'store']` |
 | [`plumberphp/mcp`](https://plumberphp.dev/mcp/) | an MCP server that lets coding agents read the running app's routes and container, and send it requests |
 
 ```php
@@ -147,6 +148,11 @@ knows concrete classes.
 - `Events` (plumberphp/events): `User\Listener\LogRegistration` listens to `User\Event\UserRegistered`
 - `Task\Repository\PdoTaskRepository` + `TaskController`: a realtime collection (REST writes, a resumable SSE
   change feed) behind the plain ES-module page at `/live`
+- `/v1`: a JSON:API resource ([API patterns](https://plumberphp.dev/guide/api-patterns)): cursor pagination
+  (`User\UseCase\ListUsers`, `JsonApi\Page`, `JsonApi\CursorLinks`), ETag and `If-Match`, field errors that
+  point into the document, `Idempotency-Key`, rate limits, signed webhooks, health, tracing and API-key
+  extensions (`Extension\`), and a user lifecycle as a state machine
+- `Realtime\`: the SSE feed (`Sse\EventStream`) and a WebSocket server (`WebSocket\`)
 - attribute routes, a closure route, an `/admin` group, an enum route parameter (`/time/{format}`)
 
 ## Docker
@@ -176,6 +182,26 @@ curl -i -X DELETE localhost:8080/admin/users/1                                  
 curl -i -X DELETE -H 'Authorization: Bearer change-me' localhost:8080/admin/users/1   # 204
 ```
 
+The `/v1` JSON:API resource ([API patterns](https://plumberphp.dev/guide/api-patterns)) wants a key with the
+`users:read` / `users:write` scope; the development `API_KEY` has every scope:
+
+```sh
+H='Authorization: Bearer change-me'
+curl -i -H "$H" -H 'Content-Type: application/vnd.api+json' -H 'Idempotency-Key: 1' -X POST localhost:8080/v1/users \
+  -d '{"data":{"type":"users","attributes":{"name":"Ada","email":"ada@example.com"}}}'
+# 201, headers Location and ETag; the same Idempotency-Key replays the stored response
+curl -H "$H" 'localhost:8080/v1/users?page[size]=2'                 # a page, with first/prev/next links
+curl -H "$H" 'localhost:8080/v1/users?page[size]=2&page[after]=2'   # the next one: the cursor is the last id seen
+curl -i -H "$H" -H 'If-None-Match: "1"' localhost:8080/v1/users/1   # 304 while the ETag still matches
+curl -i -H "$H" -X POST localhost:8080/v1/users/1/suspend -H 'If-Match: "1"'   # the lifecycle: suspend, reactivate, close
+curl localhost:8080/health/ready                                     # database check; /health/live and /up need no key
+```
+
+Configuration: `API_KEYS` (`name:key:scope scope;…`, several keys with their own scopes), `RATE_LIMIT`
+(requests per minute per key, default 120), `WEBHOOK_SECRET` and `WEBHOOK_URL` (send each new user as a signed
+`user.registered` webhook). The `database/*.sql` migrations run only on a fresh volume; an older database needs
+`003`–`005` applied by hand or `docker compose down -v`.
+
 Development publishes the port on `127.0.0.1` only (`APP_BIND`), as its error responses carry stack
 traces. The production image keeps code and vendor root-owned and drops Composer;
 `compose.production.yaml` runs it read-only (tmpfs for `/tmp`, `/config`, `/data`), with no
@@ -199,7 +225,7 @@ This is a monorepo. Each `packages/<name>` is published from a read-only split
 | Path | Contents |
 |---|---|
 | `packages/core/` | the framework (`Plumber\`), its tests and the `plumber-php` agent skill |
-| `packages/events/`, `database/`, `frankenphp/`, `mcp/` | the extensions: each with `src/`, `tests/`, `docs/` (served at `/<name>/`) and `skills/` |
+| `packages/events/`, `database/`, `frankenphp/`, `codegen/`, `mcp/` | the extensions: each with `src/`, `tests/`, `docs/` (served at `/<name>/`) and `skills/` |
 | `docs/` | the VitePress site: core guide, reference, and the package pages pulled in from `packages/*/docs` |
 | `examples/app/` | runnable API using the packages through a Composer path repository, with its Docker setup |
 | `examples/fly/` | standalone SQLite app that installs the packages from Packagist, [deployed to Fly.io](https://plumberphp.dev/guide/deployment) |
