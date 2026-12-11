@@ -21,12 +21,11 @@
   "intelephense.format.enable": false,
   // Mago reports the diagnostics; Intelephense's would only repeat them (and disagree on result-php generics).
   "intelephense.diagnostics.enable": false,
-  // example/vendor and examples/fly/vendor symlink packages/*: indexing them duplicates every symbol.
+  // examples/*/vendor symlink (app) or copy (fly) packages/*: indexing them duplicates every symbol.
   "intelephense.files.exclude": [
     "**/.git/**",
     "**/node_modules/**",
-    "**/example/vendor/**",
-    "**/examples/fly/vendor/**",
+    "**/examples/*/vendor/**",
     "**/docs/.vitepress/**"
   ],
 

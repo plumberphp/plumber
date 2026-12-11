@@ -4,14 +4,14 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8644ca1a30091e7a47b7b35b43598fbf",
+    "content-hash": "0a20e963017bd52e39f08d9b37f9f7ca",
     "packages": [
         {
             "name": "plumberphp/core",
             "version": "dev-main",
             "dist": {
                 "type": "path",
-                "url": "../packages/core",
+                "url": "../../packages/core",
                 "reference": "74693f773992bf32c37833223c04f354a18c5e75"
             },
             "require": {
@@ -81,7 +81,7 @@
             "version": "dev-main",
             "dist": {
                 "type": "path",
-                "url": "../packages/database",
+                "url": "../../packages/database",
                 "reference": "cfd637b325f5380429c1b116c39b9086d89b4e02"
             },
             "require": {
@@ -141,7 +141,7 @@
             "version": "dev-main",
             "dist": {
                 "type": "path",
-                "url": "../packages/events",
+                "url": "../../packages/events",
                 "reference": "8f7c6eeab1bac4c79c2d4ef577266635ced214dd"
             },
             "require": {
@@ -196,7 +196,7 @@
             "version": "dev-main",
             "dist": {
                 "type": "path",
-                "url": "../packages/frankenphp",
+                "url": "../../packages/frankenphp",
                 "reference": "9e04e8d2d2e6d9499fc8ca044fa5032b0ac24598"
             },
             "require": {
@@ -697,7 +697,7 @@
             "version": "dev-main",
             "dist": {
                 "type": "path",
-                "url": "../packages/codegen",
+                "url": "../../packages/codegen",
                 "reference": "a70de8fb0ef571de0ee4bc1d14501d0893c873d4"
             },
             "require": {

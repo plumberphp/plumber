@@ -20,7 +20,7 @@ The database drivers' TLS is tested against real TLS-only MariaDB and PostgreSQL
 `composer check`: `packages/database/tests/Tls/run.sh` (certificates from OpenSSL, steps in
 [its README](packages/database/tests/Tls/README.md)).
 
-The example app runs in Docker (`docker compose up`, see the [Docker guide](https://plumberphp.dev/guide/docker)).
+The example app runs in Docker (`cd examples/app && docker compose up`, see the [Docker guide](https://plumberphp.dev/guide/docker)).
 The docs site is a pnpm project at the root, and the benchmarks feed its numbers:
 
 ```sh
@@ -32,8 +32,8 @@ pnpm bench                            # measure, never hand-type benchmark numbe
 
 - `tests.yml` runs the checks and the coverage floor on every push to `main` and every pull request, and (job `tls`)
   the database TLS tests against Docker servers.
-- `docker.yml` builds the production image and starts it hardened (read-only, no capabilities) when the Dockerfile,
-  `.dockerignore`, `docker/`, `example/` or a package's source changes.
+- `docker.yml` builds the production image and starts it hardened (read-only, no capabilities) when anything in
+  `examples/` or a package's source changes.
 - `split.yml` pushes each `packages/<name>` to its read-only repository `plumberphp/<name>` (branch on `main`, tags on `v*`).
 - `release.yml` runs when a `v*` tag is pushed: the checks and the coverage floor again, then a GitHub release with notes generated from the conventional commits.
 - Packagist reads tags from GitHub, so there is no publish step.

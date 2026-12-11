@@ -19,7 +19,7 @@ use Plumber\Middleware\JsonBodyParser;
 use Plumber\Tests\Support\Requests;
 
 /**
- * The task feed on a private in-memory SQLite database: example/database/002_tasks.sql is MySQL, so the tables
+ * The task feed on a private in-memory SQLite database: examples/app/database/002_tasks.sql is MySQL, so the tables
  * below are its SQLite counterparts.
  */
 function taskRepository(): PdoTaskRepository

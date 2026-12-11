@@ -2,6 +2,6 @@
 # Every request that is not a static file in CADDY_SERVER_ROOT goes to the worker script,
 # whatever the path (/users/1, /up, ...), so the app boots once per worker, not once per request.
 worker {
-	file /var/www/html/example/worker.php
+	file /var/www/html/examples/app/worker.php
 	match *
 }

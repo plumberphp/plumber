@@ -9,8 +9,8 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
- * example/bootstrap.php is the composition root the docs show: its route table, middleware order and bindings only
- * run when the whole app handles a request. The example is its own Composer project (example/vendor), so here the
+ * examples/app/bootstrap.php is the composition root the docs show: its route table, middleware order and bindings only
+ * run when the whole app handles a request. The example is its own Composer project (examples/app/vendor), so here the
  * bootstrap runs on the root autoloader: the one line that requires its own is dropped. In-memory storage, so no
  * database is needed.
  */

@@ -1,4 +1,6 @@
 # syntax=docker/dockerfile:1
+# Build context: the repository root (compose.yaml sets it), so the image gets packages/ next to examples/app/, where
+# the app's composer.json path repository finds them. From the root: docker build -f examples/app/Dockerfile .
 
 ############################################
 # Base: FrankenPHP (Caddy) as an unprivileged user on :8080
@@ -9,7 +11,7 @@ FROM serversideup/php:8.5-frankenphp@sha256:2e57bf28fa5758cabbab62241f3209dec376
 # Cloudflare plus every private range, so any container beside it could spoof its address. Behind a real proxy,
 # set it to that proxy (see /etc/frankenphp/trusted-proxy/).
 ENV APP_BASE_DIR=/var/www/html \
-    CADDY_SERVER_ROOT=/var/www/html/example/public \
+    CADDY_SERVER_ROOT=/var/www/html/examples/app/public \
     HEALTHCHECK_PATH=/up \
     PHP_OPCACHE_ENABLE=1 \
     TRUSTED_PROXY=off
@@ -27,9 +29,9 @@ ARG GROUP_ID=1000
 ARG WITH_SPX=true
 
 USER root
-COPY --chmod=755 docker/entrypoint.d/ /etc/entrypoint.d/
+COPY --chmod=755 examples/app/docker/entrypoint.d/ /etc/entrypoint.d/
 RUN if [ "${WITH_SPX}" = "true" ]; then install-php-extensions spx; fi
-COPY docker/php/spx.ini /usr/local/etc/php/conf.d/zz-spx.ini
+COPY examples/app/docker/php/spx.ini /usr/local/etc/php/conf.d/zz-spx.ini
 RUN docker-php-serversideup-set-id www-data ${USER_ID}:${GROUP_ID} \
     && docker-php-serversideup-set-file-permissions --owner ${USER_ID}:${GROUP_ID} --service frankenphp
 USER www-data
@@ -44,26 +46,26 @@ ENV APP_DEBUG=true \
 ############################################
 FROM base AS production
 
-# The worker is wired here, not detected by the app: Caddy sends every request to example/worker.php.
+# The worker is wired here, not detected by the app: Caddy sends every request to examples/app/worker.php.
 ENV APP_DEBUG=false \
     CADDY_PHP_SERVER_OPTIONS="import /etc/frankenphp/plumber/worker.caddyfile"
 
 # Code and dependencies are root-owned: the runtime user (www-data) can read them but not rewrite them.
 USER root
-COPY docker/caddy/worker.caddyfile /etc/frankenphp/plumber/worker.caddyfile
+COPY examples/app/docker/caddy/worker.caddyfile /etc/frankenphp/plumber/worker.caddyfile
 
 # Dependency layer first: it only rebuilds when the manifests change.
 COPY packages ./packages
-COPY example/composer.json example/composer.lock ./example/
+COPY examples/app/composer.json examples/app/composer.lock ./examples/app/
 RUN --mount=type=cache,target=/tmp/composer-cache \
     COMPOSER_CACHE_DIR=/tmp/composer-cache composer install \
-        --working-dir=example \
+        --working-dir=examples/app \
         --no-dev --no-interaction --no-progress --no-scripts --no-autoloader --prefer-dist
 
-COPY example ./example
+COPY examples/app ./examples/app
 # Composer has no use at runtime, so it leaves the image. The FrankenPHP binary loses its file capability (binding
 # ports below 1024, unused on :8080): a copy drops it, so the container runs with no capabilities and no-new-privileges.
-RUN composer dump-autoload --working-dir=example --no-dev --classmap-authoritative --no-interaction \
+RUN composer dump-autoload --working-dir=examples/app --no-dev --classmap-authoritative --no-interaction \
     && rm -f "$(command -v composer)" \
     && bin="$(command -v frankenphp)" && cp "$bin" /tmp/frankenphp && mv /tmp/frankenphp "$bin"
 USER www-data

@@ -78,7 +78,7 @@ code that runs?`,
 }
 
 const scopeText = (scope) => scope === 'repo'
-  ? 'SCOPE: repository-level files only: Dockerfile, compose*.yaml, docker/, .github/workflows/, example/, examples/, bench/, composer.json, package.json, docs/.vitepress/ (tooling, not page text).'
+  ? 'SCOPE: repository-level files only: .github/workflows/, examples/ (each with its Dockerfile, compose and docker/), bench/, composer.json, package.json, docs/.vitepress/ (tooling, not page text).'
   : `SCOPE: packages/${scope}/ (src, tests, docs, skills, README, composer.json). Read other packages only to understand interactions.`
 
 // ---------------------------------------------------------------- schemas

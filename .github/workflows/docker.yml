@@ -1,19 +1,15 @@
 name: Docker
 
 # Builds the production image and starts it the way compose.production.yaml does (read-only, no capabilities, no new
-# privileges), so a .dockerignore or Dockerfile change that breaks it fails here instead of at the first deploy. The
-# Fly example's image gets the same treatment, with a named volume for its SQLite file like a Fly Machine's volume.
+# privileges), so a change to a Dockerfile or its ignore file that breaks the image fails here instead of at the first
+# deploy. The Fly example's image gets the same treatment, with a named volume for its SQLite file like a Fly Machine's
+# volume.
 on:
   push:
     branches: [main]
   pull_request:
     paths:
-      - Dockerfile
-      - .dockerignore
-      - compose*.yaml
-      - docker/**
-      - example/**
-      - examples/fly/**
+      - examples/**
       - packages/*/composer.json
       - packages/*/src/**
       - .github/workflows/docker.yml
@@ -34,7 +30,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build --target production --tag plumber:ci .
+      - run: docker build --file examples/app/Dockerfile --target production --tag plumber:ci .
       - name: Start the image hardened
         run: |
           docker run --detach --name plumber --read-only --tmpfs /tmp --tmpfs /config --tmpfs /data \

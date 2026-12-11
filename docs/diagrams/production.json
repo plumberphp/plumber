@@ -58,7 +58,7 @@
       "id": "worker",
       "type": "backend",
       "label": "PHP worker",
-      "sublabel": "example/worker.php, boots once",
+      "sublabel": "examples/app/worker.php, boots once",
       "explanation": "Every path that is not a static file goes to the worker script. Code and vendor are baked in, root-owned and read-only; Composer is removed from the image.",
       "sources": [
         {

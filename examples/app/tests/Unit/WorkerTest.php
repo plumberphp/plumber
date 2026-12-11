@@ -14,7 +14,7 @@ function exampleWorkerServed(string $worker, int $offered): int
     copy($worker, "{$dir}/worker.php");
     file_put_contents(
         "{$dir}/bootstrap.php",
-        '<?php require ' . var_export(dirname(__DIR__, 3) . '/vendor/autoload.php', true) . ';'
+        '<?php require ' . var_export(dirname(__DIR__, 4) . '/vendor/autoload.php', true) . ';'
             . ' return new class implements Psr\Http\Server\RequestHandlerInterface {'
             . ' public function handle(Psr\Http\Message\ServerRequestInterface $request):'
             . ' Psr\Http\Message\ResponseInterface { throw new LogicException("not reached"); } };',
@@ -60,6 +60,6 @@ describe('a shipped worker script', function (): void {
         expect(exampleWorkerServed($worker, offered: 25_000))->toBe(10_000);
     })->with([
         'example' => [__DIR__ . '/../../worker.php'],
-        'fly' => [__DIR__ . '/../../../examples/fly/worker.php'],
+        'fly' => [__DIR__ . '/../../../fly/worker.php'],
     ]);
 });
