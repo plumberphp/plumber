@@ -198,8 +198,15 @@ the pattern is in the `plumber-php` skill.
 
 - `lastInsertId()` is portable, but only right after an `INSERT` that affected a row: after `INSERT IGNORE`
   or `ON CONFLICT DO NOTHING` it is an id the statement didn't insert, so `->ensure(fn(int $rows): bool =>
-  $rows === 1, …)` before reading it. `INSERT … RETURNING` through `fetchOne()` works, but a constraint
-  violation then throws: only `execute()` returns `Err(ConstraintViolation)`.
+  $rows === 1, …)` before reading it. `INSERT … RETURNING` through `fetchOne()` works (not on MySQL), but a
+  constraint violation then throws: only `execute()` returns `Err(ConstraintViolation)`. Catch the
+  `PDOException` and `return err(ConstraintViolation::from($e) ?? throw $e);` to get the `Err`.
+- An aggregate always returns a row: `$db->fetchOne('SELECT COUNT(*) AS n FROM users')->expect('an
+  aggregate always returns a row')->int('n')`. `COUNT(*)` is an int everywhere; `SUM()`/`AVG()` are strings
+  on MySQL and PostgreSQL (read with `string()`). Alias aggregate columns.
+- One statement per `execute()`: SQLite silently runs only the first of two, MySQL and PostgreSQL throw. Load
+  a schema file statement by statement, or with `$driver->connect()->exec($schema)` (a file or server, not
+  `:memory:`).
 - An insert that must not repeat, with `ensure()` turning "inserted nothing" into the domain error (SQLite
   syntax, MySQL has `INSERT IGNORE`, PostgreSQL `ON CONFLICT DO NOTHING`):
 
@@ -284,6 +291,17 @@ $db->transaction(static fn(DatabaseInterface $db): Result => gen(static function
 }));
 ```
 
+Isolation level for one transaction: on MySQL/MariaDB `execute('SET TRANSACTION ISOLATION LEVEL
+SERIALIZABLE')` immediately before `transaction()` (next transaction only; nothing in between, never `SET
+SESSION` in a worker); on PostgreSQL the same statement as the first one inside the work. SQLite has no levels.
+To carry on after a failed statement inside a PostgreSQL transaction: `SAVEPOINT s`, the statement, then
+`RELEASE SAVEPOINT s` on `Ok` or `ROLLBACK TO SAVEPOINT s` on `Err` (no helper exists).
+
+Job queue: inside one `transaction()`, `fetchOne("SELECT id, payload FROM jobs WHERE status = 'pending' ORDER BY id
+LIMIT 1 FOR UPDATE SKIP LOCKED")` then `execute("UPDATE jobs SET status = 'running' WHERE id = ?")` (MySQL 8.0+,
+MariaDB 10.6+, PostgreSQL 9.5+). Outside a transaction `FOR UPDATE` locks nothing. SQLite: one
+`UPDATE … WHERE id = (SELECT … LIMIT 1) RETURNING id, payload` through `fetchOne()`.
+
 ## Locks
 
 A named advisory lock: a mutex across processes and servers (MySQL `GET_LOCK`, PostgreSQL
@@ -330,6 +348,11 @@ PostgreSQL the first statement after a drop throws and the next one reconnects. 
 a lost connection is never replaced until the work returns: every later query of the work fails on the dead
 connection too, never running outside the transaction or without the lock. Keep server idle timeouts above the
 worker's quietest stretch.
+
+Slow-query logging: no hook on `Database`. Write a decorator implementing `DatabaseInterface` that times
+`execute`/`query`/`fetchOne`/`fetchAll` and passes **itself** to the work: `transaction(fn() => $work($this))`,
+`lock($name, fn() => $work($this), $timeout)`, so statements inside them are timed too (`TimedDatabase` in the
+docs). Bind it once; its callback lives as long as the worker.
 
 ## Production
 

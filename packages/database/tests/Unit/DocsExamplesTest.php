@@ -9,12 +9,18 @@ use Plumber\Database\Driver\Sqlite;
 use Plumber\Database\Driver\MySql;
 use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\InvalidSetting;
+use Plumber\Database\Error\LockNotAcquired;
+use Plumber\Database\Error\RowNotFound;
+use Plumber\Database\Tests\Support\TimedDatabase;
+use Plumber\Database\ValueObject\Row;
 
+use function Plumber\Result\err;
 use function Plumber\Result\gen;
 use function Plumber\Result\ok;
 
-// The SQLite examples of the Transactions and Long-lived workers sections of docs/index.md, and the database
-// examples of docs/reference/security.md and docs/guide/deployment.md in the root docs.
+// The SQLite examples of docs/index.md (Quick start, Query, Transactions, Locks, Long-lived workers), and the
+// database examples of docs/reference/security.md and docs/guide/deployment.md in the root docs. The repository
+// sample runs in its skill variant (SkillExamplesTest); samples for MySQL or PostgreSQL only run in tests/Tls.
 
 describe('the documented transaction examples', function (): void {
     it('chains statements with andThen(): a CHECK violation rolls both back, a transfer commits', function (): void {
@@ -91,6 +97,157 @@ function databaseTransactionWithRetry(DatabaseInterface $db, callable $work, int
         }
     }
 }
+
+/**
+ * insertUser() of the "A repository" section: INSERT … RETURNING, a violation turned into the Err.
+ *
+ * @return Result<int, ConstraintViolation>
+ */
+function databaseDocsInsertUser(DatabaseInterface $db, string $email): Result
+{
+    try {
+        return ok($db
+            ->fetchOne('INSERT INTO users (email) VALUES (?) RETURNING id', [$email])
+            ->expect('RETURNING returns the inserted row')
+            ->int('id'));
+    } catch (PDOException $e) {
+        return err(ConstraintViolation::from($e) ?? throw $e);
+    }
+}
+
+describe('the documented quick start', function (): void {
+    it('prints what its comments say, run as it is', function (): void {
+        preg_match('/## Quick start.*?```php\n(.*?)```/s', (string) file_get_contents(__DIR__ . '/../../docs/index.md'), $m);
+        $code = (string) preg_replace(['/^<\?php\s*/', "/^require .*\$/m"], '', $m[1]);
+
+        ob_start();
+        eval($code);
+        $out = (string) ob_get_clean();
+
+        expect($out)->toStartWith("1\nAda\nbool(true)\n23000\nSQLSTATE[23000]")
+            ->and($out)->toContain('UNIQUE constraint failed: users.email');
+    });
+});
+
+describe('the documented query examples', function (): void {
+    it('runs only the first of two statements on SQLite, and a schema file through exec()', function (): void {
+        $schema = 'CREATE TABLE a (x INTEGER); CREATE TABLE b (x INTEGER)';
+        $memory = new Database(new Sqlite());
+        (void) $memory->execute($schema);
+        $tables = static fn(Database $db): array => array_map(
+            static fn(Row $row): string => $row->string('name'),
+            $db->fetchAll("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"),
+        );
+
+        $path = sys_get_temp_dir() . '/plumber-schema-' . getmypid() . '.sqlite';
+        $driver = new Sqlite($path);
+        try {
+            $driver->connect()->exec($schema);
+            expect($tables($memory))->toBe(['a'])
+                ->and($tables(new Database($driver)))->toBe(['a', 'b']);
+        } finally {
+            @unlink($path);
+        }
+    });
+
+    it('reads a COUNT(*) as an int', function (): void {
+        $db = new Database(new Sqlite());
+        (void) $db->execute('CREATE TABLE users (status TEXT)');
+        (void) $db->execute("INSERT INTO users VALUES ('active'), ('active'), ('banned')");
+
+        $total = $db->fetchOne('SELECT COUNT(*) AS n FROM users WHERE status = ?', ['active'])
+            ->expect('an aggregate always returns a row')
+            ->int('n');
+
+        expect($total)->toBe(2);
+    });
+
+    it('turns a violation of INSERT … RETURNING into Err(ConstraintViolation)', function (): void {
+        $db = new Database(new Sqlite());
+        (void) $db->execute('CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE)');
+
+        expect(databaseDocsInsertUser($db, 'ada@example.com')->unwrap())->toBe(1)
+            ->and(databaseDocsInsertUser($db, 'ada@example.com')->unwrapErr())->toBeInstanceOf(ConstraintViolation::class);
+    });
+
+    it('times every statement through the TimedDatabase decorator, inside transactions and locks too', function (): void {
+        $timed = [];
+        $db = new TimedDatabase(new Database(new Sqlite()), static function (string $sql, float $ms) use (&$timed): void {
+            $timed[] = $sql;
+        });
+
+        (void) $db->execute('CREATE TABLE t (id INTEGER)');
+        $db->lock('job', static fn(DatabaseInterface $db): Result => $db->transaction(
+            static fn(DatabaseInterface $db): Result => $db->execute('INSERT INTO t VALUES (1)'),
+        ))->unwrap();
+        (void) $db->fetchAll('SELECT id FROM t');
+
+        expect($timed)->toBe(['CREATE TABLE t (id INTEGER)', 'INSERT INTO t VALUES (1)', 'SELECT id FROM t'])
+            ->and($db->isConnected)->toBeTrue();
+    });
+});
+
+describe('the documented transaction recipes', function (): void {
+    it('undoes only the failed statement of a savepoint, and carries on', function (): void {
+        $db = new Database(new Sqlite());
+        (void) $db->execute('CREATE TABLE badges (user_id INTEGER, name TEXT, UNIQUE (user_id, name))');
+        (void) $db->execute('CREATE TABLE users (id INTEGER PRIMARY KEY, onboarded INTEGER NOT NULL DEFAULT 0)');
+        (void) $db->execute('INSERT INTO users (id) VALUES (7)');
+        $userId = 7;
+        $onboard = static fn(): Result => $db->transaction(static function (DatabaseInterface $db) use ($userId): Result {
+            (void) $db->execute('SAVEPOINT badge');
+            $badge = $db->execute('INSERT INTO badges (user_id, name) VALUES (?, ?)', [$userId, 'early']);
+            // a badge the user already has is fine: undo that insert only, and carry on
+            (void) $db->execute($badge->isOk() ? 'RELEASE SAVEPOINT badge' : 'ROLLBACK TO SAVEPOINT badge');
+
+            return $db->execute('UPDATE users SET onboarded = 1 WHERE id = ?', [$userId]);
+        });
+
+        expect($onboard()->unwrap())->toBe(1)
+            ->and($onboard()->unwrap())->toBe(1) // the second badge insert fails, the update still commits
+            ->and($db->fetchAll('SELECT * FROM badges'))->toHaveCount(1);
+    });
+
+    it('claims each pending job once on SQLite, then answers RowNotFound', function (): void {
+        $db = new Database(new Sqlite());
+        (void) $db->execute("CREATE TABLE jobs (id INTEGER PRIMARY KEY, payload TEXT, status TEXT NOT NULL DEFAULT 'pending')");
+        (void) $db->execute("INSERT INTO jobs (payload) VALUES ('a'), ('b')");
+        $claim = static fn(): Result => $db->fetchOne(<<<'SQL'
+            UPDATE jobs SET status = 'running'
+            WHERE id = (SELECT id FROM jobs WHERE status = 'pending' ORDER BY id LIMIT 1)
+            RETURNING id, payload
+            SQL);
+
+        expect($claim()->unwrap()->string('payload'))->toBe('a')
+            ->and($claim()->unwrap()->string('payload'))->toBe('b')
+            ->and($claim()->unwrapErr())->toBeInstanceOf(RowNotFound::class);
+    });
+});
+
+describe('the documented lock example', function (): void {
+    it('runs the cleanup once, and skips it while another connection holds the lock', function (): void {
+        $path = sys_get_temp_dir() . '/plumber-lock-' . getmypid() . '.sqlite';
+        $db = new Database(new Sqlite($path));
+        $other = new Database(new Sqlite($path));
+        $now = '2026-01-02';
+        try {
+            (void) $db->execute('CREATE TABLE sessions (expires TEXT)');
+            (void) $db->execute("INSERT INTO sessions VALUES ('2026-01-01'), ('2026-01-03')");
+            $cleanup = static fn(Database $db): Result => $db->lock('nightly-report', static fn(DatabaseInterface $db): Result => $db->transaction(
+                static fn(DatabaseInterface $db): Result => $db->execute('DELETE FROM sessions WHERE expires < ?', [$now]),
+            ), timeout: 0);
+
+            $skipped = $other->lock('nightly-report', static fn(): Result => ok($cleanup($db)), timeout: 0)->unwrap();
+
+            expect($skipped->unwrapErr())->toBeInstanceOf(LockNotAcquired::class)
+                ->and($cleanup($db)->unwrap())->toBe(1);
+        } finally {
+            $db->disconnect();
+            $other->disconnect();
+            @unlink($path);
+        }
+    });
+});
 
 describe('the documented retry of a deadlock or a busy SQLite file', function (): void {
     it('runs the work again after a serialization failure, and commits', function (): void {
