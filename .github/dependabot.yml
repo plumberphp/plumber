@@ -11,9 +11,10 @@ updates:
     commit-message:
       prefix: ci
 
-  # The root project, and the Fly example: a standalone project people copy, with its own lock file.
+  # The root project and both examples. The app's lock pins the third-party packages its production image ships;
+  # its plumberphp/* come from packages/ through a path repository. The Fly example installs everything from Packagist.
   - package-ecosystem: composer
-    directories: [/, /examples/fly]
+    directories: [/, /examples/app, /examples/fly]
     schedule:
       interval: weekly
     groups:

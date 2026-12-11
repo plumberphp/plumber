@@ -6,9 +6,9 @@
   "require": {
     "php": "^8.5",
     "ext-mbstring": "*",
-    "plumberphp/core": "^0.6",
-    "plumberphp/database": "^0.6",
-    "plumberphp/frankenphp": "^0.6"
+    "plumberphp/core": "^0.7",
+    "plumberphp/database": "^0.7",
+    "plumberphp/frankenphp": "^0.7"
   },
   "config": {
     "sort-packages": true

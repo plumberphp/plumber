@@ -4,93 +4,26 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "8eb876a6f46ad40e45de14f2632c358b",
+    "content-hash": "fb1dd107e6efcad1771c4a90abd4be91",
     "packages": [
         {
-            "name": "nandordudas/result-php",
-            "version": "v1.1.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/nandordudas/result-php.git",
-                "reference": "f4ef1ee83dbaaba8cb688d099bb135d8d7ef6b5e"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/nandordudas/result-php/zipball/f4ef1ee83dbaaba8cb688d099bb135d8d7ef6b5e",
-                "reference": "f4ef1ee83dbaaba8cb688d099bb135d8d7ef6b5e",
-                "shasum": ""
-            },
-            "require": {
-                "php": "^8.5"
-            },
-            "require-dev": {
-                "carthage-software/mago": "^1.65",
-                "infection/infection": "^0.35",
-                "nandordudas/state-machine": "^3.1",
-                "phpbench/phpbench": "^1.7",
-                "phpstan/phpstan": "^2.4",
-                "phpunit/phpunit": "^13.5"
-            },
-            "type": "library",
-            "autoload": {
-                "files": [
-                    "src/functions.php"
-                ],
-                "psr-4": {
-                    "NandorDudas\\Result\\": "src/"
-                }
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Nandor Dudas",
-                    "homepage": "https://github.com/nandordudas"
-                }
-            ],
-            "description": "Typed Result<T, E> for PHP 8.5: generator do-notation, #[\\NoDiscard], enum and class tagged errors, generics for PHPStan and Mago",
-            "homepage": "https://github.com/nandordudas/result-php",
-            "keywords": [
-                "PHPStan",
-                "agent-skills",
-                "either",
-                "error-handling",
-                "generator",
-                "mago",
-                "monad",
-                "nodiscard",
-                "railway-oriented-programming",
-                "result",
-                "tagged-errors"
-            ],
-            "support": {
-                "docs": "https://nandordudas.github.io/result-php/",
-                "issues": "https://github.com/nandordudas/result-php/issues",
-                "source": "https://github.com/nandordudas/result-php"
-            },
-            "time": "2026-12-08T08:12:33+00:00",
-            "published-time": "2026-12-08T08:13:02+00:00"
-        },
-        {
             "name": "plumberphp/core",
-            "version": "v0.6.0",
+            "version": "v0.7.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/plumberphp/core.git",
-                "reference": "6bf7b6a0e6390c2da49353303d1745b559bcf860"
+                "reference": "53465f206ff37c620bd64f530edbc60cefbd2ecd"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/plumberphp/core/zipball/6bf7b6a0e6390c2da49353303d1745b559bcf860",
-                "reference": "6bf7b6a0e6390c2da49353303d1745b559bcf860",
+                "url": "https://api.github.com/repos/plumberphp/core/zipball/53465f206ff37c620bd64f530edbc60cefbd2ecd",
+                "reference": "53465f206ff37c620bd64f530edbc60cefbd2ecd",
                 "shasum": ""
             },
             "require": {
                 "ext-uri": "*",
-                "nandordudas/result-php": "^1.1",
                 "php": "^8.5",
+                "plumberphp/result-php": "^2.0",
                 "psr/container": "^2.0",
                 "psr/http-factory": "^1.1",
                 "psr/http-message": "^2.0",
@@ -112,7 +45,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.6.x-dev"
+                    "dev-main": "0.7.x-dev"
                 }
             },
             "autoload": {
@@ -145,27 +78,27 @@
                 "issues": "https://github.com/plumberphp/plumber/issues",
                 "source": "https://github.com/plumberphp/plumber"
             },
-            "time": "2026-12-09T21:53:39+00:00",
-            "published-time": "2026-12-09T21:54:50+00:00"
+            "time": "2026-12-11T07:43:05+00:00",
+            "published-time": "2026-12-11T07:44:04+00:00"
         },
         {
             "name": "plumberphp/database",
-            "version": "v0.6.0",
+            "version": "v0.7.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/plumberphp/database.git",
-                "reference": "6b2248b938f8a8c6e657f985cd071e6ac26f35fa"
+                "reference": "8f4a3dc68b76848c46fb1d8e7e62db5d1dc1c9b3"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/plumberphp/database/zipball/6b2248b938f8a8c6e657f985cd071e6ac26f35fa",
-                "reference": "6b2248b938f8a8c6e657f985cd071e6ac26f35fa",
+                "url": "https://api.github.com/repos/plumberphp/database/zipball/8f4a3dc68b76848c46fb1d8e7e62db5d1dc1c9b3",
+                "reference": "8f4a3dc68b76848c46fb1d8e7e62db5d1dc1c9b3",
                 "shasum": ""
             },
             "require": {
                 "ext-pdo": "*",
-                "nandordudas/result-php": "^1.1",
-                "php": "^8.5"
+                "php": "^8.5",
+                "plumberphp/result-php": "^2.0"
             },
             "suggest": {
                 "ext-pdo_mysql": "for the MySql driver",
@@ -176,7 +109,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.6.x-dev"
+                    "dev-main": "0.7.x-dev"
                 }
             },
             "autoload": {
@@ -210,32 +143,32 @@
                 "issues": "https://github.com/plumberphp/plumber/issues",
                 "source": "https://github.com/plumberphp/plumber"
             },
-            "time": "2026-12-09T21:53:39+00:00",
-            "published-time": "2026-12-09T21:54:52+00:00"
+            "time": "2026-12-11T07:43:05+00:00",
+            "published-time": "2026-12-11T07:44:04+00:00"
         },
         {
             "name": "plumberphp/frankenphp",
-            "version": "v0.6.0",
+            "version": "v0.7.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/plumberphp/frankenphp.git",
-                "reference": "969938ec00e3332b892c58434318181c7607e9ca"
+                "reference": "f96bc429c1699b934932474bcfe797adf8a2ff91"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/plumberphp/frankenphp/zipball/969938ec00e3332b892c58434318181c7607e9ca",
-                "reference": "969938ec00e3332b892c58434318181c7607e9ca",
+                "url": "https://api.github.com/repos/plumberphp/frankenphp/zipball/f96bc429c1699b934932474bcfe797adf8a2ff91",
+                "reference": "f96bc429c1699b934932474bcfe797adf8a2ff91",
                 "shasum": ""
             },
             "require": {
                 "php": "^8.5",
-                "plumberphp/core": "^0.6",
+                "plumberphp/core": "^0.7",
                 "psr/http-server-handler": "^1.0"
             },
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.6.x-dev"
+                    "dev-main": "0.7.x-dev"
                 }
             },
             "autoload": {
@@ -266,8 +199,75 @@
                 "issues": "https://github.com/plumberphp/plumber/issues",
                 "source": "https://github.com/plumberphp/plumber"
             },
-            "time": "2026-12-09T21:53:39+00:00",
-            "published-time": "2026-12-09T21:54:50+00:00"
+            "time": "2026-12-11T07:43:05+00:00",
+            "published-time": "2026-12-11T07:44:07+00:00"
+        },
+        {
+            "name": "plumberphp/result-php",
+            "version": "v2.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/plumberphp/result-php.git",
+                "reference": "4527e29a484411b9b2c6894f9259f28d6779c920"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/plumberphp/result-php/zipball/4527e29a484411b9b2c6894f9259f28d6779c920",
+                "reference": "4527e29a484411b9b2c6894f9259f28d6779c920",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^8.5"
+            },
+            "require-dev": {
+                "carthage-software/mago": "^1.65",
+                "infection/infection": "^0.35",
+                "nandordudas/state-machine": "^3.1",
+                "phpbench/phpbench": "^1.7",
+                "phpstan/phpstan": "^2.4",
+                "phpunit/phpunit": "^13.5"
+            },
+            "type": "library",
+            "autoload": {
+                "files": [
+                    "src/functions.php"
+                ],
+                "psr-4": {
+                    "Plumber\\Result\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Nandor Dudas",
+                    "homepage": "https://github.com/nandordudas"
+                }
+            ],
+            "description": "Typed Result<T, E> for PHP 8.5: generator do-notation, #[\\NoDiscard], enum and class tagged errors, generics for PHPStan and Mago",
+            "homepage": "https://github.com/plumberphp/result-php",
+            "keywords": [
+                "PHPStan",
+                "agent-skills",
+                "either",
+                "error-handling",
+                "generator",
+                "mago",
+                "monad",
+                "nodiscard",
+                "railway-oriented-programming",
+                "result",
+                "tagged-errors"
+            ],
+            "support": {
+                "docs": "https://plumberphp.github.io/result-php/",
+                "issues": "https://github.com/plumberphp/result-php/issues",
+                "source": "https://github.com/plumberphp/result-php"
+            },
+            "time": "2026-12-10T22:53:56+00:00",
+            "published-time": "2026-12-10T22:55:13+00:00"
         },
         {
             "name": "psr/container",
