@@ -8,8 +8,10 @@ use App\Http\Controller\HomeController;
 use App\Http\Controller\PageController;
 use App\Http\Controller\TaskController;
 use App\Http\Controller\UserController;
+use App\Http\Controller\UserResourceController;
 use App\Http\Middleware\RequestId;
 use App\Http\Middleware\RequireApiKey;
+use App\JsonApi\JsonApiMiddleware;
 use App\Shared\Contract\ClockInterface;
 use App\Shared\SystemClock;
 use App\Task\Contract\TaskRepositoryInterface;
@@ -85,6 +87,16 @@ $app->group(
         $routes->delete('/users/{id:\d+}', User::destroy)->name('admin.users.destroy');
     },
     middleware: [RequireApiKey::class],
+);
+
+// The same users as a JSON:API resource: cursor pagination, ETags, optimistic concurrency. JsonApiMiddleware renders
+// the group's errors as JSON:API error objects, or RFC 9457 problem details when the client asks for those.
+$app->group(
+    '/v1',
+    static function (Router $routes): void {
+        $routes->controllers(UserResourceController::class);
+    },
+    middleware: [JsonApiMiddleware::class],
 );
 
 return $app;

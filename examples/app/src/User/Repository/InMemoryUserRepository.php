@@ -9,6 +9,7 @@ use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Error\EmailTaken;
 use App\User\Error\UserNotFound;
+use App\User\Error\VersionMismatch;
 use DateTimeImmutable;
 use Plumber\Result\Result;
 
@@ -38,6 +39,14 @@ final class InMemoryUserRepository implements UserRepositoryInterface
     }
 
     #[\Override]
+    public function pageBefore(int $beforeId, int $limit): array
+    {
+        $before = array_values(array_filter($this->users, static fn(User $user): bool => $user->id < $beforeId));
+
+        return array_slice($before, offset: max(0, count($before) - $limit));
+    }
+
+    #[\Override]
     #[\NoDiscard]
     public function find(int $id): Result
     {
@@ -48,12 +57,7 @@ final class InMemoryUserRepository implements UserRepositoryInterface
     #[\NoDiscard('a taken email would go unnoticed')]
     public function add(NewUser $user, DateTimeImmutable $createdAt): Result
     {
-        // Like the SQL repository's UNIQUE column (utf8mb4_unicode_ci): a@x.com and A@x.com are one address.
-        // NewUser only lets ASCII emails through, so strcasecmp() folds exactly what the collation does.
-        if (array_any(
-            $this->users,
-            static fn(User $existing): bool => strcasecmp($existing->email, $user->email) === 0,
-        )) {
+        if ($this->emailTaken($user->email)) {
             return err(new EmailTaken($user->email));
         }
 
@@ -74,5 +78,38 @@ final class InMemoryUserRepository implements UserRepositoryInterface
         unset($this->users[$id]);
 
         return ok(null);
+    }
+
+    #[\Override]
+    #[\NoDiscard('a stale or conflicting write would go unnoticed')]
+    public function update(int $id, int $version, NewUser $changes): Result
+    {
+        $current = $this->users[$id] ?? null;
+        if ($current === null) {
+            return err(new UserNotFound($id));
+        }
+
+        if ($current->version !== $version) {
+            return err(new VersionMismatch($id, $current->version));
+        }
+
+        if ($this->emailTaken($changes->email, except: $id)) {
+            return err(new EmailTaken($changes->email));
+        }
+
+        $updated = new User($id, $changes->name, $changes->email, $current->createdAt, $version + 1);
+        $this->users[$id] = $updated;
+
+        return ok($updated);
+    }
+
+    // Like the SQL repository's UNIQUE column (utf8mb4_unicode_ci): a@x.com and A@x.com are one address.
+    // NewUser only lets ASCII emails through, so strcasecmp() folds exactly what the collation does.
+    private function emailTaken(string $email, ?int $except = null): bool
+    {
+        return array_any(
+            $this->users,
+            static fn(User $user): bool => $user->id !== $except && strcasecmp($user->email, $email) === 0,
+        );
     }
 }
