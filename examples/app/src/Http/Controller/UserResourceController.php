@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controller;
 
 use App\JsonApi\ApiProblem;
+use App\JsonApi\CursorLinks;
 use App\JsonApi\JsonApiResponder;
 use App\JsonApi\PageQuery;
 use App\JsonApi\ResourceObject;
@@ -19,6 +20,7 @@ use App\User\Error\TransitionRefused;
 use App\User\Error\UserNotFound;
 use App\User\Error\VersionMismatch;
 use App\User\Lifecycle\UserLifecycle;
+use App\User\UseCase\ListUsers;
 use App\User\UseCase\RegisterUser;
 use DateTimeInterface;
 use Dudas\StateMachine\Blocker;
@@ -52,51 +54,16 @@ final readonly class UserResourceController
     ) {}
 
     #[Route(Method::Get, '/users', name: 'v1.users.index')]
-    public function index(ServerRequestInterface $request): ResponseInterface
+    public function index(ServerRequestInterface $request, ListUsers $list, CursorLinks $links): ResponseInterface
     {
-        $page = PageQuery::fromQuery($request->getQueryParams());
-
-        [$users, $hasPrev, $hasNext] = $this->slice($page);
-
-        $first = $users[0] ?? null;
-        $last = $users === [] ? null : $users[count($users) - 1];
-        $size = ['page[size]' => $page->size];
+        $query = PageQuery::fromQuery($request->getQueryParams());
+        $page = $list($query);
 
         return $this->responder->collection(
-            array_map($this->resource(...), $users),
-            [
-                'self' => (string) $request->getUri(),
-                'first' => $this->router->url('v1.users.index', $size),
-                'prev' => $hasPrev && $first !== null
-                    ? $this->router->url('v1.users.index', [...$size, 'page[before]' => $first->id])
-                    : null,
-                'next' => $hasNext && $last !== null
-                    ? $this->router->url('v1.users.index', [...$size, 'page[after]' => $last->id])
-                    : null,
-            ],
-            ['page' => ['size' => $page->size]],
+            array_map($this->resource(...), $page->items),
+            $links->for('v1.users.index', $request, $query, $page),
+            ['page' => ['size' => $query->size]],
         );
-    }
-
-    /**
-     * The page, and whether a page lies before and after it. One row more than the page shows whether another lies
-     * further in the direction of travel; the other direction has one whenever the client came through a cursor.
-     *
-     * @return array{list<User>, bool, bool}
-     */
-    private function slice(PageQuery $page): array
-    {
-        if ($page->before !== null) {
-            $users = $this->users->pageBefore($page->before, $page->size + 1);
-            $hasPrev = count($users) > $page->size;
-
-            return [$hasPrev ? array_slice($users, offset: 1) : $users, $hasPrev, true];
-        }
-
-        $after = $page->after ?? 0;
-        $users = $this->users->page($after, $page->size + 1);
-
-        return [array_slice($users, offset: 0, length: $page->size), $after > 0, count($users) > $page->size];
     }
 
     #[Route(Method::Get, '/users/{id:\d+}', name: 'v1.users.show')]
