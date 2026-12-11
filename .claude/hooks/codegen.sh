@@ -3,8 +3,8 @@
 file=$(php -r 'echo json_decode(stream_get_contents(STDIN))->tool_input->file_path ?? "";')
 
 case "$file" in
-*/example/src/Http/Controller/*.php)
-    cd "$(dirname "$0")/../../example" &&
+*/examples/app/src/Http/Controller/*.php)
+    cd "$(dirname "$0")/../../examples/app" &&
         vendor/bin/plumber-codegen actions src/Http/Controller src/Generated 'App\Generated' >&2
     ;;
 esac
