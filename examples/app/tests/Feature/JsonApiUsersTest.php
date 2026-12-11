@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Plumber\App;
 use Plumber\Tests\Support\Requests;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
 
 /**
  * /v1/users through the real bootstrap.php (exampleApp(), in-memory storage): the JSON:API document shapes, cursor
@@ -13,13 +14,21 @@ use Psr\Http\Message\ResponseInterface;
 const EXAMPLE_JSON_API = 'application/vnd.api+json';
 
 /**
+ * exampleApp() boots with API_KEY=ci-key, which becomes one key with every scope.
+ */
+function exampleV1(ServerRequestInterface $request, string $key = 'ci-key'): ServerRequestInterface
+{
+    return $request->withHeader('Authorization', "Bearer {$key}");
+}
+
+/**
  * @param array<string, mixed> $attributes
  * @param array<string, string> $headers
  */
 function exampleV1Write(App $app, string $method, string $uri, array $attributes, ?string $id = null, array $headers = []): ResponseInterface
 {
     $data = ['type' => 'users', 'attributes' => $attributes, ...($id === null ? [] : ['id' => $id])];
-    $request = Requests::json($method, $uri, ['data' => $data], EXAMPLE_JSON_API);
+    $request = exampleV1(Requests::json($method, $uri, ['data' => $data], EXAMPLE_JSON_API));
     foreach ($headers as $name => $value) {
         $request = $request->withHeader($name, $value);
     }
@@ -45,7 +54,7 @@ function exampleV1Get(App $app, string $path, array $query = [], array $headers 
 {
     $uri = $query === [] ? $path : $path . '?' . http_build_query($query, encoding_type: PHP_QUERY_RFC3986);
 
-    return exampleSend($app, Requests::make('GET', $uri, $headers)->withQueryParams($query));
+    return exampleSend($app, exampleV1(Requests::make('GET', $uri, $headers))->withQueryParams($query));
 }
 
 /**
@@ -130,7 +139,7 @@ describe('/v1/users', function (): void {
         $app = exampleApp();
 
         $invalid = exampleV1Write($app, 'POST', '/v1/users', ['name' => '', 'email' => 'ada@']);
-        $plainJson = exampleSend($app, Requests::json('POST', '/v1/users', ['data' => []]));
+        $plainJson = exampleSend($app, exampleV1(Requests::json('POST', '/v1/users', ['data' => []])));
 
         expect($invalid->getStatusCode())->toBe(422)
             ->and(array_column(Requests::decode($invalid)['errors'], 'source'))->toBe([
@@ -144,7 +153,7 @@ describe('/v1/users', function (): void {
         $app = exampleApp();
         exampleV1Seed($app, 1);
 
-        $wrongType = exampleSend($app, Requests::json('POST', '/v1/users', ['data' => ['type' => 'posts', 'attributes' => []]], EXAMPLE_JSON_API));
+        $wrongType = exampleSend($app, exampleV1(Requests::json('POST', '/v1/users', ['data' => ['type' => 'posts', 'attributes' => []]], EXAMPLE_JSON_API)));
         $taken = exampleV1Write($app, 'POST', '/v1/users', ['name' => 'Again', 'email' => 'USER1@example.com']);
         $clientId = exampleV1Write($app, 'POST', '/v1/users', ['name' => 'Ada', 'email' => 'ada@example.com'], id: '42');
 
@@ -156,8 +165,8 @@ describe('/v1/users', function (): void {
         $app = exampleApp();
         exampleV1Seed($app, 1);
 
-        $fresh = exampleSend($app, Requests::make('GET', '/v1/users/1'));
-        $cached = exampleSend($app, Requests::make('GET', '/v1/users/1', ['If-None-Match' => '"1"']));
+        $fresh = exampleV1Get($app, '/v1/users/1');
+        $cached = exampleV1Get($app, '/v1/users/1', headers: ['If-None-Match' => '"1"']);
 
         expect($fresh->getHeaderLine('ETag'))->toBe('"1"')
             ->and($cached->getStatusCode())->toBe(304)
@@ -182,8 +191,31 @@ describe('/v1/users', function (): void {
             ->and($wrongId->getStatusCode())->toBe(409);
     });
 
+    it('wants an API key, and the scope each route names', function (): void {
+        putenv('API_KEYS=reader:read-key:users:read;writer:write-key:users:read users:write');
+        $app = exampleApp();
+        putenv('API_KEYS');
+        $create = static fn(string $key): ResponseInterface => exampleSend($app, exampleV1(
+            Requests::json('POST', '/v1/users', ['data' => ['type' => 'users', 'attributes' => ['name' => 'Ada', 'email' => 'ada@example.com']]], EXAMPLE_JSON_API),
+            $key,
+        ));
+
+        $anonymous = exampleSend($app, Requests::make('GET', '/v1/users'));
+        $wrongKey = exampleSend($app, exampleV1(Requests::make('GET', '/v1/users'), 'nope'));
+        $reader = $create('read-key');
+        $writer = $create('write-key');
+
+        expect($anonymous->getStatusCode())->toBe(401)
+            ->and($anonymous->getHeaderLine('WWW-Authenticate'))->toBe('Bearer realm="api"')
+            ->and($wrongKey->getHeaderLine('WWW-Authenticate'))->toBe('Bearer realm="api", error="invalid_token"')
+            ->and($reader->getStatusCode())->toBe(403)
+            ->and($reader->getHeaderLine('WWW-Authenticate'))->toContain('error="insufficient_scope", scope="users:write"')
+            ->and(Requests::decode($reader)['errors'][0]['detail'])->toBe('This API key lacks the users:write scope.')
+            ->and($writer->getStatusCode())->toBe(201);
+    });
+
     it('renders a 404 from routing inside /v1 as JSON:API too', function (): void {
-        $response = exampleSend(exampleApp(), Requests::make('GET', '/v1/users/99'));
+        $response = exampleV1Get(exampleApp(), '/v1/users/99');
 
         expect($response->getStatusCode())->toBe(404)
             ->and(Requests::decode($response)['errors'][0])->toMatchArray(['status' => '404', 'detail' => 'User 99 not found.']);

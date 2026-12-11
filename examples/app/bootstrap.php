@@ -2,6 +2,13 @@
 
 declare(strict_types=1);
 
+use App\Extension\ApiAuth\ApiAuth;
+use App\Extension\ApiAuth\Middleware\Authenticate;
+use App\Extension\ApiAuth\Middleware\RequireScope;
+use App\Extension\ApiAuth\ValueObject\ApiKeys;
+use App\Extension\Health\Check\DatabaseCheck;
+use App\Extension\Health\Health;
+use App\Extension\Tracing\Tracing;
 use App\Generated\User;
 use App\Http\Controller\EventController;
 use App\Http\Controller\HomeController;
@@ -61,6 +68,20 @@ $container->set(RequireApiKey::class, static fn(): RequireApiKey => new RequireA
 
 $app = new App($container, debug: filter_var(getenv('APP_DEBUG'), FILTER_VALIDATE_BOOL));
 
+// Extensions: each registers its services, middleware or routes on the app, once, at boot.
+// API_KEYS lists "name:key:scopes" entries (see ApiKeys::parse()); without it, API_KEY is one key with every scope.
+$apiKeys = (string) getenv('API_KEYS');
+$apiKey = (string) getenv('API_KEY');
+if ($apiKeys === '' && $apiKey !== '') {
+    $apiKeys = "default:{$apiKey}:users:read users:write";
+}
+
+$app->extend(
+    new Tracing(), // traceparent in, traceresponse and Server-Timing out, one log line per request
+    new Health(['database' => DatabaseCheck::class]), // GET /health/live, GET /health/ready
+    new ApiAuth(ApiKeys::parse($apiKeys)),
+);
+
 // Global middleware, outermost first (the framework renders errors around all of them).
 $app->middleware(RequestId::class, JsonBodyParser::class);
 
@@ -96,7 +117,11 @@ $app->group(
     static function (Router $routes): void {
         $routes->controllers(UserResourceController::class);
     },
-    middleware: [JsonApiMiddleware::class],
+    middleware: [
+        JsonApiMiddleware::class,
+        Authenticate::class,
+        new RequireScope(read: 'users:read', write: 'users:write'),
+    ],
 );
 
 return $app;
