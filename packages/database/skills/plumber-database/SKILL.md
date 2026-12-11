@@ -50,7 +50,8 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
 - PDO options in the constructor's `options` merge over `Database::PDO_DEFAULTS`: exceptions, associative
   fetches, native prepares, no stringified numbers. `MySql` and `Postgres` also default `PDO::ATTR_TIMEOUT`
   to a 10 s connect timeout, and `$driver->attributes` is what their `connect()` passes. `Sqlite` has neither:
-  its `PDO::ATTR_TIMEOUT` is how long a write waits for a lock. `MySql` also sets
+  its `PDO::ATTR_TIMEOUT` is how long a statement waits for another connection's write (not in a transaction
+  that read first: see Transactions). `MySql` also sets
   `Pdo\Mysql::ATTR_FOUND_ROWS` (`false` in `options` undoes it), so `execute()` counts the rows an `UPDATE`
   matched on every driver, not only the changed ones.
 - TLS: `DB_SSL_CA` / `new MySql(…, sslCa: $path)` verifies the server certificate. PostgreSQL:
@@ -245,6 +246,16 @@ never recover with `catch()` or `ok()` to carry on, or `transaction()` throws th
 `25P02`) instead of returning an `Ok` for data that was not stored. To carry on after a statement that may
 fail, avoid the failure (`ON CONFLICT DO NOTHING`) or wrap it in `SAVEPOINT` / `ROLLBACK TO SAVEPOINT`.
 MariaDB, MySQL and SQLite only undo the failed statement.
+
+A deadlock or serialization failure throws after the rollback and is never retried for you (the work may
+have side effects outside the database). Retry the whole `transaction()` only when the work touches nothing
+else: on SQLSTATE `40001` (MySQL deadlock 1213, PostgreSQL serialization failure, also at `COMMIT`) or
+`40P01` (PostgreSQL deadlock), and on SQLite `HY000` with `errorInfo[1]` 5 or 6 (`SQLITE_BUSY`,
+`SQLITE_LOCKED`),
+with a short random back-off and a few attempts (`transactionWithRetry()` in the docs). On SQLite a
+transaction that reads, then writes while another connection writes fails at once with `SQLITE_BUSY`, whatever
+`PDO::ATTR_TIMEOUT`: begin the work with its write, or retry it. MySQL 1205 (lock wait timeout) undoes only the
+statement.
 
 ```php
 $db->transaction(static fn(DatabaseInterface $db): Result => $db

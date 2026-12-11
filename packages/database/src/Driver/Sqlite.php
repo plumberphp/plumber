@@ -27,7 +27,8 @@ final readonly class Sqlite implements DriverInterface
 
     /**
      * @param array<int, mixed> $options PDO attributes, merged over Database::PDO_DEFAULTS; PDO::ATTR_TIMEOUT is how
-     * long a write waits for a lock
+     * long a statement waits for another connection's write. Not in a transaction that read first: its first write
+     * fails at once with SQLITE_BUSY (errorInfo[1] 5), since waiting could deadlock; begin with the write, or retry
      */
     public function __construct(
         public string $path = ':memory:',
