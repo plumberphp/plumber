@@ -9,6 +9,7 @@ use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Error\EmailTaken;
 use App\User\Error\UserNotFound;
+use App\User\Error\VersionMismatch;
 use DateTimeImmutable;
 use Plumber\Database\Contract\DatabaseInterface;
 use Plumber\Database\Error\ConstraintViolation;
@@ -30,7 +31,7 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
     {
         return array_map(self::hydrate(...), $this->db->fetchAll(
             <<<'SQL'
-                SELECT id, name, email, created_at
+                SELECT id, name, email, created_at, version
                 FROM users
                 WHERE id > :after
                 ORDER BY id
@@ -41,13 +42,29 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
     }
 
     #[\Override]
+    public function pageBefore(int $beforeId, int $limit): array
+    {
+        // The rows next to the cursor come first in descending order; flipped back to id order for the page.
+        return array_reverse(array_map(self::hydrate(...), $this->db->fetchAll(
+            <<<'SQL'
+                SELECT id, name, email, created_at, version
+                FROM users
+                WHERE id < :before
+                ORDER BY id DESC
+                LIMIT :limit
+                SQL,
+            ['before' => $beforeId, 'limit' => $limit],
+        )));
+    }
+
+    #[\Override]
     #[\NoDiscard]
     public function find(int $id): Result
     {
         return $this->db
             ->fetchOne(
                 <<<'SQL'
-                    SELECT id, name, email, created_at
+                    SELECT id, name, email, created_at, version
                     FROM users
                     WHERE id = :id
                     SQL,
@@ -89,6 +106,30 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
         return $deleted > 0 ? ok(null) : err(new UserNotFound($id));
     }
 
+    #[\Override]
+    #[\NoDiscard('a stale or conflicting write would go unnoticed')]
+    public function update(int $id, int $version, NewUser $changes): Result
+    {
+        // One statement checks the version and writes: no read-then-write race between two workers.
+        return $this->db
+            ->execute(
+                <<<'SQL'
+                    UPDATE users
+                    SET name = :name, email = :email, version = version + 1
+                    WHERE id = :id AND version = :version
+                    SQL,
+                ['id' => $id, 'version' => $version, 'name' => $changes->name, 'email' => $changes->email],
+            )
+            ->mapErr(static fn(ConstraintViolation $_): EmailTaken => new EmailTaken($changes->email))
+            // Read back either way: the new version on success, or which of the two failures it was (the user is
+            // gone: UserNotFound; its version moved on: VersionMismatch). The bump always changes the row, so
+            // MySQL's affected-row count is 1 even when name and email stay the same.
+            ->andThen(fn(int $changed): Result => $this->find($id)->andThen(static fn(User $user): Result => $changed
+                === 1
+                    ? ok($user)
+                    : err(new VersionMismatch($id, $user->version))));
+    }
+
     private static function hydrate(Row $row): User
     {
         return new User(
@@ -96,6 +137,7 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
             $row->string('name'),
             $row->string('email'),
             new DateTimeImmutable($row->string('created_at')),
+            $row->int('version'),
         );
     }
 }

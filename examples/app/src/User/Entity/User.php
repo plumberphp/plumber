@@ -15,6 +15,8 @@ final readonly class User implements JsonSerializable
         public string $name,
         public string $email,
         public DateTimeImmutable $createdAt,
+        // Raised by every update: the ETag of /v1/users/{id}, compared on PATCH (If-Match). Not in the JSON.
+        public int $version = 1,
     ) {}
 
     /**

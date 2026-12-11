@@ -8,6 +8,7 @@ use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Error\EmailTaken;
 use App\User\Error\UserNotFound;
+use App\User\Error\VersionMismatch;
 use DateTimeImmutable;
 use Plumber\Result\Result;
 
@@ -27,6 +28,15 @@ interface UserRepositoryInterface
     public function page(int $afterId, int $limit): array;
 
     /**
+     * Keyset pagination backwards: the $limit users right before $beforeId, still in id order.
+     *
+     * @param positive-int $limit
+     *
+     * @return list<User>
+     */
+    public function pageBefore(int $beforeId, int $limit): array;
+
+    /**
      * @return Result<User, UserNotFound>
      */
     #[\NoDiscard]
@@ -43,4 +53,12 @@ interface UserRepositoryInterface
      */
     #[\NoDiscard]
     public function remove(int $id): Result;
+
+    /**
+     * Compare-and-set: replaces name and email only while the stored version is still $version, and raises it.
+     *
+     * @return Result<User, UserNotFound|VersionMismatch|EmailTaken>
+     */
+    #[\NoDiscard('a stale or conflicting write would go unnoticed')]
+    public function update(int $id, int $version, NewUser $changes): Result;
 }
