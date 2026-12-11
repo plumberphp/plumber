@@ -969,6 +969,178 @@ without running the work. An `Err` of the work itself comes back as it is, so te
 - SQLite has no named locks: `flock()` on a file in the temp directory, keyed by the database path and the
   name. Every in-memory database shares one key space.
 
+## Example: reserving an order's stock
+
+An order has lines, each a product and a quantity. Reserving it takes the stock of every line, or none:
+two customers must never get the last unit, a double click must not reserve twice, and a request whose
+answer got lost must be safe to send again. Every tool of this page meets there: a lock, a transaction,
+`Err` for the expected failures, an exception for the rest, and a retry.
+
+<ArchifyDiagram name="database-reservation" title="Reserving an order: the happy path, and every way out" :height="720" />
+
+The tables, in SQL that SQLite, PostgreSQL and MySQL all accept:
+
+```sql
+CREATE TABLE orders (id INTEGER PRIMARY KEY, status VARCHAR(20) NOT NULL DEFAULT 'pending');
+CREATE TABLE products (id INTEGER PRIMARY KEY, stock INTEGER NOT NULL CHECK (stock >= 0));
+CREATE TABLE order_lines (
+    order_id INTEGER NOT NULL REFERENCES orders (id),
+    product_id INTEGER NOT NULL REFERENCES products (id),
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    PRIMARY KEY (order_id, product_id)
+);
+CREATE TABLE reservations (
+    order_id INTEGER NOT NULL REFERENCES orders (id),
+    product_id INTEGER NOT NULL REFERENCES products (id),
+    quantity INTEGER NOT NULL,
+    PRIMARY KEY (order_id, product_id)
+);
+```
+
+The use case, with [`transactionWithRetry()`](#deadlocks-serialization-failures-and-a-busy-sqlite-file)
+from above:
+
+```php
+use Plumber\Database\Contract\DatabaseInterface;
+use Plumber\Database\Error\LockNotAcquired;
+use Plumber\Database\Error\RowNotFound;
+use Plumber\Database\ValueObject\Row;
+use Plumber\Result\Result;
+
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
+
+final readonly class OrderNotFound
+{
+    public function __construct(public int $orderId) {}
+}
+
+final readonly class OrderNotPending
+{
+    public function __construct(public int $orderId, public string $status) {}
+}
+
+final readonly class OutOfStock
+{
+    public function __construct(public int $productId) {}
+}
+
+final readonly class OrderBusy
+{
+    public function __construct(public int $orderId) {}
+}
+
+final readonly class ReserveOrder
+{
+    public function __construct(
+        private DatabaseInterface $db,
+        private int $lockTimeout = 2,
+    ) {}
+
+    /** @return Result<int, OrderNotFound|OrderNotPending|OutOfStock|OrderBusy> the lines reserved */
+    public function __invoke(int $orderId): Result
+    {
+        return $this->db
+            ->lock(
+                "reserve-order-{$orderId}",
+                fn(DatabaseInterface $db): Result => transactionWithRetry(
+                    $db,
+                    fn(DatabaseInterface $db): Result => $this->reserve($db, $orderId),
+                ),
+                timeout: $this->lockTimeout,
+            )
+            ->mapErr(static fn(object $e): object => $e instanceof LockNotAcquired ? new OrderBusy($orderId) : $e);
+    }
+
+    /** @return Result<int, OrderNotFound|OrderNotPending|OutOfStock> */
+    private function reserve(DatabaseInterface $db, int $orderId): Result
+    {
+        // 1. Claim the order: only a pending one, and only once.
+        $claimed = $db
+            ->execute("UPDATE orders SET status = 'reserved' WHERE id = ? AND status = 'pending'", [$orderId])
+            ->expect('a status change breaks no constraint');
+        if ($claimed === 0) {
+            return $db
+                ->fetchOne('SELECT status FROM orders WHERE id = ?', [$orderId])
+                ->mapErr(static fn(RowNotFound $_): OrderNotFound => new OrderNotFound($orderId))
+                ->andThen(static fn(Row $order): Result => err(
+                    new OrderNotPending($orderId, $order->string('status')),
+                ));
+        }
+
+        // 2. Take each line's stock, in product order, and record it.
+        $lines = $db->fetchAll(
+            'SELECT product_id, quantity FROM order_lines WHERE order_id = ? ORDER BY product_id',
+            [$orderId],
+        );
+        foreach ($lines as $line) {
+            $product = $line->int('product_id');
+            $quantity = $line->int('quantity');
+            $taken = $db
+                ->execute(
+                    <<<'SQL'
+                        UPDATE products SET stock = stock - :quantity
+                        WHERE id = :product AND stock >= :needed
+                        SQL,
+                    ['quantity' => $quantity, 'needed' => $quantity, 'product' => $product],
+                )
+                ->expect('the WHERE keeps the stock from going below zero');
+            if ($taken === 0) {
+                return err(new OutOfStock($product)); // rolls back the claim and the lines taken so far
+            }
+
+            (void) $db
+                ->execute(
+                    'INSERT INTO reservations (order_id, product_id, quantity) VALUES (?, ?, ?)',
+                    [$orderId, $product, $quantity],
+                )
+                ->expect('the order was claimed once, and has one line per product');
+        }
+
+        return ok(count($lines));
+    }
+}
+```
+
+### Why it is built this way
+
+- **The lock is outside the transaction**, so it is held until after the `COMMIT`. It isn't what keeps
+  the data right (step 1 does that, below); it answers a second request for the same order at once, with
+  `OrderBusy`, instead of letting it wait on the order's row lock (or SQLite's write lock) and fail later.
+- **Step 1 is a conditional `UPDATE`, not a `SELECT` then an `UPDATE`.** The `WHERE status = 'pending'`
+  decides and writes in one statement, so no other connection can slip in between, and a claim that ran
+  twice changes 0 rows the second time. It is also the transaction's first statement, a write: on SQLite a
+  transaction that reads first [can't wait for a lock](#deadlocks-serialization-failures-and-a-busy-sqlite-file).
+- **The stock is taken by a conditional `UPDATE` too** (`stock >= :needed`): 0 rows means not enough, with
+  no row to lock first and no `FOR UPDATE`. The `CHECK (stock >= 0)` is the backstop for code that forgets
+  the `WHERE`. The quantity is bound twice under two names: MySQL refuses
+  [a name used twice](#a-name-used-twice).
+- **Lines are taken in product order.** Two orders that share products then lock those rows in the same
+  order, and can't deadlock each other. Other code can still deadlock with it: that is what the retry is for.
+- **`OutOfStock` is returned, not thrown.** The `Err` rolls the whole transaction back: the claim and every
+  line taken before the short one. It is also not a failed statement, so PostgreSQL's transaction isn't
+  aborted.
+- **No side effects inside the work.** `transactionWithRetry()` can run it more than once. Send the email
+  or dispatch the event after `__invoke()` returns `Ok`, when the reservation is committed.
+
+### Every way out
+
+| What happens | Where | What `__invoke()` does | What was written | What to do |
+|---|---|---|---|---|
+| Another request holds the order's lock for 2 s | `lock()` | `Err(OrderBusy)` | nothing, the work never ran | answer 409, the client retries later |
+| The order doesn't exist | step 1, 0 rows | `Err(OrderNotFound)` | nothing (rolled back) | answer 404 |
+| The order isn't pending (a double click, or a retried request whose first answer was lost) | step 1, 0 rows | `Err(OrderNotPending)` with its status | nothing (rolled back) | `reserved`: answer as a success, it is the same reservation; otherwise 409 |
+| A product is short | step 2, 0 rows | `Err(OutOfStock)` with the product | nothing: the claim and earlier lines are rolled back | answer 409 naming the product |
+| A deadlock, a serialization failure, `SQLITE_BUSY` | any statement, or the `COMMIT` | rolled back and run again, up to 3 times; then the `PDOException` | nothing until an attempt commits | answer 503, the client retries |
+| The connection is lost | any statement | the `PDOException`, never retried: inside a lock and a transaction the dead connection is kept until the lock ends, then dropped | nothing: the server rolls back | answer 503; the next request reconnects, and step 1 makes the retry safe |
+| The `COMMIT` fails | `transaction()` | the `PDOException` | rolled back, or the connection dropped | answer 503, as above |
+| A bug throws in the work | anywhere | the exception, after the rollback; the lock is released | nothing | a 500, and a log entry |
+| Releasing the lock fails | `lock()` | the work's own result | what the transaction committed | nothing: the connection is dropped, which releases the lock |
+
+The 503 cases are all safe to send again because step 1 only claims a pending order: a retry of a
+reservation that did commit ends in `OrderNotPending('reserved')`, which the table above treats as a
+success.
+
 ## Long-lived workers
 
 A **worker** (a [FrankenPHP worker](/guide/runtimes), for one) boots the app once and serves many requests.
