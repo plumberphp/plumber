@@ -7,6 +7,7 @@ namespace App\User\Repository;
 use App\User\Contract\UserRepositoryInterface;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
+use App\User\Enum\UserStatus;
 use App\User\Error\EmailTaken;
 use App\User\Error\UserNotFound;
 use App\User\Error\VersionMismatch;
@@ -97,7 +98,7 @@ final class InMemoryUserRepository implements UserRepositoryInterface
             return err(new EmailTaken($changes->email));
         }
 
-        $updated = new User($id, $changes->name, $changes->email, $current->createdAt, $version + 1);
+        $updated = new User($id, $changes->name, $changes->email, $current->createdAt, $version + 1, $current->status);
         $this->users[$id] = $updated;
 
         return ok($updated);
@@ -111,5 +112,24 @@ final class InMemoryUserRepository implements UserRepositoryInterface
             $this->users,
             static fn(User $user): bool => $user->id !== $except && strcasecmp($user->email, $email) === 0,
         );
+    }
+
+    #[\Override]
+    #[\NoDiscard('a stale write would go unnoticed')]
+    public function changeStatus(int $id, int $version, UserStatus $status): Result
+    {
+        $current = $this->users[$id] ?? null;
+        if ($current === null) {
+            return err(new UserNotFound($id));
+        }
+
+        if ($current->version !== $version) {
+            return err(new VersionMismatch($id, $current->version));
+        }
+
+        $updated = new User($id, $current->name, $current->email, $current->createdAt, $version + 1, $status);
+        $this->users[$id] = $updated;
+
+        return ok($updated);
     }
 }

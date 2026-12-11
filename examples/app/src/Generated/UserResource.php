@@ -9,6 +9,9 @@ namespace App\Generated;
  */
 final class UserResource
 {
+    /** @var array{class-string<\App\Http\Controller\UserResourceController>, 'act'} */
+    public const array act = [\App\Http\Controller\UserResourceController::class, 'act'];
+
     /** @var array{class-string<\App\Http\Controller\UserResourceController>, 'create'} */
     public const array create = [\App\Http\Controller\UserResourceController::class, 'create'];
 

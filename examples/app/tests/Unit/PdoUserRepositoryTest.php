@@ -25,7 +25,8 @@ function examplePdoRepository(): PdoUserRepository
                 name TEXT NOT NULL,
                 email TEXT NOT NULL UNIQUE COLLATE NOCASE,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                version INTEGER NOT NULL DEFAULT 1
+                version INTEGER NOT NULL DEFAULT 1,
+                status TEXT NOT NULL DEFAULT 'active'
             )
             SQL,
     )->expect('A new database accepts the table.');
