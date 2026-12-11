@@ -6,6 +6,7 @@
   "require": {
     "php": "^8.5",
     "ext-mbstring": "*",
+    "nandordudas/state-machine": "^3.1",
     "plumberphp/core": "*@dev",
     "plumberphp/database": "*@dev",
     "plumberphp/events": "*@dev",

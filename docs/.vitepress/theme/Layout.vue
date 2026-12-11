@@ -3,6 +3,8 @@ import { useData } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import { nextTick, onMounted, provide, watch } from 'vue'
 
+import { track } from './analytics'
+import ConsentBanner from './ConsentBanner.vue'
 import HeroVideo from './HeroVideo.vue'
 import { markMounted, transition } from './view-transitions'
 
@@ -35,6 +37,7 @@ provide('toggle-appearance', async ({ clientX, clientY }: MouseEvent) => {
     isDark.value = !isDark.value
     await nextTick()
   })
+  track('theme_toggle', { theme: isDark.value ? 'dark' : 'light' })
 })
 </script>
 
@@ -42,6 +45,9 @@ provide('toggle-appearance', async ({ clientX, clientY }: MouseEvent) => {
   <DefaultTheme.Layout>
     <template #home-hero-after>
       <HeroVideo />
+    </template>
+    <template #layout-bottom>
+      <ConsentBanner />
     </template>
   </DefaultTheme.Layout>
 </template>

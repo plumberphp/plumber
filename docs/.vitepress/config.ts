@@ -60,10 +60,25 @@ export default defineConfig({
       {},
       `{const a=localStorage.getItem('vitepress-theme-appearance')||'auto';if(a==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:a==='dark')document.querySelector('meta[name="theme-color"]').content='#1b1b1f'}`,
     ],
-    ['meta', { property: 'og:title', content: 'Plumber PHP' }],
-    ['meta', { property: 'og:description', content: 'A small, strictly typed PHP 8.5 micro-framework for JSON APIs' }],
+    ['meta', { property: 'og:site_name', content: 'Plumber PHP' }],
+    ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:image', content: `${site}/logo.png` }],
+    ['meta', { name: 'twitter:card', content: 'summary' }],
   ],
+  sitemap: { hostname: site },
+  // Per page: the canonical URL and the link preview's title and description (`relativePath` is already rewritten).
+  transformHead({ pageData, siteData }) {
+    const path = pageData.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
+    const url = `${site}/${path}`
+    const title = pageData.title && pageData.title !== siteData.title ? `${pageData.title} | ${siteData.title}` : siteData.title
+    const description = pageData.description || siteData.description
+    return [
+      ['link', { rel: 'canonical', href: url }],
+      ['meta', { property: 'og:url', content: url }],
+      ['meta', { property: 'og:title', content: title }],
+      ['meta', { property: 'og:description', content: description }],
+    ]
+  },
   // The hero quotes the measured cost and the CPU it was measured on (see bench.ts); without a measurement the
   // claim is left out.
   transformPageData(page) {
@@ -171,7 +186,7 @@ export default defineConfig({
     search: { provider: 'local' },
     outline: { level: [2, 3] },
     footer: {
-      message: `Released under the MIT License. <a href="${repo}/releases/tag/${release}">${release}</a> · built from <a href="${repo}/commit/${commit}"><code>${short(commit)}</code></a>`,
+      message: `Released under the MIT License. <a href="${repo}/releases/tag/${release}">${release}</a> · built from <a href="${repo}/commit/${commit}"><code>${short(commit)}</code></a> · <a href="/privacy">Privacy</a>`,
       copyright: 'Copyright © 2026 Nandor Dudas',
     },
   },
