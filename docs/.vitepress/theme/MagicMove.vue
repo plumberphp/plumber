@@ -3,6 +3,7 @@ import { ShikiMagicMovePrecompiled } from '@shikijs/magic-move/vue'
 import { useData } from 'vitepress'
 import { computed, ref } from 'vue'
 
+import { track } from './analytics'
 import { data } from './magic-move.data'
 
 import '@shikijs/magic-move/style.css'
@@ -15,6 +16,13 @@ const props = withDefaults(defineProps<{ set?: string; label?: string }>(), {
 
 const { isDark } = useData()
 const step = ref(0)
+
+function select(i: number): void {
+  if (step.value !== i) {
+    step.value = i
+    track('magic_move_step', { set: props.set, step: i + 1 })
+  }
+}
 const current = computed(() => data[props.set])
 const steps = computed(() => (isDark.value ? current.value.dark : current.value.light))
 const labels = computed(() => current.value.labels)
@@ -29,7 +37,7 @@ const labels = computed(() => current.value.labels)
         role="tab"
         :aria-selected="step === i"
         :class="{ active: step === i }"
-        @click="step = i"
+        @click="select(i)"
       >
         {{ i + 1 }}. {{ label }}
       </button>
