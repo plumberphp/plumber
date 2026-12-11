@@ -46,20 +46,57 @@ $db = new Database(new Sqlite()); // a private, in-memory database
     SQL);
 
 // expect() throws if this were an Err, and says why it can't be one.
-$db->execute('INSERT INTO users (name, email) VALUES (?, ?)', ['Ada', 'ada@example.com'])
+$db
+    ->execute(
+        <<<'SQL'
+            INSERT INTO
+              users (name, email)
+            VALUES
+              (?, ?)
+            SQL,
+        ['Ada', 'ada@example.com'],
+    )
     ->expect('The table is empty, so the email is free.');
 
 echo $db->lastInsertId(), "\n"; // 1
 
 // A row that exists, and one that doesn't: an Ok and an Err, nothing is thrown.
-$found = $db->fetchOne('SELECT name FROM users WHERE id = ?', [1]);
+$found = $db->fetchOne(
+    <<<'SQL'
+        SELECT
+          name
+        FROM
+          users
+        WHERE 1=1
+          AND id = ?
+        SQL,
+    [1],
+);
 echo $found->map(static fn($row): string => $row->string('name'))->unwrapOr('nobody'), "\n"; // Ada
 
-$missing = $db->fetchOne('SELECT name FROM users WHERE id = ?', [99]);
+$missing = $db->fetchOne(
+    <<<'SQL'
+        SELECT
+          name
+        FROM
+          users
+        WHERE 1=1
+          AND id = ?
+        SQL,
+    [99],
+);
 var_dump($missing->isErr()); // bool(true): Err(RowNotFound)
 
 // A row the table refuses: an Err(ConstraintViolation) too.
-$again = $db->execute('INSERT INTO users (name, email) VALUES (?, ?)', ['Ada 2', 'ada@example.com']);
+$again = $db->execute(
+    <<<'SQL'
+        INSERT INTO
+          users (name, email)
+        VALUES
+          (?, ?)
+        SQL,
+    ['Ada 2', 'ada@example.com'],
+);
 
 if ($again->isErr()) {
     $violation = $again->unwrapErr();
@@ -241,10 +278,18 @@ string.
 ```php
 $row = $db->fetchOne(
     <<<'SQL'
-        SELECT id, name, email, status, nickname
-        FROM users
-        WHERE email = :email
-        LIMIT 1
+        SELECT
+          id,
+          name,
+          email,
+          status,
+          nickname
+        FROM
+          users
+        WHERE 1=1
+          AND email = :email
+        LIMIT
+          1
         SQL,
     ['email' => $email],
 );
@@ -266,13 +311,27 @@ is optional). Positional reads well for one or two obvious values; from three on
 reordered column list.
 
 ```php
-$db->fetchOne('SELECT id FROM users WHERE email = ?', [$email]);
+$db->fetchOne(
+    <<<'SQL'
+        SELECT
+          id
+        FROM
+          users
+        WHERE 1=1
+          AND email = ?
+        SQL,
+    [$email],
+);
 
 $db->execute(
     <<<'SQL'
-        UPDATE users
-        SET name = :name, email = :email
-        WHERE id = :id
+        UPDATE
+          users
+        SET
+          name = :name,
+          email = :email
+        WHERE 1=1
+          AND id = :id
         SQL,
     ['name' => $user->name, 'email' => $user->email, 'id' => $user->id],
 );
@@ -303,7 +362,17 @@ Mago or PHPStan flag most of them before that:
   the statement and the parameters given; the driver's exception is the previous one.
 
 ```php
-$db->fetchAll('SELECT * FROM users WHERE id = :id', ['x' => 1]);
+$db->fetchAll(
+    <<<'SQL'
+        SELECT
+          *
+        FROM
+          users
+        WHERE 1=1
+          AND id = :id
+        SQL,
+    ['x' => 1],
+);
 // InvalidArgumentException: The parameters don't match the placeholders (given: :x) of: SELECT …
 ```
 
@@ -319,7 +388,14 @@ place its own name, with the same value:
 
 ```php
 $db->fetchAll(
-    'SELECT * FROM users WHERE name = :name OR nickname = :nickname',
+    <<<'SQL'
+        SELECT
+          *
+        FROM
+          users
+        WHERE 1=1
+          AND (name = :name OR nickname = :nickname)
+        SQL,
     ['name' => $name, 'nickname' => $name],
 );
 ```
@@ -365,7 +441,14 @@ function uniquePlaceholders(string $sql, array $params): array
 }
 
 $users = $db->fetchAll(...uniquePlaceholders(
-    'SELECT * FROM users WHERE name = :name OR nickname = :name',
+    <<<'SQL'
+        SELECT
+          *
+        FROM
+          users
+        WHERE 1=1
+          AND (name = :name OR nickname = :name)
+        SQL,
     ['name' => $name],
 ));
 ```
@@ -402,8 +485,10 @@ final readonly class NewUser
 
 $db->execute(
     <<<'SQL'
-        INSERT INTO users (name, email)
-        VALUES (:name, :email)
+        INSERT INTO
+          users (name, email)
+        VALUES
+          (:name, :email)
         SQL,
     $user->toParams(),
 );
@@ -426,7 +511,14 @@ A `Row` is one fetched row, keyed by column name. Its getters return the column'
 `NUMERIC` and `DECIMAL` arrive as strings, to keep their precision: read them with `string()`.
 
 ```php
-$row = $db->fetchOne('SELECT name FROM users WHERE id = 1')->unwrap();
+$row = $db->fetchOne(<<<'SQL'
+    SELECT
+      name
+    FROM
+      users
+    WHERE 1=1
+      AND id = 1
+    SQL)->unwrap();
 
 $row->int('name');  // LogicException: Column name holds string, not an int.
 $row->string('nme'); // LogicException: The row has no column nme.
@@ -456,16 +548,36 @@ which closes the set even on `break`:
 ```php
 $users = array_map(self::hydrate(...), $db->fetchAll(
     <<<'SQL'
-        SELECT id, name, email, status, nickname
-        FROM users
-        WHERE status = :status AND id > :after
-        ORDER BY id
-        LIMIT 50
+        SELECT
+          id,
+          name,
+          email,
+          status,
+          nickname
+        FROM
+          users
+        WHERE 1=1
+          AND status = :status
+          AND id > :after
+        ORDER BY
+          id
+        LIMIT
+          50
         SQL,
     ['status' => Status::Active, 'after' => $afterId],
 ));
 
-foreach ($db->query('SELECT id, email FROM users ORDER BY id LIMIT 1000') as $row) {
+foreach ($db->query(<<<'SQL'
+    SELECT
+      id,
+      email
+    FROM
+      users
+    ORDER BY
+      id
+    LIMIT
+      1000
+    SQL) as $row) {
     $mailer->send($row->string('email'));
 }
 ```
@@ -476,7 +588,18 @@ the statement ran: see [Bounded results](#production-checklist).
 An aggregate always returns one row, so `expect()` states that the `Err` can't happen:
 
 ```php
-$total = $db->fetchOne('SELECT COUNT(*) AS n FROM users WHERE status = ?', [Status::Active])
+$total = $db
+    ->fetchOne(
+        <<<'SQL'
+            SELECT
+              COUNT(*) AS n
+            FROM
+              users
+            WHERE 1=1
+              AND status = ?
+            SQL,
+        [Status::Active],
+    )
     ->expect('an aggregate always returns a row')
     ->int('n');
 ```
@@ -645,9 +768,16 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
         return $this->db
             ->fetchOne(
                 <<<'SQL'
-                    SELECT id, name, email, status, nickname
-                    FROM users
-                    WHERE id = :id
+                    SELECT
+                      id,
+                      name,
+                      email,
+                      status,
+                      nickname
+                    FROM
+                      users
+                    WHERE 1=1
+                      AND id = :id
                     SQL,
                 ['id' => $id],
             )
@@ -661,8 +791,10 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
         return $this->db
             ->execute(
                 <<<'SQL'
-                    INSERT INTO users (name, email)
-                    VALUES (:name, :email)
+                    INSERT INTO
+                      users (name, email)
+                    VALUES
+                      (:name, :email)
                     SQL,
                 $user->toParams(),
             )
@@ -674,7 +806,17 @@ final readonly class PdoUserRepository implements UserRepositoryInterface
     public function rename(int $id, string $name): Result
     {
         $rows = $this->db
-            ->execute('UPDATE users SET name = :name WHERE id = :id', ['name' => $name, 'id' => $id])
+            ->execute(
+                <<<'SQL'
+                    UPDATE
+                      users
+                    SET
+                      name = :name
+                    WHERE 1=1
+                      AND id = :id
+                    SQL,
+                ['name' => $name, 'id' => $id],
+            )
             ->expect('Renaming a user cannot violate a constraint.');
 
         return $rows === 1 ? ok(null) : err(new UserNotFound($id));
@@ -704,7 +846,17 @@ function insertUser(DatabaseInterface $db, string $email): Result
 {
     try {
         return ok($db
-            ->fetchOne('INSERT INTO users (email) VALUES (?) RETURNING id', [$email])
+            ->fetchOne(
+                <<<'SQL'
+                    INSERT INTO
+                      users (email)
+                    VALUES
+                      (?)
+                    RETURNING
+                      id
+                    SQL,
+                [$email],
+            )
             ->expect('RETURNING returns the inserted row')
             ->int('id'));
     } catch (PDOException $e) {
@@ -754,12 +906,26 @@ error:
 ```php
 $result = $db->transaction(static fn(DatabaseInterface $db): Result => $db
     ->execute(
-        'UPDATE accounts SET balance = balance - :amount WHERE id = :id',
+        <<<'SQL'
+            UPDATE
+              accounts
+            SET
+              balance = balance - :amount
+            WHERE 1=1
+              AND id = :id
+            SQL,
         ['amount' => $amount, 'id' => $from],
     )
     ->mapErr(static fn(ConstraintViolation $_): InsufficientFunds => new InsufficientFunds($from))
     ->andThen(static fn(): Result => $db->execute(
-        'UPDATE accounts SET balance = balance + :amount WHERE id = :id',
+        <<<'SQL'
+            UPDATE
+              accounts
+            SET
+              balance = balance + :amount
+            WHERE 1=1
+              AND id = :id
+            SQL,
         ['amount' => $amount, 'id' => $to],
     )));
 ```
@@ -777,7 +943,15 @@ use function Plumber\Result\gen;
 $result = $db->transaction(static fn(DatabaseInterface $db): Result => gen(
     static function () use ($db, $user, $teamId): Generator {
         $id = yield from $db
-            ->execute('INSERT INTO users (name, email) VALUES (:name, :email)', $user->toParams())
+            ->execute(
+                <<<'SQL'
+                    INSERT INTO
+                      users (name, email)
+                    VALUES
+                      (:name, :email)
+                    SQL,
+                $user->toParams(),
+            )
             ->map(static fn(): int => (int) $db->lastInsertId())
             ->mapErr(static fn(ConstraintViolation $_): EmailTaken => new EmailTaken($user->email))
             ->bind();
@@ -785,7 +959,12 @@ $result = $db->transaction(static fn(DatabaseInterface $db): Result => gen(
         // a team id that doesn't exist breaks the foreign key: a ConstraintViolation too
         yield from $db
             ->execute(
-                'INSERT INTO memberships (user_id, team_id) VALUES (:user, :team)',
+                <<<'SQL'
+                    INSERT INTO
+                      memberships (user_id, team_id)
+                    VALUES
+                      (:user, :team)
+                    SQL,
                 ['user' => $id, 'team' => $teamId],
             )
             ->mapErr(static fn(ConstraintViolation $_): TeamNotFound => new TeamNotFound($teamId))
@@ -826,11 +1005,29 @@ wrap the statement in a savepoint and roll back to it when it fails, which undoe
 ```php
 $result = $db->transaction(static function (DatabaseInterface $db) use ($userId): Result {
     (void) $db->execute('SAVEPOINT badge');
-    $badge = $db->execute('INSERT INTO badges (user_id, name) VALUES (?, ?)', [$userId, 'early']);
+    $badge = $db->execute(
+        <<<'SQL'
+            INSERT INTO
+              badges (user_id, name)
+            VALUES
+              (?, ?)
+            SQL,
+        [$userId, 'early'],
+    );
     // a badge the user already has is fine: undo that insert only, and carry on
     (void) $db->execute($badge->isOk() ? 'RELEASE SAVEPOINT badge' : 'ROLLBACK TO SAVEPOINT badge');
 
-    return $db->execute('UPDATE users SET onboarded = 1 WHERE id = ?', [$userId]);
+    return $db->execute(
+        <<<'SQL'
+            UPDATE
+              users
+            SET
+              onboarded = 1
+            WHERE 1=1
+              AND id = ?
+            SQL,
+        [$userId],
+    );
 });
 ```
 
@@ -919,14 +1116,31 @@ statement commits at once and `FOR UPDATE` locks nothing.
 ```php
 $job = $db->transaction(static fn(DatabaseInterface $db): Result => $db
     ->fetchOne(<<<'SQL'
-        SELECT id, payload FROM jobs
-        WHERE status = 'pending'
-        ORDER BY id
-        LIMIT 1
+        SELECT
+          id,
+          payload
+        FROM
+          jobs
+        WHERE 1=1
+          AND status = 'pending'
+        ORDER BY
+          id
+        LIMIT
+          1
         FOR UPDATE SKIP LOCKED
         SQL)
     ->andThen(static fn(Row $job): Result => $db
-        ->execute("UPDATE jobs SET status = 'running' WHERE id = ?", [$job->int('id')])
+        ->execute(
+            <<<'SQL'
+                UPDATE
+                  jobs
+                SET
+                  status = 'running'
+                WHERE 1=1
+                  AND id = ?
+                SQL,
+            [$job->int('id')],
+        )
         ->map(static fn(): Row => $job)));
 // Err(RowNotFound): no pending job
 ```
@@ -935,9 +1149,26 @@ SQLite has no `FOR UPDATE`, and needs none: one connection writes at a time. Cla
 
 ```php
 $job = $db->fetchOne(<<<'SQL'
-    UPDATE jobs SET status = 'running'
-    WHERE id = (SELECT id FROM jobs WHERE status = 'pending' ORDER BY id LIMIT 1)
-    RETURNING id, payload
+    UPDATE
+      jobs
+    SET
+      status = 'running'
+    WHERE 1=1
+      AND id = (
+        SELECT
+          id
+        FROM
+          jobs
+        WHERE 1=1
+          AND status = 'pending'
+        ORDER BY
+          id
+        LIMIT
+          1
+      )
+    RETURNING
+      id,
+      payload
     SQL);
 ```
 
@@ -951,7 +1182,15 @@ once.
 
 ```php
 $result = $db->lock('nightly-report', static fn(DatabaseInterface $db): Result => $db->transaction(
-    static fn(DatabaseInterface $db): Result => $db->execute('DELETE FROM sessions WHERE expires < ?', [$now]),
+    static fn(DatabaseInterface $db): Result => $db->execute(
+        <<<'SQL'
+            DELETE FROM
+              sessions
+            WHERE 1=1
+              AND expires < ?
+            SQL,
+        [$now],
+    ),
 ), timeout: 5);
 
 if ($result->isErr() && $result->unwrapErr() instanceof LockNotAcquired) {
@@ -1124,10 +1363,17 @@ final readonly class OrderStock
     {
         $expired = $this->db->fetchAll(
             <<<'SQL'
-                SELECT id FROM orders
-                WHERE status = :status AND reserved_until < :now
-                ORDER BY reserved_until
-                LIMIT 100
+                SELECT
+                  id
+                FROM
+                  orders
+                WHERE 1=1
+                  AND status = :status
+                  AND reserved_until < :now
+                ORDER BY
+                  reserved_until
+                LIMIT
+                  100
                 SQL,
             ['status' => OrderStatus::Reserved, 'now' => self::utc($now)],
         );
@@ -1175,8 +1421,14 @@ final readonly class OrderStock
         $moved = $db
             ->execute(
                 <<<'SQL'
-                    UPDATE orders SET status = :to, reserved_until = :until
-                    WHERE id = :id AND status = :from
+                    UPDATE
+                      orders
+                    SET
+                      status = :to,
+                      reserved_until = :until
+                    WHERE 1=1
+                      AND id = :id
+                      AND status = :from
                     SQL,
                 ['to' => $to, 'until' => $until === null ? null : self::utc($until), 'id' => $orderId, 'from' => $from],
             )
@@ -1187,7 +1439,17 @@ final readonly class OrderStock
 
         // Nothing moved: a missing order, or one in another status.
         return $db
-            ->fetchOne('SELECT status FROM orders WHERE id = ?', [$orderId])
+            ->fetchOne(
+                <<<'SQL'
+                    SELECT
+                      status
+                    FROM
+                      orders
+                    WHERE 1=1
+                      AND id = ?
+                    SQL,
+                [$orderId],
+            )
             ->mapErr(static fn(RowNotFound $_): OrderNotFound => new OrderNotFound($orderId))
             ->andThen(static fn(Row $order): Result => err(
                 new WrongStatus($orderId, $order->enum('status', OrderStatus::class)),
@@ -1203,15 +1465,30 @@ final readonly class OrderStock
             $taken = $db
                 ->execute(
                     <<<'SQL'
-                        UPDATE products SET stock = stock - :quantity
-                        WHERE id = :product AND stock >= :needed
+                        UPDATE
+                          products
+                        SET
+                          stock = stock - :quantity
+                        WHERE 1=1
+                          AND id = :product
+                          AND stock >= :needed
                         SQL,
                     ['quantity' => $quantity, 'needed' => $quantity, 'product' => $product],
                 )
                 ->expect('the WHERE keeps the stock from going below zero');
             if ($taken === 0) {
                 $available = $db
-                    ->fetchOne('SELECT stock FROM products WHERE id = ?', [$product])
+                    ->fetchOne(
+                        <<<'SQL'
+                            SELECT
+                              stock
+                            FROM
+                              products
+                            WHERE 1=1
+                              AND id = ?
+                            SQL,
+                        [$product],
+                    )
                     ->map(static fn(Row $row): int => $row->int('stock'))
                     ->unwrapOr(0);
 
@@ -1229,7 +1506,14 @@ final readonly class OrderStock
         foreach ($this->lines($db, $orderId) as $line) {
             (void) $db
                 ->execute(
-                    'UPDATE products SET stock = stock + :quantity WHERE id = :product',
+                    <<<'SQL'
+                        UPDATE
+                          products
+                        SET
+                          stock = stock + :quantity
+                        WHERE 1=1
+                          AND id = :product
+                        SQL,
                     ['quantity' => $line->int('quantity'), 'product' => $line->int('product_id')],
                 )
                 ->expect('adding stock back breaks no constraint');
@@ -1247,7 +1531,17 @@ final readonly class OrderStock
     private function lines(DatabaseInterface $db, int $orderId): array
     {
         return $db->fetchAll(
-            'SELECT product_id, quantity FROM order_lines WHERE order_id = ? ORDER BY product_id',
+            <<<'SQL'
+                SELECT
+                  product_id,
+                  quantity
+                FROM
+                  order_lines
+                WHERE 1=1
+                  AND order_id = ?
+                ORDER BY
+                  product_id
+                SQL,
             [$orderId],
         );
     }
@@ -1425,10 +1719,20 @@ $db = new Database(new Sqlite()); // built once at boot, as in a worker
 
 // request 1
 (void) $db->execute('CREATE TEMP TABLE cart (item TEXT)');
-(void) $db->execute("INSERT INTO cart VALUES ('book')");
+(void) $db->execute(<<<'SQL'
+    INSERT INTO
+      cart
+    VALUES
+      ('book')
+    SQL);
 
 // request 2, same worker: the table, and the row, are still there
-count($db->fetchAll('SELECT * FROM cart')); // 1
+count($db->fetchAll(<<<'SQL'
+    SELECT
+      *
+    FROM
+      cart
+    SQL)); // 1
 ```
 
 It also works the other way. A reconnect starts a fresh session, so state set once at boot is lost the
@@ -1437,7 +1741,12 @@ first time the connection drops:
 ```php
 $db->disconnect(); // what a lost connection does to the next query
 
-$db->fetchAll('SELECT * FROM cart');
+$db->fetchAll(<<<'SQL'
+    SELECT
+      *
+    FROM
+      cart
+    SQL);
 // PDOException: SQLSTATE[HY000]: General error: 1 no such table: cart
 ```
 

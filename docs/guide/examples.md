@@ -173,7 +173,15 @@ $app->post('/subscribers', static function (
         return $respond->json(['errors' => ['email' => 'A valid email is required.']], 422);
     }
 
-    return $db->execute('INSERT INTO subscribers (email) VALUES (:email)', ['email' => $email])->match(
+    return $db->execute(
+        <<<'SQL'
+            INSERT INTO
+              subscribers (email)
+            VALUES
+              (:email)
+            SQL,
+        ['email' => $email],
+    )->match(
         ok: static fn(): ResponseInterface => $respond->json(['id' => (int) $db->lastInsertId()], 201),
         err: static fn(ConstraintViolation $_): ResponseInterface => $respond->json(
             ['error' => 'Already subscribed.'],

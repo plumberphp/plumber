@@ -30,8 +30,6 @@ final readonly class PdoTaskRepository implements TaskRepositoryInterface
 
     private const int LOCK_TIMEOUT = 5;
 
-    private const string COLUMNS = 'id, title, done, rev, created_at';
-
     public function __construct(
         private DatabaseInterface $db,
     ) {}
@@ -41,7 +39,12 @@ final readonly class PdoTaskRepository implements TaskRepositoryInterface
     {
         return $this->db
             // Not COALESCE(MAX(seq), 0): MariaDB widens BIGINT UNSIGNED mixed with a signed 0 to DECIMAL, a string.
-            ->fetchOne('SELECT MAX(seq) AS head FROM changes')
+            ->fetchOne(<<<'SQL'
+                SELECT
+                  MAX(seq) AS head
+                FROM
+                  changes
+                SQL)
             ->map(static fn(Row $row): int => $row->isNull('head') ? 0 : $row->int('head'))
             ->expect('An aggregate always returns a row.');
     }
@@ -49,10 +52,19 @@ final readonly class PdoTaskRepository implements TaskRepositoryInterface
     #[\Override]
     public function all(): array
     {
-        return array_map(
-            self::hydrate(...),
-            $this->db->fetchAll('SELECT ' . self::COLUMNS . ' FROM tasks ORDER BY created_at DESC, id'),
-        );
+        return array_map(self::hydrate(...), $this->db->fetchAll(<<<'SQL'
+            SELECT
+              id,
+              title,
+              done,
+              rev,
+              created_at
+            FROM
+              tasks
+            ORDER BY
+              created_at DESC,
+              id
+            SQL));
     }
 
     #[\Override]
@@ -60,7 +72,21 @@ final readonly class PdoTaskRepository implements TaskRepositoryInterface
     public function find(string $id): Result
     {
         return $this->db
-            ->fetchOne('SELECT ' . self::COLUMNS . ' FROM tasks WHERE id = :id', ['id' => $id])
+            ->fetchOne(
+                <<<'SQL'
+                    SELECT
+                      id,
+                      title,
+                      done,
+                      rev,
+                      created_at
+                    FROM
+                      tasks
+                    WHERE 1=1
+                      AND id = :id
+                    SQL,
+                ['id' => $id],
+            )
             ->map(self::hydrate(...));
     }
 
@@ -87,14 +113,32 @@ final readonly class PdoTaskRepository implements TaskRepositoryInterface
                 $id,
             ): Result {
                 $rev = $tx
-                    ->fetchOne('SELECT rev FROM tasks WHERE id = :id', ['id' => $id])
+                    ->fetchOne(
+                        <<<'SQL'
+                            SELECT
+                              rev
+                            FROM
+                              tasks
+                            WHERE 1=1
+                              AND id = :id
+                            SQL,
+                        ['id' => $id],
+                    )
                     ->map(static fn(Row $row): int => $row->int('rev'))
                     ->unwrapOr(0);
 
                 if ($rev > 0) {
-                    $tx->execute('DELETE FROM tasks WHERE id = :id', ['id' => $id])->expect(
-                        'Nothing references a task.',
-                    );
+                    $tx
+                        ->execute(
+                            <<<'SQL'
+                                DELETE FROM
+                                  tasks
+                                WHERE 1=1
+                                  AND id = :id
+                                SQL,
+                            ['id' => $id],
+                        )
+                        ->expect('Nothing references a task.');
                     self::record($tx, ChangeKind::Delete, $id, $rev + 1, null);
                 }
 
@@ -119,10 +163,28 @@ final readonly class PdoTaskRepository implements TaskRepositoryInterface
                     $task,
                 );
             },
-            $this->db->fetchAll('SELECT seq, kind, task_id, rev, task FROM changes WHERE seq > :seq ORDER BY seq LIMIT :limit', [
-                'seq' => $seq,
-                'limit' => $limit,
-            ]),
+            $this->db->fetchAll(
+                <<<'SQL'
+                    SELECT
+                      seq,
+                      kind,
+                      task_id,
+                      rev,
+                      task
+                    FROM
+                      changes
+                    WHERE 1=1
+                      AND seq > :seq
+                    ORDER BY
+                      seq
+                    LIMIT
+                      :limit
+                    SQL,
+                [
+                    'seq' => $seq,
+                    'limit' => $limit,
+                ],
+            ),
         );
     }
 
@@ -134,22 +196,46 @@ final readonly class PdoTaskRepository implements TaskRepositoryInterface
         $params = ['id' => $draft->id, 'title' => $draft->title, 'done' => $draft->done];
 
         // Compare-and-swap in one statement: no row matched means someone else wrote first.
-        $written = $draft->baseRev === 0
-            ? $db->execute(
-                'INSERT INTO tasks (id, title, done, rev, created_at) VALUES (:id, :title, :done, 1, :created_at)',
-                $params + ['created_at' => $now->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.v')],
-            )
-            : $db->execute(
-                'UPDATE tasks SET title = :title, done = :done, rev = rev + 1 WHERE id = :id AND rev = :rev',
-                $params + ['rev' => $draft->baseRev],
-            );
+        $written = $draft->baseRev === 0 ? $db->execute(<<<'SQL'
+                INSERT INTO
+                  tasks (id, title, done, rev, created_at)
+                VALUES
+                  (:id, :title, :done, 1, :created_at)
+                SQL, $params
+            + [
+                'created_at' => $now->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s.v'),
+            ]) : $db->execute(<<<'SQL'
+                UPDATE
+                  tasks
+                SET
+                  title = :title,
+                  done = :done,
+                  rev = rev + 1
+                WHERE 1=1
+                  AND id = :id
+                  AND rev = :rev
+                SQL, $params + ['rev' => $draft->baseRev]);
 
         if ($written->unwrapOr(0) === 0) {
             return err(new TaskConflict($draft->id));
         }
 
         $task = $db
-            ->fetchOne('SELECT ' . self::COLUMNS . ' FROM tasks WHERE id = :id', ['id' => $draft->id])
+            ->fetchOne(
+                <<<'SQL'
+                    SELECT
+                      id,
+                      title,
+                      done,
+                      rev,
+                      created_at
+                    FROM
+                      tasks
+                    WHERE 1=1
+                      AND id = :id
+                    SQL,
+                ['id' => $draft->id],
+            )
             ->map(self::hydrate(...))
             ->expect('The row was just written.');
         self::record($db, ChangeKind::Upsert, $task->id, $task->rev, $task);
@@ -160,12 +246,20 @@ final readonly class PdoTaskRepository implements TaskRepositoryInterface
     private static function record(DatabaseInterface $db, ChangeKind $kind, string $id, int $rev, ?Task $task): void
     {
         $db
-            ->execute('INSERT INTO changes (kind, task_id, rev, task) VALUES (:kind, :task_id, :rev, :task)', [
-                'kind' => $kind,
-                'task_id' => $id,
-                'rev' => $rev,
-                'task' => $task === null ? null : json_encode($task, JSON_THROW_ON_ERROR),
-            ])
+            ->execute(
+                <<<'SQL'
+                    INSERT INTO
+                      changes (kind, task_id, rev, task)
+                    VALUES
+                      (:kind, :task_id, :rev, :task)
+                    SQL,
+                [
+                    'kind' => $kind,
+                    'task_id' => $id,
+                    'rev' => $rev,
+                    'task' => $task === null ? null : json_encode($task, JSON_THROW_ON_ERROR),
+                ],
+            )
             ->expect('The change feed has no constraints to violate.');
     }
 

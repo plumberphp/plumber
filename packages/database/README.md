@@ -18,16 +18,53 @@ $db = new Database(new Sqlite()); // in memory; or Postgres / MySql, see below
 // DDL can't violate a constraint: `(void)` says the result is ignored on purpose.
 (void) $db->execute('CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE)');
 
-$added = $db->execute('INSERT INTO users (email) VALUES (?)', ['ada@example.com']);
+$added = $db->execute(
+    <<<'SQL'
+        INSERT INTO
+          users (email)
+        VALUES
+          (?)
+        SQL,
+    ['ada@example.com'],
+);
 // Ok(1): the affected rows
 
-$again = $db->execute('INSERT INTO users (email) VALUES (?)', ['ada@example.com']);
+$again = $db->execute(
+    <<<'SQL'
+        INSERT INTO
+          users (email)
+        VALUES
+          (?)
+        SQL,
+    ['ada@example.com'],
+);
 // Err(ConstraintViolation): the email is taken, nothing was thrown
 
-$user = $db->fetchOne('SELECT id, email FROM users WHERE id = :id', ['id' => 99]);
+$user = $db->fetchOne(
+    <<<'SQL'
+        SELECT
+          id,
+          email
+        FROM
+          users
+        WHERE 1=1
+          AND id = :id
+        SQL,
+    ['id' => 99],
+);
 // Err(RowNotFound): no such user
 
-$moved = $db->transaction(fn($db) => $db->execute('UPDATE users SET email = ? WHERE id = 1', ['ada@example.org']));
+$moved = $db->transaction(fn($db) => $db->execute(
+    <<<'SQL'
+        UPDATE
+          users
+        SET
+          email = ?
+        WHERE 1=1
+          AND id = 1
+        SQL,
+    ['ada@example.org'],
+));
 // Ok(1): committed. An Err (or an exception) would have rolled it back.
 ```
 

@@ -85,7 +85,19 @@ is missing or has another type. `NUMERIC`/`DECIMAL` arrive as strings: `string()
 (`u.id`, `t.id` in a join) leave only the last, with no error, so alias them (`u.id AS user_id`).
 
 ```php
-$row = $db->fetchOne('SELECT id, role, nick FROM users WHERE id = ?', [1])->unwrap();
+$row = $db->fetchOne(
+    <<<'SQL'
+        SELECT
+          id,
+          role,
+          nick
+        FROM
+          users
+        WHERE 1=1
+          AND id = ?
+        SQL,
+    [1],
+)->unwrap();
 
 $row->int('id');                                   // 1
 $row->enum('role', Role::class);                   // Role::Member, from a backed enum's value
@@ -101,10 +113,16 @@ Use `?` for one or two obvious values, names from three up.
 ```php
 $row = $db->fetchOne(
     <<<'SQL'
-        SELECT id, name, email
-        FROM users
-        WHERE email = :email
-        LIMIT 1
+        SELECT
+          id,
+          name,
+          email
+        FROM
+          users
+        WHERE 1=1
+          AND email = :email
+        LIMIT
+          1
         SQL,
     ['email' => $email],
 );
@@ -148,9 +166,14 @@ final readonly class UserRepository
         return $this->db
             ->fetchOne(
                 <<<'SQL'
-                    SELECT id, name, email
-                    FROM users
-                    WHERE id = :id
+                    SELECT
+                      id,
+                      name,
+                      email
+                    FROM
+                      users
+                    WHERE 1=1
+                      AND id = :id
                     SQL,
                 ['id' => $id],
             )
@@ -161,7 +184,15 @@ final readonly class UserRepository
     public function add(NewUser $user): Result // Result<User, EmailTaken>
     {
         return $this->db
-            ->execute('INSERT INTO users (name, email) VALUES (:name, :email)', $user->toParams())
+            ->execute(
+                <<<'SQL'
+                    INSERT INTO
+                      users (name, email)
+                    VALUES
+                      (:name, :email)
+                    SQL,
+                $user->toParams(),
+            )
             ->map(fn(): User => new User((int) $this->db->lastInsertId(), $user->name, $user->email))
             ->mapErr(static fn(ConstraintViolation $_): EmailTaken => new EmailTaken($user->email));
     }
@@ -169,7 +200,17 @@ final readonly class UserRepository
     public function rename(int $id, string $name): Result // Result<null, UserNotFound>
     {
         $rows = $this->db
-            ->execute('UPDATE users SET name = :name WHERE id = :id', ['name' => $name, 'id' => $id])
+            ->execute(
+                <<<'SQL'
+                    UPDATE
+                      users
+                    SET
+                      name = :name
+                    WHERE 1=1
+                      AND id = :id
+                    SQL,
+                ['name' => $name, 'id' => $id],
+            )
             ->expect('Renaming a user cannot violate a constraint.');
 
         return $rows === 1 ? ok(null) : err(new UserNotFound($id));
@@ -180,11 +221,18 @@ final readonly class UserRepository
     {
         return array_map(self::hydrate(...), $this->db->fetchAll(
             <<<'SQL'
-                SELECT id, name, email
-                FROM users
-                WHERE id > :after
-                ORDER BY id
-                LIMIT :limit
+                SELECT
+                  id,
+                  name,
+                  email
+                FROM
+                  users
+                WHERE 1=1
+                  AND id > :after
+                ORDER BY
+                  id
+                LIMIT
+                  :limit
                 SQL,
             ['after' => $afterId, 'limit' => $limit],
         ));
@@ -271,10 +319,27 @@ statement.
 
 ```php
 $db->transaction(static fn(DatabaseInterface $db): Result => $db
-    ->execute('UPDATE accounts SET balance = balance - :amount WHERE id = :id', ['amount' => $amount, 'id' => $from])
+    ->execute(
+        <<<'SQL'
+            UPDATE
+              accounts
+            SET
+              balance = balance - :amount
+            WHERE 1=1
+              AND id = :id
+            SQL,
+        ['amount' => $amount, 'id' => $from],
+    )
     ->mapErr(static fn(ConstraintViolation $_): InsufficientFunds => new InsufficientFunds($from))
     ->andThen(static fn(): Result => $db->execute(
-        'UPDATE accounts SET balance = balance + :amount WHERE id = :id',
+        <<<'SQL'
+            UPDATE
+              accounts
+            SET
+              balance = balance + :amount
+            WHERE 1=1
+              AND id = :id
+            SQL,
         ['amount' => $amount, 'id' => $to],
     )));
 ```
@@ -284,11 +349,29 @@ Three steps or more, or a later step needing an earlier value: `Plumber\Result\g
 
 ```php
 $db->transaction(static fn(DatabaseInterface $db): Result => gen(static function () use ($db, $user, $teamId): Generator {
-    $id = yield from $db->execute('INSERT INTO users (name, email) VALUES (:name, :email)', $user->toParams())
+    $id = yield from $db
+        ->execute(
+            <<<'SQL'
+                INSERT INTO
+                  users (name, email)
+                VALUES
+                  (:name, :email)
+                SQL,
+            $user->toParams(),
+        )
         ->map(static fn(): int => (int) $db->lastInsertId())
         ->mapErr(static fn(ConstraintViolation $_): EmailTaken => new EmailTaken($user->email))
         ->bind();
-    yield from $db->execute('INSERT INTO memberships (user_id, team_id) VALUES (:user, :team)', ['user' => $id, 'team' => $teamId])
+    yield from $db
+        ->execute(
+            <<<'SQL'
+                INSERT INTO
+                  memberships (user_id, team_id)
+                VALUES
+                  (:user, :team)
+                SQL,
+            ['user' => $id, 'team' => $teamId],
+        )
         ->mapErr(static fn(ConstraintViolation $_): TeamNotFound => new TeamNotFound($teamId)) // foreign key
         ->bind();
 

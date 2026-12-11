@@ -138,7 +138,15 @@ prepares off. Never build SQL from request data; bind it:
 
 ```php
 // :email is bound: it never becomes part of the SQL.
-$result = $db->execute('INSERT INTO users (email) VALUES (:email)', ['email' => $email]);
+$result = $db->execute(
+    <<<'SQL'
+        INSERT INTO
+          users (email)
+        VALUES
+          (:email)
+        SQL,
+    ['email' => $email],
+);
 ```
 
 `execute()` returns a `Result`: a constraint violation is an `Err` you handle, other SQL errors throw. A

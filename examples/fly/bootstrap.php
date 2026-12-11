@@ -35,11 +35,25 @@ $app->get('/up', static function (DatabaseInterface $db): array {
     return ['status' => 'ok'];
 });
 
-$app->get('/notes', static fn(DatabaseInterface $db): array => array_map(static fn(Row $row): array => [
-    'id' => $row->int('id'),
-    'text' => $row->string('text'),
-    'created_at' => $row->string('created_at'),
-], $db->fetchAll('SELECT id, text, created_at FROM notes ORDER BY id DESC LIMIT 50')));
+$app->get('/notes', static fn(DatabaseInterface $db): array => array_map(
+    static fn(Row $row): array => [
+        'id' => $row->int('id'),
+        'text' => $row->string('text'),
+        'created_at' => $row->string('created_at'),
+    ],
+    $db->fetchAll(<<<'SQL'
+        SELECT
+          id,
+          text,
+          created_at
+        FROM
+          notes
+        ORDER BY
+          id DESC
+        LIMIT
+          50
+        SQL),
+));
 
 // Writing needs the API_KEY secret: `Authorization: Bearer <key>`.
 $app->post('/notes', static function (
@@ -59,9 +73,17 @@ $app->post('/notes', static function (
         return $respond->json(['errors' => ['text' => 'Between 1 and 500 characters.']], 422);
     }
 
-    $db->execute('INSERT INTO notes (text) VALUES (:text)', ['text' => $text])->expect(
-        'A note has no constraint to break.',
-    );
+    $db
+        ->execute(
+            <<<'SQL'
+                INSERT INTO
+                  notes (text)
+                VALUES
+                  (:text)
+                SQL,
+            ['text' => $text],
+        )
+        ->expect('A note has no constraint to break.');
 
     return $respond->json(['id' => (int) $db->lastInsertId(), 'text' => $text], 201);
 });
