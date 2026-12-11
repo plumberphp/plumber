@@ -308,8 +308,70 @@ $db->fetchAll('SELECT * FROM users WHERE id = :id', ['x' => 1]);
 ```
 
 SQLite binds a placeholder left without a value as `NULL` instead of failing, so a test on SQLite won't
-catch that one. Don't repeat a name in one statement either: MySQL and MariaDB with native prepares
-reject it, PostgreSQL and SQLite allow it, so a query that repeats one isn't portable.
+catch that one.
+
+### A name used twice
+
+PostgreSQL and SQLite accept the same name more than once in a statement, and bind the one value to every
+place. MySQL and MariaDB, with native prepares, reject it (`SQLSTATE[HY093]: Invalid parameter number`).
+So a query that repeats a name passes its tests on SQLite and fails in production on MySQL. Give each
+place its own name, with the same value:
+
+```php
+$db->fetchAll(
+    'SELECT * FROM users WHERE name = :name OR nickname = :nickname',
+    ['name' => $name, 'nickname' => $name],
+);
+```
+
+`Database` doesn't rename repeated names for you. To do it, it would have to find the placeholders in your
+SQL, which means telling them apart from a `:word` inside a string literal, a comment or a quoted
+identifier, from PostgreSQL's `::int` casts, and from what each server's dialect adds. PDO already does that
+parsing when it prepares the statement; a second parser in this package that disagreed with it, even
+rarely, would bind a value to the wrong place without an error, which is worse than the `HY093` you get
+now. Turning on `PDO::ATTR_EMULATE_PREPARES` for MySQL makes repeated names work too, but for every query:
+the values are then escaped into the SQL text by PHP instead of being sent apart from it.
+
+If you write the SQL yourself and know it has none of those cases, a helper of your own is a few lines.
+This one keeps the first `:name` and renames the next ones (`:name_2`, `:name_3`), copying the value:
+
+```php
+/**
+ * For SQL you wrote, with no ':word' in a string literal or a comment. Keys without their colon.
+ *
+ * @param array<non-empty-string, int|float|string|bool|BackedEnum|null> $params
+ *
+ * @return array{string, array<non-empty-string, int|float|string|bool|BackedEnum|null>}
+ */
+function uniquePlaceholders(string $sql, array $params): array
+{
+    $seen = [];
+    $sql = preg_replace_callback(
+        '/(?<!:):([A-Za-z_]\w*)/', // not the second colon of a ::cast
+        static function (array $m) use (&$seen, &$params): string {
+            $count = $seen[$m[1]] = ($seen[$m[1]] ?? 0) + 1;
+            if ($count === 1) {
+                return $m[0];
+            }
+
+            $params["{$m[1]}_{$count}"] = $params[$m[1]];
+
+            return ":{$m[1]}_{$count}";
+        },
+        $sql,
+    );
+
+    return [$sql, $params];
+}
+
+$users = $db->fetchAll(...uniquePlaceholders(
+    'SELECT * FROM users WHERE name = :name OR nickname = :name',
+    ['name' => $name],
+));
+```
+
+The same idea fits a decorator around `DatabaseInterface`, like the [`TimedDatabase`](#timing-queries)
+one, if you'd rather not call it at every query.
 
 ### Objects as parameters
 

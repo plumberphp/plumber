@@ -27,6 +27,8 @@
         "PGRES",
         "pgsql",
         "polynomially",
+        "preg",
+        "recognises",
         "reka",
         "rwaxc",
         "Sapi",
@@ -36,6 +38,8 @@
         "shivammathur",
         "SSLMODE",
         "tmpfs",
+        "unaliased",
+        "usleep",
         "Vite",
         "vitepress",
         "waxc"
