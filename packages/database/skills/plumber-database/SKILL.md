@@ -122,7 +122,11 @@ statements.
   given twice, or values that don't match the placeholders. Mago flags mixed keys and wrong value types
   statically.
 - SQLite binds a placeholder without a value as NULL (MySQL/PostgreSQL throw), and a repeated name works
-  on SQLite and PostgreSQL but throws on MySQL/MariaDB: don't rely on either.
+  on SQLite and PostgreSQL but throws on MySQL/MariaDB (`HY093`): don't rely on either. Give each place
+  its own name with the same value (`:name` / `:nickname`, both `$name`). `Database` never renames them: that
+  needs an SQL parser (string literals, comments, `::` casts) that could disagree with PDO's and bind a value
+  to the wrong place silently. Users who want it write their own helper or decorator
+  (`uniquePlaceholders()` in the docs, "A name used twice").
 
 Every query method is `#[\NoDiscard]`: use the return value, or write `(void) $db->execute(…)` for a
 statement whose failure can't happen (DDL in a migration or a test).

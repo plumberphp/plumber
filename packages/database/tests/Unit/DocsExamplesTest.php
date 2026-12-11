@@ -130,6 +130,27 @@ describe('the documented quick start', function (): void {
 });
 
 describe('the documented query examples', function (): void {
+    it('renames a repeated name with uniquePlaceholders(), taken from the docs as it is', function (): void {
+        preg_match('/```php\n(\/\*\*\n \* For SQL you wrote.*?\n})\n/s', (string) file_get_contents(__DIR__ . '/../../docs/index.md'), $m);
+        if (!function_exists('uniquePlaceholders')) {
+            eval($m[1]);
+        }
+
+        [$sql, $params] = uniquePlaceholders(
+            'SELECT :name AS a, :name AS b, :address AS c, :name AS d, CAST(1 AS INTEGER)::int AS e',
+            ['name' => 'asd', 'address' => 'x'],
+        );
+
+        expect($sql)->toBe('SELECT :name AS a, :name_2 AS b, :address AS c, :name_3 AS d, CAST(1 AS INTEGER)::int AS e')
+            ->and($params)->toBe(['name' => 'asd', 'address' => 'x', 'name_2' => 'asd', 'name_3' => 'asd']);
+
+        $db = new Database(new Sqlite());
+        $row = $db->fetchOne(...uniquePlaceholders('SELECT :name AS a, :name AS b, :address AS c', ['name' => 'asd', 'address' => 'x']))
+            ->unwrap();
+
+        expect($row->columns)->toBe(['a' => 'asd', 'b' => 'asd', 'c' => 'x']);
+    });
+
     it('runs only the first of two statements on SQLite, and a schema file through exec()', function (): void {
         $schema = 'CREATE TABLE a (x INTEGER); CREATE TABLE b (x INTEGER)';
         $memory = new Database(new Sqlite());
