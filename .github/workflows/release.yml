@@ -1,5 +1,5 @@
-# A pushed v* tag runs the checks again and creates the GitHub release with notes generated from the
-# conventional commits since the previous tag, then rebuilds the docs site. Packagist picks the tag up through its
+# A pushed v* tag runs the checks again, then pushes the tag to every split, creates the GitHub release with notes
+# generated from the conventional commits since the previous tag, and rebuilds the docs site. Packagist picks the tag up through its
 # GitHub webhook.
 name: Release
 
@@ -12,6 +12,7 @@ permissions: {}
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
@@ -28,9 +29,18 @@ jobs:
       # `check` runs the suite without a coverage driver; the 98% floor is its own script (a tag needs no green Tests run).
       - run: composer coverage
 
-  release:
+  # The tag reaches the split repositories, and so Packagist, only after the checks passed.
+  split:
     needs: check
+    permissions:
+      contents: read
+    uses: ./.github/workflows/split.yml
+    secrets: inherit
+
+  release:
+    needs: split
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
     steps:
@@ -45,6 +55,7 @@ jobs:
   docs:
     needs: release
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       actions: write
     steps:
