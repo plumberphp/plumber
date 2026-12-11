@@ -270,6 +270,97 @@ describe('the documented lock example', function (): void {
     });
 });
 
+/**
+ * Loads transactionWithRetry() and ReserveOrder from docs/index.md as they are written, once.
+ *
+ * @return list<string> the statements of the reservation example's schema
+ */
+function databaseDocsReservation(): array
+{
+    $docs = (string) file_get_contents(__DIR__ . '/../../docs/index.md');
+    if (!function_exists('transactionWithRetry')) {
+        preg_match('/```php\n(use [^`]*?function transactionWithRetry.*?)```/s', $docs, $retry);
+        eval($retry[1]);
+    }
+
+    preg_match("/## Example: reserving an order's stock(.*?)\n## /s", $docs, $section);
+    if (!class_exists('ReserveOrder')) {
+        preg_match('/```php\n(.*?)```/s', $section[1], $code);
+        eval($code[1]);
+    }
+
+    preg_match('/```sql\n(.*?)```/s', $section[1], $schema);
+
+    return array_values(array_filter(array_map('trim', explode(';', $schema[1]))));
+}
+
+describe('the documented order reservation', function (): void {
+    beforeEach(function (): void {
+        $this->path = sys_get_temp_dir() . '/plumber-reserve-' . getmypid() . '.sqlite';
+        if (is_file($this->path)) {
+            unlink($this->path);
+        }
+        $this->db = new Database(new Sqlite($this->path));
+        foreach (databaseDocsReservation() as $statement) {
+            (void) $this->db->execute($statement);
+        }
+        (void) $this->db->execute("INSERT INTO orders (id) VALUES (1), (2), (3)");
+        (void) $this->db->execute('INSERT INTO products (id, stock) VALUES (10, 5), (20, 1)');
+        (void) $this->db->execute('INSERT INTO order_lines VALUES (1, 10, 2), (1, 20, 1), (2, 10, 1), (2, 20, 1), (3, 10, 1)');
+        $this->stock = fn(): array => array_map(
+            static fn(Row $row): int => $row->int('stock'),
+            $this->db->fetchAll('SELECT stock FROM products ORDER BY id'),
+        );
+        $this->status = fn(int $id): string => $this->db
+            ->fetchOne('SELECT status FROM orders WHERE id = ?', [$id])
+            ->unwrap()
+            ->string('status');
+    });
+
+    afterEach(function (): void {
+        $this->db->disconnect();
+        if (is_file($this->path)) {
+            unlink($this->path);
+        }
+    });
+
+    it('reserves every line, and answers OrderNotPending to a second try', function (): void {
+        $reserve = new ReserveOrder($this->db);
+
+        expect($reserve(1)->unwrap())->toBe(2)
+            ->and(($this->stock)())->toBe([3, 0])
+            ->and(($this->status)(1))->toBe('reserved')
+            ->and($this->db->fetchAll('SELECT * FROM reservations'))->toHaveCount(2)
+            ->and($reserve(1)->unwrapErr())->toEqual(new OrderNotPending(1, 'reserved'));
+    });
+
+    it('rolls back the claim and the lines taken before a short one', function (): void {
+        $reserve = new ReserveOrder($this->db);
+        $reserve(1)->unwrap(); // takes the last unit of product 20
+
+        expect($reserve(2)->unwrapErr())->toEqual(new OutOfStock(20))
+            ->and(($this->stock)())->toBe([3, 0]) // product 10's unit came back
+            ->and(($this->status)(2))->toBe('pending')
+            ->and($this->db->fetchAll('SELECT * FROM reservations WHERE order_id = 2'))->toBe([]);
+    });
+
+    it('answers OrderNotFound for an order that does not exist', function (): void {
+        expect(new ReserveOrder($this->db)(99)->unwrapErr())->toEqual(new OrderNotFound(99));
+    });
+
+    it('answers OrderBusy without running the work while another connection holds the order', function (): void {
+        $other = new Database(new Sqlite($this->path));
+        $reserve = new ReserveOrder($this->db, lockTimeout: 0);
+
+        $busy = $other->lock('reserve-order-3', static fn(): Result => ok($reserve(3)))->unwrap();
+        $other->disconnect();
+
+        expect($busy->unwrapErr())->toEqual(new OrderBusy(3))
+            ->and(($this->status)(3))->toBe('pending')
+            ->and($reserve(3)->unwrap())->toBe(1); // free again
+    });
+});
+
 describe('the documented retry of a deadlock or a busy SQLite file', function (): void {
     it('runs the work again after a serialization failure, and commits', function (): void {
         $db = new Database(new Sqlite());

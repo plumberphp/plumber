@@ -306,6 +306,13 @@ LIMIT 1 FOR UPDATE SKIP LOCKED")` then `execute("UPDATE jobs SET status = 'runni
 MariaDB 10.6+, PostgreSQL 9.5+). Outside a transaction `FOR UPDATE` locks nothing. SQLite: one
 `UPDATE … WHERE id = (SELECT … LIMIT 1) RETURNING id, payload` through `fetchOne()`.
 
+Order reservation pattern (docs: "Example: reserving an order's stock"): `lock("reserve-order-{$id}")` around
+`transactionWithRetry()`; claim with `UPDATE orders SET status = 'reserved' WHERE id = ? AND status = 'pending'`
+(0 rows: read the status → `OrderNotFound` or `OrderNotPending`, `reserved` = idempotent success); take each line
+in product id order with `UPDATE products SET stock = stock - :quantity WHERE id = :product AND stock >= :needed`
+(0 rows → `return err(new OutOfStock(...))`, which rolls back the claim and earlier lines); side effects only after
+`Ok`. `LockNotAcquired` → `OrderBusy` (409); `PDOException` → 503, safe to resend thanks to the claim.
+
 ## Locks
 
 A named advisory lock: a mutex across processes and servers (MySQL `GET_LOCK`, PostgreSQL
