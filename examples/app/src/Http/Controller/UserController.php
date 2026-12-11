@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controller;
 
+use App\Shared\Error\InvalidInput;
 use App\User\Contract\UserRepositoryInterface;
 use App\User\Entity\User;
 use App\User\Error\EmailTaken;
-use App\User\Error\InvalidInput;
 use App\User\Error\UserNotFound;
 use App\User\UseCase\RegisterUser;
 use Plumber\Http\Enum\Method;

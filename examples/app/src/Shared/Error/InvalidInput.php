@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\User\Error;
+namespace App\Shared\Error;
 
 final readonly class InvalidInput
 {

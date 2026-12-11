@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\User\Dto\NewUser;
-use App\User\Error\InvalidInput;
+use App\Shared\Error\InvalidInput;
 
 /**
  * @param array<array-key, mixed> $input
@@ -67,8 +67,16 @@ describe('NewUser', function (): void {
         $error = NewUser::fromInput([])->unwrapErr();
 
         expect($error)->toBeInstanceOf(InvalidInput::class);
-        expect(array_keys($error->errors))->toBe(['name', 'email']);
-        expect($error->errors['name'])->toContain('100 characters');
-        expect($error->errors['email'])->toContain('email');
+        expect($error->errors)->toBe(['name' => 'Name must be present', 'email' => 'Email must be present']);
+    });
+
+    it('says what is wrong with each field, one line per field', function (): void {
+        expect(NewUser::fromInput(['name' => str_repeat('x', 101), 'email' => 'ada@'])->unwrapErr()->errors)->toBe([
+            'name' => 'The length of Name must be between 1 and 100',
+            'email' => 'Email must be an email address',
+        ]);
+        expect(NewUser::fromInput(['name' => "Ada\u{202E}", 'email' => 'ada@example.com'])->unwrapErr()->errors)->toBe([
+            'name' => 'Name must not contain control or formatting characters',
+        ]);
     });
 });
