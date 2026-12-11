@@ -29,6 +29,9 @@ final class ScriptedDriver implements DriverInterface
     /** @var list<PDO> the connection of each unlock() */
     public array $unlocked = [];
 
+    /** @var array<string, PDOException> unlock() of these names records the call, then throws */
+    public array $unlockFailures = [];
+
     /** @var list<bool|PDOException> consumed one per tryLock(): an empty list grants the lock */
     public array $answers = [];
 
@@ -62,5 +65,8 @@ final class ScriptedDriver implements DriverInterface
     public function unlock(PDO $pdo, string $name): void
     {
         $this->unlocked[] = $pdo;
+        if (array_key_exists($name, $this->unlockFailures)) {
+            throw $this->unlockFailures[$name];
+        }
     }
 }

@@ -48,6 +48,18 @@ final class Database implements DatabaseInterface
      */
     private bool $transacting = false;
 
+    /**
+     * A failed unlock or rollback left the connection in doubt: drop it, but only once no transaction or lock runs
+     * on it, since a new connection would let their work go on without them (dropping it then also releases a
+     * session lock the failed unlock left held).
+     */
+    private bool $dropConnection = false;
+
+    /** Whether transaction() or lock() runs work on the connection: it must not be replaced until they end. */
+    private bool $pinned {
+        get => $this->transacting || $this->locks !== [];
+    }
+
     /** Statements that failed so far: transaction() compares it before its COMMIT, to know one failed in the work. */
     private int $failedStatements = 0;
 
@@ -69,7 +81,12 @@ final class Database implements DatabaseInterface
     #[\Override]
     public function disconnect(): void
     {
-        $this->refuseInsideTransaction("Can't disconnect inside a transaction.");
+        if ($this->pinned) {
+            throw new LogicException(
+                "Can't disconnect inside a transaction or a lock: the rest of the work would run outside the"
+                . ' transaction or without the lock.',
+            );
+        }
 
         $pdo = $this->pdo;
         $this->pdo = null;
@@ -133,7 +150,9 @@ final class Database implements DatabaseInterface
     #[\NoDiscard('an Err rolled the transaction back')]
     public function transaction(callable $work): Result
     {
-        $this->refuseInsideTransaction('Transactions cannot be nested.');
+        if ($this->transacting) {
+            throw new LogicException('Transactions cannot be nested.');
+        }
 
         $this->reconnecting(fn(): bool => $this->pdo()->beginTransaction());
         $pdo = $this->pdo();
@@ -150,13 +169,12 @@ final class Database implements DatabaseInterface
                     $pdo->rollBack();
                 } catch (PDOException) {
                     // The connection died with the transaction: nothing left to roll back, and the exception the
-                    // work threw (if any) is the one worth seeing. Reconnect on the next query, unless a lock
-                    // died with it: a new connection would let the work go on without the lock, so lock() drops it.
-                    if ($this->locks === []) {
-                        $this->pdo = null;
-                    }
+                    // work threw (if any) is the one worth seeing. Reconnect on the next query.
+                    $this->dropConnection = true;
                 }
             }
+
+            $this->dropWhenUnpinned();
         }
     }
 
@@ -187,15 +205,15 @@ final class Database implements DatabaseInterface
             return $work($this);
         } finally {
             unset($this->locks[$name]);
-            // A new connection means the lock died with the old one.
-            if ($this->pdo === $pdo) {
-                try {
-                    $this->driver->unlock($pdo, $name);
-                } catch (PDOException) {
-                    // Dropping the connection releases the lock, and keeps the work's own exception (if any).
-                    $this->pdo = null;
-                }
+            // The connection can't change while a lock is held: nothing drops it then, and disconnect() refuses.
+            try {
+                $this->driver->unlock($pdo, $name);
+            } catch (PDOException) {
+                // Dropping the connection releases the lock, and keeps the work's own exception (if any).
+                $this->dropConnection = true;
             }
+
+            $this->dropWhenUnpinned();
         }
     }
 
@@ -230,16 +248,11 @@ final class Database implements DatabaseInterface
         });
     }
 
-    /**
-     * For what would leave the rest of transaction()'s work outside its transaction: a second one, or a new connection
-     * (which starts in autocommit).
-     *
-     * @throws LogicException while transaction() is running its work
-     */
-    private function refuseInsideTransaction(string $message): void
+    private function dropWhenUnpinned(): void
     {
-        if ($this->transacting) {
-            throw new LogicException($message);
+        if ($this->dropConnection && !$this->pinned) {
+            $this->dropConnection = false;
+            $this->pdo = null;
         }
     }
 
@@ -321,8 +334,7 @@ final class Database implements DatabaseInterface
      */
     private function forgetLostConnection(PDOException $e): bool
     {
-        $pinned = $this->locks !== [] || $this->transacting;
-        if ($pinned || !$this->driver->isConnectionLost($e)) {
+        if ($this->pinned || !$this->driver->isConnectionLost($e)) {
             return false;
         }
 

@@ -187,8 +187,8 @@ PDO attributes go in `options` and are merged over `Database::PDO_DEFAULTS`: nat
 
 The connection opens lazily, on the first query. `$db->isConnected` says whether it is open, and
 `connect()` opens it early. `disconnect()` closes it, and the next query connects again. Inside
-`transaction()` it throws `LogicException`: the rest of the work would run on a new connection, outside the
-transaction.
+`transaction()` or `lock()` it throws `LogicException`: the rest of the work would run on a new connection,
+outside the transaction or without the lock.
 
 ### Your own driver
 
@@ -411,7 +411,7 @@ broken environment: it throws, and nothing local can fix it.
 | the SQL is wrong, a table is missing, the server is unreachable | `PDOException` |
 | a parameter can't be bound as given | `InvalidArgumentException`, before anything is sent |
 | a getter asks a column for the wrong type, or for a column the row lacks | `LogicException` |
-| `transaction()` is nested, or its work calls `disconnect()` | `LogicException` |
+| `transaction()` is nested, or the work of `transaction()` or `lock()` calls `disconnect()` | `LogicException` |
 
 A constraint violation is a value only through `execute()`. The same violation raised by `query()`,
 `fetchOne()` or `fetchAll()` (an `INSERT … RETURNING` read through them) throws.
@@ -671,7 +671,9 @@ timeouts (`idle_session_timeout`, a pooler's) above the worker's quietest stretc
 `transaction()` or `lock()` the lost connection is not replaced until the work returns: a work that
 catches the failure and queries again fails the same way, rather than writing on a new connection, outside
 the transaction or without the lock. The dead connection is dropped when the transaction or the lock ends,
-and the next query reconnects.
+and the next query reconnects. A lock taken inside a transaction whose release fails (the connection died,
+or Postgres aborted the transaction) is the same: the connection stays until the outermost transaction or
+lock ends, then is dropped, which also releases the lock.
 
 So don't wrap a statement in `try { … } catch (PDOException) { … }` inside the work to carry on: let it
 propagate, and the request fails once instead of half-writing.

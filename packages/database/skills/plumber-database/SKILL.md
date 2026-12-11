@@ -62,8 +62,8 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
 - `DB_SSLMODE` is one of `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`; an empty
   `DB_SSL_CA` or `DB_SSLMODE` counts as unset.
 - The connection opens on the first query. `connect()`, `disconnect()` and `isConnected` are on the
-  interface too. `disconnect()` throws `LogicException` inside `transaction()`: the rest of the work would
-  run on a new connection, outside the transaction.
+  interface too. `disconnect()` throws `LogicException` inside `transaction()` or `lock()`: the rest of the
+  work would run on a new connection, outside the transaction or without the lock.
 
 ## Query
 
@@ -231,8 +231,9 @@ repository against the production engine too (a CI service container) for anythi
 ## Transactions
 
 Only an `Ok` commits. An `Err` rolls back and is returned; an exception rolls back and propagates.
-Nested transactions and `disconnect()` inside the work throw `LogicException`; work that returns anything
-but a `Result` (a block closure without `return`) throws `TypeError`. A failing `COMMIT` (a deferred
+Nested transactions, and `disconnect()` inside the work of `transaction()` or `lock()`, throw
+`LogicException`; work that returns anything but a `Result` (a block closure without `return`) throws
+`TypeError`. A failing `COMMIT` (a deferred
 constraint, a dead connection) throws the `PDOException`, never an `Err`: the transaction is rolled back
 first, or the connection dropped.
 

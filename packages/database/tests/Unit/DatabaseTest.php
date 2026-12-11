@@ -459,7 +459,7 @@ describe('transactions', function (): void {
             return ok('unreachable');
         });
 
-        expect($result)->toThrow(LogicException::class, "Can't disconnect inside a transaction.");
+        expect($result)->toThrow(LogicException::class, "Can't disconnect inside a transaction or a lock");
         // the work was rolled back on its own connection, which is still the one in use
         expect(databaseCurrentPdo($db))->toBe($pdo)
             ->and($pdo->inTransaction())->toBeFalse()
@@ -851,20 +851,16 @@ describe('locks', function (): void {
             ->and($driver->unlocked)->toBe([databaseCurrentPdo($db)]);
     });
 
-    it('does not release a lock on a connection that replaced the one that took it', function (): void {
+    it('refuses to disconnect while holding a lock, which would release it', function (): void {
         $driver = new ScriptedDriver();
         $db = new Database($driver);
 
-        $result = $db->lock('job', function (DatabaseInterface $db): mixed {
-            $db->disconnect(); // the lock died with the old connection
-            $one = $db->fetchAll('SELECT 1 AS one')[0]->int('one'); // reconnects
+        expect(fn(): mixed => $db->lock('job', function (DatabaseInterface $db): never {
+            $db->disconnect();
+        }))->toThrow(LogicException::class, "Can't disconnect inside a transaction or a lock");
 
-            return ok($one);
-        });
-
-        expect($result->unwrap())->toBe(1)
-            ->and($driver->connects)->toBe(2)
-            ->and($driver->unlocked)->toBe([])
+        expect($driver->connects)->toBe(1)
+            ->and($driver->unlocked)->toHaveCount(1)
             ->and($db->isConnected)->toBeTrue();
     });
 
@@ -959,6 +955,46 @@ describe('locks', function (): void {
         })->unwrap();
 
         expect($sameConnection)->toBeTrue();
+    });
+
+    it('keeps the transaction\'s connection when a lock inside it fails to release, then drops it', function (): void {
+        $driver = new ScriptedDriver();
+        $driver->unlockFailures = ['job' => new PDOException('current transaction is aborted')];
+        $db = new Database($driver);
+        (void) $db->execute('CREATE TABLE t (id INTEGER)');
+        $pdo = databaseCurrentPdo($db);
+
+        $result = $db->transaction(function (DatabaseInterface $db): mixed {
+            (void) $db->lock('job', fn(): mixed => ok(null));
+            (void) $db->execute('INSERT INTO t VALUES (1)'); // still inside the transaction
+
+            return err('undo');
+        });
+
+        expect($result->unwrapErr())->toBe('undo')
+            ->and($pdo->query('SELECT COUNT(*) FROM t')->fetchColumn())->toBe(0)
+            ->and($driver->connects)->toBe(1)
+            ->and($db->isConnected)->toBeFalse(); // dropping it releases the lock the unlock left held
+    });
+
+    it('keeps an outer lock\'s connection when an inner lock fails to release, then drops it', function (): void {
+        $driver = new ScriptedDriver();
+        $driver->unlockFailures = ['inner' => new PDOException('gone')];
+        $db = new Database($driver);
+        $sameConnection = null;
+
+        $db->lock('outer', function (DatabaseInterface $db) use (&$sameConnection): mixed {
+            $pdo = databaseCurrentPdo($db);
+            (void) $db->lock('inner', fn(): mixed => ok(null));
+            $sameConnection = databaseCurrentPdo($db) === $pdo;
+
+            return ok(null);
+        })->unwrap();
+
+        expect($sameConnection)->toBeTrue()
+            ->and($driver->unlocked)->toHaveCount(2)
+            ->and($driver->unlocked[0])->toBe($driver->unlocked[1])
+            ->and($db->isConnected)->toBeFalse();
     });
 
     it('drops the connection when the unlock fails, keeping the work\'s own exception', function (): void {
