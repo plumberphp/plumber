@@ -13,10 +13,10 @@ through an **extension**: a small class that adds services, middleware or routes
 | --- | --- | --- |
 | [`plumberphp/core`](https://packagist.org/packages/plumberphp/core) | the framework | PHP 8.5, `ext-uri`, PSR interfaces, result-php |
 | [`plumberphp/database`](https://packagist.org/packages/plumberphp/database) | [Database](/database/): `Result`-based PDO layer, MySQL, PostgreSQL and SQLite drivers | `ext-pdo`, result-php (not core) |
-| [`plumberphp/events`](https://packagist.org/packages/plumberphp/events) | [Events](/events/): PSR-14 dispatcher and listener provider, listeners from the container | core `^0.6`, `psr/event-dispatcher`, `psr/container` |
+| [`plumberphp/events`](https://packagist.org/packages/plumberphp/events) | [Events](/events/): PSR-14 dispatcher and listener provider, listeners from the container | core `^0.7`, `psr/event-dispatcher`, `psr/container` |
 | `plumberphp/codegen` | [Codegen](/codegen/): one constant per controller method, so `User::store` is `[UserController::class, 'store']` | `php ^8.5`, `plumberphp/result-php` |
-| [`plumberphp/frankenphp`](https://packagist.org/packages/plumberphp/frankenphp) | [`FrankenPhpWorkerRuntime`](/frankenphp/): boot once, serve many | core `^0.6` |
-| [`plumberphp/mcp`](https://packagist.org/packages/plumberphp/mcp) | [MCP server](/mcp/) for coding agents: routes, container, requests of the running app | core `^0.6`, `mcp/sdk` `^0.10` |
+| [`plumberphp/frankenphp`](https://packagist.org/packages/plumberphp/frankenphp) | [`FrankenPhpWorkerRuntime`](/frankenphp/): boot once, serve many | core `^0.7` |
+| [`plumberphp/mcp`](https://packagist.org/packages/plumberphp/mcp) | [MCP server](/mcp/) for coding agents: routes, container, requests of the running app | core `^0.7`, `mcp/sdk` `^0.10` |
 
 ```sh
 composer require plumberphp/core plumberphp/events plumberphp/database plumberphp/frankenphp
@@ -115,7 +115,7 @@ packages/database/
 
 Each package is published from a read-only copy of its folder (`github.com/plumberphp/<name>`), so
 Packagist and `composer require` see an ordinary package. All packages share one version: a release tags
-them together, and `^0.6` of one works with `^0.6` of the others.
+them together, and `^0.7` of one works with `^0.7` of the others.
 
 ## Writing a package
 
@@ -131,7 +131,7 @@ and [frankenphp](https://github.com/plumberphp/plumber/tree/main/packages/franke
   first-party packages use Mago and Pest, run by `composer check` in CI.
 
 A package's `composer.json` needs little: its own name and namespace, PHP 8.5 and the narrowest
-`plumberphp/*` constraint. Use `^0.6`, the same minor as your core, because every first-party package
+`plumberphp/*` constraint. Use `^0.7`, the same minor as your core, because every first-party package
 shares one version.
 
 ```json
@@ -142,7 +142,7 @@ shares one version.
   "type": "library",
   "require": {
     "php": "^8.5",
-    "plumberphp/core": "^0.6"
+    "plumberphp/core": "^0.7"
   },
   "autoload": {
     "psr-4": { "Acme\\Health\\": "src/" }
@@ -156,6 +156,24 @@ shares one version.
 | `Runtime\SapiEmitter` | sending a PSR-7 response through the SAPI |
 | `Http\ServerRequestCreator` | building the request from the superglobals, lenient with client input |
 | `Http\Factory\HttpFactory` | all six PSR-17 factories |
+
+## Upgrading to 0.7
+
+The Result library moved to the plumberphp organization: `nandordudas/result-php` ^1 is now
+`plumberphp/result-php` ^2.0, and `NandorDudas\Result` is `Plumber\Result`. The commands are under
+[Upgrading to plumberphp/*](#upgrading-to-plumberphp). The database package closes two gaps around locks and
+keeps values out of encoded errors.
+
+| 0.6 | 0.7 |
+| --- | --- |
+| `nandordudas/result-php` ^1, `NandorDudas\Result\…` | `plumberphp/result-php` ^2.0, `Plumber\Result\…` |
+| `disconnect()` inside `lock()` released the lock while the work went on | throws `LogicException`, as inside `transaction()` |
+| a lock inside `transaction()` whose release failed dropped the connection, and the rest of the work ran outside the transaction | the connection is kept until the outermost transaction or lock ends, then dropped |
+| `json_encode()` of `RowNotFound` or `ConstraintViolation` included the parameters or the driver's message | `{"sql": …}` and `{"sqlState": …, "driverCode": …}` only |
+
+New: `$app->outerMiddleware()` for middleware that must see every response, error responses included
+([Middleware](/guide/middleware)), and `ConstraintViolation::$driverCode`, which tells a duplicate key from a
+missing parent row on MySQL ([Errors and defects](/database/#errors-and-defects)).
 
 ## Upgrading to 0.6
 

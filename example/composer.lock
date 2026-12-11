@@ -12,7 +12,7 @@
             "dist": {
                 "type": "path",
                 "url": "../packages/core",
-                "reference": "531532d61ef3d3c59f9653e326b80cc8cb592f77"
+                "reference": "74693f773992bf32c37833223c04f354a18c5e75"
             },
             "require": {
                 "ext-uri": "*",
@@ -39,7 +39,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.6.x-dev"
+                    "dev-main": "0.7.x-dev"
                 }
             },
             "autoload": {
@@ -82,7 +82,7 @@
             "dist": {
                 "type": "path",
                 "url": "../packages/database",
-                "reference": "7ca0b87be37270079ca4f9b60aa91b9ac4a3c1f3"
+                "reference": "cfd637b325f5380429c1b116c39b9086d89b4e02"
             },
             "require": {
                 "ext-pdo": "*",
@@ -98,7 +98,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.6.x-dev"
+                    "dev-main": "0.7.x-dev"
                 }
             },
             "autoload": {
@@ -142,11 +142,11 @@
             "dist": {
                 "type": "path",
                 "url": "../packages/events",
-                "reference": "5db26406c5aabe03731b058c9b0eeb4f02171a80"
+                "reference": "8f7c6eeab1bac4c79c2d4ef577266635ced214dd"
             },
             "require": {
                 "php": "^8.5",
-                "plumberphp/core": "^0.6",
+                "plumberphp/core": "^0.7",
                 "psr/container": "^2.0",
                 "psr/event-dispatcher": "^1.0"
             },
@@ -156,7 +156,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.6.x-dev"
+                    "dev-main": "0.7.x-dev"
                 }
             },
             "autoload": {
@@ -197,17 +197,17 @@
             "dist": {
                 "type": "path",
                 "url": "../packages/frankenphp",
-                "reference": "e1c9d1077b466b999f80a98d83974aafd15a2bb3"
+                "reference": "9e04e8d2d2e6d9499fc8ca044fa5032b0ac24598"
             },
             "require": {
                 "php": "^8.5",
-                "plumberphp/core": "^0.6",
+                "plumberphp/core": "^0.7",
                 "psr/http-server-handler": "^1.0"
             },
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.6.x-dev"
+                    "dev-main": "0.7.x-dev"
                 }
             },
             "autoload": {
@@ -698,7 +698,7 @@
             "dist": {
                 "type": "path",
                 "url": "../packages/codegen",
-                "reference": "68ec3d38a3def58769a5d3b0f2c431f4551b75c7"
+                "reference": "a70de8fb0ef571de0ee4bc1d14501d0893c873d4"
             },
             "require": {
                 "php": "^8.5",
@@ -710,7 +710,7 @@
             "type": "library",
             "extra": {
                 "branch-alias": {
-                    "dev-main": "0.6.x-dev"
+                    "dev-main": "0.7.x-dev"
                 }
             },
             "autoload": {

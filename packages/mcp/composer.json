@@ -21,7 +21,7 @@
     "composer-runtime-api": "^2.2",
     "mcp/sdk": "^0.10",
     "opis/json-schema": "^2.5",
-    "plumberphp/core": "^0.6",
+    "plumberphp/core": "^0.7",
     "symfony/uid": "^7.3 || ^8.0"
   },
   "minimum-stability": "stable",
@@ -39,7 +39,7 @@
   },
   "extra": {
     "branch-alias": {
-      "dev-main": "0.6.x-dev"
+      "dev-main": "0.7.x-dev"
     }
   },
   "homepage": "https://plumberphp.dev",
