@@ -458,7 +458,9 @@ Both live in the [example app](https://github.com/plumberphp/plumber/tree/main/e
 **SSE** is a plain route that returns a streamed body: `EventController::stream()` hands
 `new Response(body: new EventStream($generator))` back, and `SapiEmitter` writes each event as the generator
 yields it. `EventStream` flushes the previous event before it asks the generator for the next one, so a slow
-generator never holds back what is already produced. The route holds its PHP worker for as long as the stream
+generator never holds back what is already produced. It flushes PHP's output buffer too (`ob_flush()`):
+`output_buffering`, on in most images (4096 bytes in serversideup/php), would otherwise hold every event until the
+stream ends, since `flush()` alone only reaches the server. The route holds its PHP worker for as long as the stream
 runs, so cap it (the example stops after `?count=` events) and size the worker pool for it. Try
 `curl -N localhost:8080/events`.
 

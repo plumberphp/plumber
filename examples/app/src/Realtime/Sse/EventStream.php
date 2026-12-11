@@ -12,7 +12,8 @@ use RuntimeException;
  * A response body that is produced while it is sent: each event the generator yields becomes one SSE message.
  *
  * SapiEmitter echoes what read() returns and never flushes, so read() flushes the previous event first: the
- * client gets every event as it is produced, not when PHP's output buffer fills.
+ * client gets every event as it is produced. That means two buffers: PHP's own, which output_buffering starts every
+ * request with (4096 bytes in serversideup/php), and the server's, the only one flush() empties.
  *
  * @phpstan-type Event array{data: mixed, event?: string, id?: string|int, retry?: int}
  */
@@ -60,6 +61,15 @@ final class EventStream implements StreamInterface
         return $out . "\n";
     }
 
+    private static function flushOutput(): void
+    {
+        if (ob_get_level() > 0) {
+            ob_flush();
+        }
+
+        flush();
+    }
+
     #[\Override]
     public function read(int $length): string
     {
@@ -69,7 +79,7 @@ final class EventStream implements StreamInterface
 
         // Flush what the last read returned, then advance: next() is where a slow generator waits, so it must
         // not run before the previous event is on the wire.
-        ($this->flush ?? flush(...))();
+        ($this->flush ?? self::flushOutput(...))();
 
         if ($this->started) {
             $this->events->next();
