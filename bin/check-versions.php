@@ -28,7 +28,12 @@ $alias = $aliases[array_key_first($aliases)];
 $match = [];
 
 if (count(array_unique($aliases)) !== 1 || preg_match('/^(\d+\.\d+)\.x-dev$/', $alias, $match) !== 1) {
-    fwrite(STDERR, 'Branch aliases differ or are malformed: ' . json_encode($aliases, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR) . PHP_EOL);
+    fwrite(
+        STDERR,
+        'Branch aliases differ or are malformed: '
+        . json_encode($aliases, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR)
+        . PHP_EOL,
+    );
     exit(1);
 }
 
