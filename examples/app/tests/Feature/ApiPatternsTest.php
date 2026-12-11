@@ -1,0 +1,295 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Extension\Idempotency\Contract\IdempotencyStoreInterface;
+use App\Extension\Idempotency\Error\KeyReused;
+use App\Extension\Idempotency\Error\RequestInProgress;
+use App\Extension\Idempotency\Store\InMemoryIdempotencyStore;
+use App\Extension\Idempotency\Store\PdoIdempotencyStore;
+use App\Extension\Idempotency\ValueObject\StoredResponse;
+use App\Extension\RateLimit\Contract\RateLimitStoreInterface;
+use App\Extension\RateLimit\Store\InMemoryRateLimitStore;
+use App\Extension\RateLimit\Store\PdoRateLimitStore;
+use App\Extension\Webhooks\Contract\WebhookTransportInterface;
+use App\Extension\Webhooks\Error\DeliveryFailed;
+use App\Extension\Webhooks\Error\InvalidSignature;
+use App\Extension\Webhooks\Transport\StreamTransport;
+use App\Extension\Webhooks\ValueObject\WebhookSecret;
+use App\Extension\Webhooks\WebhookSender;
+use App\Shared\Contract\ClockInterface;
+use Plumber\App;
+use Plumber\Database\Database;
+use Plumber\Database\Driver\Sqlite;
+use Plumber\Result\Result;
+use Plumber\Tests\Support\Requests;
+use Psr\Http\Message\ResponseInterface;
+
+use function Plumber\Result\err;
+use function Plumber\Result\ok;
+
+/**
+ * Idempotency-Key, rate limits and signed webhooks: through bootstrap.php for what a client sees, on the stores
+ * directly (both implementations, the PDO ones on SQLite) for what they promise.
+ */
+const EXAMPLE_WEBHOOK_SECRET = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw';
+
+function exampleFixedClock(App $app, string $at = '2026-12-11 10:00:10'): void
+{
+    $app->container->set(ClockInterface::class, static fn(): ClockInterface => new readonly class($at) implements ClockInterface {
+        public function __construct(
+            private string $at,
+        ) {}
+
+        public function now(): DateTimeImmutable
+        {
+            return new DateTimeImmutable($this->at);
+        }
+    });
+}
+
+/**
+ * @param array<string, string> $headers
+ */
+function exampleCreateUser(App $app, string $email, array $headers = []): ResponseInterface
+{
+    return exampleV1Write($app, 'POST', '/v1/users', ['name' => 'Ada', 'email' => $email], headers: $headers);
+}
+
+function exampleSqlite(string $schema): Database
+{
+    $db = new Database(new Sqlite());
+    $db->execute($schema)->expect('A new database accepts the table.');
+
+    return $db;
+}
+
+describe('Idempotency-Key', function (): void {
+    it('answers a retry with the first response, and runs the request once', function (): void {
+        $app = exampleApp();
+
+        $first = exampleCreateUser($app, 'ada@example.com', ['Idempotency-Key' => 'k1']);
+        $retry = exampleCreateUser($app, 'ada@example.com', ['Idempotency-Key' => 'k1']);
+        $another = exampleCreateUser($app, 'grace@example.com', ['Idempotency-Key' => 'k2']);
+
+        expect($first->getStatusCode())->toBe(201)
+            ->and($first->hasHeader('Idempotent-Replayed'))->toBeFalse()
+            ->and($retry->getStatusCode())->toBe(201)
+            ->and($retry->getHeaderLine('Idempotent-Replayed'))->toBe('true')
+            ->and($retry->getHeaderLine('Location'))->toBe('/v1/users/1')
+            ->and((string) $retry->getBody())->toBe((string) $first->getBody())
+            ->and($another->getHeaderLine('Location'))->toBe('/v1/users/2')
+            ->and(exampleV1Ids(exampleV1Get($app, '/v1/users')))->toBe(['1', '2']);
+    });
+
+    it('refuses a key sent with another request, and one that is too long', function (): void {
+        $app = exampleApp();
+        exampleCreateUser($app, 'ada@example.com', ['Idempotency-Key' => 'k1']);
+
+        $reused = exampleCreateUser($app, 'grace@example.com', ['Idempotency-Key' => 'k1']);
+        $long = exampleCreateUser($app, 'grace@example.com', ['Idempotency-Key' => str_repeat('k', 256)]);
+
+        expect($reused->getStatusCode())->toBe(422)
+            ->and(Requests::decode($reused)['errors'][0]['detail'])->toContain('was sent with another request')
+            ->and($long->getStatusCode())->toBe(400);
+    });
+
+    it('frees the key of a request that failed, so the fixed retry runs', function (): void {
+        $app = exampleApp();
+
+        $invalid = exampleV1Write($app, 'POST', '/v1/users', ['name' => '', 'email' => 'ada@'], headers: ['Idempotency-Key' => 'k1']);
+        $fixed = exampleCreateUser($app, 'ada@example.com', ['Idempotency-Key' => 'k1']);
+
+        expect($invalid->getStatusCode())->toBe(422)
+            ->and($fixed->getStatusCode())->toBe(201)
+            ->and($fixed->hasHeader('Idempotent-Replayed'))->toBeFalse();
+    });
+
+    it('keeps each API key\'s keys apart', function (): void {
+        putenv('API_KEYS=a:key-a:users:read users:write;b:key-b:users:read users:write');
+        $app = exampleApp();
+        putenv('API_KEYS');
+        $create = static fn(string $apiKey, string $email): ResponseInterface => exampleSend($app, exampleV1(
+            Requests::json('POST', '/v1/users', ['data' => ['type' => 'users', 'attributes' => ['name' => 'Ada', 'email' => $email]]], EXAMPLE_JSON_API)
+                ->withHeader('Idempotency-Key', 'same'),
+            $apiKey,
+        ));
+
+        expect($create('key-a', 'a@example.com')->getStatusCode())->toBe(201)
+            ->and($create('key-b', 'b@example.com')->getHeaderLine('Location'))->toBe('/v1/users/2');
+    });
+});
+
+dataset('idempotency stores', [
+    'in memory' => [static fn(): IdempotencyStoreInterface => new InMemoryIdempotencyStore()],
+    'pdo (sqlite)' => [static fn(): IdempotencyStoreInterface => new PdoIdempotencyStore(exampleSqlite(
+        <<<'SQL'
+            CREATE TABLE idempotency_keys (
+                principal TEXT NOT NULL,
+                idempotency_key TEXT NOT NULL,
+                fingerprint TEXT NOT NULL,
+                status INTEGER NULL,
+                headers TEXT NULL,
+                body TEXT NULL,
+                created_at INTEGER NOT NULL,
+                PRIMARY KEY (principal, idempotency_key)
+            )
+            SQL,
+    ))],
+]);
+
+describe('IdempotencyStoreInterface', function (): void {
+    it('claims a key once, then reports it running, then replays it', function (Closure $make): void {
+        /** @var IdempotencyStoreInterface $store */
+        $store = $make();
+        $response = new StoredResponse(201, ['Location' => ['/v1/users/1']], '{"data":{}}');
+
+        expect($store->claim('ci', 'k', 'f', 1000)->unwrap())->toBeNull()
+            ->and($store->claim('ci', 'k', 'f', 1001)->unwrapErr())->toEqual(new RequestInProgress())
+            ->and($store->claim('ci', 'k', 'other', 1001)->unwrapErr())->toEqual(new KeyReused())
+            ->and($store->claim('other caller', 'k', 'f', 1001)->unwrap())->toBeNull();
+
+        $store->complete('ci', 'k', $response);
+
+        expect($store->claim('ci', 'k', 'f', 1002)->unwrap())->toEqual($response);
+    })->with('idempotency stores');
+
+    it('frees a released key, and one older than a day', function (Closure $make): void {
+        /** @var IdempotencyStoreInterface $store */
+        $store = $make();
+
+        expect($store->claim('ci', 'k', 'f', 1000)->unwrap())->toBeNull();
+        $store->release('ci', 'k');
+        expect($store->claim('ci', 'k', 'other', 1000)->unwrap())->toBeNull()
+            ->and($store->claim('ci', 'k', 'f', 1000 + IdempotencyStoreInterface::KEEP_SECONDS)->unwrap())->toBeNull();
+    })->with('idempotency stores');
+});
+
+describe('rate limit', function (): void {
+    it('counts per API key, then answers 429 with Retry-After until the window resets', function (): void {
+        putenv('RATE_LIMIT=2');
+        $app = exampleApp();
+        putenv('RATE_LIMIT');
+        exampleFixedClock($app, '2026-12-11 10:00:10');
+
+        $first = exampleV1Get($app, '/v1/users');
+        exampleV1Get($app, '/v1/users');
+        $limited = exampleV1Get($app, '/v1/users');
+
+        expect($first->getHeaderLine('RateLimit-Policy'))->toBe('"default";q=2;w=60')
+            ->and($first->getHeaderLine('RateLimit'))->toBe('"default";r=1;t=50')
+            ->and($limited->getStatusCode())->toBe(429)
+            ->and($limited->getHeaderLine('Retry-After'))->toBe('50')
+            ->and($limited->getHeaderLine('RateLimit'))->toBe('"default";r=0;t=50')
+            ->and(Requests::decode($limited)['errors'][0]['status'])->toBe('429');
+    });
+});
+
+dataset('rate limit stores', [
+    'in memory' => [static fn(): RateLimitStoreInterface => new InMemoryRateLimitStore()],
+    'pdo (sqlite)' => [static fn(): RateLimitStoreInterface => new PdoRateLimitStore(exampleSqlite(
+        'CREATE TABLE rate_limits (bucket TEXT NOT NULL PRIMARY KEY, window_start INTEGER NOT NULL, hits INTEGER NOT NULL)',
+    ))],
+]);
+
+describe('RateLimitStoreInterface', function (): void {
+    it('counts the hits of each bucket, and starts again in a new window', function (Closure $make): void {
+        /** @var RateLimitStoreInterface $store */
+        $store = $make();
+
+        expect([$store->hit('a', 60), $store->hit('a', 60), $store->hit('b', 60), $store->hit('a', 120)])
+            ->toBe([1, 2, 1, 1]);
+    })->with('rate limit stores');
+});
+
+final class ExampleRecordingTransport implements WebhookTransportInterface
+{
+    /** @var list<array{url: string, headers: array<string, string>, body: string}> */
+    public array $sent = [];
+
+    public function __construct(
+        private readonly bool $fail = false,
+    ) {}
+
+    #[Override]
+    public function post(string $url, array $headers, string $body): Result
+    {
+        $this->sent[] = ['url' => $url, 'headers' => $headers, 'body' => $body];
+
+        return $this->fail ? err(new DeliveryFailed('receiver down')) : ok(null);
+    }
+}
+
+describe('webhooks', function (): void {
+    it('signs as the Standard Webhooks reference does', function (): void {
+        $secret = WebhookSecret::fromString(EXAMPLE_WEBHOOK_SECRET);
+        $body = '{"test": 2432232314}';
+
+        expect($secret->sign('msg_p5jXN8AQM9LWM0D4loKWxJek', 1614265330, $body))
+            ->toBe('v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=');
+    });
+
+    it('verifies one of several signatures, and refuses a tampered, stale or incomplete message', function (): void {
+        $secret = WebhookSecret::fromString(EXAMPLE_WEBHOOK_SECRET);
+        $signature = $secret->sign('msg_1', 1000, '{}');
+        $verify = static fn(string $id, string $timestamp, string $signatures, string $body, int $now = 1000): Result => $secret
+            ->verify($id, $timestamp, $signatures, $body, $now);
+
+        expect($verify('msg_1', '1000', "v1,old {$signature}", '{}')->isOk())->toBeTrue()
+            ->and($verify('msg_1', '1000', $signature, '{"x":1}')->unwrapErr())->toEqual(new InvalidSignature('No webhook-signature matches.'))
+            ->and($verify('msg_1', '1000', $signature, '{}', now: 1301)->unwrapErr()->reason)->toContain('too far')
+            ->and($verify('', '1000', $signature, '{}')->isErr())->toBeTrue()
+            ->and($verify('msg_1', 'soon', $signature, '{}')->isErr())->toBeTrue();
+    });
+
+    it('refuses a secret that is not whsec_ and base64 of enough bytes', function (string $secret): void {
+        expect(static fn(): WebhookSecret => WebhookSecret::fromString($secret))->toThrow(InvalidArgumentException::class);
+    })->with(['plain' => ['secret'], 'not base64' => ['whsec_!!!'], 'short' => ['whsec_' . base64_encode('short')]]);
+
+    it('sends each new user to WEBHOOK_URL, signed, and verifies an inbound one', function (): void {
+        putenv('WEBHOOK_SECRET=' . EXAMPLE_WEBHOOK_SECRET);
+        putenv('WEBHOOK_URL=https://receiver.example/hooks');
+        $app = exampleApp();
+        putenv('WEBHOOK_SECRET');
+        putenv('WEBHOOK_URL');
+        $transport = new ExampleRecordingTransport();
+        $app->container->instance(WebhookTransportInterface::class, $transport);
+
+        expect(exampleRegister($app, 'Ada', 'ada@example.com')->getStatusCode())->toBe(201)
+            ->and($transport->sent)->toHaveCount(1);
+
+        // The message it sent is one this app accepts: the same secret on both ends.
+        ['url' => $url, 'headers' => $headers, 'body' => $body] = $transport->sent[0];
+        $inbound = static fn(string $body): ResponseInterface => exampleSend($app, Requests::make('POST', '/webhooks/inbound', [
+            'Content-Type' => 'application/json',
+            'webhook-id' => $headers['webhook-id'],
+            'webhook-timestamp' => $headers['webhook-timestamp'],
+            'webhook-signature' => $headers['webhook-signature'],
+        ], $body));
+
+        expect($url)->toBe('https://receiver.example/hooks')
+            ->and(json_decode($body, associative: true))->toMatchArray(['type' => 'user.registered', 'data' => ['id' => 1, 'name' => 'Ada', 'email' => 'ada@example.com', 'createdAt' => json_decode($body, associative: true)['data']['createdAt']]])
+            ->and($inbound($body)->getStatusCode())->toBe(204)
+            ->and($inbound(str_replace('Ada', 'Eve', $body))->getStatusCode())->toBe(400);
+    });
+
+    it('logs a failed delivery, and registers the user all the same', function (): void {
+        putenv('WEBHOOK_SECRET=' . EXAMPLE_WEBHOOK_SECRET);
+        putenv('WEBHOOK_URL=https://receiver.example/hooks');
+        $app = exampleApp();
+        putenv('WEBHOOK_SECRET');
+        putenv('WEBHOOK_URL');
+        $app->container->instance(WebhookTransportInterface::class, new ExampleRecordingTransport(fail: true));
+
+        $response = exampleSend($app, Requests::json('POST', '/users', ['name' => 'Ada', 'email' => 'ada@example.com']), $log);
+
+        expect($response->getStatusCode())->toBe(201)
+            ->and($log)->toContain('Webhook user.registered for user 1 failed: receiver down');
+    });
+
+    it('reports an unreachable receiver as a failed delivery', function (): void {
+        $sender = new WebhookSender(WebhookSecret::fromString(EXAMPLE_WEBHOOK_SECRET), new StreamTransport(timeout: 1.0), 'http://127.0.0.1:1/hooks');
+
+        expect($sender->send('ping', [], new DateTimeImmutable())->isErr())->toBeTrue();
+    });
+});
