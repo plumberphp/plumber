@@ -7,9 +7,9 @@
     "output": "docs/public/diagrams/database-transaction.html",
     "quality_profile": "showcase",
     "repository": {
-      "url": "https://github.com/nandordudas/plumber-database",
+      "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "afae57578ec4d989f57782c8570e76a0c1aef574"
+      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
     }
   },
   "mainPath": [
@@ -27,9 +27,9 @@
       "tag": "entry",
       "sources": [
         {
-          "path": "src/Database.php",
-          "line": 112,
-          "end_line": 119
+          "path": "packages/database/src/Database.php",
+          "line": 149,
+          "end_line": 179
         }
       ]
     },
@@ -42,9 +42,9 @@
       "explanation": "A transaction is open on the connection, so nesting is refused before anything is sent; the open transaction is left alone.",
       "sources": [
         {
-          "path": "src/Database.php",
-          "line": 116,
-          "end_line": 119
+          "path": "packages/database/src/Database.php",
+          "line": 153,
+          "end_line": 155
         }
       ]
     },
@@ -57,14 +57,14 @@
       "explanation": "beginTransaction() runs inside reconnecting(): a lost connection is replaced and the begin tried once more, since nothing has been written yet.",
       "sources": [
         {
-          "path": "src/Database.php",
-          "line": 121,
-          "end_line": 122
+          "path": "packages/database/src/Database.php",
+          "line": 157,
+          "end_line": 159
         },
         {
-          "path": "src/Database.php",
-          "line": 182,
-          "end_line": 204
+          "path": "packages/database/src/Database.php",
+          "line": 316,
+          "end_line": 327
         }
       ]
     },
@@ -76,9 +76,9 @@
       "tag": "outcome?",
       "sources": [
         {
-          "path": "src/Database.php",
-          "line": 124,
-          "end_line": 131
+          "path": "packages/database/src/Database.php",
+          "line": 160,
+          "end_line": 162
         }
       ]
     },
@@ -90,9 +90,9 @@
       "tag": "terminal",
       "sources": [
         {
-          "path": "src/Database.php",
-          "line": 126,
-          "end_line": 131
+          "path": "packages/database/src/Database.php",
+          "line": 242,
+          "end_line": 251
         }
       ]
     },
@@ -105,9 +105,9 @@
       "explanation": "Reached for an Err result, an exception from the work, or a commit() that failed.",
       "sources": [
         {
-          "path": "src/Database.php",
-          "line": 132,
-          "end_line": 143
+          "path": "packages/database/src/Database.php",
+          "line": 163,
+          "end_line": 178
         }
       ]
     },
@@ -119,9 +119,9 @@
       "tag": "undo",
       "sources": [
         {
-          "path": "src/Database.php",
-          "line": 134,
-          "end_line": 136
+          "path": "packages/database/src/Database.php",
+          "line": 167,
+          "end_line": 170
         }
       ]
     },
@@ -134,9 +134,9 @@
       "explanation": "The work may have ended the transaction itself, so there is nothing to roll back and rollBack() is not called.",
       "sources": [
         {
-          "path": "src/Database.php",
-          "line": 133,
-          "end_line": 134
+          "path": "packages/database/src/Database.php",
+          "line": 165,
+          "end_line": 167
         }
       ]
     },
@@ -149,9 +149,9 @@
       "explanation": "The connection died with the transaction, so there is nothing left to roll back. The next query reconnects. The rollBack failure is swallowed.",
       "sources": [
         {
-          "path": "src/Database.php",
-          "line": 137,
-          "end_line": 141
+          "path": "packages/database/src/Database.php",
+          "line": 170,
+          "end_line": 174
         }
       ]
     },
@@ -164,9 +164,9 @@
       "explanation": "The original Err or exception is what the caller sees, never the rollBack failure.",
       "sources": [
         {
-          "path": "src/Database.php",
-          "line": 131,
-          "end_line": 143
+          "path": "packages/database/src/Database.php",
+          "line": 161,
+          "end_line": 162
         }
       ]
     }

@@ -40,6 +40,8 @@ A request passes through, in this order:
 6. The route's own middleware.
 7. The handler.
 
+<ArchifyDiagram name="middleware-order" title="The order middleware runs in, and where a missing route stops it" :height="760" />
+
 The response comes back the same way in reverse. Here four middleware (`$global1`, `$global2`, `$group` and
 `$route`) each note `<name> in` before they call `$next->handle($request)`, and `<name> out` after:
 

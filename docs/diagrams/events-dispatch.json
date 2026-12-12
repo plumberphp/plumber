@@ -1,0 +1,225 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "How an event reaches its listeners",
+    "locale": "en",
+    "output": "docs/public/diagrams/events-dispatch.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/plumberphp/plumber",
+      "provider": "github",
+      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+    }
+  },
+  "participants": [
+    {
+      "id": "uc",
+      "type": "backend",
+      "label": "Use case",
+      "sublabel": "RegisterUser",
+      "sources": [
+        {
+          "path": "examples/app/src/User/UseCase/RegisterUser.php",
+          "line": 34,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "disp",
+      "type": "backend",
+      "label": "EventDispatcher",
+      "sublabel": "PSR-14 dispatch()",
+      "sources": [
+        {
+          "path": "packages/events/src/EventDispatcher.php",
+          "line": 26,
+          "end_line": 43
+        }
+      ]
+    },
+    {
+      "id": "prov",
+      "type": "database",
+      "label": "ListenerProvider",
+      "sublabel": "listen() registrations",
+      "explanation": "Listeners are matched by instanceof, so a listener for a parent class or an interface hears every subtype. The result is cached per event class.",
+      "sources": [
+        {
+          "path": "packages/events/src/ListenerProvider.php",
+          "line": 61,
+          "end_line": 67
+        },
+        {
+          "path": "packages/events/src/ListenerProvider.php",
+          "line": 72,
+          "end_line": 84
+        }
+      ]
+    },
+    {
+      "id": "cont",
+      "type": "cloud",
+      "label": "Container",
+      "sublabel": "PSR-11",
+      "sources": [
+        {
+          "path": "packages/core/src/Container/Container.php",
+          "line": 95,
+          "end_line": 129
+        }
+      ]
+    },
+    {
+      "id": "lis",
+      "type": "frontend",
+      "label": "Listener",
+      "sublabel": "invokable or [class, method]",
+      "sources": [
+        {
+          "path": "packages/events/src/ListenerProvider.php",
+          "line": 91,
+          "end_line": 126
+        },
+        {
+          "path": "examples/app/src/User/Listener/SendUserWebhook.php",
+          "line": 27,
+          "end_line": 48
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 310,
+      "label": "Find the listeners"
+    },
+    {
+      "from": 315,
+      "to": 515,
+      "label": "Call each in turn (steps 4 to 7 repeat)"
+    }
+  ],
+  "messages": [
+    {
+      "id": "d1",
+      "from": "uc",
+      "to": "disp",
+      "y": 170,
+      "label": "dispatch(new UserRegistered($user))",
+      "variant": "emphasis"
+    },
+    {
+      "id": "d2",
+      "from": "disp",
+      "to": "prov",
+      "y": 205,
+      "label": "getListenersForEvent($event)",
+      "note": "instanceof match, in registration order"
+    },
+    {
+      "id": "d3",
+      "from": "prov",
+      "to": "disp",
+      "y": 270,
+      "label": "list of closures",
+      "variant": "return",
+      "note": "cached per event class"
+    },
+    {
+      "id": "d4",
+      "from": "disp",
+      "to": "cont",
+      "y": 320,
+      "label": "get(listener class)",
+      "note": "inside the closure, when it is called"
+    },
+    {
+      "id": "d5",
+      "from": "cont",
+      "to": "disp",
+      "y": 385,
+      "label": "the listener",
+      "variant": "return",
+      "note": "a set() service is shared, autowired one is built"
+    },
+    {
+      "id": "d6",
+      "from": "disp",
+      "to": "lis",
+      "y": 440,
+      "label": "$listener($event)",
+      "variant": "emphasis",
+      "note": "synchronous: the request waits"
+    },
+    {
+      "id": "d7",
+      "from": "lis",
+      "to": "disp",
+      "y": 485,
+      "label": "returns",
+      "variant": "return",
+      "note": "a listener that throws fails the request"
+    },
+    {
+      "id": "d8",
+      "from": "disp",
+      "to": "uc",
+      "y": 530,
+      "label": "the event",
+      "variant": "return",
+      "note": "dispatch() returns the event it was given"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "uc",
+      "from": 165,
+      "to": 535,
+      "type": "backend"
+    },
+    {
+      "participant": "disp",
+      "from": 165,
+      "to": 535,
+      "type": "backend"
+    },
+    {
+      "participant": "prov",
+      "from": 200,
+      "to": 275,
+      "type": "database"
+    },
+    {
+      "participant": "cont",
+      "from": 315,
+      "to": 390,
+      "type": "cloud"
+    },
+    {
+      "participant": "lis",
+      "from": 435,
+      "to": 490,
+      "type": "frontend"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Plain PSR-14",
+      "items": [
+        "Any callable, invokable class or [class, method] pair",
+        "Class-based listeners are built by the container"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Stoppable events",
+      "items": [
+        "After each listener the dispatcher checks isPropagationStopped() on a StoppableEventInterface and stops"
+      ]
+    }
+  ]
+}

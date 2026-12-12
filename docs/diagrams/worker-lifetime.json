@@ -1,0 +1,258 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Worker mode: what lives as long as the worker, what lives for one request",
+    "locale": "en",
+    "output": "docs/public/diagrams/worker-lifetime.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/plumberphp/plumber",
+      "provider": "github",
+      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+    },
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "Step"
+        },
+        "database": {
+          "label": "Lives as long as the worker"
+        },
+        "cloud": {
+          "label": "FrankenPHP"
+        },
+        "frontend": {
+          "label": "Response"
+        },
+        "external": {
+          "label": "Housekeeping"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "boot",
+      "label": "Once per worker"
+    },
+    {
+      "id": "request",
+      "label": "Once per request"
+    }
+  ],
+  "mainPath": [
+    "b1",
+    "b2",
+    "b3",
+    "r1",
+    "r2",
+    "r3",
+    "r4"
+  ],
+  "nodes": [
+    {
+      "id": "b1",
+      "lane": "boot",
+      "col": 0,
+      "type": "backend",
+      "label": "bootstrap.php runs",
+      "sublabel": "worker.php requires it once",
+      "sources": [
+        {
+          "path": "examples/app/worker.php",
+          "line": 9,
+          "end_line": 18
+        }
+      ]
+    },
+    {
+      "id": "b2",
+      "lane": "boot",
+      "col": 1,
+      "type": "database",
+      "label": "Container, set() services",
+      "sublabel": "live until the worker ends",
+      "explanation": "What you set() or instance() lives as long as the worker, so it must not hold request data.",
+      "sources": [
+        {
+          "path": "packages/core/src/Container/Container.php",
+          "line": 53,
+          "end_line": 57
+        },
+        {
+          "path": "packages/core/src/Container/Container.php",
+          "line": 70,
+          "end_line": 74
+        }
+      ]
+    },
+    {
+      "id": "b3",
+      "lane": "boot",
+      "col": 2,
+      "type": "database",
+      "label": "Built on first use",
+      "sublabel": "pipeline, route tables, DB connection",
+      "explanation": "The pipeline is built on the first request, route tables per HTTP method on first lookup, and the database connects on the first query. Later requests reuse all three.",
+      "sources": [
+        {
+          "path": "packages/core/src/App.php",
+          "line": 120,
+          "end_line": 134
+        },
+        {
+          "path": "packages/core/src/Routing/Router.php",
+          "line": 149,
+          "end_line": 170
+        },
+        {
+          "path": "packages/database/src/Database.php",
+          "line": 261,
+          "end_line": 271
+        }
+      ]
+    },
+    {
+      "id": "r1",
+      "lane": "request",
+      "col": 2,
+      "type": "cloud",
+      "label": "frankenphp_handle_request()",
+      "sublabel": "superglobals reset for each request",
+      "sources": [
+        {
+          "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
+          "line": 66,
+          "end_line": 70
+        }
+      ]
+    },
+    {
+      "id": "r2",
+      "lane": "request",
+      "col": 3,
+      "type": "backend",
+      "label": "PSR-7 request",
+      "sublabel": "built from the globals",
+      "sources": [
+        {
+          "path": "packages/core/src/Http/ServerRequestCreator.php",
+          "line": 30,
+          "end_line": 56
+        }
+      ]
+    },
+    {
+      "id": "r3",
+      "lane": "request",
+      "col": 4,
+      "type": "backend",
+      "label": "Per-request services",
+      "sublabel": "factory() and autowired, built per get()",
+      "sources": [
+        {
+          "path": "packages/core/src/Container/Container.php",
+          "line": 156,
+          "end_line": 185
+        },
+        {
+          "path": "packages/core/src/Container/Container.php",
+          "line": 64,
+          "end_line": 68
+        }
+      ]
+    },
+    {
+      "id": "r4",
+      "lane": "request",
+      "col": 5,
+      "type": "frontend",
+      "label": "Response emitted",
+      "sublabel": "then gc_collect_cycles()",
+      "sources": [
+        {
+          "path": "packages/core/src/Runtime/LastResort.php",
+          "line": 24,
+          "end_line": 35
+        },
+        {
+          "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
+          "line": 66,
+          "end_line": 70
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "w1",
+      "from": "b1",
+      "to": "b2",
+      "variant": "emphasis"
+    },
+    {
+      "id": "w2",
+      "from": "b2",
+      "to": "b3",
+      "variant": "emphasis"
+    },
+    {
+      "id": "w3",
+      "from": "b3",
+      "to": "r1",
+      "label": "run() loop starts",
+      "variant": "emphasis"
+    },
+    {
+      "id": "w4",
+      "from": "r1",
+      "to": "r2",
+      "variant": "emphasis"
+    },
+    {
+      "id": "w5",
+      "from": "r2",
+      "to": "r3",
+      "variant": "emphasis"
+    },
+    {
+      "id": "w6",
+      "from": "r3",
+      "to": "r4",
+      "variant": "emphasis"
+    },
+    {
+      "id": "w8",
+      "from": "r4",
+      "to": "r1",
+      "label": "next request",
+      "role": "return"
+    },
+    {
+      "id": "w9",
+      "from": "r4",
+      "to": "b1",
+      "label": "after maxRequests the script ends: a fresh boot",
+      "role": "async",
+      "variant": "dashed"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Shared across requests",
+      "items": [
+        "A set() service, a static property, a cache on a shared object",
+        "Request state belongs on the request itself"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Fresh each time",
+      "items": [
+        "The request, factory() and autowired services, everything a handler builds"
+      ]
+    }
+  ]
+}

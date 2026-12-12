@@ -16,6 +16,8 @@ whole app reports there.
 | Fatal error, uncaught exception outside a request | `handlePhpErrors()` | `critical` log line |
 | Pipeline can't be built, emitter fails | `LastResort` ([Runtimes](/guide/runtimes)) | error log line, bare 500 |
 
+<ArchifyDiagram name="error-routing" title="Where each kind of failure goes" :height="620" />
+
 ## PHP errors
 
 A warning is not an exception, so `ErrorMiddleware` never sees it: `file_get_contents()` fails, the handler gets

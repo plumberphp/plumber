@@ -7,9 +7,9 @@
     "output": "docs/public/diagrams/request-lifecycle.html",
     "quality_profile": "showcase",
     "repository": {
-      "url": "https://github.com/nandordudas/plumber-php",
+      "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "24b4b2ad7bfa1d03b784a5ccf87956da68237b9d"
+      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
     }
   },
   "participants": [
@@ -27,12 +27,12 @@
       "explanation": "Caddy serves static files from examples/app/public; every other path goes to the worker script.",
       "sources": [
         {
-          "path": "docker/caddy/worker.caddyfile",
+          "path": "examples/app/docker/caddy/worker.caddyfile",
           "line": 1,
           "end_line": 7
         },
         {
-          "path": "Dockerfile",
+          "path": "examples/app/Dockerfile",
           "line": 49,
           "end_line": 51
         }
@@ -42,13 +42,18 @@
       "id": "runtime",
       "type": "backend",
       "label": "Runtime",
-      "sublabel": "plumber-frankenphp",
-      "explanation": "FrankenPhpWorkerRuntime comes from the nandordudas/plumber-frankenphp package (src/FrankenPhpWorkerRuntime.php in https://github.com/nandordudas/plumber-frankenphp). It builds the PSR-7 request from globals, passes it to the app and emits the response, all inside core's LastResort (src/Runtime/LastResort.php), which answers a bare 500 if anything escapes.",
+      "sublabel": "plumberphp/frankenphp",
+      "explanation": "FrankenPhpWorkerRuntime comes from the plumberphp/frankenphp package (packages/frankenphp/src/FrankenPhpWorkerRuntime.php). It builds the PSR-7 request from globals, passes it to the app and emits the response, all inside core's LastResort (packages/core/src/Runtime/LastResort.php), which answers a bare 500 if anything escapes.",
       "sources": [
         {
-          "path": "src/Runtime/LastResort.php",
-          "line": 10,
-          "end_line": 38
+          "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
+          "line": 48,
+          "end_line": 71
+        },
+        {
+          "path": "packages/core/src/Runtime/LastResort.php",
+          "line": 19,
+          "end_line": 35
         }
       ]
     },
@@ -60,14 +65,14 @@
       "explanation": "Wraps the whole pipeline in try/catch. An HttpException keeps its status and headers, anything else becomes a 500; real failures are logged through PSR-3.",
       "sources": [
         {
-          "path": "src/Middleware/ErrorMiddleware.php",
-          "line": 23,
-          "end_line": 83
+          "path": "packages/core/src/Middleware/ErrorMiddleware.php",
+          "line": 31,
+          "end_line": 59
         },
         {
-          "path": "src/App.php",
-          "line": 224,
-          "end_line": 245
+          "path": "packages/core/src/App.php",
+          "line": 238,
+          "end_line": 242
         }
       ]
     },
@@ -79,13 +84,13 @@
       "explanation": "The example registers RequestId and JsonBodyParser. JsonBodyParser answers 413 over 1 MiB and 400 on malformed or too deep JSON.",
       "sources": [
         {
-          "path": "example/bootstrap.php",
-          "line": 55
+          "path": "examples/app/bootstrap.php",
+          "line": 105
         },
         {
-          "path": "src/Middleware/JsonBodyParser.php",
-          "line": 17,
-          "end_line": 35
+          "path": "packages/core/src/Middleware/JsonBodyParser.php",
+          "line": 21,
+          "end_line": 38
         }
       ]
     },
@@ -97,14 +102,14 @@
       "explanation": "Matches method and path. Unknown method 501, no route 404, wrong method 405 with an Allow header; the match is stored as a request attribute.",
       "sources": [
         {
-          "path": "src/Middleware/RoutingMiddleware.php",
-          "line": 30,
+          "path": "packages/core/src/Middleware/RoutingMiddleware.php",
+          "line": 29,
           "end_line": 45
         },
         {
-          "path": "src/Routing/Router.php",
-          "line": 135,
-          "end_line": 154
+          "path": "packages/core/src/Routing/Router.php",
+          "line": 149,
+          "end_line": 170
         }
       ]
     },
@@ -116,14 +121,14 @@
       "explanation": "Runs the matched route's own middleware, then HandlerInvoker resolves the handler and its arguments.",
       "sources": [
         {
-          "path": "src/Middleware/RouteHandler.php",
-          "line": 27,
+          "path": "packages/core/src/Middleware/RouteHandler.php",
+          "line": 26,
           "end_line": 43
         },
         {
-          "path": "src/Routing/HandlerInvoker.php",
+          "path": "packages/core/src/Routing/HandlerInvoker.php",
           "line": 41,
-          "end_line": 91
+          "end_line": 94
         }
       ]
     },
@@ -135,13 +140,14 @@
       "explanation": "Arguments come from route parameters (cast to the declared type), the request, the container, defaults, then null.",
       "sources": [
         {
-          "path": "example/src/Http/Controller/UserController.php",
+          "path": "examples/app/src/Http/Controller/UserController.php",
           "line": 59,
-          "end_line": 70
+          "end_line": 67
         },
         {
-          "path": "src/Http/Responder.php",
-          "line": 79
+          "path": "packages/core/src/Http/Responder.php",
+          "line": 74,
+          "end_line": 97
         }
       ]
     }

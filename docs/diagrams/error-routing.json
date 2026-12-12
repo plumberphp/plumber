@@ -1,0 +1,371 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Where each kind of failure goes",
+    "locale": "en",
+    "output": "docs/public/diagrams/error-routing.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/plumberphp/plumber",
+      "provider": "github",
+      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+    },
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "Step"
+        },
+        "frontend": {
+          "label": "Answer"
+        },
+        "security": {
+          "label": "Failure path"
+        },
+        "database": {
+          "label": "Log sink"
+        },
+        "external": {
+          "label": "Logged, request continues"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "expected",
+      "label": "Expected: a Result value"
+    },
+    {
+      "id": "thrown",
+      "label": "Thrown inside a request"
+    },
+    {
+      "id": "php",
+      "label": "PHP's own errors"
+    },
+    {
+      "id": "sink",
+      "label": "The one place it all ends"
+    },
+    {
+      "id": "last",
+      "label": "Outside the pipeline",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "t1",
+    "errors",
+    "json"
+  ],
+  "nodes": [
+    {
+      "id": "e1",
+      "lane": "expected",
+      "col": 0,
+      "type": "backend",
+      "label": "Err(…)",
+      "sublabel": "not found, invalid, taken",
+      "sources": [
+        {
+          "path": "examples/app/src/User/UseCase/RegisterUser.php",
+          "line": 34,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "e2",
+      "lane": "expected",
+      "col": 1,
+      "type": "backend",
+      "label": "match(ok:, err:)",
+      "sublabel": "you pick the status",
+      "sources": [
+        {
+          "path": "examples/app/src/Http/Controller/UserController.php",
+          "line": 72,
+          "end_line": 86
+        }
+      ]
+    },
+    {
+      "id": "e3",
+      "lane": "expected",
+      "col": 2,
+      "type": "frontend",
+      "label": "Your status and body",
+      "sublabel": "422, 409, 404 …"
+    },
+    {
+      "id": "t1",
+      "lane": "thrown",
+      "col": 0,
+      "type": "backend",
+      "label": "throw",
+      "sublabel": "HttpException or a defect",
+      "sources": [
+        {
+          "path": "packages/core/src/Http/Exception/HttpException.php",
+          "line": 15,
+          "end_line": 33
+        }
+      ]
+    },
+    {
+      "id": "errors",
+      "lane": "thrown",
+      "col": 1,
+      "type": "security",
+      "label": "ErrorMiddleware",
+      "sublabel": "catches every Throwable",
+      "sources": [
+        {
+          "path": "packages/core/src/Middleware/ErrorMiddleware.php",
+          "line": 31,
+          "end_line": 59
+        }
+      ]
+    },
+    {
+      "id": "json",
+      "lane": "thrown",
+      "col": 2,
+      "type": "frontend",
+      "label": "JSON {error}",
+      "sublabel": "5xx logged, 4xx not",
+      "explanation": "An HttpException is a deliberate answer: only a 5xx without one, or one wrapping another exception, is logged. The body never carries the details unless debug is on.",
+      "sources": [
+        {
+          "path": "packages/core/src/Middleware/ErrorMiddleware.php",
+          "line": 61,
+          "end_line": 88
+        }
+      ]
+    },
+    {
+      "id": "p1",
+      "lane": "php",
+      "col": 0,
+      "type": "backend",
+      "label": "Warning or notice",
+      "sublabel": "a failed fopen(), say"
+    },
+    {
+      "id": "handler",
+      "lane": "php",
+      "col": 1,
+      "type": "backend",
+      "label": "PhpErrors",
+      "sublabel": "handlePhpErrors() at boot",
+      "explanation": "Registered once at boot: the handlers are process-global and hold only the logger.",
+      "sources": [
+        {
+          "path": "packages/core/src/Log/PhpErrors.php",
+          "line": 27,
+          "end_line": 34
+        },
+        {
+          "path": "packages/core/src/Log/PhpErrors.php",
+          "line": 39,
+          "end_line": 57
+        }
+      ]
+    },
+    {
+      "id": "dep",
+      "lane": "php",
+      "col": 2,
+      "type": "external",
+      "label": "Deprecation",
+      "sublabel": "warning log line, request goes on",
+      "sources": [
+        {
+          "path": "packages/core/src/Log/PhpErrors.php",
+          "line": 46,
+          "end_line": 54
+        }
+      ]
+    },
+    {
+      "id": "fatal",
+      "lane": "php",
+      "col": 3,
+      "type": "security",
+      "label": "Uncaught or fatal",
+      "sublabel": "logged as critical",
+      "sources": [
+        {
+          "path": "packages/core/src/Log/PhpErrors.php",
+          "line": 59,
+          "end_line": 71
+        },
+        {
+          "path": "packages/core/src/Log/PhpErrors.php",
+          "line": 76,
+          "end_line": 87
+        }
+      ]
+    },
+    {
+      "id": "log",
+      "lane": "sink",
+      "col": 3,
+      "type": "database",
+      "label": "PSR-3 LoggerInterface",
+      "sublabel": "bind Monolog or Sentry here",
+      "sources": [
+        {
+          "path": "packages/core/src/Log/ErrorLogger.php",
+          "line": 23,
+          "end_line": 50
+        },
+        {
+          "path": "packages/core/src/App.php",
+          "line": 59,
+          "end_line": 85
+        }
+      ]
+    },
+    {
+      "id": "lr",
+      "lane": "last",
+      "col": 1,
+      "type": "security",
+      "label": "LastResort",
+      "sublabel": "pipeline cannot be built, emitter fails",
+      "sources": [
+        {
+          "path": "packages/core/src/Runtime/LastResort.php",
+          "line": 24,
+          "end_line": 35
+        }
+      ]
+    },
+    {
+      "id": "bare",
+      "lane": "last",
+      "col": 2,
+      "type": "external",
+      "label": "Bare 500",
+      "sublabel": "plus one log line",
+      "sources": [
+        {
+          "path": "packages/core/src/Runtime/LastResort.php",
+          "line": 37,
+          "end_line": 62
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "x1",
+      "from": "e1",
+      "to": "e2",
+      "label": "a value, not an exception"
+    },
+    {
+      "id": "x2",
+      "from": "e2",
+      "to": "e3",
+      "label": "your answer"
+    },
+    {
+      "id": "x3",
+      "from": "t1",
+      "to": "errors",
+      "label": "unwinds",
+      "variant": "security"
+    },
+    {
+      "id": "x4",
+      "from": "errors",
+      "to": "json",
+      "label": "render",
+      "variant": "emphasis"
+    },
+    {
+      "id": "x5",
+      "from": "json",
+      "to": "log",
+      "label": "5xx",
+      "role": "branch"
+    },
+    {
+      "id": "x6",
+      "from": "p1",
+      "to": "handler"
+    },
+    {
+      "id": "x7",
+      "from": "handler",
+      "to": "errors",
+      "label": "ErrorException is thrown",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "x8",
+      "from": "handler",
+      "to": "dep",
+      "label": "deprecation",
+      "role": "branch"
+    },
+    {
+      "id": "x9",
+      "from": "dep",
+      "to": "log",
+      "label": "warning",
+      "role": "branch"
+    },
+    {
+      "id": "x10",
+      "from": "fatal",
+      "to": "log",
+      "label": "critical",
+      "role": "branch"
+    },
+    {
+      "id": "x11",
+      "from": "handler",
+      "to": "fatal",
+      "label": "uncaught exception, fatal at shutdown",
+      "role": "branch"
+    },
+    {
+      "id": "x12",
+      "from": "lr",
+      "to": "bare",
+      "label": "logs, answers 500",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "x13",
+      "from": "bare",
+      "to": "log",
+      "label": "error log line",
+      "role": "branch"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "One logger",
+      "items": [
+        "The PSR-3 LoggerInterface in the container receives everything",
+        "Bind another logger and the whole app reports there"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Responses stay quiet",
+      "items": [
+        "A 500 body is {\"error\": \"Internal Server Error\"}",
+        "The exception, trace and request go to the log"
+      ]
+    }
+  ]
+}

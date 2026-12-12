@@ -1,0 +1,282 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "What a test drives, and what it fakes",
+    "locale": "en",
+    "output": "docs/public/diagrams/testing-seams.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/plumberphp/plumber",
+      "provider": "github",
+      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+    },
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "Real code"
+        },
+        "database": {
+          "label": "Your double"
+        },
+        "frontend": {
+          "label": "Assertion"
+        },
+        "external": {
+          "label": "Real SAPI"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "endpoint",
+      "label": "Endpoint: no runtime"
+    },
+    {
+      "id": "runtime",
+      "label": "Runtime: a recording emitter"
+    },
+    {
+      "id": "worker",
+      "label": "Worker loop"
+    },
+    {
+      "id": "real",
+      "label": "Emitted headers: php-cgi"
+    }
+  ],
+  "mainPath": [
+    "te1",
+    "te2",
+    "te3"
+  ],
+  "nodes": [
+    {
+      "id": "te1",
+      "lane": "endpoint",
+      "col": 0,
+      "type": "backend",
+      "label": "Build a request",
+      "sublabel": "HttpFactory::createServerRequest",
+      "sources": [
+        {
+          "path": "packages/core/src/Http/Factory/HttpFactory.php",
+          "line": 47,
+          "end_line": 51
+        }
+      ]
+    },
+    {
+      "id": "te2",
+      "lane": "endpoint",
+      "col": 1,
+      "type": "backend",
+      "label": "$app->handle($request)",
+      "sublabel": "real router, real middleware",
+      "sources": [
+        {
+          "path": "packages/core/src/App.php",
+          "line": 120,
+          "end_line": 134
+        }
+      ]
+    },
+    {
+      "id": "te3",
+      "lane": "endpoint",
+      "col": 2,
+      "type": "frontend",
+      "label": "Assert on the response",
+      "sublabel": "status, headers, body"
+    },
+    {
+      "id": "te4",
+      "lane": "endpoint",
+      "col": 3,
+      "type": "database",
+      "label": "Swap a service",
+      "sublabel": "container->set(Id::class, fn() => $fake)",
+      "explanation": "Swap before the first request; the latest registration of an id wins. Prefer a small in-memory implementation over a generated mock.",
+      "sources": [
+        {
+          "path": "packages/core/src/Container/Container.php",
+          "line": 53,
+          "end_line": 57
+        }
+      ]
+    },
+    {
+      "id": "tr1",
+      "lane": "runtime",
+      "col": 0,
+      "type": "backend",
+      "label": "Set $_SERVER and $_GET",
+      "sublabel": "the globals a request would carry",
+      "sources": [
+        {
+          "path": "packages/core/src/Http/ServerRequestCreator.php",
+          "line": 30,
+          "end_line": 56
+        }
+      ]
+    },
+    {
+      "id": "tr2",
+      "lane": "runtime",
+      "col": 1,
+      "type": "backend",
+      "label": "SapiRuntime::run($app)",
+      "sublabel": "builds the request, calls the app",
+      "sources": [
+        {
+          "path": "packages/core/src/Runtime/SapiRuntime.php",
+          "line": 26,
+          "end_line": 32
+        }
+      ]
+    },
+    {
+      "id": "tr3",
+      "lane": "runtime",
+      "col": 2,
+      "type": "database",
+      "label": "RecordingEmitter",
+      "sublabel": "implements EmitterInterface",
+      "sources": [
+        {
+          "path": "packages/core/src/Runtime/Contract/EmitterInterface.php",
+          "line": 9,
+          "end_line": 15
+        }
+      ]
+    },
+    {
+      "id": "tr4",
+      "lane": "runtime",
+      "col": 3,
+      "type": "frontend",
+      "label": "Assert on what was sent",
+      "sublabel": "a response, or LastResort's log"
+    },
+    {
+      "id": "tw1",
+      "lane": "worker",
+      "col": 1,
+      "type": "database",
+      "label": "Worker function double",
+      "sublabel": "frankenphp_handle_request(), with a budget",
+      "sources": [
+        {
+          "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
+          "line": 48,
+          "end_line": 71
+        }
+      ]
+    },
+    {
+      "id": "tw2",
+      "lane": "worker",
+      "col": 2,
+      "type": "backend",
+      "label": "FrankenPhpWorkerRuntime::run",
+      "sublabel": "loops until the double returns false",
+      "sources": [
+        {
+          "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
+          "line": 48,
+          "end_line": 71
+        }
+      ]
+    },
+    {
+      "id": "tx1",
+      "lane": "real",
+      "col": 2,
+      "type": "external",
+      "label": "php-cgi child process",
+      "sublabel": "runs a script that emits",
+      "sources": [
+        {
+          "path": "packages/core/src/Runtime/SapiEmitter.php",
+          "line": 36,
+          "end_line": 97
+        }
+      ]
+    },
+    {
+      "id": "tx2",
+      "lane": "real",
+      "col": 3,
+      "type": "frontend",
+      "label": "Read the real output",
+      "sublabel": "skip, not pass, without php-cgi"
+    }
+  ],
+  "edges": [
+    {
+      "id": "c1",
+      "from": "te1",
+      "to": "te2",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c2",
+      "from": "te2",
+      "to": "te3",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c3",
+      "from": "te4",
+      "to": "te2",
+      "label": "before the first request",
+      "role": "branch"
+    },
+    {
+      "id": "c4",
+      "from": "tr1",
+      "to": "tr2",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c5",
+      "from": "tr2",
+      "to": "tr3",
+      "label": "emit",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c6",
+      "from": "tr3",
+      "to": "tr4",
+      "variant": "emphasis"
+    },
+    {
+      "id": "c7",
+      "from": "tw1",
+      "to": "tw2"
+    },
+    {
+      "id": "c8",
+      "from": "tx1",
+      "to": "tx2"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Nothing needs a server",
+      "items": [
+        "Every seam is a PSR interface: a double is a few lines of plain PHP"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "What a double cannot see",
+      "items": [
+        "header(), http_response_code() and headers_sent() act on the process: assert on the ResponseInterface, or use php-cgi"
+      ]
+    }
+  ]
+}

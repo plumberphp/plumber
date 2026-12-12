@@ -7,9 +7,9 @@
     "output": "docs/public/diagrams/production.html",
     "quality_profile": "showcase",
     "repository": {
-      "url": "https://github.com/nandordudas/plumber-php",
+      "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "e00f166bf9d0db8035b998608fd8da6b3ea783b6"
+      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
     }
   },
   "components": [
@@ -35,14 +35,14 @@
       "explanation": "Client addresses come from the TCP peer, never X-Forwarded-For. Behind a real proxy, set TRUSTED_PROXY to it.",
       "sources": [
         {
-          "path": "Dockerfile",
+          "path": "examples/app/Dockerfile",
           "line": 10,
           "end_line": 17
         },
         {
-          "path": "compose.yaml",
-          "line": 12,
-          "end_line": 14
+          "path": "examples/app/compose.yaml",
+          "line": 14,
+          "end_line": 16
         }
       ],
       "pos": [
@@ -62,14 +62,14 @@
       "explanation": "Every path that is not a static file goes to the worker script. Code and vendor are baked in, root-owned and read-only; Composer is removed from the image.",
       "sources": [
         {
-          "path": "docker/caddy/worker.caddyfile",
+          "path": "examples/app/docker/caddy/worker.caddyfile",
           "line": 1,
           "end_line": 7
         },
         {
-          "path": "Dockerfile",
+          "path": "examples/app/Dockerfile",
           "line": 47,
-          "end_line": 72
+          "end_line": 71
         }
       ],
       "pos": [
@@ -89,7 +89,7 @@
       "explanation": "The root filesystem is read-only; only Caddy's state and temp files are writable, in memory.",
       "sources": [
         {
-          "path": "compose.production.yaml",
+          "path": "examples/app/compose.production.yaml",
           "line": 12,
           "end_line": 17
         }
@@ -110,12 +110,12 @@
       "sublabel": "named volume db",
       "sources": [
         {
-          "path": "compose.yaml",
-          "line": 36,
-          "end_line": 51
+          "path": "examples/app/compose.yaml",
+          "line": 38,
+          "end_line": 53
         },
         {
-          "path": "compose.production.yaml",
+          "path": "examples/app/compose.production.yaml",
           "line": 21,
           "end_line": 23
         }
@@ -137,7 +137,7 @@
       "explanation": "compose.production.yaml uses ${VAR:?}: the stack refuses to start without them.",
       "sources": [
         {
-          "path": "compose.production.yaml",
+          "path": "examples/app/compose.production.yaml",
           "line": 9,
           "end_line": 11
         }

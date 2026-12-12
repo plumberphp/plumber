@@ -91,7 +91,7 @@ The other first-party modules are [packages](/guide/packages) of their own: `Plu
 (plumberphp/codegen), `Plumber\Database` (plumberphp/database), `Plumber\Events` (plumberphp/events),
 `Plumber\FrankenPhp` (plumberphp/frankenphp) and `Plumber\Mcp` (plumberphp/mcp).
 
-<ArchifyDiagram name="packages" title="Core, the packages, and where yours plug in" :height="640" />
+The [Packages](/guide/packages) page draws core, the packages and where yours plug in.
 
 ## Conventions
 
@@ -187,4 +187,4 @@ requests, so routes, middleware, bindings and `extend()` calls belong in the boo
 middleware. A middleware that calls `$app->get()` adds a route on every request: in a worker the route list
 grows until the worker restarts, and each new route rebuilds the compiled tables. Under `SapiRuntime` nothing
 shows, because the next request boots a fresh app. For state kept in a shared service, see
-[a worker-mode pitfall](/guide/getting-started#a-worker-mode-pitfall).
+[a worker-mode pitfall](/guide/worker-mode).

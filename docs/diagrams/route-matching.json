@@ -7,9 +7,9 @@
     "output": "docs/public/diagrams/route-matching.html",
     "quality_profile": "showcase",
     "repository": {
-      "url": "https://github.com/nandordudas/plumber-php",
+      "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "2183ca39bfe0557773cdb3c350471a487963e9d7"
+      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
     },
     "legend": {
       "entries": {
@@ -66,9 +66,9 @@
       "sublabel": "method + path",
       "sources": [
         {
-          "path": "src/Routing/Router.php",
-          "line": 135,
-          "end_line": 159
+          "path": "packages/core/src/Routing/Router.php",
+          "line": 149,
+          "end_line": 170
         }
       ]
     },
@@ -83,12 +83,12 @@
       "explanation": "CompiledMatcher builds one MethodTable per HTTP method the first time it is asked, from the routes that allow it (GET routes also answer HEAD).",
       "sources": [
         {
-          "path": "src/Routing/Internal/CompiledMatcher.php",
+          "path": "packages/core/src/Routing/Internal/CompiledMatcher.php",
           "line": 28,
           "end_line": 36
         },
         {
-          "path": "src/Routing/Internal/MethodTable.php",
+          "path": "packages/core/src/Routing/Internal/MethodTable.php",
           "line": 37,
           "end_line": 53
         }
@@ -104,7 +104,7 @@
       "explanation": "Routes without placeholders sit in a hash map keyed by path. A hit is the best match so far; a dynamic route registered earlier can still win.",
       "sources": [
         {
-          "path": "src/Routing/Internal/MethodTable.php",
+          "path": "packages/core/src/Routing/Internal/MethodTable.php",
           "line": 55,
           "end_line": 62
         }
@@ -120,12 +120,12 @@
       "explanation": "Dynamic routes are partitioned by the literal segments before their first placeholder. A lookup only visits the partitions of the request path's own prefixes, and stops at the deepest prefix any route has: a 64 KiB path of '/a/a/a…' costs a few lookups, not a copy of every prefix.",
       "sources": [
         {
-          "path": "src/Routing/Internal/MethodTable.php",
+          "path": "packages/core/src/Routing/Internal/MethodTable.php",
           "line": 55,
           "end_line": 71
         },
         {
-          "path": "src/Routing/Internal/MethodTable.php",
+          "path": "packages/core/src/Routing/Internal/MethodTable.php",
           "line": 91,
           "end_line": 118
         }
@@ -141,17 +141,17 @@
       "explanation": "Routes whose constraints have no capture groups are joined into one (?|...) alternation per 64 routes; the (*MARK) name says which route matched. A segment with several default placeholders ('/{name}.{ext}') is matched whole in linear time and split afterwards, so it can't backtrack.",
       "sources": [
         {
-          "path": "src/Routing/Internal/Partition.php",
+          "path": "packages/core/src/Routing/Internal/Partition.php",
           "line": 36,
           "end_line": 48
         },
         {
-          "path": "src/Routing/Internal/Partition.php",
-          "line": 104,
-          "end_line": 119
+          "path": "packages/core/src/Routing/Internal/Partition.php",
+          "line": 109,
+          "end_line": 124
         },
         {
-          "path": "src/Routing/Internal/SplitSegment.php",
+          "path": "packages/core/src/Routing/Internal/SplitSegment.php",
           "line": 78,
           "end_line": 119
         }
@@ -167,9 +167,9 @@
       "explanation": "Routes that can't be combined are tried one by one, only while their registration index is below the best match found so far.",
       "sources": [
         {
-          "path": "src/Routing/Internal/Partition.php",
+          "path": "packages/core/src/Routing/Internal/Partition.php",
           "line": 53,
-          "end_line": 71
+          "end_line": 76
         }
       ]
     },
@@ -182,9 +182,9 @@
       "sublabel": "lowest index wins",
       "sources": [
         {
-          "path": "src/Routing/Internal/MethodTable.php",
-          "line": 10,
-          "end_line": 16
+          "path": "packages/core/src/Routing/ValueObject/RouteMatch.php",
+          "line": 9,
+          "end_line": 18
         }
       ]
     },
@@ -197,14 +197,14 @@
       "sublabel": "one lookup, all routes",
       "sources": [
         {
-          "path": "src/Routing/Internal/CompiledMatcher.php",
+          "path": "packages/core/src/Routing/Internal/CompiledMatcher.php",
           "line": 38,
           "end_line": 47
         },
         {
-          "path": "src/Routing/Router.php",
-          "line": 146,
-          "end_line": 158
+          "path": "packages/core/src/Routing/Router.php",
+          "line": 160,
+          "end_line": 170
         }
       ],
       "explanation": "One lookup in a table of every route, whatever its method, rules a 405 out for most unmatched paths. Only when some route matches the path are the other methods' tables asked, to fill the Allow header."
@@ -218,9 +218,9 @@
       "sublabel": "MethodNotAllowed",
       "sources": [
         {
-          "path": "src/Middleware/RoutingMiddleware.php",
-          "line": 30,
-          "end_line": 45
+          "path": "packages/core/src/Middleware/RoutingMiddleware.php",
+          "line": 35,
+          "end_line": 42
         }
       ]
     },
@@ -233,9 +233,9 @@
       "sublabel": "RouteNotFound",
       "sources": [
         {
-          "path": "src/Middleware/RoutingMiddleware.php",
-          "line": 30,
-          "end_line": 45
+          "path": "packages/core/src/Middleware/RoutingMiddleware.php",
+          "line": 35,
+          "end_line": 42
         }
       ]
     }

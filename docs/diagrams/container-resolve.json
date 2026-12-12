@@ -7,9 +7,9 @@
     "output": "docs/public/diagrams/container-resolve.html",
     "quality_profile": "showcase",
     "repository": {
-      "url": "https://github.com/nandordudas/plumber-php",
+      "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "412f36babef9c087593f4377f92b80e5247b8ea3"
+      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
     },
     "legend": {
       "entries": {
@@ -62,12 +62,12 @@
       "explanation": "get() is the PSR-11 lookup. make() calls it and throws a ContainerException unless the value is an instance of the requested class, so static analysis knows the type.",
       "sources": [
         {
-          "path": "src/Container/Container.php",
-          "line": 96,
+          "path": "packages/core/src/Container/Container.php",
+          "line": 95,
           "end_line": 129
         },
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 141,
           "end_line": 149
         }
@@ -83,19 +83,19 @@
       "explanation": "The constructor stores the container itself under Container and ContainerInterface. App stores its router, a logger and the PSR-17 and PSR-14 defaults the same way, unless you registered them first.",
       "sources": [
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 42,
           "end_line": 46
         },
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 98,
           "end_line": 100
         },
         {
-          "path": "src/App.php",
-          "line": 66,
-          "end_line": 99
+          "path": "packages/core/src/App.php",
+          "line": 59,
+          "end_line": 85
         }
       ]
     },
@@ -109,12 +109,12 @@
       "explanation": "Every id being built is remembered in order until its build ends, successfully or not, so a cycle is reported with its whole chain and a failed build doesn't leave a stale entry behind.",
       "sources": [
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 102,
           "end_line": 110
         },
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 126,
           "end_line": 128
         }
@@ -129,7 +129,7 @@
       "sublabel": "set() or factory()",
       "sources": [
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 113,
           "end_line": 114
         }
@@ -144,17 +144,17 @@
       "sublabel": "set() keeps the value",
       "sources": [
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 114,
           "end_line": 116
         },
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 118,
           "end_line": 122
         },
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 48,
           "end_line": 68
         }
@@ -179,12 +179,12 @@
       "explanation": "The constructor's parameters are read once per class and kept: name, class type, default, nullability. Bindings are looked up on every build, so a class whose dependency was bound later still builds.",
       "sources": [
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 159,
           "end_line": 159
         },
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 193,
           "end_line": 223
         }
@@ -200,9 +200,9 @@
       "explanation": "A class or interface type the container has is resolved with get(), recursively. Otherwise a default value is left to PHP (so = new Clock() is a fresh object every build), a nullable builtin type gets null, and anything else is an error. A nullable class type with no binding and no default is an error too: write = null to make it optional.",
       "sources": [
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 156,
-          "end_line": 180
+          "end_line": 185
         }
       ]
     },
@@ -216,7 +216,7 @@
       "explanation": "Autowired classes are never kept: controllers, use cases and middleware are built per call. Bind one with set() to share it.",
       "sources": [
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 182,
           "end_line": 185
         }
@@ -231,7 +231,7 @@
       "sublabel": "Circular dependency: A -> B -> A",
       "sources": [
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 102,
           "end_line": 108
         }
@@ -247,7 +247,7 @@
       "explanation": "An id that isn't a class (an unbound interface, a typo) is a NotFoundException. An abstract class, an enum or a private constructor is a ContainerException that asks for a binding.",
       "sources": [
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 195,
           "end_line": 203
         }
@@ -262,7 +262,7 @@
       "sublabel": "Cannot autowire Foo::__construct(): $x",
       "sources": [
         {
-          "path": "src/Container/Container.php",
+          "path": "packages/core/src/Container/Container.php",
           "line": 169,
           "end_line": 179
         }

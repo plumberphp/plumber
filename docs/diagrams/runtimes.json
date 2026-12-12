@@ -7,9 +7,9 @@
     "output": "docs/public/diagrams/runtimes.html",
     "quality_profile": "showcase",
     "repository": {
-      "url": "https://github.com/nandordudas/plumber-php",
+      "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "24b4b2ad7bfa1d03b784a5ccf87956da68237b9d"
+      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
     },
     "legend": {
       "entries": {
@@ -35,7 +35,7 @@
     },
     {
       "id": "worker",
-      "label": "Worker: FrankenPhpWorkerRuntime (package plumber-frankenphp)"
+      "label": "Worker: FrankenPhpWorkerRuntime (plumberphp/frankenphp)"
     }
   ],
   "mainPath": [
@@ -64,14 +64,13 @@
       "explanation": "Each request runs the entry script, which requires bootstrap.php: container bindings, middleware and routes are rebuilt per request.",
       "sources": [
         {
-          "path": "example/public/index.php",
-          "line": 8,
-          "end_line": 11
+          "path": "examples/app/public/index.php",
+          "line": 9,
+          "end_line": 17
         },
         {
-          "path": "example/bootstrap.php",
-          "line": 28,
-          "end_line": 31
+          "path": "examples/app/bootstrap.php",
+          "line": 160
         }
       ]
     },
@@ -85,17 +84,17 @@
       "tag": "LastResort guard",
       "sources": [
         {
-          "path": "src/Runtime/SapiRuntime.php",
-          "line": 24,
-          "end_line": 30
+          "path": "packages/core/src/Runtime/SapiRuntime.php",
+          "line": 26,
+          "end_line": 32
         },
         {
-          "path": "src/App.php",
-          "line": 134,
-          "end_line": 136
+          "path": "packages/core/src/App.php",
+          "line": 120,
+          "end_line": 134
         }
       ],
-      "explanation": "Same guard as the worker: LastResort (src/Runtime/LastResort.php, public API) logs a Throwable that escapes the app and answers a bare 500."
+      "explanation": "Same guard as the worker: LastResort (packages/core/src/Runtime/LastResort.php, public API) logs a Throwable that escapes the app and answers a bare 500."
     },
     {
       "id": "cemit",
@@ -106,9 +105,9 @@
       "sublabel": "status, headers, body",
       "sources": [
         {
-          "path": "src/Runtime/SapiEmitter.php",
-          "line": 24,
-          "end_line": 50
+          "path": "packages/core/src/Runtime/SapiEmitter.php",
+          "line": 36,
+          "end_line": 97
         }
       ]
     },
@@ -130,12 +129,12 @@
       "explanation": "Caddy starts the worker script once per worker thread (worker.caddyfile); the app object, container and routes live across requests.",
       "sources": [
         {
-          "path": "example/worker.php",
-          "line": 8,
-          "end_line": 12
+          "path": "examples/app/worker.php",
+          "line": 9,
+          "end_line": 18
         },
         {
-          "path": "docker/caddy/worker.caddyfile",
+          "path": "examples/app/docker/caddy/worker.caddyfile",
           "line": 1,
           "end_line": 7
         }
@@ -148,7 +147,14 @@
       "type": "messagebus",
       "label": "Wait for request",
       "sublabel": "frankenphp_handle_request",
-      "explanation": "FrankenPhpWorkerRuntime, from the nandordudas/plumber-frankenphp package (src/FrankenPhpWorkerRuntime.php in https://github.com/nandordudas/plumber-frankenphp), blocks in frankenphp_handle_request() until the next request arrives."
+      "explanation": "FrankenPhpWorkerRuntime, from the plumberphp/frankenphp package (packages/frankenphp/src/FrankenPhpWorkerRuntime.php), blocks in frankenphp_handle_request() until the next request arrives.",
+      "sources": [
+        {
+          "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
+          "line": 48,
+          "end_line": 71
+        }
+      ]
     },
     {
       "id": "whandle",
@@ -158,12 +164,12 @@
       "label": "App::handle",
       "sublabel": "pipeline + tables reused",
       "tag": "LastResort guard",
-      "explanation": "One bad request can't take the worker down: the runtime wraps each request in core's LastResort (src/Runtime/LastResort.php), which logs the Throwable and answers a bare 500.",
+      "explanation": "One bad request can't take the worker down: the runtime wraps each request in core's LastResort (packages/core/src/Runtime/LastResort.php), which logs the Throwable and answers a bare 500.",
       "sources": [
         {
-          "path": "src/Runtime/LastResort.php",
-          "line": 20,
-          "end_line": 36
+          "path": "packages/core/src/Runtime/LastResort.php",
+          "line": 24,
+          "end_line": 35
         }
       ]
     },
@@ -176,9 +182,9 @@
       "sublabel": "core emitter, same as classic",
       "sources": [
         {
-          "path": "src/Runtime/SapiEmitter.php",
-          "line": 24,
-          "end_line": 50
+          "path": "packages/core/src/Runtime/SapiEmitter.php",
+          "line": 36,
+          "end_line": 97
         }
       ]
     },
@@ -189,7 +195,7 @@
       "type": "messagebus",
       "label": "gc_collect_cycles",
       "sublabel": "between requests",
-      "explanation": "The loop in plumber-frankenphp calls gc_collect_cycles() after every request."
+      "explanation": "The loop in plumberphp/frankenphp calls gc_collect_cycles() after every request."
     },
     {
       "id": "wstop",
@@ -198,7 +204,7 @@
       "type": "security",
       "label": "Worker exits",
       "sublabel": "server stop or maxRequests",
-      "explanation": "The loop ends when frankenphp_handle_request returns false (server stop) or after maxRequests requests (plumber-frankenphp)."
+      "explanation": "The loop ends when frankenphp_handle_request returns false (server stop) or after maxRequests requests (plumberphp/frankenphp)."
     }
   ],
   "edges": [

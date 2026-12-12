@@ -1,0 +1,313 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Idempotency-Key: one POST, however often it is sent",
+    "locale": "en",
+    "output": "docs/public/diagrams/idempotency.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/plumberphp/plumber",
+      "provider": "github",
+      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+    },
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "Middleware step"
+        },
+        "database": {
+          "label": "idempotency_keys"
+        },
+        "frontend": {
+          "label": "Response"
+        },
+        "external": {
+          "label": "Early answer"
+        },
+        "security": {
+          "label": "Failure"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "main",
+      "label": "Idempotent middleware"
+    },
+    {
+      "id": "store",
+      "label": "Store: idempotency_keys"
+    },
+    {
+      "id": "exits",
+      "label": "Answered without running the handler",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "gate",
+    "fp",
+    "claim",
+    "run",
+    "complete",
+    "sent"
+  ],
+  "nodes": [
+    {
+      "id": "gate",
+      "lane": "main",
+      "col": 0,
+      "type": "backend",
+      "label": "Header present?",
+      "sublabel": "POST or PATCH with Idempotency-Key",
+      "explanation": "No header, or another method: the request passes through unchanged. A key over 255 characters is a 400.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
+          "line": 50,
+          "end_line": 56
+        }
+      ]
+    },
+    {
+      "id": "fp",
+      "lane": "main",
+      "col": 1,
+      "type": "backend",
+      "label": "Fingerprint",
+      "sublabel": "sha256 of method, path, body",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
+          "line": 58,
+          "end_line": 62
+        }
+      ]
+    },
+    {
+      "id": "claim",
+      "lane": "store",
+      "col": 2,
+      "type": "database",
+      "label": "Claim the key",
+      "sublabel": "INSERT: the primary key makes it atomic",
+      "explanation": "Keys are per API key and expire after a day.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
+          "line": 64,
+          "end_line": 78
+        },
+        {
+          "path": "examples/app/src/Extension/Idempotency/Store/PdoIdempotencyStore.php",
+          "line": 29,
+          "end_line": 83
+        }
+      ]
+    },
+    {
+      "id": "run",
+      "lane": "main",
+      "col": 3,
+      "type": "backend",
+      "label": "Run the handler",
+      "sublabel": "first time this key is seen",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
+          "line": 84,
+          "end_line": 90
+        }
+      ]
+    },
+    {
+      "id": "complete",
+      "lane": "store",
+      "col": 4,
+      "type": "database",
+      "label": "Keep the response",
+      "sublabel": "status, headers, body",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
+          "line": 98,
+          "end_line": 100
+        },
+        {
+          "path": "examples/app/src/Extension/Idempotency/Store/PdoIdempotencyStore.php",
+          "line": 85,
+          "end_line": 110
+        }
+      ]
+    },
+    {
+      "id": "sent",
+      "lane": "main",
+      "col": 5,
+      "type": "frontend",
+      "label": "Response",
+      "sublabel": "the first answer",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
+          "line": 98,
+          "end_line": 100
+        }
+      ]
+    },
+    {
+      "id": "replay",
+      "lane": "exits",
+      "col": 2,
+      "type": "frontend",
+      "label": "Replay",
+      "sublabel": "first response, replayed header",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
+          "line": 80,
+          "end_line": 82
+        }
+      ]
+    },
+    {
+      "id": "busy",
+      "lane": "exits",
+      "col": 3,
+      "type": "external",
+      "label": "409 + Retry-After",
+      "sublabel": "the first request is still running",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
+          "line": 68,
+          "end_line": 72
+        }
+      ]
+    },
+    {
+      "id": "reused",
+      "lane": "exits",
+      "col": 1,
+      "type": "external",
+      "label": "422",
+      "sublabel": "same key, another request",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
+          "line": 73,
+          "end_line": 76
+        }
+      ]
+    },
+    {
+      "id": "freed",
+      "lane": "exits",
+      "col": 4,
+      "type": "security",
+      "label": "Key freed",
+      "sublabel": "the handler threw, or answered 5xx",
+      "explanation": "A failure frees the key, so the retry runs the request again. Errors are thrown inside the group, so only responses are kept: a fixed retry of a 422 can reuse its key.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
+          "line": 86,
+          "end_line": 96
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "i1",
+      "from": "gate",
+      "to": "fp",
+      "label": "header present",
+      "variant": "emphasis"
+    },
+    {
+      "id": "i2",
+      "from": "fp",
+      "to": "claim",
+      "variant": "emphasis"
+    },
+    {
+      "id": "i3",
+      "from": "claim",
+      "to": "run",
+      "label": "key is new",
+      "variant": "emphasis"
+    },
+    {
+      "id": "i4",
+      "from": "run",
+      "to": "complete",
+      "label": "status below 500",
+      "variant": "emphasis"
+    },
+    {
+      "id": "i5",
+      "from": "complete",
+      "to": "sent",
+      "variant": "emphasis"
+    },
+    {
+      "id": "i6",
+      "from": "gate",
+      "to": "run",
+      "label": "no header: unchanged",
+      "role": "branch"
+    },
+    {
+      "id": "i7",
+      "from": "claim",
+      "to": "replay",
+      "label": "finished earlier",
+      "role": "branch"
+    },
+    {
+      "id": "i8",
+      "from": "claim",
+      "to": "busy",
+      "label": "still running",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "i9",
+      "from": "claim",
+      "to": "reused",
+      "label": "other body",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "i10",
+      "from": "run",
+      "to": "freed",
+      "label": "threw or 5xx",
+      "role": "error",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Atomic across workers",
+      "items": [
+        "The INSERT claims the key; the database, not the process, decides who runs",
+        "No lock held while the handler runs"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Safe to retry",
+      "items": [
+        "A timeout leaves the client guessing: send the same key again",
+        "Without the header, nothing changes"
+      ]
+    }
+  ]
+}

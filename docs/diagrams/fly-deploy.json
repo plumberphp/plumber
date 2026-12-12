@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "The Fly.io example: one Machine, one volume",
+    "locale": "en",
+    "output": "docs/public/diagrams/fly-deploy.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/plumberphp/plumber",
+      "provider": "github",
+      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+    }
+  },
+  "layout": {
+    "mode": "auto"
+  },
+  "components": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "API client",
+      "sublabel": "curl, an app"
+    },
+    {
+      "id": "proxy",
+      "type": "cloud",
+      "label": "Fly proxy",
+      "sublabel": "HTTPS, starts and stops the Machine",
+      "sources": [
+        {
+          "path": "examples/fly/fly.toml",
+          "line": 11,
+          "end_line": 19
+        }
+      ],
+      "explanation": "force_https is on, and auto_stop_machines stops the Machine when there is no traffic; the next request starts it again."
+    },
+    {
+      "id": "machine",
+      "type": "backend",
+      "label": "FrankenPHP worker",
+      "sublabel": "shared-cpu-1x, 512 MB, :8080",
+      "sources": [
+        {
+          "path": "examples/fly/fly.toml",
+          "line": 35,
+          "end_line": 37
+        },
+        {
+          "path": "examples/fly/Dockerfile",
+          "line": 4,
+          "end_line": 35
+        }
+      ]
+    },
+    {
+      "id": "volume",
+      "type": "database",
+      "label": "Volume \"storage\"",
+      "sublabel": "/storage/app.sqlite, 1 GB",
+      "sources": [
+        {
+          "path": "examples/fly/fly.toml",
+          "line": 7,
+          "end_line": 9
+        },
+        {
+          "path": "examples/fly/fly.toml",
+          "line": 28,
+          "end_line": 33
+        }
+      ],
+      "explanation": "The database lives on a volume, so it survives deploys and restarts. A volume belongs to one Machine."
+    },
+    {
+      "id": "secrets",
+      "type": "security",
+      "label": "fly secrets",
+      "sublabel": "API_KEY",
+      "sources": [
+        {
+          "path": "examples/fly/fly.toml",
+          "line": 6,
+          "end_line": 6
+        }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Fly.io, region fra",
+      "wraps": [
+        "proxy",
+        "machine",
+        "volume"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "from": "client",
+      "to": "proxy",
+      "label": "HTTPS",
+      "variant": "emphasis"
+    },
+    {
+      "from": "proxy",
+      "to": "machine",
+      "label": "port 8080, once /up passes",
+      "variant": "emphasis"
+    },
+    {
+      "from": "machine",
+      "to": "volume",
+      "label": "SQLite file, one writer"
+    },
+    {
+      "from": "secrets",
+      "to": "machine",
+      "label": "environment at start",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "One Machine only",
+      "items": [
+        "A second Machine would get an empty database of its own: do not `fly scale count`"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Scale to zero",
+      "items": [
+        "min_machines_running is 0: idle costs nothing, the first request pays a cold start"
+      ]
+    }
+  ]
+}

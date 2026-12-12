@@ -15,6 +15,8 @@ of plain PHP.
 | Worker loop | `$runtime->run($handler)` | a `frankenphp_handle_request()` function with a budget |
 | Headers actually sent | a `php-cgi` child process | none |
 
+<ArchifyDiagram name="testing-seams" title="What a test drives, and what it fakes" :height="560" />
+
 ## Endpoints: no runtime at all
 
 `App` is a PSR-15 handler. Build a request, call `handle()`, assert on the response:

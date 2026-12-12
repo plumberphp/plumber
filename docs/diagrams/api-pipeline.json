@@ -1,0 +1,314 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "The /v1 middleware chain",
+    "locale": "en",
+    "output": "docs/public/diagrams/api-pipeline.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/plumberphp/plumber",
+      "provider": "github",
+      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+    },
+    "legend": {
+      "entries": {
+        "security": {
+          "label": "Guard"
+        },
+        "backend": {
+          "label": "Per-key service"
+        },
+        "frontend": {
+          "label": "Handler"
+        },
+        "external": {
+          "label": "Early answer"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "chain",
+      "label": "Group middleware, outermost first"
+    },
+    {
+      "id": "exits",
+      "label": "Answered before the handler",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "jsonapi",
+    "auth",
+    "throttle",
+    "scope",
+    "idem",
+    "ctrl"
+  ],
+  "nodes": [
+    {
+      "id": "jsonapi",
+      "lane": "chain",
+      "col": 0,
+      "type": "security",
+      "label": "JsonApiMiddleware",
+      "sublabel": "renders every error below it",
+      "explanation": "Outermost so it renders every error thrown further in, as JSON:API error objects or RFC 9457 problem details when the client asks for those.",
+      "sources": [
+        {
+          "path": "examples/app/src/JsonApi/JsonApiMiddleware.php",
+          "line": 25,
+          "end_line": 47
+        },
+        {
+          "path": "examples/app/bootstrap.php",
+          "line": 146,
+          "end_line": 158
+        }
+      ]
+    },
+    {
+      "id": "auth",
+      "lane": "chain",
+      "col": 1,
+      "type": "security",
+      "label": "Authenticate",
+      "sublabel": "Bearer key → Principal",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/ApiAuth/Middleware/Authenticate.php",
+          "line": 25,
+          "end_line": 41
+        }
+      ]
+    },
+    {
+      "id": "throttle",
+      "lane": "chain",
+      "col": 2,
+      "type": "backend",
+      "label": "Throttle",
+      "sublabel": "counts per API key",
+      "explanation": "Behind Authenticate, so the bucket is the API key, not the address.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
+          "line": 34,
+          "end_line": 60
+        }
+      ]
+    },
+    {
+      "id": "scope",
+      "lane": "chain",
+      "col": 3,
+      "type": "security",
+      "label": "RequireScope",
+      "sublabel": "read for GET, write otherwise",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/ApiAuth/Middleware/RequireScope.php",
+          "line": 33,
+          "end_line": 50
+        }
+      ]
+    },
+    {
+      "id": "idem",
+      "lane": "chain",
+      "col": 4,
+      "type": "backend",
+      "label": "Idempotent",
+      "sublabel": "Idempotency-Key on POST, PATCH",
+      "explanation": "Behind Authenticate too: keys are stored per API key.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
+          "line": 47,
+          "end_line": 101
+        }
+      ]
+    },
+    {
+      "id": "ctrl",
+      "lane": "chain",
+      "col": 5,
+      "type": "frontend",
+      "label": "UserResourceController",
+      "sublabel": "JSON:API resource",
+      "sources": [
+        {
+          "path": "examples/app/src/Http/Controller/UserResourceController.php",
+          "line": 44,
+          "end_line": 169
+        }
+      ]
+    },
+    {
+      "id": "x415",
+      "lane": "exits",
+      "col": 0,
+      "type": "external",
+      "label": "415",
+      "sublabel": "not application/vnd.api+json",
+      "sources": [
+        {
+          "path": "examples/app/src/JsonApi/JsonApiMiddleware.php",
+          "line": 30,
+          "end_line": 39
+        }
+      ]
+    },
+    {
+      "id": "x401",
+      "lane": "exits",
+      "col": 1,
+      "type": "external",
+      "label": "401",
+      "sublabel": "missing or wrong key",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/ApiAuth/Middleware/Authenticate.php",
+          "line": 33,
+          "end_line": 38
+        }
+      ]
+    },
+    {
+      "id": "x429",
+      "lane": "exits",
+      "col": 2,
+      "type": "external",
+      "label": "429",
+      "sublabel": "past the limit, with Retry-After",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
+          "line": 47,
+          "end_line": 52
+        }
+      ]
+    },
+    {
+      "id": "x403",
+      "lane": "exits",
+      "col": 3,
+      "type": "external",
+      "label": "403",
+      "sublabel": "key lacks the scope",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/ApiAuth/Middleware/RequireScope.php",
+          "line": 42,
+          "end_line": 47
+        }
+      ]
+    },
+    {
+      "id": "xidem",
+      "lane": "exits",
+      "col": 4,
+      "type": "external",
+      "label": "Replay, 409 or 422",
+      "sublabel": "same key seen before",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
+          "line": 64,
+          "end_line": 82
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "a1",
+      "from": "jsonapi",
+      "to": "auth",
+      "variant": "emphasis"
+    },
+    {
+      "id": "a2",
+      "from": "auth",
+      "to": "throttle",
+      "variant": "emphasis"
+    },
+    {
+      "id": "a3",
+      "from": "throttle",
+      "to": "scope",
+      "variant": "emphasis"
+    },
+    {
+      "id": "a4",
+      "from": "scope",
+      "to": "idem",
+      "variant": "emphasis"
+    },
+    {
+      "id": "a5",
+      "from": "idem",
+      "to": "ctrl",
+      "variant": "emphasis"
+    },
+    {
+      "id": "b0",
+      "from": "jsonapi",
+      "to": "x415",
+      "label": "wrong media type",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "b1",
+      "from": "auth",
+      "to": "x401",
+      "label": "no valid key",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "b2",
+      "from": "throttle",
+      "to": "x429",
+      "label": "too many",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "b3",
+      "from": "scope",
+      "to": "x403",
+      "label": "scope missing",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "b4",
+      "from": "idem",
+      "to": "xidem",
+      "label": "retry",
+      "role": "branch",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Order is the design",
+      "items": [
+        "JsonApiMiddleware is outermost, so it renders every error below it",
+        "Throttle and Idempotent sit behind Authenticate: they count and store per API key"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Errors are thrown, not returned",
+      "items": [
+        "Each guard throws an HttpException; JsonApiMiddleware turns it into the response"
+      ]
+    }
+  ]
+}

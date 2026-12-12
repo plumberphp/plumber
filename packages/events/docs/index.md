@@ -62,6 +62,8 @@ Without the extension, nothing is bound. Call `listen()` only after `extend()`, 
 `LogicException`. The snippets below reuse `$events`, and `$dispatcher` is the `EventDispatcherInterface` a
 handler receives as above.
 
+<ArchifyDiagram name="events-dispatch" title="How an event reaches its listeners" :height="620" />
+
 ## Listener forms
 
 `listen($event, $listener)` accepts four forms and returns the `Events` object, so calls chain.

@@ -1,0 +1,361 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "From a Result to an HTTP answer: POST /users",
+    "locale": "en",
+    "output": "docs/public/diagrams/result-flow.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/plumberphp/plumber",
+      "provider": "github",
+      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+    },
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "Step"
+        },
+        "database": {
+          "label": "Storage"
+        },
+        "external": {
+          "label": "Err: expected failure"
+        },
+        "frontend": {
+          "label": "Answer"
+        },
+        "security": {
+          "label": "Throws"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "req",
+      "label": "Request to use case"
+    },
+    {
+      "id": "result",
+      "label": "Result values"
+    },
+    {
+      "id": "answer",
+      "label": "HTTP answer"
+    },
+    {
+      "id": "throws",
+      "label": "Unexpected: it throws",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "parse",
+    "store",
+    "invoke",
+    "validate",
+    "add",
+    "ok",
+    "created"
+  ],
+  "nodes": [
+    {
+      "id": "parse",
+      "lane": "req",
+      "col": 0,
+      "type": "backend",
+      "label": "JsonBodyParser",
+      "sublabel": "body → array",
+      "sources": [
+        {
+          "path": "packages/core/src/Middleware/JsonBodyParser.php",
+          "line": 40,
+          "end_line": 84
+        }
+      ]
+    },
+    {
+      "id": "store",
+      "lane": "req",
+      "col": 1,
+      "type": "backend",
+      "label": "UserController::store",
+      "sublabel": "use case injected per call",
+      "sources": [
+        {
+          "path": "examples/app/src/Http/Controller/UserController.php",
+          "line": 72,
+          "end_line": 86
+        }
+      ]
+    },
+    {
+      "id": "invoke",
+      "lane": "req",
+      "col": 2,
+      "type": "backend",
+      "label": "RegisterUser",
+      "sublabel": "__invoke(input)",
+      "sources": [
+        {
+          "path": "examples/app/src/User/UseCase/RegisterUser.php",
+          "line": 34,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "validate",
+      "lane": "req",
+      "col": 3,
+      "type": "backend",
+      "label": "NewUser::fromInput",
+      "sublabel": "Ok(NewUser) or Err",
+      "sources": [
+        {
+          "path": "examples/app/src/User/Dto/NewUser.php",
+          "line": 28,
+          "end_line": 37
+        }
+      ]
+    },
+    {
+      "id": "add",
+      "lane": "req",
+      "col": 4,
+      "type": "database",
+      "label": "users->add()",
+      "sublabel": "INSERT",
+      "sources": [
+        {
+          "path": "examples/app/src/User/Repository/PdoUserRepository.php",
+          "line": 106,
+          "end_line": 126
+        }
+      ]
+    },
+    {
+      "id": "invalid",
+      "lane": "result",
+      "col": 3,
+      "type": "external",
+      "label": "Err(InvalidInput)",
+      "sublabel": "field → message",
+      "sources": [
+        {
+          "path": "examples/app/src/Shared/Error/InvalidInput.php",
+          "line": 7,
+          "end_line": 15
+        }
+      ]
+    },
+    {
+      "id": "taken",
+      "lane": "result",
+      "col": 4,
+      "type": "external",
+      "label": "Err(EmailTaken)",
+      "sublabel": "ConstraintViolation, mapped",
+      "explanation": "The repository turns a unique-key violation into a domain error with mapErr: the database detail never leaves it.",
+      "sources": [
+        {
+          "path": "examples/app/src/User/Repository/PdoUserRepository.php",
+          "line": 106,
+          "end_line": 126
+        }
+      ]
+    },
+    {
+      "id": "ok",
+      "lane": "result",
+      "col": 5,
+      "type": "frontend",
+      "label": "Ok(User)",
+      "sublabel": "UserRegistered dispatched",
+      "sources": [
+        {
+          "path": "examples/app/src/User/UseCase/RegisterUser.php",
+          "line": 37,
+          "end_line": 39
+        }
+      ]
+    },
+    {
+      "id": "r422",
+      "lane": "answer",
+      "col": 3,
+      "type": "frontend",
+      "label": "422",
+      "sublabel": "{\"errors\": …}",
+      "sources": [
+        {
+          "path": "examples/app/src/Http/Controller/UserController.php",
+          "line": 81,
+          "end_line": 83
+        }
+      ]
+    },
+    {
+      "id": "r409",
+      "lane": "answer",
+      "col": 4,
+      "type": "frontend",
+      "label": "409",
+      "sublabel": "already registered",
+      "sources": [
+        {
+          "path": "examples/app/src/Http/Controller/UserController.php",
+          "line": 81,
+          "end_line": 84
+        }
+      ]
+    },
+    {
+      "id": "created",
+      "lane": "answer",
+      "col": 5,
+      "type": "frontend",
+      "label": "201 + Location",
+      "sublabel": "the new user",
+      "sources": [
+        {
+          "path": "examples/app/src/Http/Controller/UserController.php",
+          "line": 77,
+          "end_line": 80
+        }
+      ]
+    },
+    {
+      "id": "defect",
+      "lane": "throws",
+      "col": 4,
+      "type": "security",
+      "label": "PDOException, a defect",
+      "sublabel": "bad SQL, server gone",
+      "sources": [
+        {
+          "path": "packages/database/src/Database.php",
+          "line": 283,
+          "end_line": 302
+        }
+      ]
+    },
+    {
+      "id": "r500",
+      "lane": "throws",
+      "col": 5,
+      "type": "security",
+      "label": "ErrorMiddleware → 500",
+      "sublabel": "logged, JSON {error}",
+      "sources": [
+        {
+          "path": "packages/core/src/Middleware/ErrorMiddleware.php",
+          "line": 61,
+          "end_line": 88
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "f1",
+      "from": "parse",
+      "to": "store",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f2",
+      "from": "store",
+      "to": "invoke",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f3",
+      "from": "invoke",
+      "to": "validate",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f4",
+      "from": "validate",
+      "to": "add",
+      "label": "valid",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f5",
+      "from": "add",
+      "to": "ok",
+      "label": "stored",
+      "variant": "emphasis"
+    },
+    {
+      "id": "f6",
+      "from": "ok",
+      "to": "created",
+      "label": "match(ok:)",
+      "variant": "emphasis"
+    },
+    {
+      "id": "g1",
+      "from": "validate",
+      "to": "invalid",
+      "label": "bad input",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "g2",
+      "from": "invalid",
+      "to": "r422",
+      "label": "match(err:)",
+      "variant": "security"
+    },
+    {
+      "id": "g3",
+      "from": "add",
+      "to": "taken",
+      "label": "email in use",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "g4",
+      "from": "taken",
+      "to": "r409",
+      "label": "match(err:)",
+      "variant": "security"
+    },
+    {
+      "id": "g5",
+      "from": "add",
+      "to": "defect",
+      "label": "unexpected",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "g6",
+      "from": "defect",
+      "to": "r500",
+      "label": "throws"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Only match() turns a Result into a response",
+      "items": [
+        "The Responder refuses a Result: returning one would answer 200 with its envelope"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Defects are not values",
+      "items": [
+        "Bad SQL or a lost server throws to ErrorMiddleware; nothing in between catches it"
+      ]
+    }
+  ]
+}

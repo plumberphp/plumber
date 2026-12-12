@@ -1,0 +1,294 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Signed webhooks, out and in",
+    "locale": "en",
+    "output": "docs/public/diagrams/webhooks.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/plumberphp/plumber",
+      "provider": "github",
+      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+    },
+    "legend": {
+      "entries": {
+        "backend": {
+          "label": "Step"
+        },
+        "security": {
+          "label": "Signing or checking"
+        },
+        "external": {
+          "label": "Outside the app"
+        },
+        "frontend": {
+          "label": "Answer"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "out",
+      "label": "Out: user.registered"
+    },
+    {
+      "id": "in",
+      "label": "In: POST /webhooks/inbound"
+    },
+    {
+      "id": "fail",
+      "label": "Rejected or failed",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "o1",
+    "o2",
+    "o3",
+    "o4",
+    "o5"
+  ],
+  "nodes": [
+    {
+      "id": "o1",
+      "lane": "out",
+      "col": 0,
+      "type": "backend",
+      "label": "UserRegistered",
+      "sublabel": "dispatched after the INSERT",
+      "sources": [
+        {
+          "path": "examples/app/src/User/UseCase/RegisterUser.php",
+          "line": 34,
+          "end_line": 40
+        }
+      ]
+    },
+    {
+      "id": "o2",
+      "lane": "out",
+      "col": 1,
+      "type": "backend",
+      "label": "SendUserWebhook",
+      "sublabel": "listener",
+      "sources": [
+        {
+          "path": "examples/app/src/User/Listener/SendUserWebhook.php",
+          "line": 27,
+          "end_line": 48
+        }
+      ]
+    },
+    {
+      "id": "o3",
+      "lane": "out",
+      "col": 2,
+      "type": "backend",
+      "label": "WebhookSender::send",
+      "sublabel": "id, body, three headers",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/WebhookSender.php",
+          "line": 32,
+          "end_line": 52
+        }
+      ]
+    },
+    {
+      "id": "o4",
+      "lane": "out",
+      "col": 3,
+      "type": "security",
+      "label": "WebhookSecret::sign",
+      "sublabel": "HMAC-SHA256 over id.timestamp.body",
+      "explanation": "Standard Webhooks: webhook-signature is v1,<base64>, so any receiver with a Standard Webhooks library can check it.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/ValueObject/WebhookSecret.php",
+          "line": 38,
+          "end_line": 41
+        }
+      ]
+    },
+    {
+      "id": "o5",
+      "lane": "out",
+      "col": 4,
+      "type": "external",
+      "label": "Receiver",
+      "sublabel": "POST to WEBHOOK_URL",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/Transport/StreamTransport.php",
+          "line": 24,
+          "end_line": 61
+        }
+      ]
+    },
+    {
+      "id": "i1",
+      "lane": "in",
+      "col": 0,
+      "type": "external",
+      "label": "Sender",
+      "sublabel": "signed message"
+    },
+    {
+      "id": "i2",
+      "lane": "in",
+      "col": 1,
+      "type": "security",
+      "label": "VerifyWebhook",
+      "sublabel": "group middleware",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/Middleware/VerifyWebhook.php",
+          "line": 28,
+          "end_line": 42
+        }
+      ]
+    },
+    {
+      "id": "i3",
+      "lane": "in",
+      "col": 2,
+      "type": "security",
+      "label": "WebhookSecret::verify",
+      "sublabel": "five-minute window, hash_equals",
+      "explanation": "The raw body as it arrived is signed; the timestamp must lie within five minutes, so a captured message cannot be replayed later.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/ValueObject/WebhookSecret.php",
+          "line": 50,
+          "end_line": 75
+        }
+      ]
+    },
+    {
+      "id": "i4",
+      "lane": "in",
+      "col": 3,
+      "type": "frontend",
+      "label": "204",
+      "sublabel": "handler logs webhook-id",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/Webhooks.php",
+          "line": 61,
+          "end_line": 78
+        }
+      ]
+    },
+    {
+      "id": "f1",
+      "lane": "fail",
+      "col": 4,
+      "type": "security",
+      "label": "Logged, not thrown",
+      "sublabel": "DeliveryFailed",
+      "explanation": "Delivery happens inside the request: the user is registered either way. A webhook that must arrive belongs in an outbox table that a worker retries.",
+      "sources": [
+        {
+          "path": "examples/app/src/User/Listener/SendUserWebhook.php",
+          "line": 42,
+          "end_line": 47
+        }
+      ]
+    },
+    {
+      "id": "f2",
+      "lane": "fail",
+      "col": 2,
+      "type": "security",
+      "label": "400",
+      "sublabel": "missing header, stale, no match",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/Middleware/VerifyWebhook.php",
+          "line": 31,
+          "end_line": 39
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "w1",
+      "from": "o1",
+      "to": "o2",
+      "variant": "emphasis"
+    },
+    {
+      "id": "w2",
+      "from": "o2",
+      "to": "o3",
+      "variant": "emphasis"
+    },
+    {
+      "id": "w3",
+      "from": "o3",
+      "to": "o4",
+      "label": "sign",
+      "variant": "emphasis"
+    },
+    {
+      "id": "w4",
+      "from": "o4",
+      "to": "o5",
+      "label": "POST",
+      "variant": "emphasis"
+    },
+    {
+      "id": "w5",
+      "from": "o5",
+      "to": "f1",
+      "label": "delivery failed",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "v1",
+      "from": "i1",
+      "to": "i2"
+    },
+    {
+      "id": "v2",
+      "from": "i2",
+      "to": "i3",
+      "label": "verify"
+    },
+    {
+      "id": "v3",
+      "from": "i3",
+      "to": "i4",
+      "label": "signature matches",
+      "variant": "emphasis"
+    },
+    {
+      "id": "v4",
+      "from": "i3",
+      "to": "f2",
+      "label": "no match",
+      "role": "error",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Signing stays the same",
+      "items": [
+        "Outbox or in-request, the HMAC and the headers are identical"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Constant-time compare",
+      "items": [
+        "hash_equals() so a guess reveals nothing about how much matched"
+      ]
+    }
+  ]
+}
