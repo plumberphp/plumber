@@ -9,6 +9,7 @@ Core namespace `Plumber`. PHP ≥ 8.5. Full guide: https://plumberphp.dev/
 | Method | Does |
 | --- | --- |
 | `middleware(MiddlewareInterface\|Closure\|string ...$m): static` | global middleware, outermost first |
+| `handlePhpErrors(): static` | once at boot, after binding the logger: a PHP warning/notice becomes an `ErrorException` (a logged 500), a deprecation a `warning` log line, an uncaught exception or fatal error a `critical` one |
 | `outerMiddleware(MiddlewareInterface\|Closure\|string ...$m): static` | runs outside `ErrorMiddleware`: its headers reach error responses too; must not throw |
 | `get / post / put / patch / delete / any(string $path, $handler): Route` | one route |
 | `map(Method\|list<Method> $methods, string $path, $handler): Route` | a chosen set of methods |
@@ -131,6 +132,8 @@ $respond->text('gone', 410);                                           // 410 go
   empty), that status and headers. Logged only when its status is 500 or more and it wraps a cause.
 - Any other exception: 500 `{"error": "Internal Server Error"}`, logged with trace and causes.
 - `debug: true` adds `exception` (class, message, file, line, trace) to that body, for 4xx too.
+- A PHP warning or notice is not an exception: call `$app->handlePhpErrors()` at boot to route it, deprecations
+  and fatals through the PSR-3 logger (`/guide/error-handling`).
 - A failure outside the pipeline (container misconfigured, emitter): the runtime logs it and answers a bare
   500; a worker keeps serving.
 

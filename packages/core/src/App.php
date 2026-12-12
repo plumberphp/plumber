@@ -13,6 +13,7 @@ use Plumber\Http\Factory\HttpFactory;
 use Plumber\Http\Message\Stream;
 use Plumber\Http\Responder;
 use Plumber\Log\ErrorLogger;
+use Plumber\Log\PhpErrors;
 use Plumber\Middleware\ErrorMiddleware;
 use Plumber\Middleware\Pipeline;
 use Plumber\Middleware\RouteHandler;
@@ -92,6 +93,18 @@ final class App implements RequestHandlerInterface
         foreach ($extensions as $extension) {
             $extension->register($this);
         }
+
+        return $this;
+    }
+
+    /**
+     * Sends what PHP reports outside the exception system to the app's logger (see PhpErrors): a warning or notice
+     * becomes a logged 500, a deprecation a log line, an uncaught exception or fatal error a critical one. The
+     * handlers are process-global: call it once at boot, after binding the logger, never per request.
+     */
+    public function handlePhpErrors(): static
+    {
+        new PhpErrors($this->container->make(LoggerInterface::class))->register();
 
         return $this;
     }

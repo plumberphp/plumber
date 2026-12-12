@@ -57,6 +57,8 @@ and answers with a bare 500, so one bad request does not take a worker down:
 [plumber] RuntimeException: Headers were already sent in /var/www/html/public/index.php:12. in /var/www/html/vendor/plumberphp/core/src/Runtime/SapiEmitter.php:43
 ```
 
+See [Error handling](/guide/error-handling) for PHP warnings, deprecations and fatal errors.
+
 The line holds the exception class, its message (control characters escaped) and where it was thrown. The
 example is the common case: something printed output before the runtime emitted, such as a stray `echo` or
 a space before `<?php`, and the message names that file and line. When headers are already sent,

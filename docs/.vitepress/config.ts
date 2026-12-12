@@ -161,6 +161,7 @@ export default defineConfig({
           { text: 'Container', link: '/guide/container' },
           { text: 'Examples', link: '/guide/examples' },
           { text: 'API patterns', link: '/guide/api-patterns' },
+          { text: 'Error handling', link: '/guide/error-handling' },
           { text: 'Runtimes', link: '/guide/runtimes' },
           { text: 'Docker', link: '/guide/docker' },
           { text: 'Deployment', link: '/guide/deployment' },
