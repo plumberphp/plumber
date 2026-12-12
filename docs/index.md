@@ -38,7 +38,7 @@ features:
     details: A route parameter arrives cast to the declared int, float, bool or backed enum, and a value that does not fit is a 404. Services come from the container by type. Return an array, a string, null or a response.
   - icon: 🛡️
     title: Failures are responses
-    details: Every failure becomes a JSON response. A PCRE limit is an error, not a silent 404. Log lines escape control characters. JsonBodyParser rejects bodies over 1 MiB by default. plumberphp/database reconnects after the server drops a connection.
+    details: Every failure becomes a JSON response. A PCRE limit is an error, not a silent 404. Log lines escape control characters. JsonBodyParser rejects bodies over 128 KiB by default. plumberphp/database reconnects after the server drops a connection.
   - icon: 🐳
     title: Docker files included
     details: FrankenPHP on serversideup/php with worker mode wired in Caddy, a read-only production container with no capabilities, MariaDB, and a profiler and load generator for development.

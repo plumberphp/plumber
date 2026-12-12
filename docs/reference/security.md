@@ -66,9 +66,10 @@ Without it, `getParsedBody()` is empty for a JSON request.
 | scheme | `https` when the server sets `HTTPS` to anything but empty or `off`, else `http`; never from `X-Forwarded-Proto` |
 | request target | control characters and whitespace are refused in `withRequestTarget()` |
 | `$_SERVER` | non-string keys skipped; `HTTP_PROXY` ignored (httpoxy) |
-| JSON bodies, size and depth | at most 1 MiB (413) and 64 levels (400) by default; big integers kept as strings |
+| JSON bodies, size and depth | at most 128 KiB (413) and 64 levels (400) by default; big integers kept as strings |
 | JSON bodies, numbers | a number beyond the float range (`1e999`) is a 400, not an `INF` in your data |
-| JSON bodies, memory | decoding takes far more memory than the body (a 1 MiB array of small arrays, about 60 MB); lower `maxBytes` if that's too much under your `memory_limit` |
+| JSON bodies, memory | decoding takes far more memory than the body (about 60 times the body for an array of small arrays); lower `maxBytes` if that's too much under your `memory_limit` |
+| JSON bodies, hash collisions | PHP array hashing is unseeded, so object keys chosen to collide make decoding quadratic in the body size: about 45 ms of CPU for a 128 KiB body, 2.5 s for 1 MiB (PHP 8.5). Keep `maxBytes` small on public endpoints and set `max_execution_time` or a request timeout |
 | uploads from `$_FILES` | moved only through `move_uploaded_file()` and read only if `is_uploaded_file()`; a forged temp path can't reach another file. `getClientFilename()` is the client's: never use it as a path |
 | headers | names must be RFC 7230 tokens; values can't contain control characters other than tab (so no CR/LF). From `$_SERVER`, invalid headers are dropped rather than thrown |
 | header names | a numeric name (`123: x`) is kept, as an int key in `getHeaders()`: cast keys before treating them as strings |

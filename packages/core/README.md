@@ -57,7 +57,7 @@ curl -s -X POST -H 'Content-Type: application/json' -d '{"a":1}' localhost:8080/
 - A handler returns an array or `JsonSerializable` (JSON), a string (text), `null` (204) or a PSR-7 response.
   Throwing an `HttpException` answers with its status and message.
 - Middleware is code that runs around every request. `JsonBodyParser` decodes a JSON body into
-  `$request->getParsedBody()`; it answers 413 above 1 MiB and 400 for malformed or deeply nested JSON.
+  `$request->getParsedBody()`; it answers 413 above 128 KiB and 400 for malformed or deeply nested JSON.
 - `debug: true` adds the exception class, message and trace to error responses. Leave it off on a public server.
 
 ## Expected failures are values

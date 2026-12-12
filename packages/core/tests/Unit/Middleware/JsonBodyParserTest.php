@@ -231,6 +231,19 @@ describe('JsonBodyParser', function (): void {
             expect($seen->getParsedBody())->toBe(['a' => 1]);
         });
 
+        it('limits the body to 128 KiB by default', function (): void {
+            $fits = '{"a":"' . str_repeat('x', 131_072 - 8) . '"}';
+
+            [$seen] = plumberJsonParse(new JsonBodyParser(), plumberJsonRequest($fits));
+
+            expect($seen->getParsedBody())->toHaveKey('a');
+            plumberExpectHttp(
+                fn() => new JsonBodyParser()->process(plumberJsonRequest($fits . ' '), new CallbackHandler()),
+                413,
+                'The request body is too large.',
+            );
+        });
+
         it('rejects a body that streams past the limit with 413 whatever size it claims', function (bool $neverEof): void {
             $parser = new JsonBodyParser(maxBytes: 100);
             $body = new TestStream('[' . str_repeat('1,', 5000) . '1]', seekable: false, sizeKnown: false, neverEof: $neverEof);

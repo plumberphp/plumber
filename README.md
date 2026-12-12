@@ -128,7 +128,7 @@ and NUL: constrain or validate them before touching the filesystem.
   404 or another route's match.
 - `ErrorLogger` escapes control characters in context values and exception messages: request data
   can't forge log lines.
-- `JsonBodyParser` caps the body (1 MiB → 413) and the nesting (64 → 400), and keeps integers beyond
+- `JsonBodyParser` caps the body (128 KiB → 413) and the nesting (64 → 400), and keeps integers beyond
   `PHP_INT_MAX` as strings.
 - `plumberphp/database` drops a lost connection (idle timeout, restart) so the next query reconnects,
   and never re-sends a statement that may have run or replaces a connection inside a transaction or

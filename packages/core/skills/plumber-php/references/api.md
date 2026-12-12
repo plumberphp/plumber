@@ -155,7 +155,7 @@ routing and sees `null`) read the route and its parameters, for example to autho
 A request that matches no route (404) or no method (405) never reaches group or route middleware. Put
 middleware that must see every request, such as a request id, in the global list.
 
-`JsonBodyParser(int $maxBytes = 1 MiB, int $maxDepth = 64)`, opt-in: decodes `application/json` and
+`JsonBodyParser(int $maxBytes = 128 KiB, int $maxDepth = 64)`, opt-in: decodes `application/json` and
 `+json` bodies into the parsed body; without it `getParsedBody()` is `null` for a JSON request. Too large: 413.
 Malformed, too deep, or not an object/array: 400.
 

@@ -179,7 +179,7 @@ handler read it. The [container](/guide/container#worker-mode) has the full pict
 ```php
 use Plumber\Middleware\JsonBodyParser;
 
-$app->middleware(new JsonBodyParser(maxBytes: 262_144, maxDepth: 32));
+$app->middleware(new JsonBodyParser(maxBytes: 65_536, maxDepth: 32));
 $app->post('/echo', static fn(ServerRequestInterface $request): mixed => $request->getParsedBody());
 ```
 
@@ -187,7 +187,9 @@ It acts only on a request whose `Content-Type` is `application/json` or ends in 
 (`application/vnd.api+json`); parameters such as `; charset=utf-8` don't matter. Any other request passes
 through, and its `getParsedBody()` stays `null`.
 
-- reads at most `maxBytes` (default 1 MiB), whatever `Content-Length` claims, else **413**;
+- reads at most `maxBytes` (default 128 KiB), whatever `Content-Length` claims, else **413**. Raise it with
+  care on a public endpoint: keys chosen to collide in PHP's hash tables make decoding cost grow with the
+  square of the body size (about 45 ms at 128 KiB, 2.5 s at 1 MiB);
 - arrays nested `maxDepth` levels deep or more (default 64), malformed JSON, or JSON that isn't an object or array: **400**;
 - integers beyond `PHP_INT_MAX` stay strings instead of losing precision as floats;
 - a number out of range (`1e999`) is a **400**;

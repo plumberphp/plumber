@@ -23,11 +23,17 @@ final readonly class JsonBodyParser implements MiddlewareInterface
     private const int CHUNK_SIZE = 8192;
 
     /**
-     * @param positive-int $maxBytes the largest body decoded
+     * The largest body decoded (128 KiB). PHP array hashing is unseeded, so keys chosen to collide make decoding
+     * quadratic in the body size: raise with care.
+     */
+    private const int DEFAULT_MAX_BYTES = 131_072;
+
+    /**
+     * @param positive-int $maxBytes the largest body decoded; defaults to 128 KiB (see self::DEFAULT_MAX_BYTES)
      * @param positive-int $maxDepth json_decode's depth: arrays nested this many levels deep or more are rejected
      */
     public function __construct(
-        private int $maxBytes = 1_048_576,
+        private int $maxBytes = self::DEFAULT_MAX_BYTES,
         private int $maxDepth = 64,
     ) {}
 

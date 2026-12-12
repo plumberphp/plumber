@@ -110,7 +110,7 @@ $app->post('/contact', static function (ServerRequestInterface $request, Respond
 
 `JsonBodyParser` fills `getParsedBody()` from a body sent as `application/json`; without that header the
 handler gets no parsed body. It answers a body that isn't valid JSON with a 400 and one over its size
-limit (1 MiB by default) with a 413, before your handler runs. Check each value's type (`is_string`):
+limit (128 KiB by default) with a 413, before your handler runs. Check each value's type (`is_string`):
 JSON lets a client send an array where you expect text.
 
 When the checks grow, move them into a class that returns a `Result`, so the handler can't forget the
