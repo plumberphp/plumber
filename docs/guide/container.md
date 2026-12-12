@@ -70,6 +70,26 @@ $container->set(UserListing::class,
     ));
 ```
 
+## Expensive services
+
+A `set()` factory already runs on first `get()`, so a service nothing resolves costs nothing. The rarer case
+is a service that *is* resolved on a hot path (injected into a shared handler) but whose construction is
+expensive (a connection, a large file) and only some requests use. Return a PHP 8.4 lazy proxy from the
+factory and the real object is built on first use:
+
+```php
+$container->set(ReportClient::class, static fn(): ReportClient =>
+    new ReflectionClass(ReportClient::class)->newLazyProxy(
+        static fn(): ReportClient => new ReportClient($url, $token),
+    ));
+```
+
+`get()` returns at once with an object that is `instanceof ReportClient`; the inner factory runs when the
+proxy first reads or writes a property, which any method that uses its state does. Only reach for it when a
+profile shows the construction cost. Two limits: the proxy is built once and then lives as long as the
+shared service does (see [Worker mode](#worker-mode)), and a constructor error (a failing connection)
+no longer surfaces at `get()` but at the first use.
+
 ## How `get()` resolves
 
 <ArchifyDiagram name="container-resolve" title="How Container::get() resolves an id" :height="640" />
@@ -267,6 +287,9 @@ each `get()`.
 | `set()` | the worker |
 | `instance()` | the worker |
 | `factory()`, or autowiring | one `get()` |
+
+A [lazy proxy](#expensive-services) returned from `set()` is built on first use and then stays for the
+worker, so use it only for stateless singletons.
 
 So a `set()` service must not hold request data. Configuration and collaborators are fine (`RequireApiKey`
 holds its key in `bootstrap.php`), and making the class `readonly` lets the compiler reject a property that

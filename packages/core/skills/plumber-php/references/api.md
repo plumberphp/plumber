@@ -201,7 +201,8 @@ autowirable) → `get()` it; else the default value; else `null` for a nullable 
 A `set()` service is already lazy: its factory runs on first `get()`, not at registration, so a registered
 service nothing resolves costs nothing. For the rarer case of a service that *is* resolved on a hot path
 (injected into a shared handler) but whose construction is expensive and only some requests use it, return a
-PHP 8.4 lazy proxy from the factory — the real object is built on first method call, not on `get()`:
+PHP 8.4 lazy proxy from the factory — the real object is built on first use (the first property read or write, which any method using its state
+does), not on `get()`:
 
 ```php
 $container->set(ReportClient::class, static fn(): ReportClient =>

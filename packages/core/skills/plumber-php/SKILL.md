@@ -88,6 +88,10 @@ whole app. Inject `ContainerInterface` only into code whose job is turning class
 plugin loader, a dispatcher), as core's `LazyMiddleware` does. Tests use `$app->container` from
 outside.
 
+A service that is expensive to build and used by few requests can return a lazy proxy
+(`ReflectionClass::newLazyProxy()`) from its `set()` factory; see `references/api.md`. Stateless
+singletons only.
+
 ## Writing an endpoint
 
 1. **Route it.** Attribute routes on a controller method, registered with `$app->controllers(…)`, or
