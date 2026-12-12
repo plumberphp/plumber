@@ -240,6 +240,8 @@ it('answers 404 for a missing user', function (): void {
 `createServerRequest()` does not read the query string of the URI: add it with
 `->withQueryParams(['limit' => '5'])`. The runtime does that itself from `$_GET`.
 
+Testing a runtime, a worker loop or a service double: [references/testing.md](references/testing.md).
+
 ## Worker mode
 
 Code must be safe when the app boots once and serves many requests: long-lived objects keep no

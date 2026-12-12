@@ -163,6 +163,7 @@ export default defineConfig({
           { text: 'API patterns', link: '/guide/api-patterns' },
           { text: 'Error handling', link: '/guide/error-handling' },
           { text: 'Runtimes', link: '/guide/runtimes' },
+          { text: 'Testing', link: '/guide/testing' },
           { text: 'Docker', link: '/guide/docker' },
           { text: 'Deployment', link: '/guide/deployment' },
           { text: 'AI agents', link: '/guide/ai-agents' },
