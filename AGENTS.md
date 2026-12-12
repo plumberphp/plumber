@@ -41,6 +41,10 @@ CI also enforces **98% line coverage** (`composer coverage`, needs pcov or Xdebu
   process.
 - A public API change updates, in the same change, the package's `docs/` and `skills/`, and core's
   `docs/guide/` pages that mention it.
+- Deprecate a public API (post-1.0, when backward compatibility is owed) with the native
+  `#[\Deprecated(message: 'use X', since: '<version>')]` attribute, never a `@deprecated` docblock: it warns
+  callers' tooling at analysis time and emits `E_USER_DEPRECATED` at runtime. Keep the old entry point one
+  minor, delegating to the new one, then remove it.
 
 ## Docs site (VitePress → GitHub Pages, plumberphp.dev)
 
