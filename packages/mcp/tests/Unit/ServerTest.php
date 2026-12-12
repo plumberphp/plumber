@@ -80,13 +80,13 @@ it('serves the app over MCP on STDIO', function (): void {
     $tools = array_column($responses[2]['result']['tools'] ?? [], null, 'name');
     expect(array_keys($tools))->toEqualCanonicalizing(['app_info', 'list_routes', 'match_route', 'route_url', 'resolve_service', 'send_request'])
         ->and(array_map(static fn(array $tool): mixed => $tool['annotations'] ?? null, $tools))->toEqual([
-            'app_info' => ['readOnlyHint' => true, 'openWorldHint' => false],
-            'list_routes' => ['readOnlyHint' => true, 'openWorldHint' => false],
-            'match_route' => ['readOnlyHint' => true, 'openWorldHint' => false],
-            'route_url' => ['readOnlyHint' => true, 'openWorldHint' => false],
+            'app_info' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            'list_routes' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            'match_route' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
+            'route_url' => ['readOnlyHint' => true, 'destructiveHint' => false, 'idempotentHint' => true, 'openWorldHint' => false],
             // runs the binding's factory: a client must not take it for read-only
-            'resolve_service' => ['readOnlyHint' => false, 'destructiveHint' => false, 'openWorldHint' => false],
-            'send_request' => ['readOnlyHint' => false, 'destructiveHint' => true, 'openWorldHint' => true],
+            'resolve_service' => ['readOnlyHint' => false, 'destructiveHint' => false, 'idempotentHint' => false, 'openWorldHint' => false],
+            'send_request' => ['readOnlyHint' => false, 'destructiveHint' => true, 'idempotentHint' => false, 'openWorldHint' => true],
         ])
         ->and($tools['send_request']['inputSchema']['required'] ?? [])->toBe(['method', 'uri'])
         ->and($tools['send_request']['inputSchema']['properties']['headers']['type'] ?? null)->toBe('object')

@@ -26,7 +26,12 @@ final class McpServer
     public static function build(App $app, string $bootstrap): Server
     {
         $tools = new AppTools($app, $bootstrap);
-        $readOnly = new ToolAnnotations(readOnlyHint: true, openWorldHint: false);
+        $readOnly = new ToolAnnotations(
+            readOnlyHint: true,
+            destructiveHint: false,
+            idempotentHint: true,
+            openWorldHint: false,
+        );
 
         return Server::builder()
             ->setServerInfo(
@@ -64,13 +69,23 @@ final class McpServer
                 $tools->resolveService(...),
                 'resolve_service',
                 description: 'Builds a service from the container as the app would: the resolved type, or the container error explaining why it can\'t be built. Runs the binding\'s factory.',
-                annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: false, openWorldHint: false),
+                annotations: new ToolAnnotations(
+                    readOnlyHint: false,
+                    destructiveHint: false,
+                    idempotentHint: false,
+                    openWorldHint: false,
+                ),
             )
             ->addTool(
                 $tools->sendRequest(...),
                 'send_request',
                 description: 'Sends one HTTP request through the app in-process (middleware, routing, error handling) and returns status, headers and body (base64 when it is not text). Side effects are real.',
-                annotations: new ToolAnnotations(readOnlyHint: false, destructiveHint: true, openWorldHint: true),
+                annotations: new ToolAnnotations(
+                    readOnlyHint: false,
+                    destructiveHint: true,
+                    idempotentHint: false,
+                    openWorldHint: true,
+                ),
             )
             ->build();
     }
