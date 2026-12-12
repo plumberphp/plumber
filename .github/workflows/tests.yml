@@ -19,6 +19,23 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
+    # The rabbitmq and redis feature tests run against real servers (they skip when none answers, which would
+    # leave their code uncovered); ports match compose.services.yaml.
+    services:
+      rabbitmq:
+        image: rabbitmq:4.1
+        ports: ['55672:5672']
+        env:
+          RABBITMQ_DEFAULT_USER: plumber
+          RABBITMQ_DEFAULT_PASS: plumber
+        options: >-
+          --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-timeout 5s
+          --health-retries 20 --health-start-period 15s
+      redis:
+        image: redis:8-alpine
+        ports: ['56379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 3s --health-timeout 3s --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

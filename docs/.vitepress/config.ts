@@ -18,6 +18,8 @@ const packages = [
   { id: 'events', text: 'Events' },
   { id: 'frankenphp', text: 'FrankenPHP worker' },
   { id: 'mcp', text: 'MCP server' },
+  { id: 'rabbitmq', text: 'RabbitMQ' },
+  { id: 'redis', text: 'Redis' },
 ]
 
 // Every package is released together under one tag (see AGENTS.md); the site shows that tag and the commit it was

@@ -34,6 +34,8 @@ jobs:
           - { package: core, key: SPLIT_KEY_CORE }
           - { package: database, key: SPLIT_KEY_DATABASE }
           - { package: events, key: SPLIT_KEY_EVENTS }
+          - { package: rabbitmq, key: SPLIT_KEY_RABBITMQ }
+          - { package: redis, key: SPLIT_KEY_REDIS }
           - { package: frankenphp, key: SPLIT_KEY_FRANKENPHP }
           - { package: mcp, key: SPLIT_KEY_MCP }
     steps:

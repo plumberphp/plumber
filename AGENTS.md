@@ -2,7 +2,7 @@
 
 Monorepo of the `plumberphp/*` packages: a strictly typed PHP 8.5 micro-framework for JSON APIs (`core`: its
 own PSR-7/17 messages, PSR-15 middleware, a PSR-11 container, PSR-3 logging, `$app->extend()` for packages)
-and its extensions (events, database, frankenphp, mcp). Everything else is `examples/` (each one self-contained, Docker
+and its extensions (events, database, frankenphp, mcp, rabbitmq, redis). Everything else is `examples/` (each one self-contained, Docker
 files included: `app/`, the showcase on a Composer path repository to `packages/`, built from the repository root;
 `fly/`, a standalone Packagist project shown on `/guide/deployment`), benchmarks (`bench/`) and the docs site
 (`docs/`).
@@ -65,7 +65,7 @@ CI also enforces **98% line coverage** (`composer coverage`, needs pcov or Xdebu
 
 Each ships in its package's Composer archive and is linked into `.claude/skills/` for this repository:
 `plumber-php` (core, with `references/api.md`), `plumber-events`, `plumber-codegen`, `plumber-database`, `plumber-frankenphp`,
-`plumber-mcp`. Keep them in sync with the API; run every changed code sample against the packages before
+`plumber-mcp`, `plumber-rabbitmq`, `plumber-redis`. Keep them in sync with the API; run every changed code sample against the packages before
 committing.
 
 ## Commits and releases
