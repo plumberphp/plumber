@@ -40,6 +40,8 @@ final readonly class AppTools
         'plumberphp/events',
         'plumberphp/frankenphp',
         'plumberphp/mcp',
+        'plumberphp/rabbitmq',
+        'plumberphp/redis',
         'plumberphp/result-php',
     ];
 
