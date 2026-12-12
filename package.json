@@ -15,10 +15,15 @@
     "@fontsource/maple-mono": "^5.3.1",
     "@iconify-json/material-icon-theme": "^1.2.78",
     "@iconify/utils": "^3.1.8",
+    "@nolebase/vitepress-plugin-enhanced-readabilities": "^2.21.1",
+    "@resvg/resvg-js": "^2.6.2",
     "@shikijs/magic-move": "^4.6.1",
     "reka-ui": "^2.12.0",
+    "satori": "^0.64.3",
     "shiki": "^4.6.1",
     "vitepress": "2.0.0-alpha.21",
-    "vitepress-plugin-llms": "^1.15.0"
+    "vitepress-plugin-group-icons": "^1.8.2",
+    "vitepress-plugin-llms": "^1.15.0",
+    "vitepress-sidebar": "^1.41.0"
   }
 }

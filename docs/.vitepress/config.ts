@@ -99,6 +99,16 @@ export default defineConfig({
   vite: {
     // srcDir is the repository root, so point Vite back at docs/public.
     publicDir: fileURLToPath(new URL('../public', import.meta.url)),
+    optimizeDeps: {
+      exclude: [
+        '@nolebase/vitepress-plugin-enhanced-readabilities/client',
+      ],
+    },
+    ssr: {
+      noExternal: [
+        '@nolebase/vitepress-plugin-enhanced-readabilities',
+      ],
+    },
     plugins: [
       llmstxt({
         domain: site,
