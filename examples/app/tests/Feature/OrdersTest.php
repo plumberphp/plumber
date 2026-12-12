@@ -78,6 +78,10 @@ describe('with Redis', function (): void {
     });
 
     afterEach(function (): void {
+        if (!isset($this->redis)) {
+            return; // the test was skipped: no server, no client
+        }
+
         $keys = $this->redis->keys($this->prefix . '*');
         $keys === [] || $this->redis->del($keys);
     });
