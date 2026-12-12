@@ -130,7 +130,7 @@ docker compose -f compose.yaml -f compose.production.yaml up -d --build --wait
 **Nothing built once may hold per-request state.** The container, the router and every middleware instance live
 as long as the worker, so a middleware that remembers the current user serves the next request as that user. In
 development every request boots the app again, so the bug only shows up in production.
-[Getting started](/guide/getting-started#a-worker-mode-pitfall) has the bug and the fix, and the
+[Worker mode](/guide/worker-mode) has the bug and the fix, and the
 [runtimes guide](/guide/runtimes#worker-mode) lists the other places state hides: statics, caches, connections.
 
 `examples/app/worker.php` restarts the worker after 10,000 requests (`maxRequests: 10_000`), so a slow leak ends in a
