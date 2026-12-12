@@ -1,0 +1,313 @@
+<?php
+
+declare(strict_types=1);
+
+use Plumber\App;
+use Plumber\Container\Container;
+use Plumber\RabbitMq\Connection;
+use Plumber\RabbitMq\EventPublisher;
+use Plumber\RabbitMq\Jobs;
+use Plumber\RabbitMq\RabbitMq;
+use Plumber\RabbitMq\Subscriber;
+use Plumber\RabbitMq\Tests\Support\Fixture\Orders\AcceptOrder;
+use Plumber\RabbitMq\Tests\Support\Fixture\Orders\IntakeOrder;
+use Plumber\RabbitMq\Tests\Support\Fixture\Orders\OrderStore;
+use Plumber\RabbitMq\Tests\Support\Fixture\Orders\Webhook;
+use Plumber\RabbitMq\Worker;
+use Plumber\Tests\Support\RecordingLogger;
+use Plumber\Tests\Support\Requests;
+use Plumber\Tests\Support\TestApp;
+
+require_once __DIR__ . '/../Support/rabbitmq.php';
+
+final class Recorder
+{
+    /** @var list<array<array-key, mixed>> */
+    public static array $seen = [];
+}
+
+final class Record
+{
+    public function __invoke(array $payload): void
+    {
+        Recorder::$seen[] = $payload;
+    }
+}
+
+final class Explode
+{
+    public static int $runs = 0;
+
+    public function __invoke(array $payload): never
+    {
+        ++self::$runs;
+
+        throw new RuntimeException('boom');
+    }
+}
+
+beforeEach(function (): void {
+    $this->connection = rabbitmqConnection() ?? $this->markTestSkipped(
+        'No RabbitMQ: docker compose -f compose.services.yaml up -d --wait',
+    );
+    Recorder::$seen = [];
+    Explode::$runs = 0;
+    $this->app = TestApp::make($this->logger = new RecordingLogger());
+    $this->app->extend(new RabbitMq(rabbitmqConfig(), maxAttempts: 3, backoffMs: 20));
+    $this->app->container->instance(Connection::class, $this->connection);
+    $this->jobs = $this->app->container->get(Jobs::class);
+    $this->worker = $this->app->container->get(Worker::class);
+    $this->queues = [];
+});
+
+afterEach(function (): void {
+    if (!isset($this->connection)) {
+        return;
+    }
+
+    $channel = $this->connection->channel();
+    foreach ([
+        ...$this->queues,
+        'orders.intake',
+        'orders.accept',
+        'orders.intake.failed',
+        'orders.accept.failed',
+    ] as $queue) {
+        $channel->queue_delete($queue);
+    }
+
+    $this->connection->close();
+});
+
+it('binds the connection, jobs and worker, shared', function (): void {
+    $container = $this->app->container;
+
+    expect($container->get(Jobs::class))
+        ->toBe($container->get(Jobs::class))
+        ->and($container->get(Worker::class))
+        ->toBeInstanceOf(Worker::class);
+});
+
+it('runs a dispatched job with its payload', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('jobs')];
+
+    $id = $this->jobs->dispatch(Record::class, ['n' => 1], $queue);
+
+    expect($this->worker->run($queue, maxJobs: 1, idle: 3.0))
+        ->toBe(1)
+        ->and(Recorder::$seen)
+        ->toBe([['n' => 1]])
+        ->and($id)
+        ->not->toBe('');
+});
+
+it('stops when the queue stays empty', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('idle')];
+
+    expect($this->worker->run($queue, idle: 0.3))->toBe(0);
+});
+
+it('holds a delayed job back', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('delayed')];
+    $this->jobs->dispatch(Record::class, ['late' => true], $queue, delayMs: 400);
+
+    expect($this->worker->run($queue, idle: 0.1))
+        ->toBe(0)
+        ->and($this->worker->run($queue, maxJobs: 1, idle: 3.0))
+        ->toBe(1)
+        ->and(Recorder::$seen)
+        ->toBe([['late' => true]]);
+    $this->connection->channel()->queue_delete("{$queue}.delay.400");
+});
+
+it('retries a failing job with backoff, then parks it in the failed queue', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('flaky'), "{$queue}.failed"];
+    $this->jobs->dispatch(Explode::class, [], $queue);
+
+    // Three runs in total (maxAttempts), two retries through the delay queues (20 ms, then 40 ms).
+    expect($this->worker->run($queue, maxJobs: 3, idle: 3.0))
+        ->toBe(3)
+        ->and(Explode::$runs)
+        ->toBe(3)
+        ->and($this->logger->records)
+        ->not->toBeEmpty();
+
+    [$message] = $this->connection->channel()->basic_get("{$queue}.failed", true) === null ? [null] : [true];
+    expect($message)->toBeTrue();
+    $this->connection->channel()->queue_delete("{$queue}.delay.20");
+    $this->connection->channel()->queue_delete("{$queue}.delay.40");
+});
+
+it('fails a job whose class is not invokable', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('bad'), "{$queue}.failed"];
+    $this->app->container->instance(stdClass::class, new stdClass());
+    $this->jobs->dispatch(stdClass::class, [], $queue);
+    $worker = new Worker($this->connection, $this->jobs, $this->app->container, $this->logger, maxAttempts: 1);
+
+    expect($worker->run($queue, maxJobs: 1, idle: 3.0))
+        ->toBe(1)
+        ->and($this->connection->channel()->basic_get("{$queue}.failed", true))
+        ->not->toBeNull();
+});
+
+it('publishes events to a topic exchange and a subscriber hears the ones it bound', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('events')];
+    $subscriber = new Subscriber($this->connection);
+    // Declare and bind first: a topic exchange drops what no queue wants yet.
+    expect($subscriber->listen($queue, 'Plumber.RabbitMq.#', static fn() => null, idle: 0.2))->toBe(0);
+
+    $publisher = $this->app->container->make(EventPublisher::class);
+    $publisher(new \Plumber\RabbitMq\Tests\Support\Fixture\Orders\OrderAccepted('temu', 'T-1', 9.5));
+
+    $heard = [];
+    $count = $subscriber->listen(
+        $queue,
+        'Plumber.RabbitMq.#',
+        static function (string $event, array $data) use (&$heard): void {
+            $heard[] = [$event, $data];
+        },
+        max: 1,
+        idle: 3.0,
+    );
+
+    expect($count)
+        ->toBe(1)
+        ->and($heard)
+        ->toBe([[
+            \Plumber\RabbitMq\Tests\Support\Fixture\Orders\OrderAccepted::class,
+            ['marketplace' => 'temu', 'externalId' => 'T-1', 'total' => 9.5],
+        ]]);
+});
+
+it('stops the subscriber on a callback that throws, without requeueing the message', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('poison')];
+    $subscriber = new Subscriber($this->connection);
+    $subscriber->listen($queue, '#', static fn() => null, idle: 0.2);
+    $this->app->container->make(EventPublisher::class)(new stdClass());
+
+    expect(fn() => $subscriber->listen($queue, '#', static fn() => throw new RuntimeException('no'), idle: 3.0))
+        ->toThrow(RuntimeException::class);
+    expect($this->connection->channel()->basic_get($queue))->toBeNull();
+});
+
+it('reconnects after the connection is closed', function (): void {
+    $first = $this->connection->channel();
+    $this->connection->close();
+
+    expect($this->connection->channel())->not->toBe($first);
+});
+
+describe('order intake from marketplaces', function (): void {
+    it('accepts the webhook fast, then intake and acceptance run as separate queued stages', function (): void {
+        $store = new OrderStore();
+        $app = $this->app;
+        $app->container->instance(OrderStore::class, $store);
+        $app->post('/webhooks/{marketplace}', Webhook::class);
+        $subscriber = new Subscriber($this->connection);
+        $this->queues = ['warehouse.orders'];
+        $subscriber->listen('warehouse.orders', '#.OrderAccepted', static fn() => null, idle: 0.2);
+
+        $webhooks = [
+            ['temu', ['parent_order_sn' => 'PO-1', 'amount' => '19.90']],
+            ['kaufland', ['id_order' => 'K-7', 'price_cents' => 4590]],
+            ['woocommerce', ['id' => 301, 'total' => '12.00']],
+            ['temu', ['parent_order_sn' => 'PO-1', 'amount' => '19.90']], // the marketplace retried
+        ];
+        foreach ($webhooks as [$marketplace, $body]) {
+            $response = $app->handle(Requests::json('POST', "/webhooks/{$marketplace}", $body));
+            // Answered before any order logic ran: nothing is stored yet.
+            expect($response->getStatusCode())->toBe(200);
+        }
+
+        expect($store->received)->toBe([]);
+
+        // Stage 2: intake. Four webhooks, three distinct orders, one duplicate swallowed.
+        expect($app->container->make(Worker::class)->run('orders.intake', maxJobs: 4, idle: 3.0))
+            ->toBe(4)
+            ->and(array_keys($store->received))
+            ->toBe(['temu:PO-1', 'kaufland:K-7', 'woocommerce:301'])
+            ->and($store->duplicates)
+            ->toBe(1)
+            ->and($store->accepted)
+            ->toBe([]);
+
+        // Stage 3: acceptance, which announces each accepted order as an event.
+        expect($app->container->make(Worker::class)->run('orders.accept', maxJobs: 3, idle: 3.0))
+            ->toBe(3)
+            ->and($store->accepted)
+            ->toBe(['temu:PO-1', 'kaufland:K-7', 'woocommerce:301']);
+
+        $heard = [];
+        $subscriber->listen(
+            'warehouse.orders',
+            '#.OrderAccepted',
+            static function (string $event, array $data) use (&$heard): void {
+                $heard[] = "{$data['marketplace']}:{$data['externalId']}";
+            },
+            max: 3,
+            idle: 3.0,
+        );
+
+        expect($heard)->toBe(['temu:PO-1', 'kaufland:K-7', 'woocommerce:301']);
+    });
+
+    it('keeps a poison payload out of the way: retried, then parked, the rest still flows', function (): void {
+        $store = new OrderStore();
+        $this->app->container->instance(OrderStore::class, $store);
+        $this->app->post('/webhooks/{marketplace}', Webhook::class);
+        $this->app->handle(Requests::json('POST', '/webhooks/kaufland', ['id_order' => 'K-9', 'price_cents' => 'abc']));
+        $this->app->handle(Requests::json('POST', '/webhooks/kaufland', ['id_order' => 'K-8', 'price_cents' => 100]));
+
+        $worker = new Worker(
+            $this->connection,
+            $this->jobs,
+            $this->app->container,
+            $this->logger,
+            maxAttempts: 2,
+            backoffMs: 20,
+        );
+        $handled = $worker->run('orders.intake', maxJobs: 3, idle: 3.0);
+
+        expect($handled)
+            ->toBe(3) // the malformed order twice, the good one once
+            ->and(array_keys($store->received))
+            ->toBe(['kaufland:K-8'])
+            ->and($this->connection->channel()->basic_get('orders.intake.failed', true))
+            ->not->toBeNull();
+        $this->connection->channel()->queue_delete('orders.intake.delay.20');
+    });
+});
+
+it('parks a message that is not a job envelope and keeps going', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('junk'), "{$queue}.failed"];
+    $channel = $this->connection->channel();
+    $channel->queue_declare($queue, false, true, false, false);
+    foreach (['not json', '{}'] as $body) {
+        $channel->basic_publish(new PhpAmqpLib\Message\AMQPMessage($body), '', $queue);
+    }
+    $channel->wait_for_pending_acks();
+
+    expect($this->worker->run($queue, maxJobs: 2, idle: 3.0))
+        ->toBe(2)
+        ->and($channel->basic_get("{$queue}.failed", true))
+        ->not->toBeNull()->and($channel->basic_get("{$queue}.failed", true))
+        ->not->toBeNull()->and($this->logger->records ?? true)
+        ->not->toBeEmpty();
+});
+
+it('rounds a delay of a second or more up to the whole second', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('bucket'), "{$queue}.delay.2000"];
+    $this->jobs->dispatch(Record::class, [], $queue, delayMs: 1_001);
+
+    expect($this->connection->channel()->queue_declare("{$queue}.delay.2000", true))->not->toBeNull();
+});
+
+it('reconnects once when the connection died while idle', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('stale')];
+    $this->jobs->dispatch(Record::class, ['n' => 1], $queue);
+    $this->connection->channel()->getConnection()->close();
+
+    $this->jobs->dispatch(Record::class, ['n' => 2], $queue);
+
+    expect($this->worker->run($queue, maxJobs: 2, idle: 3.0))->toBe(2);
+});
