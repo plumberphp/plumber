@@ -24,7 +24,7 @@ use function Plumber\Result\err;
 use function Plumber\Result\gen;
 use function Plumber\Result\ok;
 
-// The SQLite examples of docs/index.md (Quick start, Query, Transactions, Locks, Long-lived workers), and the
+// The SQLite examples of docs/ (index, query, transactions, example, production), and the
 // database examples of docs/reference/security.md and docs/guide/deployment.md in the root docs. The repository
 // sample runs in its skill variant (SkillExamplesTest); samples for MySQL or PostgreSQL only run in tests/Tls.
 
@@ -137,7 +137,7 @@ describe('the documented quick start', function (): void {
 
 describe('the documented query examples', function (): void {
     it('renames a repeated name with uniquePlaceholders(), taken from the docs as it is', function (): void {
-        preg_match('/```php\n(\/\*\*\n \* For SQL you wrote.*?\n})\n/s', (string) file_get_contents(__DIR__ . '/../../docs/index.md'), $m);
+        preg_match('/```php\n(\/\*\*\n \* For SQL you wrote.*?\n})\n/s', (string) file_get_contents(__DIR__ . '/../../docs/query.md'), $m);
         if (!function_exists('uniquePlaceholders')) {
             eval($m[1]);
         }
@@ -277,20 +277,21 @@ describe('the documented lock example', function (): void {
 });
 
 /**
- * The code blocks of the "Example: reserving an order's stock" section of docs/index.md, as they are written.
+ * The code blocks of the "Example: reserving an order's stock" section of docs/example.md, as they are written.
  * The classes are loaded once, into the DocsReservation namespace, with transactionWithRetry() from its own section.
  *
  * @return array{schema: list<string>, controller: string}
  */
 function databaseDocsReservation(): array
 {
-    $docs = (string) file_get_contents(__DIR__ . '/../../docs/index.md');
+    $retryDocs = (string) file_get_contents(__DIR__ . '/../../docs/transactions.md');
+    $docs = (string) file_get_contents(__DIR__ . '/../../docs/example.md');
     if (!function_exists('transactionWithRetry')) {
-        preg_match('/```php\n(use [^`]*?function transactionWithRetry.*?)```/s', $docs, $retry);
+        preg_match('/```php\n(use [^`]*?function transactionWithRetry.*?)```/s', $retryDocs, $retry);
         eval($retry[1]);
     }
 
-    preg_match("/## Example: reserving an order's stock(.*?)\n## /s", $docs, $section);
+    preg_match("/## Example: reserving an order's stock(.*?)(?:\n## |\z)/s", $docs, $section);
     preg_match_all('/```php\n(.*?)```/s', $section[1], $php);
     if (!class_exists(OrderStock::class)) {
         eval('namespace DocsReservation; ' . $php[1][0]);

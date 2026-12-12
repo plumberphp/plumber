@@ -10,7 +10,7 @@ use Plumber\Database\Contract\RowsInterface;
 use Plumber\Result\Result;
 
 /**
- * The TimedDatabase of the "Timing queries" section of docs/index.md, verbatim.
+ * The TimedDatabase of the "Timing queries" section of docs/query.md, verbatim.
  */
 final class TimedDatabase implements DatabaseInterface
 {
