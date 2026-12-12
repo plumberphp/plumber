@@ -37,6 +37,9 @@ final readonly class TaskController
 
     private const int POLL_MICROSECONDS = 200_000;
 
+    /** How soon an SSE client reconnects after the stream ends. */
+    private const int RETRY_MILLISECONDS = 1_000;
+
     public function __construct(
         private TaskRepositoryInterface $tasks,
         private Responder $respond,
@@ -123,7 +126,11 @@ final readonly class TaskController
         // `hello` tells the client the stream is up (and to retry fast); `reset` that its cursor is from another
         // life of the data (a wiped database), so it must load a snapshot again.
         $head = $this->tasks->head();
-        yield ['event' => $cursor > $head ? 'reset' : 'hello', 'retry' => 1000, 'data' => ['head' => $head]];
+        yield [
+            'event' => $cursor > $head ? 'reset' : 'hello',
+            'retry' => self::RETRY_MILLISECONDS,
+            'data' => ['head' => $head],
+        ];
 
         if ($cursor > $head) {
             return;

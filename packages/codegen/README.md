@@ -14,6 +14,16 @@ use App\Generated\User;
 $app->post('/users', User::store); // [UserController::class, 'store']
 ```
 
+A second command compiles the `#[Route]` attributes into a registrar, so bootstrap does not name every controller:
+
+```sh
+vendor/bin/plumber-codegen routes src/Http src/Generated/routes.php
+```
+
+```php
+(require __DIR__ . '/src/Generated/routes.php')($app);
+```
+
 Documentation: [Plumber PHP → Codegen](https://plumberphp.dev/codegen/). Agent skill: `skills/plumber-codegen`.
 
 This is a read-only split of [plumberphp/plumber](https://github.com/plumberphp/plumber) (`packages/codegen`).

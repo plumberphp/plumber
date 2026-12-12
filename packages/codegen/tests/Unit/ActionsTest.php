@@ -45,8 +45,7 @@ describe('Actions', function (): void {
 
         new Actions()->generate(codegenFixtures(), $target, 'Plumber\\Codegen\\Tests\\Generated');
 
-        expect(is_file("{$target}/Old.php"))->toBeFalse()
-            ->and(is_file("{$target}/Mine.php"))->toBeTrue();
+        expect(is_file("{$target}/Old.php"))->toBeFalse()->and(is_file("{$target}/Mine.php"))->toBeTrue();
     });
 
     it('leaves an unchanged file untouched', function (): void {
@@ -65,13 +64,16 @@ describe('Actions', function (): void {
         $target = codegenTmp();
         $actions = new Actions();
 
-        expect($actions->generate(codegenFixtures(), $target, 'App', check: true)->isErr())->toBeTrue()
-            ->and(is_file("{$target}/User.php"))->toBeFalse();
+        expect($actions->generate(codegenFixtures(), $target, 'App', check: true)->isErr())
+            ->toBeTrue()
+            ->and(is_file("{$target}/User.php"))
+            ->toBeFalse();
 
         $actions->generate(codegenFixtures(), $target, 'App');
         file_put_contents("{$target}/Old.php", '<?php // ' . Actions::MARKER);
 
-        expect($actions->generate(codegenFixtures(), $target, 'App', check: true)->unwrapErr()->message)->toContain('Old.php');
+        expect($actions->generate(codegenFixtures(), $target, 'App', check: true)->unwrapErr()->message)
+            ->toContain('Old.php');
 
         unlink("{$target}/Old.php");
 
@@ -102,8 +104,10 @@ describe('Cli', function (): void {
     it('generates and exits 0', function (): void {
         $target = codegenTmp();
 
-        expect(Cli::main(['plumber-codegen', 'actions', codegenFixtures(), $target, '\\App\\Gen']))->toBe(0)
-            ->and(is_file("{$target}/User.php"))->toBeTrue();
+        expect(Cli::main(['plumber-codegen', 'actions', codegenFixtures(), $target, '\\App\\Gen']))
+            ->toBe(0)
+            ->and(is_file("{$target}/User.php"))
+            ->toBeTrue();
     });
 
     it('--check exits 0 when current and 1 when stale', function (): void {

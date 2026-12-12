@@ -8,8 +8,10 @@
     "ext-pdo": "*",
     "ext-uri": "*",
     "mcp/sdk": "^0.10",
-    "plumberphp/result-php": "^2.0",
     "opis/json-schema": "^2.5",
+    "php-amqplib/php-amqplib": "^3.8",
+    "plumberphp/result-php": "^2.0",
+    "predis/predis": "^3.8",
     "psr/container": "^2.0",
     "psr/event-dispatcher": "^1.0",
     "psr/http-factory": "^1.1",
@@ -17,6 +19,7 @@
     "psr/http-server-handler": "^1.0",
     "psr/http-server-middleware": "^1.0",
     "psr/log": "^3.0",
+    "psr/simple-cache": "^3.0",
     "symfony/uid": "^7.3 || ^8.0"
   },
   "require-dev": {
@@ -31,7 +34,9 @@
     "plumberphp/database": "self.version",
     "plumberphp/events": "self.version",
     "plumberphp/frankenphp": "self.version",
-    "plumberphp/mcp": "self.version"
+    "plumberphp/mcp": "self.version",
+    "plumberphp/rabbitmq": "self.version",
+    "plumberphp/redis": "self.version"
   },
   "provide": {
     "psr/container-implementation": "2.0",
@@ -48,7 +53,9 @@
       "Plumber\\Database\\": "packages/database/src/",
       "Plumber\\FrankenPhp\\": "packages/frankenphp/src/",
       "Plumber\\Mcp\\": "packages/mcp/src/",
-      "Plumber\\Events\\": "packages/events/src/"
+      "Plumber\\Events\\": "packages/events/src/",
+      "Plumber\\RabbitMq\\": "packages/rabbitmq/src/",
+      "Plumber\\Redis\\": "packages/redis/src/"
     }
   },
   "autoload-dev": {
@@ -59,7 +66,9 @@
       "Plumber\\Database\\Tests\\": "packages/database/tests/",
       "Plumber\\FrankenPhp\\Tests\\": "packages/frankenphp/tests/",
       "Plumber\\Mcp\\Tests\\": "packages/mcp/tests/",
-      "Plumber\\Events\\Tests\\": "packages/events/tests/"
+      "Plumber\\Events\\Tests\\": "packages/events/tests/",
+      "Plumber\\RabbitMq\\Tests\\": "packages/rabbitmq/tests/",
+      "Plumber\\Redis\\Tests\\": "packages/redis/tests/"
     }
   },
   "config": {

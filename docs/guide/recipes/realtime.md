@@ -121,3 +121,25 @@ The client is plain ES modules, no build step and no framework (`examples/app/pu
 It holds a worker per open stream, like the SSE example above, and polls the table about five times a second.
 That is the right size for a demo and a modest number of viewers; past that, put a broker (Redis, Postgres
 `LISTEN`) behind the same feed or move it to the WebSocket process.
+
+## Background jobs and shared state
+
+When a request should only take work in and the work belongs elsewhere, queue it
+([`plumberphp/rabbitmq`](/rabbitmq/)); when workers must share state, use Redis ([`plumberphp/redis`](/redis/)). The
+example app's order webhook does both, off by default, switched on by two environment variables:
+
+```php
+// bootstrap.php: REDIS_URL=redis://redis:6379/0 RABBITMQ_URL=amqp://plumber:plumber@rabbitmq:5672
+if ($redisUrl !== '') {
+    $app->extend(new Redis($redisUrl));
+}
+
+if ($rabbitUrl !== '') {
+    $app->extend(new RabbitMq($rabbitUrl, maxAttempts: 5, backoffMs: 2_000));
+    $events->listen(OrderAccepted::class, EventPublisher::class); // publish accepted orders to the broker
+}
+```
+
+The controller answers 202 and queues; `bin/worker.php orders.intake` and `orders.accept` run the stages, each its own
+process. Without `RABBITMQ_URL` the same use case runs inside the request, so the example works with nothing else
+installed. See `examples/app/src/Order` and `compose.yaml` (`--profile services`).

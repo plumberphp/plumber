@@ -16,12 +16,14 @@ use App\Extension\RateLimit\Middleware\Throttle;
 use App\Extension\RateLimit\RateLimiting;
 use App\Extension\RateLimit\Store\InMemoryRateLimitStore;
 use App\Extension\RateLimit\Store\PdoRateLimitStore;
+use App\Extension\RateLimit\Store\RedisRateLimitStore;
 use App\Extension\Tracing\Tracing;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use App\Extension\Webhooks\Webhooks;
 use App\Generated\User;
 use App\Http\Controller\EventController;
 use App\Http\Controller\HomeController;
+use App\Http\Controller\OrderController;
 use App\Http\Controller\PageController;
 use App\Http\Controller\TaskController;
 use App\Http\Controller\UserController;
@@ -29,6 +31,13 @@ use App\Http\Controller\UserResourceController;
 use App\Http\Middleware\RequestId;
 use App\Http\Middleware\RequireApiKey;
 use App\JsonApi\JsonApiMiddleware;
+use App\Order\Contract\OrderIntakeInterface;
+use App\Order\Contract\OrderRepositoryInterface;
+use App\Order\Event\OrderAccepted;
+use App\Order\Intake\InlineOrderIntake;
+use App\Order\Intake\QueuedOrderIntake;
+use App\Order\Repository\InMemoryOrderRepository;
+use App\Order\Repository\RedisOrderRepository;
 use App\Shared\Contract\ClockInterface;
 use App\Shared\SystemClock;
 use App\Task\Contract\TaskRepositoryInterface;
@@ -48,7 +57,11 @@ use Plumber\Database\Error\InvalidSetting;
 use Plumber\Database\Error\MissingSetting;
 use Plumber\Events\Events;
 use Plumber\Middleware\JsonBodyParser;
+use Plumber\RabbitMq\EventPublisher;
+use Plumber\RabbitMq\RabbitMq;
+use Plumber\Redis\Redis;
 use Plumber\Routing\Router;
+use Predis\ClientInterface;
 
 require __DIR__ . '/vendor/autoload.php';
 
@@ -73,6 +86,17 @@ $container->set(UserRepositoryInterface::class, static fn(Container $c): UserRep
 $container->set(TaskRepositoryInterface::class, static fn(Container $c): TaskRepositoryInterface => $c->make(
     PdoTaskRepository::class,
 ));
+// REDIS_URL (redis://redis:6379/0) moves the shared state, here the rate limit counters and the orders, from the
+// worker's memory or the database to Redis. RABBITMQ_URL (amqp://user:pass@rabbitmq:5672) moves order intake off the
+// request path: the webhook queues it and bin/worker.php processes it. Both are optional.
+$redisUrl = (string) getenv('REDIS_URL');
+$rabbitUrl = (string) getenv('RABBITMQ_URL');
+$container->set(OrderRepositoryInterface::class, static fn(Container $c): OrderRepositoryInterface => $redisUrl !== ''
+    ? new RedisOrderRepository($c->make(ClientInterface::class))
+    : $c->make(InMemoryOrderRepository::class));
+$container->set(OrderIntakeInterface::class, static fn(Container $c): OrderIntakeInterface => $rabbitUrl !== ''
+    ? $c->make(QueuedOrderIntake::class)
+    : $c->make(InlineOrderIntake::class));
 // Configuration can't be autowired, so this middleware gets an explicit factory.
 $container->set(RequireApiKey::class, static fn(): RequireApiKey => new RequireApiKey((string) getenv('API_KEY')));
 
@@ -94,11 +118,11 @@ $app->extend(
     new Health(['database' => DatabaseCheck::class]), // GET /health/live, GET /health/ready
     new ApiAuth(ApiKeys::parse($apiKeys)),
     new Idempotency($memory ? InMemoryIdempotencyStore::class : PdoIdempotencyStore::class),
-    new RateLimiting(
-        limit: $rateLimit > 0 ? $rateLimit : 120,
-        window: 60,
-        store: $memory ? InMemoryRateLimitStore::class : PdoRateLimitStore::class,
-    ),
+    new RateLimiting(limit: $rateLimit > 0 ? $rateLimit : 120, window: 60, store: match (true) {
+        $redisUrl !== '' => RedisRateLimitStore::class,
+        $memory => InMemoryRateLimitStore::class,
+        default => PdoRateLimitStore::class,
+    }),
 );
 
 // Global middleware, outermost first (the framework renders errors around all of them).
@@ -108,14 +132,27 @@ $app->middleware(RequestId::class, JsonBodyParser::class);
 $app->controllers(
     EventController::class,
     HomeController::class,
+    OrderController::class,
     PageController::class,
     TaskController::class,
     UserController::class,
 );
 
+if ($redisUrl !== '') {
+    $app->extend(new Redis($redisUrl)); // ClientInterface, a PSR-16 CacheInterface and Queue; connects on first use
+}
+
+if ($rabbitUrl !== '') {
+    $app->extend(new RabbitMq($rabbitUrl, maxAttempts: 5, backoffMs: 2_000)); // Jobs and Worker; connects on first use
+}
+
 // Side effects of a use case listen to its events; a class listener is built only when its event happens.
 $app->extend($events = new Events());
 $events->listen(UserRegistered::class, LogRegistration::class);
+if ($rabbitUrl !== '') {
+    // An accepted order is published to RabbitMQ's `plumber.events` exchange for the warehouse, invoicing and so on.
+    $events->listen(OrderAccepted::class, EventPublisher::class);
+}
 
 // Signed webhooks (Standard Webhooks): POST /webhooks/inbound verifies them; with WEBHOOK_URL set, each new user is
 // sent there as user.registered. WEBHOOK_SECRET is "whsec_" and base64 of 24 or more random bytes.

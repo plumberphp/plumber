@@ -194,7 +194,7 @@ final class Server
                 }
             }
         } catch (UnexpectedValueException) {
-            $this->closeWith($connection, 1002); // protocol error
+            $this->closeWith($connection, CloseCode::ProtocolError); // protocol error
         }
     }
 
@@ -269,14 +269,14 @@ final class Server
             case Opcode::Pong:
                 return;
             case Opcode::Close:
-                $this->closeWith($connection, 1000);
+                $this->closeWith($connection, CloseCode::Normal);
 
                 return;
             default:
                 try {
                     $message = $connection->assemble($frame, $this->maxPayload);
                 } catch (OverflowException) {
-                    $this->closeWith($connection, 1009); // message too big
+                    $this->closeWith($connection, CloseCode::MessageTooBig); // message too big
 
                     return;
                 }
@@ -293,7 +293,7 @@ final class Server
 
         // /cbor takes binary frames only, /json text frames only.
         if ($opcode !== $endpoint->opcode()) {
-            $this->closeWith($connection, 1003); // unsupported data
+            $this->closeWith($connection, CloseCode::UnsupportedData); // unsupported data
 
             return;
         }
@@ -302,7 +302,7 @@ final class Server
             // @mago-expect analysis:mixed-assignment
             $data = $endpoint->decode($payload);
         } catch (InvalidArgumentException|JsonException) {
-            $this->closeWith($connection, 1007); // invalid payload data
+            $this->closeWith($connection, CloseCode::InvalidPayload); // invalid payload data
 
             return;
         }
@@ -324,9 +324,9 @@ final class Server
         }
     }
 
-    private function closeWith(Connection $connection, int $code): void
+    private function closeWith(Connection $connection, CloseCode $code): void
     {
         $connection->closing = true;
-        $connection->send(Frame::encode(Opcode::Close, pack('n', $code)));
+        $connection->send(Frame::encode(Opcode::Close, pack('n', $code->value)));
     }
 }

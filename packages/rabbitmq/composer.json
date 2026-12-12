@@ -1,0 +1,48 @@
+{
+  "name": "plumberphp/rabbitmq",
+  "description": "RabbitMQ for Plumber PHP: background jobs with retries and a failed queue, and events over a topic exchange",
+  "license": "MIT",
+  "type": "library",
+  "keywords": [
+    "rabbitmq",
+    "amqp",
+    "queue",
+    "jobs",
+    "plumber"
+  ],
+  "authors": [
+    {
+      "name": "Nandor Dudas",
+      "homepage": "https://github.com/nandordudas"
+    }
+  ],
+  "homepage": "https://plumberphp.dev",
+  "support": {
+    "issues": "https://github.com/plumberphp/plumber/issues",
+    "source": "https://github.com/plumberphp/plumber",
+    "docs": "https://plumberphp.dev"
+  },
+  "require": {
+    "php": "^8.5",
+    "php-amqplib/php-amqplib": "^3.8",
+    "plumberphp/core": "^0.7",
+    "psr/container": "^2.0",
+    "psr/log": "^3.0",
+    "symfony/uid": "^7.3 || ^8.0"
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true,
+  "autoload": {
+    "psr-4": {
+      "Plumber\\RabbitMq\\": "src/"
+    }
+  },
+  "config": {
+    "sort-packages": true
+  },
+  "extra": {
+    "branch-alias": {
+      "dev-main": "0.7.x-dev"
+    }
+  }
+}

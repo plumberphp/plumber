@@ -21,6 +21,8 @@ Everything that needs an extension of its own ships as a separate package, so co
 | Package | Adds |
 |---|---|
 | [`plumberphp/events`](https://plumberphp.dev/events/) | PSR-14 events: a listener provider resolving listeners from the container, a synchronous dispatcher |
+| [`plumberphp/rabbitmq`](https://plumberphp.dev/rabbitmq/) | RabbitMQ: queued jobs with retries and a failed queue, events over a topic exchange |
+| [`plumberphp/redis`](https://plumberphp.dev/redis/) | Redis: a PSR-16 cache, a reliable job queue, the Predis client |
 | [`plumberphp/database`](https://plumberphp.dev/database/) | a Result-based PDO layer with MySQL, PostgreSQL and SQLite drivers, worker-safe reconnects |
 | [`plumberphp/frankenphp`](https://plumberphp.dev/frankenphp/) | the FrankenPHP worker runtime: boot once, serve many requests |
 | [`plumberphp/codegen`](https://plumberphp.dev/codegen/) | typed route-handler constants for controllers, so an IDE completes `[UserController::class, 'store']` |
@@ -152,6 +154,12 @@ knows concrete classes.
   (`User\UseCase\ListUsers`, `JsonApi\Page`, `JsonApi\CursorLinks`; the controller calls one use case per endpoint and maps errors in `Http\Presenter\UserProblems`), ETag and `If-Match`, field errors that
   point into the document, `Idempotency-Key`, rate limits, signed webhooks, health, tracing and API-key
   extensions (`Extension\`), and a user lifecycle as a state machine
+- `Order\` + `OrderController`: marketplace orders (Temu, Kaufland, WooCommerce) from a webhook, split into stages. With
+  `RABBITMQ_URL` the webhook only queues the payload (`Intake\QueuedOrderIntake`, plumberphp/rabbitmq) and
+  `bin/worker.php` runs `Job\IntakeOrder` then `Job\AcceptOrder`, which announces `Event\OrderAccepted` on the broker;
+  without it, `InlineOrderIntake` does the same in the request. With `REDIS_URL`, orders
+  (`Repository\RedisOrderRepository`, `SET NX` as the duplicate check) and rate limit counters
+  (`Extension\RateLimit\Store\RedisRateLimitStore`) live in Redis (plumberphp/redis)
 - `Realtime\`: the SSE feed (`Sse\EventStream`) and a WebSocket server (`WebSocket\`)
 - attribute routes, a closure route, an `/admin` group, an enum route parameter (`/time/{format}`)
 
@@ -166,6 +174,12 @@ cd examples/app
 cp .env.example .env                  # optional; API_KEY, USER_STORAGE, DB_*, USER_ID/GROUP_ID
 docker compose up -d --wait           # development: bind mount, classic mode, debug, installs vendor on first start
 curl localhost:8080/users
+
+# the order flow on Redis and RabbitMQ: two queue workers (orders.intake, orders.accept) start with them
+REDIS_URL=redis://redis:6379/0 RABBITMQ_URL=amqp://plumber:plumber@rabbitmq:5672 docker compose --profile services up -d --build
+curl -d '{"id":301,"total":"12.00"}' -H 'Content-Type: application/json' localhost:8080/webhooks/orders/woocommerce   # 202
+curl localhost:8080/orders/woocommerce/301                                                                             # accepted
+# RabbitMQ management UI: http://localhost:15672 (plumber / plumber); docker compose --profile services down -v removes it all
 
 # production image: opcache, worker mode, no dev dependencies, no bind mount; needs API_KEY and DB_PASSWORD
 API_KEY=$(openssl rand -hex 32) DB_PASSWORD=… docker compose -f compose.yaml -f compose.production.yaml up -d --build --wait

@@ -23,6 +23,13 @@
             <directory>packages/events/tests/Unit</directory>
             <directory>packages/events/tests/Feature</directory>
         </testsuite>
+        <testsuite name="rabbitmq">
+            <directory>packages/rabbitmq/tests/Unit</directory>
+            <directory>packages/rabbitmq/tests/Feature</directory>
+        </testsuite>
+        <testsuite name="redis">
+            <directory>packages/redis/tests/Feature</directory>
+        </testsuite>
         <testsuite name="frankenphp">
             <directory>packages/frankenphp/tests/Unit</directory>
         </testsuite>

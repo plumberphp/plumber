@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Realtime\WebSocket;
 
+use Plumber\Http\Enum\Method;
+
 /**
  * A valid client upgrade request (RFC 6455 §4.2.1) for one of the Endpoint paths.
  */
@@ -40,7 +42,7 @@ final readonly class Handshake
         $key = $headers['sec-websocket-key'] ?? '';
 
         if (
-            $request[0] !== 'GET'
+            $request[0] !== Method::Get->value
             || strcasecmp($headers['upgrade'] ?? '', 'websocket') !== 0
             || !str_contains(strtolower($headers['connection'] ?? ''), 'upgrade')
             || ($headers['sec-websocket-version'] ?? '') !== '13'

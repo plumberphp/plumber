@@ -193,6 +193,10 @@ only.
 injects its constructor. It throws `LogicException` for a class with no `#[Route]` method (check the
 import: it is `Plumber\Routing\Attribute\Route`, not `Plumber\Routing\Route`).
 
+With many controllers, do not list them by hand: `plumber-codegen routes src/Http src/Generated/routes.php` compiles
+the attributes at build time, and bootstrap says `(require __DIR__ . '/src/Generated/routes.php')($app)`, with no
+reflection at boot (see [Codegen](/codegen/#routes-without-a-controller-list)).
+
 Inside a group, `controllers()` adds the group's prefix and middleware:
 
 ```php

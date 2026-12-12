@@ -11,6 +11,8 @@
     "plumberphp/database": "*@dev",
     "plumberphp/events": "*@dev",
     "plumberphp/frankenphp": "*@dev",
+    "plumberphp/rabbitmq": "*@dev",
+    "plumberphp/redis": "*@dev",
     "respect/validation": "^3.1"
   },
   "repositories": [

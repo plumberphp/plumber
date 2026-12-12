@@ -1,0 +1,32 @@
+# Backing services for the rabbitmq and redis package tests (and for trying them locally). Ports are offset so they
+# never collide with a Redis or RabbitMQ already running on the host:
+#
+#   docker compose -f compose.services.yaml up -d --wait
+#   composer test
+#   docker compose -f compose.services.yaml down -v
+name: plumber-services
+
+services:
+  rabbitmq:
+    image: rabbitmq:4.1
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-55672}:5672"
+    environment:
+      RABBITMQ_DEFAULT_USER: plumber
+      RABBITMQ_DEFAULT_PASS: plumber
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-56379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20

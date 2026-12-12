@@ -22,11 +22,77 @@ services:
       API_KEY: ${API_KEY:-change-me}
       USER_STORAGE: ${USER_STORAGE:-pdo}
       SPX_KEY: ${SPX_KEY:-dev}
+      # Optional, off by default: REDIS_URL=redis://redis:6379/0 RABBITMQ_URL=amqp://plumber:plumber@rabbitmq:5672
+      # docker compose --profile services up   (see the README of the example: orders, rate limits)
+      REDIS_URL: ${REDIS_URL:-}
+      RABBITMQ_URL: ${RABBITMQ_URL:-}
     volumes:
       - ../..:/var/www/html
     depends_on:
       db:
         condition: service_healthy
+
+  # The backing services and the queue workers of the order flow (/webhooks/orders/{marketplace}). Not started by default:
+  #   REDIS_URL=redis://redis:6379/0 RABBITMQ_URL=amqp://plumber:plumber@rabbitmq:5672 docker compose --profile services up
+  # One worker process per queue: intake and acceptance scale and fail apart. They restart after 1000 jobs or a quiet minute.
+  redis:
+    image: redis:8-alpine
+    profiles: [services]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4.1-management
+    profiles: [services]
+    ports:
+      - "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: plumber
+      RABBITMQ_DEFAULT_PASS: plumber
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
+
+  worker-intake: &worker
+    build:
+      context: ../..
+      dockerfile: examples/app/Dockerfile
+      target: ${APP_TARGET:-development}
+      args:
+        USER_ID: ${USER_ID:-1000}
+        GROUP_ID: ${GROUP_ID:-1000}
+        WITH_SPX: "false"
+    profiles: [services]
+    restart: unless-stopped
+    entrypoint: ["php", "examples/app/bin/worker.php"]
+    command: ["orders.intake"]
+    environment:
+      USER_STORAGE: ${USER_STORAGE:-pdo}
+      API_KEY: ${API_KEY:-change-me}
+      DB_HOST: db
+      DB_DATABASE: ${DB_DATABASE:-plumber}
+      DB_USERNAME: ${DB_USERNAME:-plumber}
+      DB_PASSWORD: ${DB_PASSWORD:-plumber}
+      REDIS_URL: ${REDIS_URL:-}
+      RABBITMQ_URL: ${RABBITMQ_URL:-}
+    volumes:
+      - ../..:/var/www/html
+    working_dir: /var/www/html
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker-accept:
+    <<: *worker
+    command: ["orders.accept"]
 
   # HTTP load generator inside the compose network (no host port-forwarding noise):
   #   docker compose run --rm oha -z 10s -c 32 http://app:8080/hello

@@ -1,0 +1,52 @@
+{
+  "name": "plumberphp/redis",
+  "description": "Redis for Plumber PHP: a PSR-16 cache, a reliable job queue and a key-value store over one lazy connection",
+  "license": "MIT",
+  "type": "library",
+  "keywords": [
+    "redis",
+    "cache",
+    "psr-16",
+    "queue",
+    "plumber"
+  ],
+  "authors": [
+    {
+      "name": "Nandor Dudas",
+      "homepage": "https://github.com/nandordudas"
+    }
+  ],
+  "homepage": "https://plumberphp.dev",
+  "support": {
+    "issues": "https://github.com/plumberphp/plumber/issues",
+    "source": "https://github.com/plumberphp/plumber",
+    "docs": "https://plumberphp.dev"
+  },
+  "require": {
+    "php": "^8.5",
+    "plumberphp/core": "^0.7",
+    "predis/predis": "^3.8",
+    "psr/container": "^2.0",
+    "psr/log": "^3.0",
+    "psr/simple-cache": "^3.0",
+    "symfony/uid": "^7.3 || ^8.0"
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true,
+  "autoload": {
+    "psr-4": {
+      "Plumber\\Redis\\": "src/"
+    }
+  },
+  "config": {
+    "sort-packages": true
+  },
+  "extra": {
+    "branch-alias": {
+      "dev-main": "0.7.x-dev"
+    }
+  },
+  "provide": {
+    "psr/simple-cache-implementation": "3.0"
+  }
+}

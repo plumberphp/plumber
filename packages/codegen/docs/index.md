@@ -82,6 +82,48 @@ Run it whenever the controllers change. Three layers:
    under the controller directory (see `.claude/hooks/codegen.sh` in the monorepo). In VS Code, a shell task
    running the same command, bound to a key or to a Run on Save extension, does the same for hand edits.
 
+## Routes without a controller list
+
+`$app->controllers(UserController::class, OrderController::class, …)` grows with the app, and reflects every class at
+each boot. `routes` reads the `#[Route]` attributes once, at build time, and writes the registrar:
+
+```sh
+vendor/bin/plumber-codegen routes src/Http src/Generated/routes.php
+```
+
+```php
+// bootstrap.php
+(require __DIR__ . '/src/Generated/routes.php')($app);
+```
+
+`src/Generated/routes.php` (do not edit) is a closure with one `map()` per route, the class, method, name and
+middleware written out:
+
+```php
+return static function (\Plumber\App|\Plumber\Routing\Router $routes): void {
+    $routes->map([\Plumber\Http\Enum\Method::Get], '/users/{id}', [\App\Http\UserController::class, 'show'])->name('users.show');
+};
+```
+
+The attribute stays the one place a route is declared, with its absolute path, so a URL is greppable and nothing is
+derived from a class or folder name. The registrar takes the app or a router, so a group works:
+`$app->group('/v1', require __DIR__ . '/src/Generated/routes.php')`. At build time it also rejects the same
+method and path declared twice. Nothing scans or reflects at run time, and opcache holds the file. Abstract
+classes and inherited `#[Route]` methods are skipped. Keep it in sync as the actions are, with the same Composer
+script and a `--check` step in CI:
+
+```json
+{
+  "scripts": {
+    "post-autoload-dump": "vendor/bin/plumber-codegen routes src/Http src/Generated/routes.php"
+  }
+}
+```
+
+Routes that need a closure or other router features stay in bootstrap with `get()` and `group()`: the styles mix. A
+big app can also split its bootstrap by feature: one [extension](/guide/writing-packages) per module that registers
+its own routes, so `bootstrap.php` lists modules.
+
 ## With an AI agent
 
 The constants help an agent as much as an IDE: `User::` completes only methods that exist, so a wrong or stale

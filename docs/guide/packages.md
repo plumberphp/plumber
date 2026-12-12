@@ -14,6 +14,8 @@ through an **extension**: a small class that adds services, middleware or routes
 | [`plumberphp/core`](https://packagist.org/packages/plumberphp/core) | the framework | PHP 8.5, `ext-uri`, PSR interfaces, result-php |
 | [`plumberphp/database`](https://packagist.org/packages/plumberphp/database) | [Database](/database/): `Result`-based PDO layer, MySQL, PostgreSQL and SQLite drivers | `ext-pdo`, result-php (not core) |
 | [`plumberphp/events`](https://packagist.org/packages/plumberphp/events) | [Events](/events/): PSR-14 dispatcher and listener provider, listeners from the container | core `^0.7`, `psr/event-dispatcher`, `psr/container` |
+| [`plumberphp/rabbitmq`](https://packagist.org/packages/plumberphp/rabbitmq) | [RabbitMQ](/rabbitmq/): jobs with retries and a failed queue, events over a topic exchange | core `^0.7`, `php-amqplib/php-amqplib` |
+| [`plumberphp/redis`](https://packagist.org/packages/plumberphp/redis) | [Redis](/redis/): PSR-16 cache, reliable job queue, the Predis client | core `^0.7`, `predis/predis`, `psr/simple-cache` |
 | [`plumberphp/codegen`](https://packagist.org/packages/plumberphp/codegen) | [Codegen](/codegen/): one constant per controller method, so `User::store` is `[UserController::class, 'store']` | `php ^8.5`, `plumberphp/result-php` |
 | [`plumberphp/frankenphp`](https://packagist.org/packages/plumberphp/frankenphp) | [`FrankenPhpWorkerRuntime`](/frankenphp/): boot once, serve many | core `^0.7` |
 | [`plumberphp/mcp`](https://packagist.org/packages/plumberphp/mcp) | [MCP server](/mcp/) for coding agents: routes, container, requests of the running app | core `^0.7`, `mcp/sdk` `^0.10` |

@@ -3,7 +3,7 @@ name: plumber-codegen
 description: Generates route-handler constants for Plumber PHP controllers with plumberphp/codegen. Use when writing $app->get()/post() routes with [Controller::class, 'method'], when a controller method was added, renamed or removed, or when setting up the generator in composer.json or CI.
 metadata:
   author: Nandor Dudas
-  version: '2026.12.10'
+  version: '2026.12.12'
 ---
 
 # plumber-codegen
@@ -19,4 +19,8 @@ constants are the handlers of its public methods: `User::store` is `[UserControl
   before using a new method's constant.
 - `--check` writes nothing and exits 1 when the target is stale; use it in CI.
 - Only public instance methods the class declares are generated; invokable controllers use `X::class`.
-- Routes declared with `#[Route]` + `$app->controllers()` need none of this.
+- Routes declared with `#[Route]` need no constants. To avoid naming every class in bootstrap, run
+  `plumber-codegen routes <source-dir> <target-file>` and use
+  `(require __DIR__ . '/src/Generated/routes.php')($app)`; it writes one `map()` per attribute (also valid inside
+  `$app->group()`), rejects duplicate method+path, and needs no reflection at boot. Regenerate after adding or
+  changing a `#[Route]`; `--check` in CI.
