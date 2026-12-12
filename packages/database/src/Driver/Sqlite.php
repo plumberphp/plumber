@@ -77,7 +77,7 @@ final readonly class Sqlite implements DriverInterface
     {
         $database = realpath($this->path);
         $database = $database === false ? $this->path : $database;
-        $path = sys_get_temp_dir() . '/plumber-sqlite-' . sha1("{$database}\0{$name}") . '.lock';
+        $path = $this->lockDirectory() . '/' . sha1("{$database}\0{$name}") . '.lock';
         $file = fopen($path, mode: 'c');
         if ($file === false) {
             throw new RuntimeException("Can't open the lock file {$path}.");
@@ -105,5 +105,34 @@ final readonly class Sqlite implements DriverInterface
             unset($held[$name]);
             $this->locks[$pdo] = $held;
         }
+    }
+
+    /**
+     * A private `0700` directory for the lock files, one per user. The temp directory is world-writable on a
+     * shared host, where another user could pre-create or symlink a predictable lock path and so hijack or hold
+     * the lock; a directory only this user can enter closes that off.
+     *
+     * @throws RuntimeException when the directory is not a directory this user owns privately
+     */
+    private function lockDirectory(): string
+    {
+        $uid = (int) getmyuid();
+        $directory = sys_get_temp_dir() . '/plumber-sqlite-locks-' . $uid;
+        // A concurrent worker may create it first; the lstat below is the real check either way.
+        if (!is_dir($directory) && !mkdir($directory, 0o700) && !is_dir($directory)) {
+            throw new RuntimeException("Can't create the SQLite lock directory {$directory}.");
+        }
+
+        $stat = lstat($directory);
+        if (
+            $stat === false
+            || ($stat['mode'] & 0o170000) !== 0o040000 // a real directory, not a symlink or file
+            || $stat['uid'] !== $uid
+            || ($stat['mode'] & 0o077) !== 0 // no group or other access
+        ) {
+            throw new RuntimeException("The SQLite lock directory {$directory} is not private to this user.");
+        }
+
+        return $directory;
     }
 }

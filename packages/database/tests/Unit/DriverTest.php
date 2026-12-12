@@ -488,7 +488,12 @@ describe('advisory locks', function (): void {
     it('Sqlite refuses to lock when it can\'t open the lock file', function (): void {
         $driver = new Sqlite();
         $name = uniqid('job-', true);
-        $path = sys_get_temp_dir() . '/plumber-sqlite-' . sha1(":memory:\0{$name}") . '.lock';
+        $dir = sys_get_temp_dir() . '/plumber-sqlite-locks-' . (int) getmyuid();
+        if (!is_dir($dir)) {
+            mkdir($dir, 0700);
+        }
+
+        $path = "{$dir}/" . sha1(":memory:\0{$name}") . '.lock';
         mkdir($path); // a directory can't be opened for writing
         set_error_handler(static fn(): bool => true); // fopen() warns before the driver throws
 
