@@ -213,12 +213,6 @@ final class Postgres implements DriverInterface
      */
     private static function firstUnsafe(array $values): ?string
     {
-        foreach ($values as $name => $value) {
-            if (preg_match(self::UNSAFE, $value) === 1) {
-                return $name;
-            }
-        }
-
-        return null;
+        return array_find_key($values, static fn(string $value): bool => preg_match(self::UNSAFE, $value) === 1);
     }
 }
