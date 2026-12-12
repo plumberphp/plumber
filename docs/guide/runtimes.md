@@ -106,7 +106,7 @@ Environment variables are fine to read at boot: they do not change while the wor
 
 The same rule applies to services and middleware: anything you `set()`, and every `static` property, lives
 as long as the worker. [Container: worker mode](/guide/container#worker-mode) shows how that goes wrong,
-[Database](/database/#long-lived-workers) covers connections, and the
+[Database](/database/production#long-lived-workers) covers connections, and the
 [FrankenPHP worker runtime](/frankenphp/) page covers which script FrankenPHP runs as the worker.
 
 ## The emitter

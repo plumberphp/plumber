@@ -154,7 +154,7 @@ $result = $db->execute(
 `ConstraintViolation`'s message is the driver's and, on MySQL, quotes the offending value
 (`Duplicate entry 'a@b.c' for key 'users.email'`); a `RowNotFound` carries the query's parameters. Both are for
 logs: map them to an error of your own before answering, as the
-[repository](/database/#a-repository) does with `EmailTaken` and `UserNotFound`.
+[repository](/database/errors#a-repository) does with `EmailTaken` and `UserNotFound`.
 
 Connection settings are checked too. The `MySql` driver refuses a `;` or a NUL byte in the host, database or
 charset, and the `Postgres` driver a `;`, whitespace, a quote, a backslash or a NUL byte in the host, database or
@@ -168,7 +168,7 @@ DB_HOST=db;sslmode=disable -> InvalidSetting: The DB_HOST environment variable m
 The drivers hold the password in a `SensitiveParameterValue`, so a dumped, logged or serialized driver never shows
 it. They connect over TLS with the server certificate verified when given a CA bundle (`DB_SSL_CA`; on PostgreSQL
 that alone means `verify-full`, the host name too). Without one, MySQL connects without TLS. See the
-[production checklist](/database/#production-checklist).
+[production checklist](/database/production#production-checklist).
 
 ## Docker
 

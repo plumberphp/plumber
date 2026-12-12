@@ -461,7 +461,7 @@ server-side statement timeouts (`ALTER ROLE app SET statement_timeout = '5s'`); 
 and on `fetchOne()` without a unique key (pdo_mysql/pdo_pgsql receive whole result sets, `query()`
 too); PgBouncer transaction mode needs `max_prepared_statements` (1.21+) or
 `PDO::ATTR_EMULATE_PREPARES => true`; bind instants as UTC strings; SQLite files: `PRAGMA journal_mode
-= WAL` once. Checklist: https://plumberphp.dev/database/#production-checklist
+= WAL` once. Checklist: https://plumberphp.dev/database/production#production-checklist
 
 ## Your own driver
 
