@@ -125,6 +125,10 @@ describe('with RabbitMQ', function (): void {
     });
 
     afterEach(function (): void {
+        if (!isset($this->app)) {
+            return; // the test was skipped: no broker, no app
+        }
+
         $channel = $this->app->container->get(Plumber\RabbitMq\Connection::class)->channel();
         foreach (['orders.intake', 'orders.accept', 'orders.intake.failed', 'orders.accept.failed'] as $queue) {
             $channel->queue_delete($queue);
