@@ -15,9 +15,7 @@ function exampleWorkerServed(string $worker, int $offered): int
     file_put_contents(
         "{$dir}/bootstrap.php",
         '<?php require ' . var_export(dirname(__DIR__, 4) . '/vendor/autoload.php', true) . ';'
-            . ' return new class implements Psr\Http\Server\RequestHandlerInterface {'
-            . ' public function handle(Psr\Http\Message\ServerRequestInterface $request):'
-            . ' Psr\Http\Message\ResponseInterface { throw new LogicException("not reached"); } };',
+            . ' return new Plumber\App();',
     );
     file_put_contents(
         "{$dir}/frankenphp.php",
