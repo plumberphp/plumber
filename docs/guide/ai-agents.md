@@ -25,6 +25,8 @@ Cursor, Codex, OpenCode and GitHub Copilot. Install the ones for the packages yo
 | `plumber-frankenphp` | [frankenphp](/frankenphp/) | `worker.php`, the Caddy worker config, state that must survive worker mode |
 | `plumber-codegen` | [codegen](/codegen/) | route-handler constants, adding or renaming a controller method, setting up the generator |
 | `plumber-mcp` | [mcp](/mcp/) | which MCP tool answers what, and setting the server up |
+| `plumber-rabbitmq` | [rabbitmq](/rabbitmq/) | dispatching jobs, job handlers and worker scripts, publishing and subscribing to events |
+| `plumber-redis` | [redis](/redis/) | the PSR-16 cache, queued jobs, counters, locks and rate limits |
 
 ::: code-group
 
