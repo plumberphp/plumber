@@ -18,6 +18,11 @@ ENV APP_BASE_DIR=/var/www/html \
 
 WORKDIR /var/www/html
 
+# php-amqplib (plumberphp/rabbitmq) needs the sockets extension.
+USER root
+RUN install-php-extensions sockets
+USER www-data
+
 ############################################
 # Development: bind-mount the repository, no worker, no opcache
 ############################################
