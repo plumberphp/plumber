@@ -198,6 +198,21 @@ autowirable) → `get()` it; else the default value; else `null` for a nullable 
 | `string $apiKey` | `ContainerException`: needs a `set()` factory on the class |
 | `DateTimeZone $tz = new DateTimeZone('UTC')` | `ContainerException`: a class is built even with a default; bind it |
 
+A `set()` service is already lazy: its factory runs on first `get()`, not at registration, so a registered
+service nothing resolves costs nothing. For the rarer case of a service that *is* resolved on a hot path
+(injected into a shared handler) but whose construction is expensive and only some requests use it, return a
+PHP 8.4 lazy proxy from the factory — the real object is built on first method call, not on `get()`:
+
+```php
+$container->set(ReportClient::class, static fn(): ReportClient =>
+    new ReflectionClass(ReportClient::class)->newLazyProxy(static fn(): ReportClient => new ReportClient(/* … */)));
+```
+
+The proxy is `instanceof ReportClient` and forwards every call. Only reach for it when a profile shows the
+construction cost; the `set()`/`get()` laziness above covers the common case. Worker mode: a shared proxy
+materializes once and caches on the long-lived instance, so use it only for stateless singletons, never for
+per-request state.
+
 ## Extensions
 
 `$app->extend(new MyExtension())` calls `register(App $app)` once, at boot, before the first request. An
