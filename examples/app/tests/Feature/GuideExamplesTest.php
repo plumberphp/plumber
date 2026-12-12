@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 namespace {
-    // The classes docs/guide/examples.md leaves to the reader.
+    // The classes docs/guide/examples.md and docs/guide/recipes/ leave to the reader.
 
     final class User
     {
@@ -67,7 +67,7 @@ namespace App\Tests\Feature\GuideExamples {
     use RuntimeException;
 
     /**
-     * Runs the php blocks of docs/guide/examples.md, so the page can't drift from the packages. A recipe is a "## "
+     * Runs the php blocks of docs/guide/examples.md and docs/guide/recipes/*.md, so the page can't drift from the packages. A recipe is a "## "
      * section: its blocks run as bootstrap.php code on $app, after the page's `use` lines. Only /srv/uploads is
      * replaced.
      *
@@ -76,22 +76,25 @@ namespace App\Tests\Feature\GuideExamples {
     function recipe(string $heading, App $app, ?array $blocks = null, string $uploads = '/srv/uploads'): void
     {
         $sections = [];
-        $current = '';
         $inCode = false;
-        foreach (explode("\n", (string) file_get_contents(__DIR__ . '/../../../../docs/guide/examples.md')) as $line) {
-            if (!$inCode && str_starts_with($line, '## ')) {
-                $current = substr($line, 3);
-            } elseif (!$inCode && $line === '```php') {
-                $inCode = true;
-                $sections[$current][] = '';
-            } elseif ($inCode && $line === '```') {
-                $inCode = false;
-            } elseif ($inCode) {
-                $sections[$current][array_key_last($sections[$current])] .= $line . "\n";
+        $pages = [__DIR__ . '/../../../../docs/guide/examples.md', ...glob(__DIR__ . '/../../../../docs/guide/recipes/*.md') ?: []];
+        foreach ($pages as $page) {
+            $current = '';
+            foreach (explode("\n", (string) file_get_contents($page)) as $line) {
+                if (!$inCode && str_starts_with($line, '## ')) {
+                    $current = substr($line, 3);
+                } elseif (!$inCode && $line === '```php') {
+                    $inCode = true;
+                    $sections[$current][] = '';
+                } elseif ($inCode && $line === '```') {
+                    $inCode = false;
+                } elseif ($inCode) {
+                    $sections[$current][array_key_last($sections[$current])] .= $line . "\n";
+                }
             }
         }
         if (!isset($sections[$heading])) {
-            throw new RuntimeException("The page has no recipe \"{$heading}\".");
+            throw new RuntimeException("The guide has no recipe \"{$heading}\".");
         }
 
         $php = array_filter(

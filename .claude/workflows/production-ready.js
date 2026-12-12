@@ -260,7 +260,7 @@ if (DOCS && FIX) {
     { name: 'home+getting-started', files: 'docs/index.md, docs/guide/getting-started.md, docs/guide/architecture.md' },
     { name: 'routing+handlers', files: 'docs/guide/routing.md, docs/guide/handlers.md, docs/guide/middleware.md' },
     { name: 'container+runtimes', files: 'docs/guide/container.md, docs/guide/runtimes.md, docs/guide/packages.md' },
-    { name: 'examples', files: 'docs/guide/examples.md' },
+    { name: 'examples', files: 'docs/guide/examples.md, docs/guide/recipes/*.md' },
     { name: 'ops', files: 'docs/guide/docker.md, docs/guide/deployment.md, docs/reference/security.md, docs/reference/benchmarks.md' },
     { name: 'agents', files: 'docs/guide/ai-agents.md, packages/*/skills/**, packages/core/skills/plumber-php/references/api.md' },
     ...PACKAGES.filter(p => p !== 'core').map(p => ({ name: p, files: `packages/${p}/docs/index.md, packages/${p}/README.md` })),
