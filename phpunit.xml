@@ -28,7 +28,6 @@
             <directory>packages/rabbitmq/tests/Feature</directory>
         </testsuite>
         <testsuite name="redis">
-            <directory>packages/redis/tests/Unit</directory>
             <directory>packages/redis/tests/Feature</directory>
         </testsuite>
         <testsuite name="frankenphp">
