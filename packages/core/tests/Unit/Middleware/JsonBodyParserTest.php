@@ -68,7 +68,9 @@ describe('JsonBodyParser', function (): void {
         });
 
         it('does not read the body of a non-JSON request', function (): void {
-            $request = plumberJsonRequest('x', 'text/plain')->withBody(new TestStream('x', sizeKnown: false, neverEof: true));
+            $request = plumberJsonRequest('x', 'text/plain')->withBody(
+                new TestStream('x', sizeKnown: false, neverEof: true),
+            );
 
             [$seen] = plumberJsonParse(new JsonBodyParser(maxBytes: 1), $request);
 
@@ -124,8 +126,7 @@ describe('JsonBodyParser', function (): void {
 
             [$seen] = plumberJsonParse(new JsonBodyParser(), $request);
 
-            expect($seen->getParsedBody())->toBe(['a' => 1])
-                ->and($seen->getBody()->getContents())->toBe('{"a":1}');
+            expect($seen->getParsedBody())->toBe(['a' => 1])->and($seen->getBody()->getContents())->toBe('{"a":1}');
         });
 
         it('handles bodies that cannot seek', function (): void {
@@ -145,7 +146,9 @@ describe('JsonBodyParser', function (): void {
         });
 
         it('stops reading when a stream yields nothing but never ends', function (): void {
-            $request = plumberJsonRequest('')->withBody(new TestStream('', seekable: false, sizeKnown: false, neverEof: true));
+            $request = plumberJsonRequest('')->withBody(
+                new TestStream('', seekable: false, sizeKnown: false, neverEof: true),
+            );
 
             [$seen] = plumberJsonParse(new JsonBodyParser(), $request);
 
@@ -157,9 +160,12 @@ describe('JsonBodyParser', function (): void {
         it('rejects malformed JSON with 400 and the decoder as cause', function (string $json): void {
             expect(fn() => new JsonBodyParser()->process(plumberJsonRequest($json), new CallbackHandler()))
                 ->toThrow(function (HttpException $e): void {
-                    expect($e->status)->toBe(400)
-                        ->and($e->getMessage())->toBe('Malformed or too deeply nested JSON request body.')
-                        ->and($e->getPrevious())->toBeInstanceOf(JsonException::class);
+                    expect($e->status)
+                        ->toBe(400)
+                        ->and($e->getMessage())
+                        ->toBe('Malformed or too deeply nested JSON request body.')
+                        ->and($e->getPrevious())
+                        ->toBeInstanceOf(JsonException::class);
                 });
         })->with(['truncated' => ['{"a":'], 'garbage' => ['not json'], 'single quotes' => ["{'a':1}"]]);
 
@@ -244,12 +250,23 @@ describe('JsonBodyParser', function (): void {
             );
         });
 
-        it('rejects a body that streams past the limit with 413 whatever size it claims', function (bool $neverEof): void {
+        it('rejects a body that streams past the limit with 413 whatever size it claims', function (
+            bool $neverEof,
+        ): void {
             $parser = new JsonBodyParser(maxBytes: 100);
-            $body = new TestStream('[' . str_repeat('1,', 5000) . '1]', seekable: false, sizeKnown: false, neverEof: $neverEof);
+            $body = new TestStream(
+                '[' . str_repeat('1,', 5000) . '1]',
+                seekable: false,
+                sizeKnown: false,
+                neverEof: $neverEof,
+            );
             $request = plumberJsonRequest('')->withBody($body);
 
-            plumberExpectHttp(fn() => $parser->process($request, new CallbackHandler()), 413, 'The request body is too large.');
+            plumberExpectHttp(
+                fn() => $parser->process($request, new CallbackHandler()),
+                413,
+                'The request body is too large.',
+            );
             // The first chunk is already past the limit: nothing more is read, however long the body goes on.
             expect($body->reads)->toHaveCount(1);
         })->with([false, true]);
