@@ -5,7 +5,9 @@ description: "plumberphp/codegen: generate one constant per controller method, s
 # Codegen
 
 A route handler is `[UserController::class, 'store']`: the method name is a string no IDE completes or renames.
-`plumberphp/codegen` generates a class of constants per controller, so the handler is `User::store`.
+[`plumberphp/codegen`](https://packagist.org/packages/plumberphp/codegen) generates a class of constants per controller,
+so the handler is `User::store`. It is a development tool: it needs PHP 8.5 and result-php, not core, and the
+generated classes are plain code you commit, so nothing of it ships to production.
 
 ```sh
 composer require --dev plumberphp/codegen

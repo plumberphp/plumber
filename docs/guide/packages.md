@@ -14,16 +14,16 @@ through an **extension**: a small class that adds services, middleware or routes
 | [`plumberphp/core`](https://packagist.org/packages/plumberphp/core) | the framework | PHP 8.5, `ext-uri`, PSR interfaces, result-php |
 | [`plumberphp/database`](https://packagist.org/packages/plumberphp/database) | [Database](/database/): `Result`-based PDO layer, MySQL, PostgreSQL and SQLite drivers | `ext-pdo`, result-php (not core) |
 | [`plumberphp/events`](https://packagist.org/packages/plumberphp/events) | [Events](/events/): PSR-14 dispatcher and listener provider, listeners from the container | core `^0.7`, `psr/event-dispatcher`, `psr/container` |
-| `plumberphp/codegen` | [Codegen](/codegen/): one constant per controller method, so `User::store` is `[UserController::class, 'store']` | `php ^8.5`, `plumberphp/result-php` |
+| [`plumberphp/codegen`](https://packagist.org/packages/plumberphp/codegen) | [Codegen](/codegen/): one constant per controller method, so `User::store` is `[UserController::class, 'store']` | `php ^8.5`, `plumberphp/result-php` |
 | [`plumberphp/frankenphp`](https://packagist.org/packages/plumberphp/frankenphp) | [`FrankenPhpWorkerRuntime`](/frankenphp/): boot once, serve many | core `^0.7` |
 | [`plumberphp/mcp`](https://packagist.org/packages/plumberphp/mcp) | [MCP server](/mcp/) for coding agents: routes, container, requests of the running app | core `^0.7`, `mcp/sdk` `^0.10` |
 
 ```sh
 composer require plumberphp/core plumberphp/events plumberphp/database plumberphp/frankenphp
-composer require --dev plumberphp/mcp
+composer require --dev plumberphp/mcp plumberphp/codegen
 ```
 
-`plumberphp/mcp` is a tool for coding agents, not part of the running app, so it goes in `require-dev`.
+`plumberphp/mcp` and `plumberphp/codegen` are development tools, not part of the running app, so they go in `require-dev`.
 
 <ArchifyDiagram name="packages" title="Core, the packages, and where yours plug in" :height="640" />
 
