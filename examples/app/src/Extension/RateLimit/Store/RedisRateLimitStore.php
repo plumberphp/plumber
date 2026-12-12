@@ -1,0 +1,33 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Extension\RateLimit\Store;
+
+use App\Extension\RateLimit\Contract\RateLimitStoreInterface;
+use Override;
+use Predis\ClientInterface as Redis;
+
+/**
+ * The counter in Redis: shared by every worker and container, atomic, and the key expires on its own, so there is no
+ * table to prune. The expiry (twice the window) is renewed on every hit, so a
+ * counter nobody hits any more ends on its own.
+ */
+final readonly class RedisRateLimitStore implements RateLimitStoreInterface
+{
+    public function __construct(
+        private Redis $redis,
+        private int $window = 60,
+        private string $prefix = 'example:ratelimit:',
+    ) {}
+
+    #[Override]
+    public function hit(string $bucket, int $windowStart): int
+    {
+        $key = "{$this->prefix}{$bucket}:{$windowStart}";
+        $hits = $this->redis->incr($key);
+        $this->redis->expire($key, $this->window * 2);
+
+        return $hits;
+    }
+}
