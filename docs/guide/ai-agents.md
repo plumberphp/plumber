@@ -23,6 +23,7 @@ Cursor, Codex, OpenCode and GitHub Copilot. Install the ones for the packages yo
 | `plumber-events` | [events](/events/) | registering listeners, dispatching from use cases, writing listeners |
 | `plumber-database` | [database](/database/) | repositories and SQL, transactions, locks, domain errors, drivers |
 | `plumber-frankenphp` | [frankenphp](/frankenphp/) | `worker.php`, the Caddy worker config, state that must survive worker mode |
+| `plumber-codegen` | [codegen](/codegen/) | route-handler constants, adding or renaming a controller method, setting up the generator |
 | `plumber-mcp` | [mcp](/mcp/) | which MCP tool answers what, and setting the server up |
 
 ::: code-group

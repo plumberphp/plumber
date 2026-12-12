@@ -87,9 +87,9 @@ request id), go in [outer middleware](/guide/middleware#failures-skip-the-way-ba
 | `Log` | `ErrorLogger`, a PSR-3 logger writing through `error_log()` (stderr in Docker) |
 | `Contract` | `ExtensionInterface`: how a package plugs into an app (`$app->extend(...)`) |
 
-The other first-party modules are [packages](/guide/packages) of their own: `Plumber\Database`
-(plumberphp/database), `Plumber\Events` (plumberphp/events), `Plumber\FrankenPhp` (plumberphp/frankenphp) and
-`Plumber\Mcp` (plumberphp/mcp).
+The other first-party modules are [packages](/guide/packages) of their own: `Plumber\Codegen`
+(plumberphp/codegen), `Plumber\Database` (plumberphp/database), `Plumber\Events` (plumberphp/events),
+`Plumber\FrankenPhp` (plumberphp/frankenphp) and `Plumber\Mcp` (plumberphp/mcp).
 
 <ArchifyDiagram name="packages" title="Core, the packages, and where yours plug in" :height="640" />
 
