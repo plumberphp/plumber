@@ -117,11 +117,27 @@ export default defineConfig({
   themeConfig: {
     logo: { src: '/logo-mark.png', alt: 'Plumber PHP' },
     nav: [
-      { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/(?!examples|api-patterns)' },
-      { text: 'Examples', link: '/guide/examples', activeMatch: '/guide/(examples|api-patterns)' },
-      { text: 'Benchmarks', link: '/reference/benchmarks', activeMatch: '/reference/benchmarks' },
-      { text: 'Security', link: '/reference/security', activeMatch: '/reference/security' },
-      { text: 'Packages', items: packages.map(p => ({ text: p.text, link: `/${p.id}/` })) },
+      { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/(?!examples|recipes|api-patterns|api/|packages|writing-packages|upgrading|ai-agents)' },
+      { text: 'Cookbook', link: '/guide/examples', activeMatch: '/guide/(examples|recipes|api-patterns|api/)' },
+      {
+        text: 'Packages',
+        activeMatch: '/(guide/(packages|writing-packages)|' + packages.map(p => p.id).join('|') + ')',
+        items: [
+          { text: 'Overview', link: '/guide/packages' },
+          ...packages.map(p => ({ text: p.text, link: `/${p.id}/` })),
+          { text: 'Writing a package', link: '/guide/writing-packages' },
+        ],
+      },
+      {
+        text: 'Reference',
+        activeMatch: '/(reference|guide/(upgrading|ai-agents))',
+        items: [
+          { text: 'Upgrading', link: '/guide/upgrading' },
+          { text: 'Benchmarks', link: '/reference/benchmarks' },
+          { text: 'Security', link: '/reference/security' },
+          { text: 'AI agents', link: '/guide/ai-agents' },
+        ],
+      },
       { text: 'result-php', link: 'https://plumberphp.github.io/result-php/' },
       {
         text: release,
@@ -151,36 +167,74 @@ export default defineConfig({
     ],
     sidebar: [
       {
-        text: 'Guide',
+        text: 'Start here',
         items: [
           { text: 'Getting started', link: '/guide/getting-started' },
           { text: 'Architecture', link: '/guide/architecture' },
+        ],
+      },
+      {
+        text: 'Core concepts',
+        items: [
           { text: 'Routing', link: '/guide/routing' },
           { text: 'Handlers and responses', link: '/guide/handlers' },
           { text: 'Middleware', link: '/guide/middleware' },
           { text: 'Container', link: '/guide/container' },
-          { text: 'Examples', link: '/guide/examples' },
-          { text: 'API patterns', link: '/guide/api-patterns' },
           { text: 'Error handling', link: '/guide/error-handling' },
+        ],
+      },
+      {
+        text: 'Run it',
+        items: [
+          { text: 'Worker mode', link: '/guide/worker-mode' },
           { text: 'Runtimes', link: '/guide/runtimes' },
           { text: 'Testing', link: '/guide/testing' },
           { text: 'Docker', link: '/guide/docker' },
-          { text: 'Deployment', link: '/guide/deployment' },
-          { text: 'AI agents', link: '/guide/ai-agents' },
+          { text: 'Deployment (Fly.io)', link: '/guide/deployment' },
+        ],
+      },
+      {
+        text: 'Cookbook',
+        items: [
+          { text: 'Recipes', link: '/guide/examples' },
+          { text: 'Requests and validation', link: '/guide/recipes/requests' },
+          { text: 'Auth and CORS', link: '/guide/recipes/auth' },
+          { text: 'Headers, caching, uploads', link: '/guide/recipes/http' },
+          { text: 'Events and realtime', link: '/guide/recipes/realtime' },
+          { text: 'API patterns', link: '/guide/api-patterns' },
+          { text: 'Resources and pagination', link: '/guide/api/resources' },
+          { text: 'Validation, concurrency, limits', link: '/guide/api/safety' },
+          { text: 'Extensions, webhooks, lifecycle', link: '/guide/api/integration' },
         ],
       },
       {
         text: 'Packages',
         items: [
-          { text: 'Overview and writing one', link: '/guide/packages' },
-          ...packages.map(p => ({ text: p.text, link: `/${p.id}/` })),
+          { text: 'Overview', link: '/guide/packages' },
+          ...packages.map(p => ({
+            text: p.text,
+            link: `/${p.id}/`,
+            ...(p.id === 'database' && {
+              collapsed: true,
+              items: [
+                { text: 'Querying', link: '/database/query' },
+                { text: 'Errors and defects', link: '/database/errors' },
+                { text: 'Transactions and locks', link: '/database/transactions' },
+                { text: 'Example: reserving stock', link: '/database/example' },
+                { text: 'Workers and production', link: '/database/production' },
+              ],
+            }),
+          })),
+          { text: 'Writing a package', link: '/guide/writing-packages' },
         ],
       },
       {
         text: 'Reference',
         items: [
+          { text: 'Upgrading', link: '/guide/upgrading' },
           { text: 'Benchmarks', link: '/reference/benchmarks' },
-          { text: 'Security and failure handling', link: '/reference/security' },
+          { text: 'Security', link: '/reference/security' },
+          { text: 'AI agents', link: '/guide/ai-agents' },
         ],
       },
     ],
