@@ -10,6 +10,7 @@ use PDO;
 use PDOException;
 use PDOStatement;
 use Plumber\Database\Contract\DatabaseInterface;
+use Plumber\Database\Contract\DriverInterface;
 
 /**
  * Binds a statement's parameters with their PDO types, so an int is sent as an integer, a bool as a boolean and
@@ -30,7 +31,8 @@ final class Parameters
     private function __construct() {}
 
     /**
-     * Binds `$params` to `$statement` and executes it.
+     * Binds `$params` to `$statement` and executes it. $driver tells a parameter/placeholder mismatch apart from
+     * any other execution error, since the SQLSTATE for it differs by database.
      *
      * @param array<array-key, mixed> $params
      *
@@ -38,7 +40,7 @@ final class Parameters
      * placeholders
      * @throws PDOException when the execution fails for another reason
      */
-    public static function execute(PDOStatement $statement, string $sql, array $params): void
+    public static function execute(DriverInterface $driver, PDOStatement $statement, string $sql, array $params): void
     {
         $normalized = self::normalize($params);
 
@@ -51,24 +53,11 @@ final class Parameters
 
             $statement->execute();
         } catch (PDOException $e) {
-            throw self::isMismatch($e) ? self::mismatch($sql, $normalized, $e) : $e;
-        }
-    }
+            // HY093 is the standard "invalid parameter number" from PDO; a driver adds its server-specific variant.
+            $mismatch = $e->getCode() === SqlState::INVALID_PARAMETER_NUMBER || $driver->isParameterMismatch($e);
 
-    /**
-     * HY093 (invalid parameter number) from PDO and MySQL; SQLITE_RANGE (25) from SQLite, which only notices a value
-     * without a placeholder. PostgreSQL reports a placeholder left without a value as 08P01, a protocol violation of
-     * any kind: only its message (in the server's language) tells this one apart.
-     */
-    private static function isMismatch(PDOException $e): bool
-    {
-        return (
-            $e->getCode() === 'HY093'
-            || ($e->errorInfo[0] ?? null) === 'HY000'
-            && ($e->errorInfo[1] ?? null) === 25
-            || ($e->errorInfo[0] ?? null) === '08P01'
-            && str_contains($e->getMessage(), 'bind message supplies')
-        );
+            throw $mismatch ? self::mismatch($sql, $normalized, $e) : $e;
+        }
     }
 
     /** @param array<int|non-empty-string, mixed> $normalized */

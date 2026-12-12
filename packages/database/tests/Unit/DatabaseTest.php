@@ -1009,6 +1009,11 @@ describe('locks', function (): void {
                 return false;
             }
 
+            public function isParameterMismatch(PDOException $e): bool
+            {
+                return false;
+            }
+
             public function tryLock(PDO $pdo, string $name): bool
             {
                 return true;

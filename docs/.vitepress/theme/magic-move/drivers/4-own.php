@@ -26,6 +26,11 @@ final readonly class SqlServer implements DriverInterface
         return str_starts_with((string) ($e->errorInfo[0] ?? ''), '08');
     }
 
+    public function isParameterMismatch(PDOException $e): bool
+    {
+        return false; // SQL Server reports it as HY093, which Database recognises
+    }
+
     // No advisory locks in this driver: Database::lock() would throw.
     public function tryLock(PDO $pdo, string $name): bool
     {

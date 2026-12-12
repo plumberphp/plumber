@@ -9,6 +9,7 @@ use PDO;
 use PDOException;
 use Plumber\Database\Contract\DriverInterface;
 use Plumber\Database\Database;
+use Plumber\Database\Internal\SqlState;
 use RuntimeException;
 use WeakMap;
 
@@ -55,9 +56,19 @@ final readonly class Sqlite implements DriverInterface
         return false;
     }
 
+    #[Override]
+    public function isParameterMismatch(PDOException $e): bool
+    {
+        // SQLite surfaces it server-side as SQLITE_RANGE under the HY000 class.
+        return (
+            ($e->errorInfo[0] ?? null) === SqlState::GENERAL_ERROR
+            && ($e->errorInfo[1] ?? null) === SqlState::SQLITE_RANGE
+        );
+    }
+
     /**
-     * SQLite has no named locks: an flock() on a file in the temp directory, keyed by the database path and $name.
-     * Every ':memory:' database shares one key space.
+     * SQLite has no named locks: an flock() on a file in a private per-user directory, keyed by the database path
+     * and $name. Every ':memory:' database shares one key space.
      *
      * @throws RuntimeException when the lock file can't be opened
      */

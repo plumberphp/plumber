@@ -27,6 +27,14 @@ interface DriverInterface
     public function isConnectionLost(PDOException $e): bool;
 
     /**
+     * Whether $e is this server's own signal that the parameters don't match the statement's placeholders (the
+     * wrong count, or a name no placeholder has), which Database reports as an InvalidArgumentException rather than
+     * a raw PDOException. The standard HY093 is already recognised, so report only the server-specific variant, if
+     * any; return `false` when the server has none.
+     */
+    public function isParameterMismatch(PDOException $e): bool;
+
+    /**
      * Takes the named advisory lock for $pdo's connection, without waiting: Database polls until its timeout. The
      * lock must end with the connection, so a crashed worker can't hold it forever.
      *

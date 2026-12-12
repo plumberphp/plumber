@@ -230,11 +230,15 @@ outside the transaction or without the lock.
 
 ### Your own driver
 
-Any PDO driver works. Implement the four methods of `DriverInterface`:
+Any PDO driver works. Implement the five methods of `DriverInterface`:
 
 - `connect()`: how to open the PDO connection;
 - `isConnectionLost()`: whether an exception means the connection died (return `false` if the server can't
   lose one);
+- `isParameterMismatch()`: whether an exception is this server's own signal that the parameters don't fit the
+  placeholders, which `Database` reports as an `InvalidArgumentException`. The standard `HY093` is already
+  recognised, so report only the server-specific variant (PostgreSQL's `08P01`, SQLite's `SQLITE_RANGE`);
+  return `false` if the server has none;
 - `tryLock()` and `unlock()`: the advisory lock behind [`lock()`](#locks), which ends with the connection.
 
 The last step of the example above is a complete SQL Server driver. It has no locks, so its `tryLock()`

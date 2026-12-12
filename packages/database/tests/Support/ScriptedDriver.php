@@ -53,6 +53,12 @@ final class ScriptedDriver implements DriverInterface
     }
 
     #[Override]
+    public function isParameterMismatch(PDOException $e): bool
+    {
+        return new Sqlite()->isParameterMismatch($e);
+    }
+
+    #[Override]
     public function tryLock(PDO $pdo, string $name): bool
     {
         ++$this->tryLocks;

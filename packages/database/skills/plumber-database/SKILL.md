@@ -465,8 +465,12 @@ too); PgBouncer transaction mode needs `max_prepared_statements` (1.21+) or
 
 ## Your own driver
 
-Implement `Contract\DriverInterface`, four methods: `connect(): PDO` (pass `Database::PDO_DEFAULTS`),
+Implement `Contract\DriverInterface`, five methods: `connect(): PDO` (pass `Database::PDO_DEFAULTS`),
 `isConnectionLost(PDOException $e): bool`, decided from the driver's real error codes (SQLSTATE class
-`08` at least; return `false` if it can't lose a connection), and `tryLock(PDO $pdo, string $name): bool` /
-`unlock(PDO $pdo, string $name): void` for `lock()` (a session-level advisory lock that ends with the
-connection; `tryLock()` doesn't wait, `Database` polls). Without locks, `tryLock()` may throw.
+`08` at least; return `false` if it can't lose a connection), `isParameterMismatch(PDOException $e): bool`,
+this server's own signal that the parameters don't fit the placeholders (`Database` already recognises the
+standard `HY093` and throws `InvalidArgumentException`, so report only the server-specific variant, else
+return `false`), and
+`tryLock(PDO $pdo, string $name): bool` / `unlock(PDO $pdo, string $name): void` for `lock()` (a
+session-level advisory lock that ends with the connection; `tryLock()` doesn't wait, `Database` polls;
+derive the server lock key so untrusted names can't collide). Without locks, `tryLock()` may throw.

@@ -165,6 +165,12 @@ final class MySql implements DriverInterface
     }
 
     #[Override]
+    public function isParameterMismatch(PDOException $e): bool
+    {
+        return false; // MySQL reports it as the standard HY093, which Database already recognises
+    }
+
+    #[Override]
     public function tryLock(PDO $pdo, string $name): bool
     {
         $statement = $pdo->prepare('SELECT GET_LOCK(?, 0)');

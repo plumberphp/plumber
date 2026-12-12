@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Plumber\Database\Database;
+use Plumber\Database\Driver\Postgres;
 use Plumber\Database\Driver\Sqlite;
 use Plumber\Database\Tests\Support\ScriptedPdo;
 
@@ -241,7 +242,7 @@ describe('refused parameters', function (): void {
         array $params,
         string $given,
     ): void {
-        $db = databaseParamsDb();
+        $db = new Database(new Postgres('app', 'app', '')); // 08P01 is PostgreSQL's own mismatch signal
         $pdo = new ScriptedPdo();
         $pdo->executeFailure = ScriptedPdo::protocolViolation();
         new ReflectionProperty(Database::class, 'pdo')->setValue($db, $pdo);

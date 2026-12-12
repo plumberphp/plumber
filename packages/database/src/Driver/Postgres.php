@@ -13,6 +13,7 @@ use Plumber\Database\Database;
 use Plumber\Database\Enum\SslMode;
 use Plumber\Database\Error\InvalidSetting;
 use Plumber\Database\Error\MissingSetting;
+use Plumber\Database\Internal\SqlState;
 use Plumber\Result\Result;
 
 use function Plumber\Result\err;
@@ -34,6 +35,9 @@ final class Postgres implements DriverInterface
     // PGRES_FATAL_ERROR: with SQLSTATE HY000, libpq failed on its side ("server closed the connection
     // unexpectedly", "no connection to the server") and no server error came back.
     private const int CLIENT_FAILURE = 7;
+
+    // The protocol-violation message a parameter/placeholder mismatch carries, apart from other 08P01 errors.
+    private const string BIND_MESSAGE_MISMATCH = 'bind message supplies';
 
     // Each would add a connection parameter of its own: pdo_pgsql turns ";" into a space for libpq, which splits
     // parameters on whitespace and reads quotes and backslashes as escapes. libpq reads the DSN as a C string, so a NUL
@@ -132,8 +136,9 @@ final class Postgres implements DriverInterface
             return err(new InvalidSetting('DB_PORT', 'must be a port number, 1 to 65535'));
         }
 
-        $sslMode = ($env['DB_SSLMODE'] ?? '') === '' ? null : SslMode::tryFrom($env['DB_SSLMODE']);
-        if ($sslMode === null && ($env['DB_SSLMODE'] ?? '') !== '') {
+        $rawSslMode = $env['DB_SSLMODE'] ?? '';
+        $sslMode = $rawSslMode === '' ? null : SslMode::tryFrom($rawSslMode);
+        if ($rawSslMode !== '' && $sslMode === null) {
             return err(
                 new InvalidSetting(
                     'DB_SSLMODE',
@@ -167,11 +172,20 @@ final class Postgres implements DriverInterface
         $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
 
         return (
-            $sqlState === 'HY000'
+            $sqlState === SqlState::GENERAL_ERROR
             && ($e->errorInfo[1] ?? null) === self::CLIENT_FAILURE
             || str_starts_with($sqlState, '08') // SQLSTATE class 08: connection exception
             || in_array($sqlState, self::CONNECTION_LOST, strict: true)
         );
+    }
+
+    #[Override]
+    public function isParameterMismatch(PDOException $e): bool
+    {
+        // getCode() is the SQLSTATE. A protocol violation is any kind: only the message (server's language) tells
+        // this one apart.
+        return $e->getCode() === SqlState::PROTOCOL_VIOLATION
+        && str_contains($e->getMessage(), self::BIND_MESSAGE_MISMATCH);
     }
 
     /**

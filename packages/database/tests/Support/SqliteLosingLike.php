@@ -34,6 +34,12 @@ final readonly class SqliteLosingLike implements DriverInterface
     }
 
     #[Override]
+    public function isParameterMismatch(PDOException $e): bool
+    {
+        return $this->sqlite->isParameterMismatch($e);
+    }
+
+    #[Override]
     public function tryLock(PDO $pdo, string $name): bool
     {
         return $this->sqlite->tryLock($pdo, $name);

@@ -288,7 +288,7 @@ final class Database implements DatabaseInterface
         });
 
         try {
-            Parameters::execute($statement, $sql, $params);
+            Parameters::execute($this->driver, $statement, $sql, $params);
         } catch (PDOException $e) {
             ++$this->failedStatements;
             $this->forgetLostConnection($e);
