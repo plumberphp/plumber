@@ -34,6 +34,7 @@ final readonly class AppTools
 
     /** The packages app_info reports, when installed. */
     private const array PACKAGES = [
+        'plumberphp/codegen',
         'plumberphp/core',
         'plumberphp/database',
         'plumberphp/events',

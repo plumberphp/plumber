@@ -30,6 +30,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { package: codegen, key: SPLIT_KEY_CODEGEN }
           - { package: core, key: SPLIT_KEY_CORE }
           - { package: database, key: SPLIT_KEY_DATABASE }
           - { package: events, key: SPLIT_KEY_EVENTS }
