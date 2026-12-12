@@ -192,11 +192,13 @@ final class Database implements DatabaseInterface
 
         $deadline = hrtime(true) + ($timeout * 1_000_000_000);
         while (!$this->reconnecting(fn(): bool => $this->driver->tryLock($this->pdo(), $name))) {
-            if (hrtime(true) >= $deadline) {
+            $remaining = $deadline - hrtime(true);
+            if ($remaining <= 0) {
                 return err(new LockNotAcquired($name, $timeout));
             }
 
-            usleep(self::LOCK_POLL_MICROSECONDS);
+            // Don't overshoot a short timeout: sleep the poll interval, or the time left (ns -> us) if that is less.
+            usleep(max(0, (int) min(self::LOCK_POLL_MICROSECONDS, $remaining / 1000)));
         }
 
         $pdo = $this->pdo();
