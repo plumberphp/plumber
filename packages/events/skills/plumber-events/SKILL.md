@@ -179,7 +179,9 @@ until the next `listen()`, so a `listen()` inside a handler grows the list on ev
 
 A class listener the container autowires is built fresh on each dispatch, so it holds no state between requests.
 One you bind with `$container->set()` is shared by every request like any service: keep configuration and
-collaborators on it, never request data.
+collaborators on it, never request data. A closure or callable listener is held for the provider's lifetime, so
+anything it captures (`use (...)` or `$this`) also lives across requests: capture configuration and services,
+never request data.
 
 ## Other providers
 
