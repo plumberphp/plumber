@@ -64,6 +64,10 @@ example is the common case: something printed output before the runtime emitted,
 a space before `<?php`, and the message names that file and line. When headers are already sent,
 `LastResort` can only log: it cannot change the status.
 
+That line goes to `error_log()`. To have it in your own log, with the exception and trace, give the runtime the
+app's logger: `new SapiRuntime(logger: $logger)`, or `new FrankenPhpWorkerRuntime(logger: $logger)`. It is then
+logged as `critical`, and still goes to `error_log()` if the logger fails too.
+
 ## Worker mode
 
 A worker script runs `bootstrap.php` once, then loops: FrankenPHP resets the superglobals for each request,
@@ -157,7 +161,7 @@ Core's building blocks are public, so a runtime for another server is a few line
 |---|---|
 | `new ServerRequestCreator()->fromGlobals()` | builds the PSR-7 request from the superglobals, never throwing on client input |
 | `SapiEmitter` | sends the response through the SAPI (`header()`, `echo`) |
-| `LastResort::serve(Closure)` | runs one request; whatever escapes the app is logged and answered with a bare 500 |
+| `LastResort::serve(Closure, ?LoggerInterface)` | runs one request; whatever escapes the app is logged (through the logger, else `error_log()`) and answered with a bare 500 |
 
 ```php
 use Plumber\Http\ServerRequestCreator;

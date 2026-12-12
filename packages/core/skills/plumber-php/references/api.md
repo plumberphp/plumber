@@ -237,4 +237,6 @@ throws `InvalidArgumentException`.
 
 Your own runtime implements `Runtime\Contract\RuntimeInterface::run(RequestHandlerInterface $handler): void`
 and wraps each request in `Runtime\LastResort::serve(Closure)`, so a failure that escapes the app is logged
-and answered with a bare 500 instead of ending the process.
+and answered with a bare 500 instead of ending the process. Give the runtime the app's logger
+(`new SapiRuntime(logger: $logger)`, `new FrankenPhpWorkerRuntime(logger: $logger)`, `LastResort::serve($fn, $logger)`)
+and it logs there as `critical`; without one, one `[plumber] …` line goes to `error_log()`.

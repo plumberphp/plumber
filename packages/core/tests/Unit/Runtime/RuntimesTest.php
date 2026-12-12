@@ -11,6 +11,7 @@ use Plumber\Tests\Support\CallbackHandler;
 use Plumber\Tests\Support\Cgi;
 use Plumber\Tests\Support\ErrorLog;
 use Plumber\Tests\Support\FakeEmitter;
+use Plumber\Tests\Support\RecordingLogger;
 use Psr\Http\Message\ServerRequestInterface;
 
 /**
@@ -66,6 +67,39 @@ describe('LastResort', function (): void {
 
         expect($log)->toContain('[plumber] LogicException: bad\nthing in ')
             ->and(substr_count($log, "\n"))->toBe(1);
+    });
+
+    it('logs through the given logger, not error_log()', function (): void {
+        $logger = new RecordingLogger();
+        $failure = new LogicException("bad\nthing");
+
+        $log = plumberCaptureServing(static function () use ($logger, $failure): void {
+            LastResort::serve(static fn() => throw $failure, $logger);
+        });
+
+        expect($log)->toBe('')
+            ->and($logger->records)->toHaveCount(1)
+            ->and($logger->records[0]['level'])->toBe('critical')
+            ->and($logger->records[0]['context']['exception'])->toBe($failure);
+    });
+
+    it('falls back to error_log() when the logger fails too', function (): void {
+        $log = plumberCaptureServing(static function (): void {
+            LastResort::serve(static fn() => throw new LogicException('first'), new RecordingLogger(failing: true));
+        });
+
+        expect($log)->toContain('[plumber] LogicException: first in ');
+    });
+
+    it('hands the runtime its logger', function (): void {
+        $logger = new RecordingLogger();
+        $runtime = new SapiRuntime(emitter: new FakeEmitter(), logger: $logger);
+
+        plumberCaptureServing(static function () use ($runtime): void {
+            $runtime->run(new CallbackHandler(static fn() => throw new RuntimeException('down')));
+        });
+
+        expect($logger->records)->toHaveCount(1);
     });
 
     it('catches Errors too', function (): void {

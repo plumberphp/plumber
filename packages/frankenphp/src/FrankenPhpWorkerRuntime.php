@@ -13,6 +13,7 @@ use Plumber\Runtime\Contract\RuntimeInterface;
 use Plumber\Runtime\LastResort;
 use Plumber\Runtime\SapiEmitter;
 use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Log\LoggerInterface;
 
 /**
  * Serves requests in a loop from a FrankenPHP worker script; the app is booted once and reused.
@@ -26,6 +27,7 @@ final readonly class FrankenPhpWorkerRuntime implements RuntimeInterface
      * @param int $maxRequests restart the worker after this many requests (0 = until FrankenPHP stops it)
      * @param ServerRequestCreator $requests builds each request from the superglobals FrankenPHP resets for it
      * @param EmitterInterface $emitter sends each response
+     * @param LoggerInterface|null $logger where a failure outside the app is logged (default: error_log())
      *
      * @throws InvalidArgumentException when $maxRequests is negative
      */
@@ -33,6 +35,7 @@ final readonly class FrankenPhpWorkerRuntime implements RuntimeInterface
         private int $maxRequests = 0,
         private ServerRequestCreator $requests = new ServerRequestCreator(),
         private EmitterInterface $emitter = new SapiEmitter(),
+        private ?LoggerInterface $logger = null,
     ) {
         if ($maxRequests < 0) {
             throw new InvalidArgumentException('maxRequests must be 0 (no limit) or a positive number of requests.');
@@ -56,7 +59,7 @@ final readonly class FrankenPhpWorkerRuntime implements RuntimeInterface
         $serve = function () use ($handler): void {
             LastResort::serve(function () use ($handler): void {
                 $this->emitter->emit($handler->handle($this->requests->fromGlobals()));
-            });
+            }, $this->logger);
         };
 
         $handled = 0;

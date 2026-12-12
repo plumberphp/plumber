@@ -57,7 +57,7 @@ reached; `run()` returns and the worker script ends.
 | What fails | The client gets | The worker |
 |---|---|---|
 | A handler or middleware throws | `500 {"error":"Internal Server Error"}` from the app's `ErrorMiddleware`; the exception is logged | keeps serving |
-| Something outside the app's own error handling: the pipeline can't be built, or sending the response fails | a bare `500` from core's `LastResort` (unless the headers are already sent); one `[plumber] …` line goes to `error_log` | keeps serving |
+| Something outside the app's own error handling: the pipeline can't be built, or sending the response fails | a bare `500` from core's `LastResort` (unless the headers are already sent); one `[plumber] …` line goes to `error_log`, or a `critical` record to the logger passed as `new FrankenPhpWorkerRuntime(logger: $logger)` | keeps serving |
 
 Both count toward `maxRequests`. A broken binding is the usual `LastResort` case, and it fails every request
 the same way until you fix it and restart:
