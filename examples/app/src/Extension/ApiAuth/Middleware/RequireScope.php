@@ -6,6 +6,7 @@ namespace App\Extension\ApiAuth\Middleware;
 
 use App\Extension\ApiAuth\ValueObject\Principal;
 use LogicException;
+use Plumber\Http\Enum\Method;
 use Plumber\Http\Exception\HttpException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -23,7 +24,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class RequireScope implements MiddlewareInterface
 {
-    private const array SAFE = ['GET', 'HEAD', 'OPTIONS'];
+    private const array SAFE = [Method::Get->value, Method::Head->value, Method::Options->value];
 
     public function __construct(
         private string $read,
