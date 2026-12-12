@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 import { defineConfig } from 'vitepress'
+import { groupIconMdPlugin, groupIconVitePlugin } from 'vitepress-plugin-group-icons'
 import llmstxt from 'vitepress-plugin-llms'
 
 import { cpuName, readBench, workerUs } from './bench'
@@ -110,6 +111,7 @@ export default defineConfig({
       ],
     },
     plugins: [
+      groupIconVitePlugin(),
       llmstxt({
         domain: site,
         // The home page's tagline has build-time placeholders (see transformPageData); this is the plain version.
@@ -123,6 +125,10 @@ export default defineConfig({
     lineNumbers: true,
     // Shiki has no Caddyfile grammar; nginx's (brace blocks, `directive value`, # comments) is the closest.
     languageAlias: { caddyfile: 'nginx' },
+    // Icons on the tabs of ::: code-group blocks, from the tab's title or language.
+    config: (md) => {
+      md.use(groupIconMdPlugin)
+    },
   },
   themeConfig: {
     logo: { src: '/logo-mark.png', alt: 'Plumber PHP' },

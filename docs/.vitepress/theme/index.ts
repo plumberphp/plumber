@@ -9,6 +9,7 @@ import { transitionPages } from './view-transitions'
 import '@fontsource/maple-mono/400.css'
 import '@fontsource/maple-mono/400-italic.css'
 import '@fontsource/maple-mono/700.css'
+import 'virtual:group-icons.css'
 import './custom.css'
 
 export default {
