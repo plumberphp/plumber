@@ -134,8 +134,7 @@ it('retries a failing job with backoff, then parks it in the failed queue', func
 
     [$message] = $this->connection->channel()->basic_get("{$queue}.failed", true) === null ? [null] : [true];
     expect($message)->toBeTrue();
-    $this->connection->channel()->queue_delete("{$queue}.delay.20");
-    $this->connection->channel()->queue_delete("{$queue}.delay.40");
+    $this->connection->channel()->queue_delete("{$queue}.delay.100");
 });
 
 it('fails a job whose class is not invokable', function (): void {
@@ -274,7 +273,7 @@ describe('order intake from marketplaces', function (): void {
             ->toBe(['kaufland:K-8'])
             ->and($this->connection->channel()->basic_get('orders.intake.failed', true))
             ->not->toBeNull();
-        $this->connection->channel()->queue_delete('orders.intake.delay.20');
+        $this->connection->channel()->queue_delete('orders.intake.delay.100');
     });
 });
 

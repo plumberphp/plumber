@@ -14,7 +14,7 @@ use Symfony\Component\Uid\Uuid;
  * Puts jobs on durable queues. A job is a handler class (an invokable the container builds, taking the payload
  * array) plus a JSON payload; the message is persistent, so it survives a broker restart.
  *
- * A delayed job waits in `<queue>.delay.<ms>` (delays of a second or more round up to the whole second), a queue whose messages all expire after the same time and are
+ * A delayed job waits in `<queue>.delay.<ms>` (a delay rounds up to 100 ms below a second, to the whole second above), a queue whose messages all expire after the same time and are
  * dead-lettered back to `<queue>`: a per-queue TTL, so a long delay never blocks a short one behind it.
  *
  * @phpstan-type Envelope array{id: string, job: class-string, payload: array<array-key, mixed>, queue: string, attempts: int}
@@ -95,11 +95,16 @@ final readonly class Jobs
 
     /**
      * Every distinct delay is a queue of its own, so a caller computing delays (one per timestamp) would create
-     * queues without end: from a second up, a delay rounds up to the whole second, which bounds them.
+     * queues without end: a delay rounds up to 100 ms below a second and to the whole second from there, which
+     * bounds them. Zero or less is no delay.
      */
     private static function bucket(int $delayMs): int
     {
-        return $delayMs < 1_000 ? $delayMs : (int) (ceil($delayMs / 1_000) * 1_000);
+        return match (true) {
+            $delayMs <= 0 => 0,
+            $delayMs < 1_000 => (int) (ceil($delayMs / 100) * 100),
+            default => (int) (ceil($delayMs / 1_000) * 1_000),
+        };
     }
 
     /**

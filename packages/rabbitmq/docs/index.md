@@ -53,7 +53,7 @@ $app->container->get(Worker::class)->run('mail', maxJobs: 1_000);   // restart i
   `maxAttempts` runs in total, then lands in `<queue>.failed` with the error. The worker keeps going.
 - **Delays** wait in `<queue>.delay.<ms>`, a queue whose messages all expire together and are dead-lettered back
   to `<queue>`: per-queue TTL, so a long delay never blocks a short one behind it.
-  Delays of a second or more round up to the whole second, so computed delays cannot create queues without end.
+  A delay rounds up to 100 ms below a second and to the whole second from there, so computed delays cannot create queues without end.
 - **TLS and heartbeat**: `amqps://user:pass@host/%2F?heartbeat=30` connects over TLS (port 5671). The heartbeat is off by default: nothing sends one while a job runs, so a job longer than twice the interval loses the connection. A publish on a connection a proxy dropped while idle reconnects and retries once, so delivery is at least once.
 - A message that is not a job envelope is parked in `<queue>.failed` with the reason (its body base64-encoded under `raw`). A parked job moved back to its queue by hand starts afresh: its `error` is dropped and its attempts reset. A failed retry publish (the broker's fault, not the job's) requeues the job and stops the worker. The broker refusing a publish (a nack) throws `PublishRefused`.
 
