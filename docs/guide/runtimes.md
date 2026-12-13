@@ -42,7 +42,7 @@ new FrankenPhpWorkerRuntime(maxRequests: 10_000)->run($app); // restart the work
 <ArchifyDiagram name="runtimes" title="Classic vs worker runtime" :height="320" />
 
 Both runtimes build the request with `new ServerRequestCreator()->fromGlobals()` and send the response with
-`SapiEmitter`; the constructor arguments `requests:` and `emitter:` replace either. `fromGlobals()` never
+`SapiEmitter`; the constructor arguments `requests:` and `emitter:` replace either, and the worker runtime also takes `logger:` (a PSR-3 logger for worker failures). `fromGlobals()` never
 throws on client input: an unusable `Host` header falls back to `SERVER_NAME`, then to `localhost`; an
 unusable request target falls back to `/`; invalid header bytes and a malformed `$_FILES` are dropped.
 
@@ -80,7 +80,7 @@ Two things to know:
 - **`maxRequests`** is `0` (run until FrankenPHP stops the worker) or a positive number. After that many
   requests `run()` returns, the script ends and FrankenPHP starts it again, so a fresh boot releases
   whatever grew in memory. A negative value throws `InvalidArgumentException` when the runtime is built:
-  `maxRequests must be 0 (no limit) or a positive number of requests.`
+  `maxRequests must be 0 (no limit) or a positive number of requests, got <value>.`, where `<value>` is what you passed.
 - **Run anywhere else**, such as php-fpm or the CLI, and `run()` throws a `LogicException`, because
   `frankenphp_handle_request()` does not exist there: `FrankenPhpWorkerRuntime must run in a script
   FrankenPHP loads as a worker … Use Plumber\Runtime\SapiRuntime for php-fpm, the built-in server or classic

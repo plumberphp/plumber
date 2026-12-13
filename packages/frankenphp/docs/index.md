@@ -39,8 +39,9 @@ in Caddy, not detected by the app: the production image does it in `docker/caddy
 [Docker](/guide/docker#production) and the [Fly.io example](/guide/deployment). The same `bootstrap.php` also
 serves classic mode through `SapiRuntime`, see [runtimes](/guide/runtimes).
 
-`FrankenPhpWorkerRuntime` takes three constructor arguments, all optional: `maxRequests` (below), and
-`requests:` and `emitter:`, which replace core's `ServerRequestCreator` and `SapiEmitter`.
+`FrankenPhpWorkerRuntime` takes four constructor arguments, all optional: `maxRequests` (below), `requests:` and
+`emitter:`, which replace core's `ServerRequestCreator` and `SapiEmitter`, and `logger:`, a PSR-3 logger that receives
+the `critical` record of a failure outside the app (default: `error_log()`).
 
 ## What one request does
 

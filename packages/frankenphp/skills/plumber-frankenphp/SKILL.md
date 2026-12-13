@@ -54,7 +54,8 @@ FrankenPHP.
 A handler or middleware that throws is answered by the app with `500 {"error":"Internal Server Error"}`. A
 failure the app cannot answer itself (a container that cannot build the pipeline, an emitter that cannot send)
 is logged as `[plumber] …` and answered with a bare 500 unless the headers are already sent. The worker keeps
-serving either way.
+serving either way. Pass `new FrankenPhpWorkerRuntime(logger: $logger)` to receive the `critical` record
+of such a failure on a PSR-3 logger instead of `error_log()`.
 
 ## What lives how long
 
