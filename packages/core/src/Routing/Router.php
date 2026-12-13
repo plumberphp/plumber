@@ -29,6 +29,17 @@ use function Plumber\Result\ok;
  */
 final class Router implements RouterInterface
 {
+    /** @var array<string, non-empty-list<Method>> */
+    private const array ONE = [
+        'GET' => [Method::Get],
+        'HEAD' => [Method::Head],
+        'POST' => [Method::Post],
+        'PUT' => [Method::Put],
+        'PATCH' => [Method::Patch],
+        'DELETE' => [Method::Delete],
+        'OPTIONS' => [Method::Options],
+    ];
+
     /** @var list<Route> */
     public private(set) array $routes = [];
 
@@ -46,7 +57,13 @@ final class Router implements RouterInterface
     public function map(Method|array $methods, string $path, Closure|array|string $handler): Route
     {
         $path = '/' . trim($this->prefix . '/' . trim($path, characters: '/'), characters: '/');
-        $route = new Route(is_array($methods) ? $methods : [$methods], $path, $handler, $this->groupMiddleware);
+        // One shared list per method instead of a new array per route.
+        $route = new Route(
+            is_array($methods) ? $methods : self::ONE[$methods->value],
+            $path,
+            $handler,
+            $this->groupMiddleware,
+        );
         $this->routes[] = $route;
         $this->matcher = null;
 
