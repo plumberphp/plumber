@@ -60,7 +60,7 @@ final readonly class Worker
         $envelope = self::envelope($message);
         if ($envelope === null) {
             $this->logger->error('Parked an unreadable job message.', ['queue' => $queue]);
-            $this->jobs->fail(['queue' => $queue, 'raw' => $message->getBody()], 'Not a job envelope.');
+            $this->jobs->fail(['queue' => $queue, 'raw' => base64_encode($message->getBody())], 'Not a job envelope.');
 
             return;
         }
@@ -122,6 +122,12 @@ final readonly class Worker
             || !is_int($envelope['attempts'] ?? null)
         ) {
             return null;
+        }
+
+        // A parked job moved back by hand starts afresh: no stale error, a full set of attempts.
+        if (array_key_exists('error', $envelope)) {
+            unset($envelope['error']);
+            $envelope['attempts'] = 0;
         }
 
         /** @var Envelope $envelope */

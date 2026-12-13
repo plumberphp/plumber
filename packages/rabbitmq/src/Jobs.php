@@ -88,7 +88,7 @@ final readonly class Jobs
 
         $this->connection->run(static function (AMQPChannel $channel) use ($envelope, $error, $failed): void {
             $channel->queue_declare($failed, false, true, false, false);
-            $channel->basic_publish(self::message($envelope + ['error' => $error]), '', $failed);
+            $channel->basic_publish(self::message(['error' => $error] + $envelope), '', $failed);
             $channel->wait_for_pending_acks();
         });
     }
