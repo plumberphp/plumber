@@ -175,7 +175,8 @@ $app->container->set(MailerInterface::class, static fn(): MailerInterface => $ma
 ## Worker mode
 
 Register listeners in `bootstrap.php`, once. The provider keeps the listeners it found for each event class
-until the next `listen()`, so a `listen()` inside a handler grows the list on every request and never shrinks it.
+until the next `listen()`, so a `listen()` inside a handler grows the list on every request and never shrinks it. Events of an anonymous
+class skip that cache (each instance is its own class), so each dispatch collects their listeners again.
 
 A class listener the container autowires is built fresh on each dispatch, so it holds no state between requests.
 One you bind with `$container->set()` is shared by every request like any service: keep configuration and
