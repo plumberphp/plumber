@@ -22,8 +22,8 @@ use Throwable;
  * - `plumber:queue:q:failed`: jobs that ran out of attempts, with the error
  *
  * Delivery is at least once: a job can run twice (a crash after the handler, before the removal), so handlers
- * must be idempotent. A failing job is retried with exponential backoff (`$backoffMs << attempt`, doubling), up to
- * `$maxAttempts` runs, then moved to `failed`.
+ * must be idempotent. A failing job is retried with exponential backoff (`$backoffMs << (attempt - 1)`: 1 s, 2 s, 4 s, ...
+ * by default; the shift stops at 20 and the delay at `$maxBackoffMs`), up to `$maxAttempts` runs, then moved to `failed`.
  *
  * @phpstan-type Envelope array{id: string, job: class-string, payload: array<array-key, mixed>, attempts: int}
  */
@@ -39,6 +39,7 @@ final readonly class Queue
         private int $maxAttempts = 3,
         private int $backoffMs = 1_000,
         private string $prefix = 'plumber:queue:',
+        private int $maxBackoffMs = 3_600_000,
     ) {}
 
     /**
@@ -175,7 +176,7 @@ final readonly class Queue
             }
 
             $this->logger->warning('Job failed, retrying.', $context);
-            $this->enqueue($queue, $envelope, $this->backoffMs << min($envelope['attempts'] - 1, 20));
+            $this->enqueue($queue, $envelope, min($this->backoffMs * (1 << min($envelope['attempts'] - 1, 20)), $this->maxBackoffMs));
         }
     }
 

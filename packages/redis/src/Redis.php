@@ -33,6 +33,7 @@ final readonly class Redis implements ExtensionInterface
         private string $dsn = 'redis://127.0.0.1:6379/0',
         private int $maxAttempts = 3,
         private int $backoffMs = 1_000,
+        private int $maxBackoffMs = 3_600_000,
     ) {}
 
     #[Override]
@@ -58,6 +59,7 @@ final readonly class Redis implements ExtensionInterface
                 $c->make(LoggerInterface::class),
                 $this->maxAttempts,
                 $this->backoffMs,
+                maxBackoffMs: $this->maxBackoffMs,
             ),
         );
     }
