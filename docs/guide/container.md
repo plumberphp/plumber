@@ -249,7 +249,10 @@ when its event is dispatched). Ask for PSR-11's `ContainerInterface`, not
 
 ## What `App` registers
 
-`new Container()` binds itself under `Container` and `ContainerInterface`.
+`new Container()` answers for itself under `Container` and `ContainerInterface`, unless you bind those ids to
+something else. Neither the container nor the app holds a reference to itself (the container keeps the app only
+weakly), so dropping the last reference to an app frees it and everything it built at once, without waiting for
+PHP's cycle collector: a test suite that builds an app per test closes its connections as it goes.
 
 `new App($container)` then binds three ids to the app's own objects, always: `App`, `Router` and
 `RouterInterface`. A binding you made for one of these is overwritten, and one you make afterwards breaks

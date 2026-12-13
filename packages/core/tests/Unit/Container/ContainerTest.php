@@ -162,6 +162,26 @@ describe('registration', function (): void {
             ->toBeTrue();
     });
 
+    it('answers for itself without holding itself, so its last reference frees it', function (): void {
+        $container = new Container();
+        $container->set('svc', static fn(): object => new \stdClass());
+        $container->get('svc');
+        $weak = \WeakReference::create($container);
+        unset($container);
+
+        expect($weak->get())->toBeNull();
+    });
+
+    it('lets ContainerInterface be bound to another container', function (): void {
+        $container = new Container();
+        $other = new Container();
+        $container->set(ContainerInterface::class, static fn(): Container => $other);
+
+        expect($container->get(ContainerInterface::class))->toBe($other)
+            ->and($container->get(Container::class))->toBe($container)
+            ->and($container->has(ContainerInterface::class))->toBeTrue();
+    });
+
     it('shares set() services and runs the factory once', function (): void {
         $container = new Container();
         $calls = 0;
