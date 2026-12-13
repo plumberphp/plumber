@@ -175,7 +175,7 @@ final readonly class Queue
             }
 
             $this->logger->warning('Job failed, retrying.', $context);
-            $this->enqueue($queue, $envelope, $this->backoffMs << ($envelope['attempts'] - 1));
+            $this->enqueue($queue, $envelope, $this->backoffMs << min($envelope['attempts'] - 1, 20));
         }
     }
 

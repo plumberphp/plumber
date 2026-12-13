@@ -152,3 +152,20 @@ it('parks an unreadable job in failed instead of crashing the worker', function 
         ->and($this->redis->llen("{$this->prefix}default:processing"))
         ->toBe(0);
 });
+
+it('caps the backoff shift so a high attempt count cannot overflow', function (): void {
+    $queue = new Queue(
+        $this->redis,
+        new Container(),
+        $this->logger,
+        maxAttempts: 100,
+        backoffMs: 1_000,
+        prefix: $this->prefix,
+    );
+    $envelope = json_encode(['id' => 'x', 'job' => RedisBoom::class, 'payload' => [], 'attempts' => 69]);
+    $this->redis->lpush("{$this->prefix}default", [$envelope]);
+
+    $queue->work(maxJobs: 1);
+
+    expect($this->redis->zcard("{$this->prefix}default:delayed"))->toBe(1)->and($queue->size())->toBe(0);
+});

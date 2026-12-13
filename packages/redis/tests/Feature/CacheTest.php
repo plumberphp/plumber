@@ -106,3 +106,15 @@ it('rejects keys PSR-16 forbids', function (string $key): void {
 it('rejects a value that is not JSON', function (): void {
     $this->cache->set('r', fopen('php://memory', 'r'));
 })->throws(InvalidKey::class);
+
+it('does not treat glob characters in its prefix as wildcards when clearing', function (): void {
+    $glob = new Cache($this->redis, 'test:g*:');
+    $victim = new Cache($this->redis, 'test:gx:');
+    $victim->set('k', 1);
+    $glob->set('k', 1);
+
+    $glob->clear();
+
+    expect($victim->get('k'))->toBe(1)->and($glob->has('k'))->toBeFalse();
+    $victim->clear();
+});

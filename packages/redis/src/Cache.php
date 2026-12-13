@@ -69,7 +69,10 @@ final readonly class Cache implements CacheInterface
         $cursor = '0';
         do {
             /** @var array{string, list<string>} $page */
-            $page = $this->redis->scan($cursor, ['MATCH' => $this->prefix . '*', 'COUNT' => 500]);
+            $page = $this->redis->scan($cursor, [
+                'MATCH' => addcslashes($this->prefix, '*?[]\\') . '*',
+                'COUNT' => 500,
+            ]);
             [$cursor, $keys] = $page;
             if ($keys !== []) {
                 $this->redis->unlink($keys);
