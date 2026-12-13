@@ -256,7 +256,10 @@ final class Database implements DatabaseInterface
                 $pdo->query('SELECT 1');
             }
 
-            $pdo->commit();
+            // DDL on MySQL commits implicitly: the work may have ended the transaction itself.
+            if ($pdo->inTransaction()) {
+                $pdo->commit();
+            }
         });
     }
 
@@ -293,10 +296,6 @@ final class Database implements DatabaseInterface
     private function run(string $sql, array $params): PDOStatement
     {
         try {
-            Parameters::execute($this->driver, $statement, $sql, $params);
-        } catch (PDOException | InvalidArgumentException $e) {
-            // A failed prepare or a bad bind aborts a PostgreSQL transaction too.
-            ++$this->failedStatements;
             $statement = $this->reconnecting(function () use ($sql): PDOStatement {
                 $statement = $this->pdo()->prepare($sql);
 
@@ -304,6 +303,10 @@ final class Database implements DatabaseInterface
                 return $statement === false ? throw new LogicException("Can't prepare: {$sql}") : $statement;
             });
 
+            Parameters::execute($this->driver, $statement, $sql, $params);
+        } catch (PDOException | InvalidArgumentException $e) {
+            // A failed prepare or a bad bind aborts a PostgreSQL transaction too.
+            ++$this->failedStatements;
 
             if ($e instanceof PDOException) {
                 $this->forgetLostConnection($e);
