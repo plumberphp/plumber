@@ -47,12 +47,18 @@ final class Connection
         $config->setWriteTimeout(max(3.0, $this->config->heartbeat * 2.0));
         $this->connection = AMQPConnectionFactory::create($config);
 
-        $channel = $this->connection->channel();
-        // Publisher confirms: a publish is only done when the broker has it, Jobs and EventPublisher wait for the ack.
-        $channel->confirm_select();
-        $channel->set_nack_handler(static function (): never {
-            throw new \RuntimeException('The broker refused a published message.');
-        });
+        try {
+            $channel = $this->connection->channel();
+            // Publisher confirms: a publish is only done when the broker has it, Jobs and EventPublisher wait for the ack.
+            $channel->confirm_select();
+            $channel->set_nack_handler(static function (): never {
+                throw new PublishRefused('The broker refused a published message.');
+            });
+        } catch (\Throwable $error) {
+            $this->close(); // no half-open connection left behind
+
+            throw $error;
+        }
 
         return $this->channel = $channel;
     }
