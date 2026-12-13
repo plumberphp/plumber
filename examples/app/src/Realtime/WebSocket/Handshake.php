@@ -18,10 +18,11 @@ final readonly class Handshake
 
     /**
      * @param string $head the request line and headers, without the final blank line
+     * @param list<string> $allowedOrigins when not empty, a request carrying another Origin is refused
      *
      * @return self|string the handshake, or the status line to refuse the request with
      */
-    public static function parse(string $head): self|string
+    public static function parse(string $head, array $allowedOrigins = []): self|string
     {
         $lines = explode("\r\n", $head);
         $request = explode(' ', array_shift($lines));
@@ -37,6 +38,14 @@ final readonly class Handshake
 
         if ($endpoint === null) {
             return '404 Not Found';
+        }
+
+        if (
+            $allowedOrigins !== []
+            && array_key_exists('origin', $headers)
+            && !in_array($headers['origin'], $allowedOrigins, strict: true)
+        ) {
+            return '403 Forbidden';
         }
 
         $key = $headers['sec-websocket-key'] ?? '';

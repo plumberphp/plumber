@@ -44,11 +44,15 @@ final class Server
     ) {
         $code = 0;
         $message = '';
+     * @param list<string> $allowedOrigins Origin header values a browser client may come from; empty allows any.
+     *                                     Clients that send no Origin (not browsers) are always let in.
+     *
         // The failure is reported through $code and $message: keep the warning out of the log.
         $listener = self::quietly(static fn(): mixed => stream_socket_server($address, $code, $message));
 
         if ($listener === false) {
             throw new RuntimeException("Cannot listen on {$address}: {$message} ({$code}).");
+        private readonly array $allowedOrigins = [],
         }
 
         stream_set_blocking($listener, false);
@@ -236,7 +240,7 @@ final class Server
             return false;
         }
 
-        $result = Handshake::parse(substr($connection->in, 0, $end));
+        $result = Handshake::parse(substr($connection->in, 0, $end), $this->allowedOrigins);
         $connection->in = substr($connection->in, $end + 4);
 
         if (is_string($result)) {
