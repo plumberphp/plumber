@@ -11,7 +11,7 @@ use Psr\EventDispatcher\EventDispatcherInterface as Events;
 
 /**
  * Stage 3, queue `orders.accept`: the marketplace-independent part. Validate, reserve stock and confirm the order to
- * the marketplace's API here; then mark it accepted and announce it. Safe to run twice (at-least-once delivery).
+ * the marketplace's API here; then announce it and mark it accepted. Safe to run twice (at-least-once delivery).
  */
 final readonly class AcceptOrder
 {
@@ -33,7 +33,9 @@ final readonly class AcceptOrder
             return;
         }
 
-        $this->orders->save($order->accepted());
+        // Announce first: if this throws, the order is still received and the retry announces it again. Saving first
+        // would turn that retry into a silent no-op.
         $this->events->dispatch(new OrderAccepted($payload['marketplace'], $payload['externalId'], $payload['total']));
+        $this->orders->save($order->accepted());
     }
 }
