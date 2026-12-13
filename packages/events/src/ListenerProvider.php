@@ -43,7 +43,7 @@ final class ListenerProvider implements ListenerProviderInterface
      * @param Listener $listener
      *
      * @throws InvalidArgumentException for an unknown event type, a listener that is neither a callable, a class name
-     *                                  nor a [class, method] pair, or a class-based listener without a container.
+     *                                  nor a [class, method] pair, a class name without `__invoke`, or a class-based listener without a container.
      */
     public function listen(string $event, callable|string|array $listener): static
     {
@@ -108,6 +108,12 @@ final class ListenerProvider implements ListenerProviderInterface
 
             return Closure::fromCallable($listener);
         }
+
+        is_array($listener)
+            || method_exists($class, '__invoke')
+            || throw new InvalidArgumentException(
+                "{$class} is not an invokable class: add a public __invoke(object \$event), or register [{$class}::class, 'method'].",
+            );
 
         $container = $this->container ?? throw new InvalidArgumentException(
             'A class-based listener needs a container; pass a callable instead.',

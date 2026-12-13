@@ -179,15 +179,20 @@ describe('ListenerProvider', function (): void {
         expect((new ReflectionProperty($provider, 'resolved'))->getValue($provider))->toBe([]);
     });
 
+    it('refuses a class without __invoke at listen()', function (): void {
+        $provider = new ListenerProvider(new Container());
+
+        expect(fn() => $provider->listen(stdClass::class, NotAListener::class))->toThrow(
+            InvalidArgumentException::class,
+            NotAListener::class . " is not an invokable class: add a public __invoke(object \$event), or register [" . NotAListener::class . "::class, 'method'].",
+        );
+    });
+
     it('fails at dispatch when the resolved listener is not callable', function (string|array $listener, string $message): void {
         $provider = new ListenerProvider(new Container())->listen(stdClass::class, $listener);
 
         expect(fn(): array => eventsHeard($provider, new stdClass()))->toThrow(LogicException::class, $message);
     })->with([
-        'not invokable' => [
-            NotAListener::class,
-            NotAListener::class . " is not an invokable class: add a public __invoke(object \$event), or register [" . NotAListener::class . "::class, 'method'].",
-        ],
         'missing method' => [
             [NotAListener::class, 'handle'],
             NotAListener::class . '::handle() is missing or not public; a listener method must be public.',
