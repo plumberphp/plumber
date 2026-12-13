@@ -30,7 +30,7 @@ final readonly class JsonBodyParser implements MiddlewareInterface
 
     /**
      * @param positive-int $maxBytes the largest body decoded; defaults to 128 KiB (see self::DEFAULT_MAX_BYTES)
-     * @param positive-int $maxDepth json_decode's depth: arrays nested this many levels deep or more are rejected
+     * @param positive-int $maxDepth json_decode's depth: arrays nested deeper than this are rejected
      */
     public function __construct(
         private int $maxBytes = self::DEFAULT_MAX_BYTES,
