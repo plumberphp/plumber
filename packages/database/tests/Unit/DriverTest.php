@@ -488,7 +488,7 @@ describe('advisory locks', function (): void {
     it('Sqlite refuses to lock when it can\'t open the lock file', function (): void {
         $driver = new Sqlite();
         $name = uniqid('job-', true);
-        $dir = sys_get_temp_dir() . '/plumber-sqlite-locks-' . (int) getmyuid();
+        $dir = sys_get_temp_dir() . '/plumber-sqlite-locks-' . (function_exists('posix_geteuid') ? posix_geteuid() : (int) getmyuid());
         if (!is_dir($dir)) {
             mkdir($dir, 0700);
         }

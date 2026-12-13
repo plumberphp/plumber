@@ -116,7 +116,7 @@ final readonly class Sqlite implements DriverInterface
      */
     private function lockDirectory(): string
     {
-        $uid = (int) getmyuid();
+        $uid = function_exists('posix_geteuid') ? posix_geteuid() : (int) getmyuid(); // the process user, not the script owner
         $directory = sys_get_temp_dir() . '/plumber-sqlite-locks-' . $uid;
         // A concurrent worker may create it first; the lstat below is the real check either way.
         if (!is_dir($directory) && !mkdir($directory, 0o700) && !is_dir($directory)) {
