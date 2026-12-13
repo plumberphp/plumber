@@ -23,6 +23,9 @@ final class Connection
     /** Close once the queued output is written. */
     public bool $closing = false;
 
+    /** Unix time of the last bytes received. */
+    public int $seenAt;
+
     private ?Opcode $fragmentOpcode = null;
 
     private string $fragments = '';
@@ -33,7 +36,9 @@ final class Connection
     public function __construct(
         public readonly int $id,
         public readonly mixed $socket,
-    ) {}
+    ) {
+        $this->seenAt = time();
+    }
 
     /**
      * Adds a data frame to the message in progress.

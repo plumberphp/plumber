@@ -27,6 +27,14 @@ final class Server
 {
     private const int MAX_HEADERS = 8192;
 
+    /** Queued output a peer may fall behind by before it is dropped. */
+    private const int MAX_OUT = 4_194_304;
+
+    private const int MAX_CONNECTIONS = 1024;
+
+    /** Seconds of silence after which a connection is dropped. */
+    private const int IDLE_SECONDS = 300;
+
     /** @var resource */
     private mixed $listener;
 
@@ -36,23 +44,23 @@ final class Server
     private int $nextId = 1;
 
     /**
+     * @param list<string> $allowedOrigins Origin header values a browser client may come from; empty allows any.
+     *                                     Clients that send no Origin (not browsers) are always let in.
+     *
      * @throws RuntimeException if the address cannot be bound
      */
     public function __construct(
         string $address = 'tcp://127.0.0.1:8081',
         private readonly int $maxPayload = 1_048_576,
+        private readonly array $allowedOrigins = [],
     ) {
         $code = 0;
         $message = '';
-     * @param list<string> $allowedOrigins Origin header values a browser client may come from; empty allows any.
-     *                                     Clients that send no Origin (not browsers) are always let in.
-     *
         // The failure is reported through $code and $message: keep the warning out of the log.
         $listener = self::quietly(static fn(): mixed => stream_socket_server($address, $code, $message));
 
         if ($listener === false) {
             throw new RuntimeException("Cannot listen on {$address}: {$message} ({$code}).");
-        private readonly array $allowedOrigins = [],
         }
 
         stream_set_blocking($listener, false);
@@ -102,12 +110,23 @@ final class Server
                 continue;
             }
 
-            $this->receive($this->connectionOf($socket));
+            $connection = $this->connectionOf($socket);
+
+            if ($connection !== null) {
+                $this->receive($connection);
+            }
         }
 
         foreach ($write as $socket) {
-            $this->flush($this->connectionOf($socket));
+            // Dropped during the read pass (the peer closed with output still queued): nothing left to flush.
+            $connection = $this->connectionOf($socket);
+
+            if ($connection !== null) {
+                $this->flush($connection);
+            }
         }
+
+        $this->dropIdle();
     }
 
     public function close(): void
@@ -147,6 +166,12 @@ final class Server
             return;
         }
 
+        if (count($this->connections) >= self::MAX_CONNECTIONS) {
+            self::quietly(fn(): bool => fclose($socket));
+
+            return;
+        }
+
         stream_set_blocking($socket, false);
         $id = $this->nextId++;
         $this->connections[$id] = new Connection($id, $socket);
@@ -155,7 +180,7 @@ final class Server
     /**
      * @param resource $socket
      */
-    private function connectionOf(mixed $socket): Connection
+    private function connectionOf(mixed $socket): ?Connection
     {
         foreach ($this->connections as $connection) {
             if ($connection->socket === $socket) {
@@ -163,7 +188,18 @@ final class Server
             }
         }
 
-        throw new RuntimeException('Unknown socket.');
+        return null;
+    }
+
+    private function dropIdle(): void
+    {
+        $now = time();
+
+        foreach ($this->connections as $connection) {
+            if (($now - $connection->seenAt) > self::IDLE_SECONDS) {
+                $this->drop($connection);
+            }
+        }
     }
 
     private function receive(Connection $connection): void
@@ -183,6 +219,7 @@ final class Server
             return; // after our Close, input is ignored
         }
 
+        $connection->seenAt = time();
         $connection->in .= $data;
 
         try {
@@ -324,6 +361,10 @@ final class Server
         foreach ($this->connections as $peer) {
             if ($peer->endpoint === $endpoint && !$peer->closing) {
                 $peer->send($frame);
+
+                if (strlen($peer->out) > self::MAX_OUT) {
+                    $this->drop($peer); // a peer that doesn't read must not grow the server without bound
+                }
             }
         }
     }
