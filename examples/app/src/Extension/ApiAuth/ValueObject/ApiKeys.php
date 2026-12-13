@@ -53,6 +53,17 @@ final readonly class ApiKeys
         return new self($byHash);
     }
 
+    /**
+     * One key with the given scopes, for a setting that holds the bare key: nothing in it is parsed, so ":" and ";"
+     * are plain key characters.
+     *
+     * @param list<string> $scopes
+     */
+    public static function single(string $name, string $key, array $scopes): self
+    {
+        return new self([hash('sha256', $key) => new Principal($name, $scopes)]);
+    }
+
     public function find(string $key): ?Principal
     {
         return $key === '' ? null : $this->byHash[hash('sha256', $key)] ?? null;

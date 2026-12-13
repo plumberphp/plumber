@@ -106,9 +106,10 @@ $app = new App($container, debug: filter_var(getenv('APP_DEBUG'), FILTER_VALIDAT
 // API_KEYS lists "name:key:scopes" entries (see ApiKeys::parse()); without it, API_KEY is one key with every scope.
 $apiKeys = (string) getenv('API_KEYS');
 $apiKey = (string) getenv('API_KEY');
-if ($apiKeys === '' && $apiKey !== '') {
-    $apiKeys = "default:{$apiKey}:users:read users:write";
-}
+$keys =
+    $apiKeys === '' && $apiKey !== ''
+        ? ApiKeys::single('default', $apiKey, ['users:read', 'users:write']) // the bare key: never parsed
+        : ApiKeys::parse($apiKeys);
 
 // RATE_LIMIT is requests per minute and API key (default 120).
 $rateLimit = (int) getenv('RATE_LIMIT');
@@ -116,7 +117,7 @@ $rateLimit = (int) getenv('RATE_LIMIT');
 $app->extend(
     new Tracing(), // traceparent in, traceresponse and Server-Timing out, one log line per request
     new Health(['database' => DatabaseCheck::class]), // GET /health/live, GET /health/ready
-    new ApiAuth(ApiKeys::parse($apiKeys)),
+    new ApiAuth($keys),
     new Idempotency($memory ? InMemoryIdempotencyStore::class : PdoIdempotencyStore::class),
     new RateLimiting(limit: $rateLimit > 0 ? $rateLimit : 120, window: 60, store: match (true) {
         $redisUrl !== '' => RedisRateLimitStore::class,
