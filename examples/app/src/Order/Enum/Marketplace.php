@@ -30,18 +30,19 @@ enum Marketplace: string
             self::Kaufland => ['id_order', 'price_cents'],
             self::WooCommerce => ['id', 'total'],
         };
-        foreach ([$id, $total] as $field) {
-            is_scalar($raw[$field] ?? null)
-                || throw new InvalidArgumentException("{$this->value} order: {$field} is missing.");
-        }
+        is_string($raw[$id] ?? null)
+            || is_int($raw[$id] ?? null)
+            || throw new InvalidArgumentException("{$this->value} order: {$id} is missing.");
+        is_scalar($raw[$total] ?? null)
+            || throw new InvalidArgumentException("{$this->value} order: {$total} is missing.");
 
-        // @mago-expect analysis:mixed-assignment
         $amount = $raw[$total];
         is_numeric($amount) || throw new InvalidArgumentException("{$this->value} order: {$total} is not a number.");
 
-        return [
-            'externalId' => (string) $raw[$id],
-            'total' => $this === self::Kaufland ? (int) $amount / 100 : (float) $amount,
-        ];
+        $value = $this === self::Kaufland ? (int) $amount / 100 : (float) $amount;
+        is_finite($value) && $value >= 0
+            || throw new InvalidArgumentException("{$this->value} order: {$total} is out of range.");
+
+        return ['externalId' => (string) $raw[$id], 'total' => $value];
     }
 }
