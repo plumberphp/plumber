@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controller;
 
+use App\Extension\RateLimit\Middleware\Throttle;
 use App\Order\Contract\OrderIntakeInterface;
 use App\Order\Contract\OrderRepositoryInterface;
 use App\Order\Enum\Marketplace;
@@ -30,7 +31,7 @@ final readonly class OrderController
      *
      * A real endpoint verifies the marketplace's signature over the raw body first (each signs differently).
      */
-    #[Route(Method::Post, '/webhooks/orders/{marketplace}', name: 'orders.webhook')]
+    #[Route(Method::Post, '/webhooks/orders/{marketplace}', name: 'orders.webhook', middleware: [Throttle::class])]
     public function webhook(Request $request, Marketplace $marketplace, OrderIntakeInterface $intake): Response
     {
         $raw = $request->getParsedBody();

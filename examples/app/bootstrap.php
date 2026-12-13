@@ -188,8 +188,9 @@ $app->group(
     },
     middleware: [
         JsonApiMiddleware::class,
+        Throttle::class, // by client address: counts the requests Authenticate rejects, too
         Authenticate::class,
-        Throttle::class,
+        Throttle::class, // by API key
         new RequireScope(read: 'users:read', write: 'users:write'),
         Idempotent::class,
     ],
