@@ -7,10 +7,12 @@ namespace Plumber\RabbitMq;
 use Closure;
 use PhpAmqpLib\Message\AMQPMessage;
 use Plumber\RabbitMq\Internal\Consume;
+use Throwable;
 
 /**
  * The other end of EventPublisher: a durable queue of your own, bound to `plumber.events` by a routing key
- * pattern (`App.User.*`, `#` for all), and a loop handing each event to a callback.
+ * pattern (`App.User.*`, `#` for all), and a loop handing each event to a callback. An event that cannot be decoded,
+ * or whose callback throws, is parked in `<queue>.failed` and the loop goes on.
  */
 final readonly class Subscriber
 {
@@ -38,13 +40,23 @@ final readonly class Subscriber
         return Consume::loop(
             $channel,
             $queue,
-            static function (AMQPMessage $message) use ($handler): void {
-                /** @var array{event: string, data: array<array-key, mixed>} $body */
-                $body = json_decode($message->getBody(), true, flags: JSON_THROW_ON_ERROR);
-                $handler($body['event'], $body['data']);
+            function (AMQPMessage $message) use ($handler, $queue): void {
+                try {
+                    /** @var array{event: string, data: array<array-key, mixed>} $body */
+                    $body = json_decode($message->getBody(), true, flags: JSON_THROW_ON_ERROR);
+                    $handler($body['event'], $body['data']);
+                } catch (Throwable $error) {
+                    // One bad event must not stop the subscriber or vanish: park it, as the worker parks a job.
+                    new Jobs($this->connection)->fail(
+                        ['queue' => $queue, 'raw' => base64_encode($message->getBody())],
+                        $error::class . ': ' . $error->getMessage(),
+                    );
+                }
             },
             $max,
             $idle,
+            // what reaches the loop is the broker's failure (the event could not be parked): keep the event.
+            requeue: true,
         );
     }
 }

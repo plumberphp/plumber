@@ -179,15 +179,15 @@ it('publishes events to a topic exchange and a subscriber hears the ones it boun
         ]]);
 });
 
-it('stops the subscriber on a callback that throws, without requeueing the message', function (): void {
-    $this->queues = [$queue = rabbitmqQueueName('poison')];
+it('parks an event whose callback throws and keeps listening', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('poison'), "{$queue}.failed"];
     $subscriber = new Subscriber($this->connection);
     $subscriber->listen($queue, '#', static fn() => null, idle: 0.2);
     $this->app->container->make(EventPublisher::class)(new stdClass());
 
-    expect(fn() => $subscriber->listen($queue, '#', static fn() => throw new RuntimeException('no'), idle: 3.0))
-        ->toThrow(RuntimeException::class);
-    expect($this->connection->channel()->basic_get($queue))->toBeNull();
+    expect($subscriber->listen($queue, '#', static fn() => throw new RuntimeException('no'), max: 1, idle: 3.0))->toBe(1);
+    expect($this->connection->channel()->basic_get($queue))->toBeNull()
+        ->and($this->connection->channel()->basic_get("{$queue}.failed", true))->not->toBeNull();
 });
 
 it('reconnects after the connection is closed', function (): void {
