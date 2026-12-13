@@ -7,6 +7,8 @@ namespace Plumber\Http;
 use JsonSerializable;
 use LogicException;
 use Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Message\Response;
+use Plumber\Http\Message\Stream;
 use Plumber\Result\Result;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -101,10 +103,14 @@ final readonly class Responder
      */
     private function respond(string $body, string $contentType, int $status, array $headers): ResponseInterface
     {
-        $response = $this->responses
-            ->createResponse($status)
-            ->withHeader('Content-Type', $contentType)
-            ->withBody($this->streams->createStream($body));
+        // With the built-in factories, one Response instead of the three createResponse()->with*() would copy.
+        $response =
+            $this->responses instanceof HttpFactory && $this->streams instanceof HttpFactory
+                ? new Response($status, ['Content-Type' => $contentType], Stream::fromString($body))
+                : $this->responses
+                    ->createResponse($status)
+                    ->withHeader('Content-Type', $contentType)
+                    ->withBody($this->streams->createStream($body));
 
         foreach ($headers as $name => $value) {
             $response = $response->withHeader((string) $name, $value);
