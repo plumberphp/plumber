@@ -26,7 +26,8 @@ export interface InprocRow extends Failure {
 }
 
 export interface HttpRow extends Failure {
-  fw: Framework
+  /** raw: no framework, the server's own ceiling (the connections group only). */
+  fw: Framework | 'raw'
   runtime: 'worker' | 'classic'
   group: string
   label: string

@@ -7,13 +7,21 @@ description: "Plumber, Slim and Flight under the same conditions: time and memor
 The same JSON API, written once per framework, measured the same way. Nothing here is tuned for Plumber: where
 Plumber is slower, the tables say so, and a case that failed is shown as a failure, not left out.
 
+::: info Why this page exists
+This page is about transparency, not winning. Plumber started in December 2026, while Slim and Flight have
+been used in production for over a decade. It doesn't need to be the fastest, and in places it isn't. The page
+shows what Plumber costs and where it falls short, so you can decide with the numbers in front of you. The
+setup and the code of all three apps are in [`bench/compare/`](https://github.com/plumberphp/plumber/tree/main/bench/compare); if a measurement looks unfair to
+Slim or Flight, open an issue.
+:::
+
 <script setup>
 import { data } from '../.vitepress/theme/compare.data'
 import { computed, ref } from 'vue'
 
 const fws = ['plumber', 'slim', 'flight']
-const names = { plumber: 'Plumber', slim: 'Slim', flight: 'Flight' }
-const colors = { plumber: '#6366f1', slim: '#f59e0b', flight: '#14b8a6' }
+const names = { plumber: 'Plumber', slim: 'Slim', flight: 'Flight', raw: 'No framework' }
+const colors = { plumber: '#6366f1', slim: '#f59e0b', flight: '#14b8a6', raw: '#94a3b8' }
 const env = data?.environment
 const progress = data?.progress
 const inproc = data?.inproc ?? []
@@ -25,11 +33,17 @@ const pct = progress ? Math.round(progress.done / progress.total * 100) : 0
 // Rows are { key, by: { fw: row | undefined } }: a run in progress has holes, and every cell copes with them.
 const inprocRows = mode => [...new Set(inproc.filter(r => r.mode === mode).map(r => r.scenario))]
   .map(key => ({ key, by: Object.fromEntries(fws.map(fw => [fw, inproc.find(r => r.mode === mode && r.scenario === key && r.fw === fw)])) }))
-const httpRows = (group, rt) => [...new Set(http.filter(r => r.group === group && r.runtime === rt).map(r => r.label))]
-  .map(key => ({ key, by: Object.fromEntries(fws.map(fw => [fw, http.find(r => r.group === group && r.runtime === rt && r.label === key && r.fw === fw)])) }))
+// The no-framework baseline (raw) sits next to a row, never in `by`: it is the server's ceiling, not a contender.
+const httpRows = (group, rt) => [...new Set(http.filter(r => r.group === group && r.runtime === rt && r.fw !== 'raw').map(r => r.label))]
+  .map(key => {
+    const find = fw => http.find(r => r.group === group && r.runtime === rt && r.label === key && r.fw === fw)
+    return { key, by: Object.fromEntries(fws.map(fw => [fw, find(fw)])), raw: find('raw') }
+  })
+const hasRaw = group => http.some(r => r.group === group && r.fw === 'raw')
 
 const value = (row, fw, field) => row.by[fw]?.[field] ?? null
 const series = (rows, field) => fws.map(fw => ({ label: names[fw], color: colors[fw], data: rows.map(r => value(r, fw, field) ?? 0) }))
+const httpSeries = (rows, field, withRaw) => [...series(rows, field), ...(withRaw ? [{ label: names.raw, color: colors.raw, data: rows.map(r => r.raw?.[field] ?? 0) }] : [])]
 // The winner of a row: only among frameworks that answered every request; a failed run cannot win.
 const best = (row, field, lower) => {
   const ok = fws.filter(fw => value(row, fw, field) != null && !row.by[fw]?.error)
@@ -46,7 +60,7 @@ const ratio = (row, field, lower) => {
 
 const groups = [
   ['scenario', 'Scenarios', 'Each feature on its own, 16 connections.'],
-  ['concurrency', 'Connections', 'The same routes with 1 to 256 connections.'],
+  ['concurrency', 'Connections', 'The same routes with 1 to 256 connections. The server runs on 4 CPUs and the load generator on the other 2, so they never share one; No framework is a bare PHP script sending the same hello response, the most the server itself can do.'],
   ['payload', 'Request body size', 'A JSON body parsed and echoed back, POST, 16 connections.'],
   ['methods', 'Methods', 'The same echo route, 1 KB JSON body, over each method.'],
   ['response', 'Response size', 'A list endpoint returning 10, 100 and 1,000 items.'],
@@ -213,11 +227,11 @@ enough to collect.
 <p>{{ note }} Requests per second, higher is better; p99 latency under each.</p>
 
 <ClientOnly>
-<BenchChart :labels="httpRows(group, runtime).map(r => r.key)" :series="series(httpRows(group, runtime), 'rps')" unit="requests per second" :height="300" />
+<BenchChart :labels="httpRows(group, runtime).map(r => r.key)" :series="httpSeries(httpRows(group, runtime), 'rps', hasRaw(group))" unit="requests per second" :height="300" />
 </ClientOnly>
 
 <table>
-  <thead><tr><th>Case</th><th v-for="fw in fws" :key="fw" style="text-align: right">{{ names[fw] }}</th><th style="text-align: right">Plumber vs best</th></tr></thead>
+  <thead><tr><th>Case</th><th v-for="fw in fws" :key="fw" style="text-align: right">{{ names[fw] }}</th><th v-if="hasRaw(group)" style="text-align: right">{{ names.raw }}</th><th style="text-align: right">Plumber vs best</th></tr></thead>
   <tbody>
     <tr v-for="row in httpRows(group, runtime)" :key="row.key">
       <td>{{ row.key }}</td>
@@ -225,6 +239,11 @@ enough to collect.
         <template v-if="row.by[fw]?.error">failed · {{ row.by[fw].successPct }}% ok</template>
         <template v-else-if="row.by[fw]">{{ fmt(row.by[fw].rps) }}<br><small>p99 {{ row.by[fw].p99ms }} ms</small></template>
         <template v-else>…</template>
+      </td>
+      <td v-if="hasRaw(group)" style="text-align: right; opacity: .7" :title="row.raw?.error">
+        <template v-if="row.raw?.error">failed · {{ row.raw.successPct }}% ok</template>
+        <template v-else-if="row.raw">{{ fmt(row.raw.rps) }}<br><small>p99 {{ row.raw.p99ms }} ms</small></template>
+        <template v-else-if="row.key.startsWith('hello')">…</template>
       </td>
       <td style="text-align: right">{{ ratio(row, 'rps', false) || (best(row, 'rps', false) === 'plumber' ? 'best' : '') }}</td>
     </tr>
@@ -325,10 +344,13 @@ Counted from the tables above, on this machine:
   (`Can't assign requested address`). Whichever framework is fastest fails first. An early version of this page
   measured over `php -S` and blamed the framework; HTTP is measured on FrankenPHP, with keep-alive, for that
   reason.
-- **Above 16 connections, the server decides.** In worker mode, throughput at 64 and 256 connections swings
-  widely between runs, and the fastest handlers drop the most. A worker script that only `echo`es the JSON, no
-  framework at all, dropped the same way, with and without a CPU limit on the container: what saturates is
-  FrankenPHP and the Docker VM. Those rows are shown but not tallied.
+- **Above 16 connections, the server decides.** The connections group runs the server on 4 CPUs and the load
+  generator on the other 2, next to a bare PHP script sending the same response (No framework). In worker
+  mode, at 64 connections all three frameworks land close to that script: the server is the ceiling, not the
+  framework. At 256 connections Slim stays ahead of the other two and even of the bare script, so the
+  difference isn't framework code; why Slim queues better there is an open question. In classic mode the bare
+  script falls behind the frameworks at 64+ connections, another sign that these rows measure FrankenPHP and
+  the Docker VM more than PHP code. Those rows are shown but not tallied.
 - **A real `$_SERVER` is big, and Plumber read all of it.** Under FrankenPHP, `$_SERVER` holds 52 entries,
   the container's environment variables among them; the first version of this benchmark set five. With the real
   one, Plumber's worker-mode requests got clearly slower and Flight's did not: Plumber walked every entry in PHP
