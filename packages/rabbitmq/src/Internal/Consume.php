@@ -36,6 +36,7 @@ final class Consume
         bool $requeue = false,
     ): int {
         $handled = 0;
+        $lost = false;
         $channel->basic_qos(0, 1, false);
         $tag = $channel->basic_consume(
             $queue,
@@ -44,13 +45,22 @@ final class Consume
             false,
             false,
             false,
-            static function (AMQPMessage $message) use ($callback, &$handled, $requeue): void {
+            static function (AMQPMessage $message) use ($callback, $channel, &$handled, &$lost, $requeue): void {
                 try {
                     $callback($message);
                 } catch (Throwable $error) {
-                    $message->nack($requeue);
+                    // A reconnect inside the callback closed this channel: its unacknowledged message is the broker's.
+                    if ($channel->is_open()) {
+                        $message->nack($requeue);
+                    }
 
                     throw $error;
+                }
+
+                if (!$channel->is_open()) {
+                    $lost = true; // the channel was replaced under us: the broker redelivers; stop, don't ack
+
+                    return;
                 }
 
                 $message->ack();
@@ -59,7 +69,7 @@ final class Consume
         );
 
         try {
-            while ($channel->is_consuming() && ($max === 0 || $handled < $max)) {
+            while (!$lost && $channel->is_consuming() && ($max === 0 || $handled < $max)) {
                 try {
                     $channel->wait(null, false, $idle > 0 ? $idle : 0);
                 } catch (AMQPTimeoutException) {
