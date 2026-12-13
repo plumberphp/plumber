@@ -3,8 +3,8 @@ php-version = "8.5.0"
 
 [source]
 paths = ["packages/codegen/src", "packages/core/src", "packages/database/src", "packages/events/src", "packages/frankenphp/src", "packages/mcp/src", "packages/rabbitmq/src", "packages/redis/src", "examples/app/src", "examples/app/bootstrap.php", "examples/app/bin", "examples/app/worker.php", "examples/app/public", "examples/fly/bootstrap.php", "examples/fly/worker.php", "examples/fly/bin", "examples/fly/public", "bench", "bin"]
-# A harness around Slim and Flight, not the product: its own composer project, own vendor.
-excludes = ["bench/compare"]
+# Harnesses around Slim and Flight, not the product: their own composer projects and vendors.
+excludes = ["bench/compare", "bench/putra"]
 includes = ["vendor", "packages/frankenphp/stubs"]
 
 [formatter]

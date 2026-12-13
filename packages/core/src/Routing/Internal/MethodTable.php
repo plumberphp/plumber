@@ -42,7 +42,7 @@ final readonly class MethodTable
         $static = [];
         $partitions = [];
         foreach ($routes as $index => $route) {
-            if ($route->compiled->isStatic()) {
+            if ($route->isStatic) {
                 $static[$route->path] ??= $index;
             } else {
                 $partitions[self::prefix($route->path)][] = [$index, $route];
