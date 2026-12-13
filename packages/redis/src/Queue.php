@@ -58,14 +58,35 @@ final readonly class Queue
         return $id;
     }
 
-    /** Puts a job a crashed worker left half-done back on the queue; returns how many. */
+    /**
+     * Puts a job a crashed worker left half-done back on the queue, counting the crash as an attempt: a job that kills
+     * its worker every time ends in `failed` after `$maxAttempts` runs instead of blocking the queue for ever.
+     *
+     * @return int jobs put back on the queue (jobs out of attempts go to `failed` and are not counted)
+     */
     public function recover(string $queue = 'default'): int
     {
+        $processing = "{$this->prefix}{$queue}:processing";
         $recovered = 0;
-        while (
-            $this->redis->lmove("{$this->prefix}{$queue}:processing", $this->prefix . $queue, 'RIGHT', 'RIGHT') !== null
-        ) {
-            ++$recovered;
+        while (($raw = $this->redis->lindex($processing, -1)) !== null) {
+            $envelope = self::envelope($raw);
+            if ($envelope === null) {
+                $this->redis->rpush($this->prefix . $queue, [$raw]); // run() parks what nobody can read
+                ++$recovered;
+            } elseif (++$envelope['attempts'] >= $this->maxAttempts) {
+                $this->redis->lpush("{$this->prefix}{$queue}:failed", [
+                    json_encode(
+                        $envelope + ['error' => 'The worker died while running the job.'],
+                        JSON_THROW_ON_ERROR,
+                    ),
+                ]);
+            } else {
+                $this->redis->rpush($this->prefix . $queue, [json_encode($envelope, JSON_THROW_ON_ERROR)]);
+                ++$recovered;
+            }
+
+            // After the write: a crash in between runs the job twice, never zero times.
+            $this->redis->lrem($processing, 1, $raw);
         }
 
         return $recovered;
@@ -129,11 +150,7 @@ final readonly class Queue
     private function run(string $queue, string $raw): void
     {
         try {
-            // @mago-expect analysis:mixed-assignment
-            $decoded = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
-            is_array($decoded) || throw new \UnexpectedValueException('The job is not a JSON object.');
-            /** @var Envelope $envelope */
-            $envelope = $decoded;
+            $envelope = self::envelope($raw, true) ?? throw new \UnexpectedValueException('The job is not a job envelope.');
         } catch (\JsonException|\UnexpectedValueException $error) {
             // A job nobody can read never succeeds: park it, or recover() would feed it back to the worker for ever.
             $this->logger->error('Unreadable job.', ['error' => $error->getMessage()]);
@@ -178,6 +195,34 @@ final readonly class Queue
             $this->logger->warning('Job failed, retrying.', $context);
             $this->enqueue($queue, $envelope, min($this->backoffMs * (1 << min($envelope['attempts'] - 1, 20)), $this->maxBackoffMs));
         }
+    }
+
+    /**
+     * @return Envelope|null null when $raw is not a job envelope
+     *
+     * @throws JsonException when $raw is not JSON and $strict is set
+     */
+    private static function envelope(string $raw, bool $strict = false): ?array
+    {
+        try {
+            // @mago-expect analysis:mixed-assignment
+            $envelope = json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException $error) {
+            return $strict ? throw $error : null;
+        }
+
+        if (
+            !is_array($envelope)
+            || !is_string($envelope['id'] ?? null)
+            || !is_string($envelope['job'] ?? null)
+            || !is_array($envelope['payload'] ?? null)
+            || !is_int($envelope['attempts'] ?? null)
+        ) {
+            return null;
+        }
+
+        /** @var Envelope $envelope */
+        return $envelope;
     }
 
     private static function nowMs(): int

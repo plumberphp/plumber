@@ -194,4 +194,25 @@ it('caps the delay of a retry at maxBackoffMs, even for a huge backoffMs', funct
     expect($queue->size())->toBe(0)->and($scores)->toHaveCount(1);
     expect((float) array_values($scores)[0] - $before)->toBeGreaterThan(55_000.0)->toBeLessThanOrEqual(65_000.0);
 });
+
+it('parks a job that is not a job envelope instead of retrying it', function (): void {
+    $this->redis->lpush("{$this->prefix}default", ['{"foo":1}']);
+
+    expect($this->queue->work(maxJobs: 1))->toBe(1)
+        ->and($this->queue->failed())->toHaveCount(1)
+        ->and($this->redis->zcard("{$this->prefix}default:delayed"))->toBe(0);
+});
+
+it('counts a crash as an attempt on recover() and parks a job that keeps killing its worker', function (): void {
+    $key = "{$this->prefix}default:processing";
+    $this->redis->lpush($key, [json_encode(['id' => 'a', 'job' => RedisBoom::class, 'payload' => [], 'attempts' => 1])]);
+    expect($this->queue->recover())->toBe(1);
+    $job = json_decode((string) $this->redis->rpop("{$this->prefix}default"), true);
+    expect($job['attempts'])->toBe(2);
+
+    $this->redis->lpush($key, [json_encode($job)]);
+
+    expect($this->queue->recover())->toBe(0)
+        ->and($this->queue->size())->toBe(0)
+        ->and($this->queue->failed())->toHaveCount(1);
 });
