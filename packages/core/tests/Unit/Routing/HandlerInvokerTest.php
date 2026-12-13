@@ -239,7 +239,21 @@ describe('HandlerInvoker', function (): void {
             ->toThrow(LogicException::class, Clock::class . '::__invoke() does not exist.');
     });
 
-    it('rejects a handler whose service is not an object', function (): void {
+    it('rejects a non-public handler method', function (): void {
+        $handler = new class {
+            private function secret(): string
+            {
+                return 'x';
+            }
+        };
+        $container = new Container();
+        $container->instance('svc', $handler);
+
+        expect(static fn() => plumberInvoker($container)->invoke(['svc', 'secret'], plumberRequest(), []))
+            ->toThrow(LogicException::class, 'svc::secret() does not exist.');
+    });
+
+    it('rejects a handler whose service is not an object',function (): void {
         $container = new Container();
         $container->instance('scalar', 'text');
 

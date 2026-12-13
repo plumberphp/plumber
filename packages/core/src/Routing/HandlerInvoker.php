@@ -60,9 +60,15 @@ final readonly class HandlerInvoker
         [$class, $method] = is_array($handler) ? $handler : [$handler, '__invoke'];
         $instance = $this->container->get($class);
 
-        return is_object($instance) && method_exists($instance, $method)
-            ? new ReflectionMethod($instance, $method)->getClosure($instance)
-            : throw new LogicException("{$class}::{$method}() does not exist.");
+        if (is_object($instance) && method_exists($instance, $method)) {
+            $reflection = new ReflectionMethod($instance, $method);
+
+            if ($reflection->isPublic()) {
+                return $reflection->getClosure($instance);
+            }
+        }
+
+        throw new LogicException("{$class}::{$method}() does not exist.");
     }
 
     /**
