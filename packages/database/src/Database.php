@@ -123,9 +123,19 @@ final class Database implements DatabaseInterface
     #[\NoDiscard]
     public function fetchOne(string $sql, array $params = []): Result
     {
-        $rows = $this->query($sql, $params);
-        $row = $rows->next();
-        $rows->close();
+        try {
+            $rows = $this->query($sql, $params);
+
+            try {
+                $row = $rows->next();
+            } finally {
+                $rows->close();
+            }
+        } catch (PDOException $e) {
+            ++$this->failedStatements; // a failed fetch aborts a PostgreSQL transaction like any statement
+
+            throw $e; // only execute() returns a violation, as documented
+        }
 
         return $row === null ? err(new RowNotFound($sql, $params)) : ok($row);
     }
@@ -282,18 +292,22 @@ final class Database implements DatabaseInterface
      */
     private function run(string $sql, array $params): PDOStatement
     {
-        $statement = $this->reconnecting(function () use ($sql): PDOStatement {
-            $statement = $this->pdo()->prepare($sql);
-
-            // false only without ERRMODE_EXCEPTION
-            return $statement === false ? throw new LogicException("Can't prepare: {$sql}") : $statement;
-        });
-
         try {
             Parameters::execute($this->driver, $statement, $sql, $params);
-        } catch (PDOException $e) {
+        } catch (PDOException | InvalidArgumentException $e) {
+            // A failed prepare or a bad bind aborts a PostgreSQL transaction too.
             ++$this->failedStatements;
-            $this->forgetLostConnection($e);
+            $statement = $this->reconnecting(function () use ($sql): PDOStatement {
+                $statement = $this->pdo()->prepare($sql);
+
+                // false only without ERRMODE_EXCEPTION
+                return $statement === false ? throw new LogicException("Can't prepare: {$sql}") : $statement;
+            });
+
+
+            if ($e instanceof PDOException) {
+                $this->forgetLostConnection($e);
+            }
 
             throw $e;
         }
