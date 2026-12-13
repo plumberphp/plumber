@@ -189,9 +189,10 @@ It acts only on a request whose `Content-Type` is `application/json` or ends in 
 (`application/vnd.api+json`); parameters such as `; charset=utf-8` don't matter. Any other request passes
 through, and its `getParsedBody()` stays `null`.
 
-- reads at most `maxBytes` (default 128 KiB), whatever `Content-Length` claims, else **413**. Raise it with
-  care on a public endpoint: keys chosen to collide in PHP's hash tables make decoding cost grow with the
-  square of the body size (about 45 ms at 128 KiB, 2.5 s at 1 MiB);
+- reads at most `maxBytes` (default 128 KiB), whatever `Content-Length` claims, else **413**; a
+  `Content-Length` above the limit is refused before a byte is read, and a smaller one is read in one call.
+  Raise the limit with care on a public endpoint: keys chosen to collide in PHP's hash tables make decoding
+  cost grow with the square of the body size (about 45 ms at 128 KiB, 2.5 s at 1 MiB);
 - arrays nested `maxDepth` levels deep or more (default 64), malformed JSON, or JSON that isn't an object or array: **400**;
 - integers beyond `PHP_INT_MAX` stay strings instead of losing precision as floats;
 - a number out of range (`1e999`) is a **400**;

@@ -112,8 +112,9 @@ as long as the worker. [Container: worker mode](/guide/container#worker-mode) sh
 ## The emitter
 
 `SapiEmitter` sends the response through PHP: headers with `header()`, then the status line, then the body
-with `echo`, in chunks of 8 KiB. `new SapiEmitter(chunkSize: 65_536)` changes the chunk size; a size
-below 1 throws `InvalidArgumentException`.
+with `echo`. A body whose size is known and at most 1 MiB (every body `Responder` makes) goes out in one
+write; any other body in chunks of 8 KiB. `new SapiEmitter(chunkSize: 65_536)` sets one chunk size for every
+body; a size below 1 throws `InvalidArgumentException`.
 
 It leaves message framing to the server, but tells it the body's length when it knows it:
 

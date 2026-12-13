@@ -65,11 +65,21 @@ describe('SapiEmitter body', function (): void {
             ->and($stream->reads)->toBe([4, 4, 4]);
     });
 
-    it('reads in chunks of 8 KiB by default', function (): void {
-        $stream = new TestStream(str_repeat('a', 8193), seekable: false);
+    it('reads a body of unknown size in chunks of 8 KiB by default', function (): void {
+        $stream = new TestStream(str_repeat('a', 8193), seekable: false, sizeKnown: false);
 
         expect(plumberEmitted(plumberResponse()->withBody($stream)))->toBe(str_repeat('a', 8193))
             ->and($stream->reads)->toBe([8192, 8192]);
+    });
+
+    it('writes a body of known size up to 1 MiB at once, and a larger one in chunks', function (): void {
+        $small = new TestStream(str_repeat('a', 100_000), seekable: false);
+        $large = new TestStream(str_repeat('b', 1_048_577), seekable: false);
+
+        expect(plumberEmitted(plumberResponse()->withBody($small)))->toBe(str_repeat('a', 100_000))
+            ->and($small->reads)->toBe([100_000])
+            ->and(plumberEmitted(plumberResponse()->withBody($large)))->toBe(str_repeat('b', 1_048_577))
+            ->and($large->reads[0])->toBe(8192);
     });
 
     it('accepts a chunk size of one byte', function (): void {

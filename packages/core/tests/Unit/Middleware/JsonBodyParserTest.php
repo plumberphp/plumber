@@ -137,6 +137,41 @@ describe('JsonBodyParser', function (): void {
             expect($seen->getParsedBody())->toBe(['a' => 1]);
         });
 
+        it('reads a body of declared length in one call, like php://input with a Content-Length', function (): void {
+            $json = json_encode(['blob' => str_repeat('x', 20_000)], JSON_THROW_ON_ERROR);
+            $stream = new TestStream($json, seekable: false, sizeKnown: false);
+            $request = plumberJsonRequest('')->withBody($stream)->withHeader('Content-Length', (string) strlen($json));
+
+            [$seen] = plumberJsonParse(new JsonBodyParser(), $request);
+
+            expect($seen->getParsedBody())->toBe(['blob' => str_repeat('x', 20_000)])
+                ->and($stream->reads)->toBe([strlen($json) + 1]);
+        });
+
+        it('reads on past a Content-Length that undersells the body, up to the limit', function (): void {
+            $stream = new TestStream('{"a":"0123456789"}', seekable: false, sizeKnown: false);
+            $request = plumberJsonRequest('')->withBody($stream)->withHeader('Content-Length', '3');
+
+            [$seen] = plumberJsonParse(new JsonBodyParser(), $request);
+
+            expect($seen->getParsedBody())->toBe(['a' => '0123456789']);
+            plumberExpectHttp(
+                static fn() => new JsonBodyParser(maxBytes: 10)->process(
+                    plumberJsonRequest('')->withBody(new TestStream('{"a":"0123456789"}', seekable: false, sizeKnown: false))->withHeader('Content-Length', '3'),
+                    new CallbackHandler(),
+                ),
+                413,
+            );
+        });
+
+        it('refuses a Content-Length over the limit before reading', function (): void {
+            $stream = new TestStream('{}', seekable: false, sizeKnown: false);
+            $request = plumberJsonRequest('')->withBody($stream)->withHeader('Content-Length', '999999');
+
+            plumberExpectHttp(static fn() => new JsonBodyParser(maxBytes: 100)->process($request, new CallbackHandler()), 413);
+            expect($stream->reads)->toBe([]);
+        });
+
         it('reads bodies larger than one chunk', function (): void {
             $big = json_encode(['text' => str_repeat('x', 20_000)]);
 
