@@ -1,0 +1,299 @@
+---
+description: "Plumber, Slim and Flight benchmarked under the same conditions: in-process and over HTTP on FrankenPHP (classic and worker), with and without routes, controllers, middleware and request bodies, across connections, payload and response sizes. Failures included."
+---
+
+# Plumber, Slim and Flight
+
+The same JSON API, written once per framework, measured the same way. Nothing here is tuned for Plumber: where
+Plumber is slower, the tables say so, and a case that failed is shown as a failure, not left out.
+
+<script setup>
+import { data } from '../.vitepress/theme/compare.data'
+import { computed, ref } from 'vue'
+
+const fws = ['plumber', 'slim', 'flight']
+const names = { plumber: 'Plumber', slim: 'Slim', flight: 'Flight' }
+const colors = { plumber: '#6366f1', slim: '#f59e0b', flight: '#14b8a6' }
+const env = data?.environment
+const progress = data?.progress
+const inproc = data?.inproc ?? []
+const http = data?.http ?? []
+const runtime = ref('worker')
+const fmt = n => (n == null ? '—' : n.toLocaleString('en-US'))
+const pct = progress ? Math.round(progress.done / progress.total * 100) : 0
+
+// Rows are { key, by: { fw: row | undefined } }: a run in progress has holes, and every cell copes with them.
+const inprocRows = mode => [...new Set(inproc.filter(r => r.mode === mode).map(r => r.scenario))]
+  .map(key => ({ key, by: Object.fromEntries(fws.map(fw => [fw, inproc.find(r => r.mode === mode && r.scenario === key && r.fw === fw)])) }))
+const httpRows = (group, rt) => [...new Set(http.filter(r => r.group === group && r.runtime === rt).map(r => r.label))]
+  .map(key => ({ key, by: Object.fromEntries(fws.map(fw => [fw, http.find(r => r.group === group && r.runtime === rt && r.label === key && r.fw === fw)])) }))
+
+const value = (row, fw, field) => row.by[fw]?.[field] ?? null
+const series = (rows, field) => fws.map(fw => ({ label: names[fw], color: colors[fw], data: rows.map(r => value(r, fw, field) ?? 0) }))
+// The winner of a row: only among frameworks that answered every request; a failed run cannot win.
+const best = (row, field, lower) => {
+  const ok = fws.filter(fw => value(row, fw, field) != null && !row.by[fw]?.error)
+  if (ok.length < 2) return null
+  return ok.reduce((a, b) => (lower ? value(row, b, field) < value(row, a, field) : value(row, b, field) > value(row, a, field)) ? b : a)
+}
+const ratio = (row, field, lower) => {
+  const w = best(row, field, lower)
+  const p = value(row, 'plumber', field)
+  if (!w || w === 'plumber' || p == null || row.by.plumber?.error) return ''
+  const r = lower ? p / value(row, w, field) : value(row, w, field) / p
+  return `${r.toFixed(2)}×`
+}
+
+const groups = [
+  ['scenario', 'Scenarios', 'Each feature on its own, 16 connections.'],
+  ['concurrency', 'Connections', 'The same routes with 1 to 256 connections.'],
+  ['payload', 'Request body size', 'A JSON body parsed and echoed back, POST, 16 connections.'],
+  ['methods', 'Methods', 'The same echo route, 1 KB JSON body, over each method.'],
+  ['response', 'Response size', 'A list endpoint returning 10, 100 and 1,000 items.'],
+  ['slow', 'Long requests', 'A handler that waits 5 ms, as if on a database: the framework cost disappears behind the wait.'],
+]
+
+const tally = rowsList => Object.fromEntries(['plumber', 'slim', 'flight', 'none'].map(k => [k, 0]))
+const count = (rowsList, field, lower) => {
+  const t = tally()
+  for (const row of rowsList) t[best(row, field, lower) ?? 'none']++
+  return t
+}
+// HTTP rows the tally counts: one per distinct case (a case can sit in two groups), and none where something else
+// decides: the 5 ms wait, or 64+ connections, where the server and the Docker VM do (see Findings).
+const tallied = rt => {
+  const seen = new Set()
+  return groups.filter(g => g[0] !== 'slow').flatMap(g => httpRows(g[0], rt)).filter(row => {
+    const any = fws.map(fw => row.by[fw]).find(Boolean)
+    if (!any || any.c >= 64 || seen.has(any.case)) return false
+    seen.add(any.case)
+    return true
+  })
+}
+const wins = computed(() => ({
+  'In-process, worker': [count(inprocRows('worker'), 'us', true), inprocRows('worker').length],
+  'In-process, classic': [count(inprocRows('classic'), 'us', true), inprocRows('classic').length],
+  'HTTP, FrankenPHP worker': [count(tallied('worker'), 'rps', false), tallied('worker').length],
+  'HTTP, FrankenPHP classic': [count(tallied('classic'), 'rps', false), tallied('classic').length],
+}))
+// Plumber's median throughput as a share of another framework's, over the tallied HTTP rows of a runtime.
+const pctOf = (rt, other) => {
+  const ratios = tallied(rt).filter(r => r.by.plumber?.rps && r.by[other]?.rps).map(r => r.by.plumber.rps / r.by[other].rps).sort((a, b) => a - b)
+  return ratios.length ? `${Math.round(ratios[Math.floor(ratios.length / 2)] * 100)}%` : '…'
+}
+const failures = computed(() => [...inproc, ...http].filter(r => r.error))
+const hello = fw => inproc.find(r => r.fw === fw && r.scenario === 'hello' && r.mode === 'worker')
+</script>
+
+<p v-if="!data">No comparison results in this build: run <code>pnpm bench:compare</code>.</p>
+
+<template v-if="data">
+
+<div v-if="!progress.complete" class="custom-block warning"><p class="custom-block-title">Measuring</p><p>{{ fmt(progress.done) }} of {{ fmt(progress.total) }} samples ({{ pct }}%, pass {{ progress.pass }} of {{ env.passes }}), last at {{ progress.updatedAt }}. Medians settle as passes complete; the page refreshes on its own in <code>pnpm docs:dev</code>.</p></div>
+
+**Measured on** {{ env.cpu }} ({{ env.os === 'Darwin' ? 'macOS' : env.os }}), PHP {{ env.php }} CLI with opcache {{ env.opcache ? 'on' : 'off' }}
+and JIT {{ env.jit ? 'on' : 'off' }} in-process; {{ env.http.server }}, {{ env.http.php }}, for HTTP. Versions:
+{{ env.versions.plumber }}; {{ env.versions.slim }}; {{ env.versions.flight }}.
+
+## Same conditions
+
+- **Same app, three times.** The same routes, controller, middleware and responses, in
+  [`bench/compare/apps/`](https://github.com/plumberphp/plumber/tree/main/bench/compare/apps). Every sample first
+  checks the status and the exact JSON body, so a sample never times an error under a success label.
+- **Same container.** Slim and Flight resolve the controller through PHP-DI, as their docs suggest; Plumber through
+  its own container. All three autowire the same `Greeter` into it.
+- **Same middleware.** Three that each add a header. Slim needs its routing and error middleware to answer a 404 at
+  all, and Plumber adds its own, so those count too.
+- **One sample at a time.** A sample is one framework, one case, one runtime: its own process (in-process) or its
+  own fresh FrankenPHP container (HTTP). Each case is measured in {{ env.passes }} passes and the tables show the
+  median; the frameworks take turns inside every pass, so drift lands on all three alike.
+- **In-process** times the whole request from globals to emitted JSON, {{ fmt(env.iterations) }} requests per sample.
+  No server, no socket: the framework's own cost. `$_SERVER` is the one FrankenPHP really hands a request, 50-odd
+  entries with the environment variables, captured from the HTTP setup.
+- **HTTP** is {{ env.http.server }}, loaded by {{ env.http.client }}. *Classic* runs the entry script per request,
+  as php-fpm does; *worker* boots the app once per worker.
+
+## In-process: worker mode
+
+One booted app, reused for every request. Lower is better.
+
+<ClientOnly>
+<BenchChart :labels="inprocRows('worker').map(r => r.key)" :series="series(inprocRows('worker'), 'us')" unit="µs per request" :height="360" />
+</ClientOnly>
+
+<table>
+  <thead><tr><th>Scenario</th><th v-for="fw in fws" :key="fw" style="text-align: right">{{ names[fw] }}</th><th style="text-align: right">Plumber vs best</th></tr></thead>
+  <tbody>
+    <tr v-for="row in inprocRows('worker')" :key="row.key">
+      <td>{{ row.key }}</td>
+      <td v-for="fw in fws" :key="fw" style="text-align: right" :style="{ fontWeight: best(row, 'us', true) === fw ? 700 : 400 }" :title="row.by[fw]?.error">{{ row.by[fw]?.error ? 'failed' : row.by[fw] ? `${row.by[fw].us.toFixed(2)} µs` : '…' }}</td>
+      <td style="text-align: right">{{ ratio(row, 'us', true) || (best(row, 'us', true) === 'plumber' ? 'best' : '') }}</td>
+    </tr>
+  </tbody>
+</table>
+
+## In-process: classic mode
+
+The app is built for every request. Lower is better.
+
+<ClientOnly>
+<BenchChart :labels="inprocRows('classic').map(r => r.key)" :series="series(inprocRows('classic'), 'us')" unit="µs per request" :height="360" />
+</ClientOnly>
+
+<table>
+  <thead><tr><th>Scenario</th><th v-for="fw in fws" :key="fw" style="text-align: right">{{ names[fw] }}</th><th style="text-align: right">Plumber vs best</th></tr></thead>
+  <tbody>
+    <tr v-for="row in inprocRows('classic')" :key="row.key">
+      <td>{{ row.key }}</td>
+      <td v-for="fw in fws" :key="fw" style="text-align: right" :style="{ fontWeight: best(row, 'us', true) === fw ? 700 : 400 }" :title="row.by[fw]?.error">{{ row.by[fw]?.error ? 'failed' : row.by[fw] ? `${row.by[fw].us.toFixed(2)} µs` : '…' }}</td>
+      <td style="text-align: right">{{ ratio(row, 'us', true) || (best(row, 'us', true) === 'plumber' ? 'best' : '') }}</td>
+    </tr>
+  </tbody>
+</table>
+
+### Boot cost and footprint
+
+Building the app alone, and the process's peak memory and loaded PHP files after a worker-mode `hello` sample: one
+booted app serving {{ fmt(env.iterations) }} requests in a row.
+
+<table>
+  <thead><tr><th></th><th v-for="fw in fws" :key="fw" style="text-align: right">{{ names[fw] }}</th></tr></thead>
+  <tbody>
+    <tr><td>Build the app</td><td v-for="fw in fws" :key="fw" style="text-align: right">{{ hello(fw)?.bootUs != null ? `${hello(fw).bootUs.toFixed(1)} µs` : '…' }}</td></tr>
+    <tr><td>Peak memory</td><td v-for="fw in fws" :key="fw" style="text-align: right">{{ hello(fw)?.peakKb != null ? `${fmt(hello(fw).peakKb)} KB` : '…' }}</td></tr>
+    <tr><td>PHP files loaded</td><td v-for="fw in fws" :key="fw" style="text-align: right">{{ hello(fw)?.files ?? '…' }}</td></tr>
+  </tbody>
+</table>
+
+## Over HTTP
+
+<p>
+  Runtime:
+  <button v-for="rt in ['worker', 'classic']" :key="rt" class="runtime" :class="{ active: runtime === rt }" @click="runtime = rt">FrankenPHP {{ rt }}</button>
+</p>
+
+<template v-for="[group, title, note] in groups" :key="group">
+
+<h3 :id="`http-${group}`">{{ title }}</h3>
+
+<p>{{ note }} Requests per second, higher is better; p99 latency under each.</p>
+
+<ClientOnly>
+<BenchChart :labels="httpRows(group, runtime).map(r => r.key)" :series="series(httpRows(group, runtime), 'rps')" unit="requests per second" :height="300" />
+</ClientOnly>
+
+<table>
+  <thead><tr><th>Case</th><th v-for="fw in fws" :key="fw" style="text-align: right">{{ names[fw] }}</th><th style="text-align: right">Plumber vs best</th></tr></thead>
+  <tbody>
+    <tr v-for="row in httpRows(group, runtime)" :key="row.key">
+      <td>{{ row.key }}</td>
+      <td v-for="fw in fws" :key="fw" style="text-align: right" :style="{ fontWeight: best(row, 'rps', false) === fw ? 700 : 400 }" :title="row.by[fw]?.error">
+        <template v-if="row.by[fw]?.error">failed · {{ row.by[fw].successPct }}% ok</template>
+        <template v-else-if="row.by[fw]">{{ fmt(row.by[fw].rps) }}<br><small>p99 {{ row.by[fw].p99ms }} ms</small></template>
+        <template v-else>…</template>
+      </td>
+      <td style="text-align: right">{{ ratio(row, 'rps', false) || (best(row, 'rps', false) === 'plumber' ? 'best' : '') }}</td>
+    </tr>
+  </tbody>
+</table>
+
+</template>
+
+## Failures
+
+Every sample that did not get the expected answer for every request, as measured. None is retried away.
+
+<p v-if="failures.length === 0">None so far.</p>
+<table v-else>
+  <thead><tr><th>Framework</th><th>Where</th><th>Case</th><th style="text-align: right">Failed runs</th><th style="text-align: right">Answered right</th><th>What the client saw</th></tr></thead>
+  <tbody>
+    <tr v-for="f in failures" :key="`${f.fw}${f.runtime ?? f.mode}${f.label ?? f.scenario}${f.group ?? ''}`">
+      <td>{{ names[f.fw] }}</td><td>{{ f.runtime ? `HTTP ${f.runtime}` : `in-process ${f.mode}` }}</td><td>{{ f.label ?? f.scenario }}</td>
+      <td style="text-align: right">{{ f.failedRuns }} of {{ f.samples }}</td><td style="text-align: right">{{ f.successPct }}%</td><td><code>{{ f.error }}</code></td>
+    </tr>
+  </tbody>
+</table>
+
+## Tally
+
+Rows won, counted from the tables above: each distinct case once, a row with a failure won only among the
+frameworks that did not fail, "none" for a row with fewer than two results so far. Long requests and 64+
+connections are left out, since the wait and the server decide those, not the framework. A win by a hair is still
+a win here, so read it next to the tables: over HTTP most rows are within the spread between runs.
+
+<table>
+  <thead><tr><th></th><th v-for="fw in fws" :key="fw" style="text-align: right">{{ names[fw] }}</th><th style="text-align: right">none</th><th style="text-align: right">Rows</th></tr></thead>
+  <tbody>
+    <tr v-for="(entry, title) in wins" :key="title"><td>{{ title }}</td><td v-for="fw in fws" :key="fw" style="text-align: right">{{ entry[0][fw] }}</td><td style="text-align: right">{{ entry[0].none }}</td><td style="text-align: right">{{ entry[1] }}</td></tr>
+  </tbody>
+</table>
+
+## Verdict
+
+Counted from the tables above, on this machine:
+
+<ul>
+  <li><strong>In-process</strong>, Plumber wins {{ wins['In-process, worker'][0].plumber }} of {{ wins['In-process, worker'][1] }} worker-mode rows and {{ wins['In-process, classic'][0].plumber }} of {{ wins['In-process, classic'][1] }} classic ones. Its routing cost stays flat as routes are added (200 routes cost what one does), where Flight tries routes one by one. Flight is quicker on the smallest apps: no routes at all, one closure or one controller.</li>
+  <li><strong>Over HTTP in worker mode</strong>, Plumber and Flight are level: Plumber's median is {{ pctOf('worker', 'flight') }} of Flight's throughput, {{ pctOf('worker', 'slim') }} of Slim's.</li>
+  <li><strong>Over HTTP in classic mode</strong> (php-fpm shape), Flight leads most rows by a few percent: Plumber's median is {{ pctOf('classic', 'flight') }} of Flight's, {{ pctOf('classic', 'slim') }} of Slim's. Every request loads the framework's classes again, and Plumber loads more of them than Flight (the PHP files row above).</li>
+  <li><strong>Large bodies</strong> are Flight's clearest lead: a 100 KB echo or a 1,000-item list. Plumber writes a JSON response into a <code>php://temp</code> stream and reads it back out in chunks; Flight echoes the string.</li>
+  <li><strong>Slim</strong> is the slowest of the three in nearly every row, and carries the most code per request.</li>
+  <li><strong>Long requests</strong> (a 5 ms wait) erase the differences: all three serve the same.</li>
+</ul>
+
+What Plumber should do next, from these numbers: a string-backed response body (no <code>php://temp</code> round trip
+for JSON), a preload script for classic mode, a 404 and 405 without an exception, and cheaper URI building from
+<code>$_SERVER</code>. Each is a row above to measure it against.
+
+</template>
+
+## Findings along the way
+
+- **`php -S` closes every connection.** The built-in server answers each request with `Connection: close`, so a
+  load test opens a new TCP connection per request, and within seconds macOS runs out of ephemeral ports
+  (`Can't assign requested address`). Whichever framework is fastest fails first. An early version of this page
+  measured over `php -S` and blamed the framework; HTTP is measured on FrankenPHP, with keep-alive, for that
+  reason.
+- **Above 16 connections, the server decides.** In worker mode, throughput at 64 and 256 connections swings
+  widely between runs, and the fastest handlers drop the most. A worker script that only `echo`es the JSON, no
+  framework at all, dropped the same way, with and without a CPU limit on the container: what saturates is
+  FrankenPHP and the Docker VM. Those rows are shown but not tallied.
+- **A real `$_SERVER` is big, and Plumber read all of it.** Under FrankenPHP, `$_SERVER` holds 52 entries,
+  the container's environment variables among them; the first version of this benchmark set five. With the real
+  one, Plumber's worker-mode requests got clearly slower and Flight's did not: Plumber walked every entry in PHP
+  to find the few headers. It now picks them out with `preg_grep()`, and the tables use the real `$_SERVER`.
+- **`Content-Length` and large bodies.** Plumber and Slim sent their responses without `Content-Length`, so the
+  server streamed every body over 2 KiB chunked; Flight sets one. Plumber's `SapiEmitter` now sets it when it
+  knows the length (see [the emitter](/guide/runtimes#the-emitter)), and these tables measure that version.
+- **Reusing a Flight `Engine` grows its memory.** Serving every request from one `flight\Engine` with `start()`,
+  as a worker loop does, kept memory from each request; Plumber's and Slim's stayed flat over the same requests.
+  That is Flight's peak memory in the footprint table, measured at the end of a worker-mode sample.
+  Flight's own guidance for long-running servers may set it up differently.
+- **Slim 4.16 and `static` closures on PHP 8.5.** Slim binds route closures to its container. PHP 8.5 warns when a
+  `static` closure is bound ("Cannot bind an instance to a static closure"), and in this setup the request ended
+  in a 500. The Slim app here uses non-static closures.
+
+## Reproduce
+
+```sh
+cd bench/compare && composer install && cd ../..
+docker pull dunglas/frankenphp:1-php8.5 && docker pull ghcr.io/hatoo/oha:1.17.0
+pnpm bench:compare     # resumable; writes docs/.vitepress/bench-reference/compare.json after every sample
+```
+
+`bench/compare/` is its own Composer project: Slim, Flight and PHP-DI next to Plumber from `packages/core`. Each
+sample's raw result lands in `bench/compare/results/`; stop and start again at will, it resumes. Compare the three on
+one machine, never across machines, and turn off macOS Low Power Mode first (the runner waits while it is on).
+
+<style scoped>
+.runtime {
+  margin-left: 6px;
+  padding: 2px 10px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 6px;
+}
+.runtime.active {
+  border-color: var(--vp-c-brand-1);
+  color: var(--vp-c-brand-1);
+}
+</style>

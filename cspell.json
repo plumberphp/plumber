@@ -12,6 +12,7 @@
         "hatoo",
         "iconify",
         "innodb",
+        "inproc",
         "Invokable",
         "isready",
         "libpq",
