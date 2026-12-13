@@ -118,3 +118,13 @@ it('does not treat glob characters in its prefix as wildcards when clearing', fu
     expect($victim->get('k'))->toBe(1)->and($glob->has('k'))->toBeFalse();
     $victim->clear();
 });
+
+it('treats a value that is not JSON as a miss', function (): void {
+    $prefix = 'corrupt:' . bin2hex(random_bytes(4)) . ':';
+    $cache = new Cache($this->redis, $prefix);
+    $this->redis->set("{$prefix}k", '{not json');
+
+    expect($cache->get('k', 'dflt'))->toBe('dflt')
+        ->and($cache->getMultiple(['k'], 'dflt'))->toBe(['k' => 'dflt']);
+    $cache->clear();
+});

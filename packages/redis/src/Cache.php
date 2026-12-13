@@ -29,7 +29,7 @@ final readonly class Cache implements CacheInterface
     {
         $raw = $this->redis->get($this->key($key));
 
-        return is_string($raw) ? json_decode($raw, true, flags: JSON_THROW_ON_ERROR) : $default;
+        return is_string($raw) ? self::decode($raw, $default) : $default;
     }
 
     #[Override]
@@ -82,6 +82,22 @@ final readonly class Cache implements CacheInterface
         return true;
     }
 
+    /**
+     * A value another writer left unreadable is a miss, not a JsonException the PSR-16 caller does not expect.
+     */
+    private static function decode(string $raw, mixed $default): mixed
+    {
+        try {
+            return json_decode($raw, true, flags: JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            return $default;
+        }
+    }
+
+    /**
+     * The result is an array, so a key like "42" comes back as the integer 42: PHP turns numeric-string keys into
+     * integers.
+     */
     #[Override]
     public function getMultiple(iterable $keys, mixed $default = null): iterable
     {
@@ -90,9 +106,7 @@ final readonly class Cache implements CacheInterface
         $values = $keys === [] ? [] : $this->redis->mget(array_map($this->key(...), $keys));
         $found = [];
         foreach ($keys as $i => $key) {
-            $found[$key] = is_string($values[$i])
-                ? json_decode($values[$i], true, flags: JSON_THROW_ON_ERROR)
-                : $default;
+            $found[$key] = is_string($values[$i]) ? self::decode($values[$i], $default) : $default;
         }
 
         return $found;
