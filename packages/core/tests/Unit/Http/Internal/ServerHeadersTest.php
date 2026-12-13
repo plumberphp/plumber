@@ -50,6 +50,21 @@ describe('ServerHeaders::from', function (): void {
         expect(ServerHeaders::from(['REDIRECT_HTTP_X' => 'a', 'http_lower' => 'b', 'HTTPS' => 'on']))->toBe([]);
     });
 
+    it('picks the headers out of the environment variables around them', function (): void {
+        $server = [
+            'PATH' => '/usr/bin',
+            'CONTENT_MD5' => 'x',
+            'CONTENT_TYPE_X' => 'y',
+            'HTTP_ACCEPT' => 'application/json',
+            'PHP_VERSION' => '8.5',
+            'HTTP_X_EMPTY' => '',
+            'CONTENT_TYPE' => 'text/plain',
+        ];
+
+        expect(ServerHeaders::from($server))
+            ->toBe(['Accept' => 'application/json', 'X-Empty' => '', 'Content-Type' => 'text/plain']);
+    });
+
     describe('Authorization', function (): void {
         it('keeps an existing Authorization header and puts it first', function (): void {
             $headers = ServerHeaders::from([
