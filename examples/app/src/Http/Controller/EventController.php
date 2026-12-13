@@ -27,7 +27,7 @@ final readonly class EventController
     {
         $query = $request->getQueryParams();
         $count = max(1, min(60, (int) ($query['count'] ?? 10)));
-        $last = (int) $request->getHeaderLine('last-event-id');
+        $last = max(0, min($count, (int) $request->getHeaderLine('last-event-id')));
 
         return new Response(
             headers: [
