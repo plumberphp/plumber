@@ -1,8 +1,5 @@
 <script setup lang="ts">
-import {
-  NolebaseEnhancedReadabilitiesMenu,
-  NolebaseEnhancedReadabilitiesScreenMenu,
-} from '@nolebase/vitepress-plugin-enhanced-readabilities/client'
+import { NolebaseEnhancedReadabilitiesMenu } from '@nolebase/vitepress-plugin-enhanced-readabilities/client'
 import { useData } from 'vitepress'
 import DefaultTheme from 'vitepress/theme'
 import { nextTick, onMounted, provide, watch } from 'vue'
@@ -60,9 +57,6 @@ provide('toggle-appearance', async ({ clientX, clientY }: MouseEvent) => {
   <DefaultTheme.Layout>
     <template #nav-bar-content-after>
       <NolebaseEnhancedReadabilitiesMenu />
-    </template>
-    <template #nav-screen-content-after>
-      <NolebaseEnhancedReadabilitiesScreenMenu />
     </template>
     <template #home-hero-after>
       <HeroVideo />

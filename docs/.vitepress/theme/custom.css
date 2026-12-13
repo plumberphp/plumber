@@ -142,3 +142,14 @@ html[data-transition='theme'] .VPSwitchAppearance .check {
     clip-path: circle(var(--vt-r) at var(--vt-x) var(--vt-y));
   }
 }
+
+/* Readability menu: the slider defaults are white on white, so the track vanished in the popup. */
+.nolebase-ui-slider {
+  --nolebase-ui-slider-track-color: var(--vp-c-default-soft);
+  --nolebase-ui-slider-track-progress-color: var(--vp-c-brand-soft);
+}
+
+/* The popup scrolls (VPMenu), which clipped the slider and layout tooltips at its edge. */
+.VPMenu:has(.VPNolebaseEnhancedReadabilitiesMenuTitle) {
+  overflow: visible;
+}
