@@ -358,6 +358,8 @@ Counted from the tables above, on this machine:
 - **`Content-Length` and large bodies.** Plumber and Slim sent their responses without `Content-Length`, so the
   server streamed every body over 2 KiB chunked; Flight sets one. Plumber's `SapiEmitter` now sets it when it
   knows the length (see [the emitter](/guide/runtimes#the-emitter)), and these tables measure that version.
+  It also wrote a response, and `JsonBodyParser` read a request, 8 KiB at a time, a call into the server for
+  each piece: at 100 KB that gave Plumber the worst p99 of the three. A body of known size now goes in one call.
 - **Reusing a Flight `Engine` grows its memory.** Serving every request from one `flight\Engine` with `start()`,
   as a worker loop does, kept memory from each request; Plumber's and Slim's stayed flat over the same requests.
   That is what the worker rows of the memory table show.
