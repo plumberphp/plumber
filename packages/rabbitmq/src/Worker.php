@@ -13,7 +13,7 @@ use Throwable;
 
 /**
  * Runs jobs from a queue, one at a time. A job that throws is retried with exponential backoff
- * (`$backoffMs << attempt`, doubling) up to `$maxAttempts` runs in total, then parked in `<queue>.failed`; the worker keeps
+ * (`$backoffMs << (attempt - 1)`: 1 s, 2 s, 4 s, ... by default) up to `$maxAttempts` runs in total, then parked in `<queue>.failed`; the worker keeps
  * going. Handlers come from the container on every job, so they may take services as constructor arguments.
  *
  * @phpstan-import-type Envelope from Jobs
