@@ -152,6 +152,7 @@ export default defineConfig({
         items: [
           { text: 'Upgrading', link: '/guide/upgrading' },
           { text: 'Benchmarks', link: '/reference/benchmarks' },
+          { text: 'Slim and Flight compared', link: '/reference/comparison' },
           { text: 'Security', link: '/reference/security' },
           { text: 'AI agents', link: '/guide/ai-agents' },
         ],
@@ -251,6 +252,7 @@ export default defineConfig({
         items: [
           { text: 'Upgrading', link: '/guide/upgrading' },
           { text: 'Benchmarks', link: '/reference/benchmarks' },
+          { text: 'Slim and Flight compared', link: '/reference/comparison' },
           { text: 'Security', link: '/reference/security' },
           { text: 'AI agents', link: '/guide/ai-agents' },
         ],

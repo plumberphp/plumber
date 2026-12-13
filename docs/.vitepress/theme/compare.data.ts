@@ -1,0 +1,69 @@
+import { existsSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
+export type Framework = 'plumber' | 'slim' | 'flight'
+
+/** A failed case is a result too: how many runs failed, what the client saw, and how many requests still got the right answer. */
+export interface Failure {
+  failedRuns?: number
+  error?: string
+  successPct?: number
+}
+
+export interface InprocRow extends Failure {
+  fw: Framework
+  scenario: string
+  mode: 'worker' | 'classic'
+  us: number | null
+  rps: number | null
+  bootUs: number | null
+  peakKb: number | null
+  files: number | null
+  spreadPct: number | null
+  samples: number
+}
+
+export interface HttpRow extends Failure {
+  fw: Framework
+  runtime: 'worker' | 'classic'
+  group: string
+  label: string
+  case: string
+  c: number
+  n: number
+  rps: number | null
+  p50ms: number | null
+  p99ms: number | null
+  spreadPct: number | null
+  samples: number
+}
+
+export interface Compare {
+  environment: {
+    php: string
+    cpu: string
+    os: string
+    commit?: string
+    opcache: boolean
+    jit: boolean
+    measuredAt: string
+    versions: Record<Framework, string>
+    iterations: number
+    passes: number
+    http: { server: string; php: string | null; client: string }
+  }
+  progress: { done: number; total: number; failed: number; pass: number; complete: boolean; updatedAt: string | null }
+  inproc: InprocRow[]
+  http: HttpRow[]
+}
+
+declare const data: Compare | null
+export { data }
+
+// Written by bench/compare/report.php (`pnpm bench:compare`), committed, never typed into a page.
+const file = fileURLToPath(new URL('../bench-reference/compare.json', import.meta.url))
+
+export default {
+  watch: [file],
+  load: (): Compare | null => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) as Compare : null),
+}

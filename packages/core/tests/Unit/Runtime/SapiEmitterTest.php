@@ -232,6 +232,45 @@ describe('SapiEmitter headers (under php-cgi)', function (): void {
         expect($headers)->toContain('Content-Length: 5');
     });
 
+    it('announces the length of a body it can frame', function (string $body, string $length): void {
+        [$headers, $emitted] = plumberEmitUnderCgi(200, ['Content-Type' => ['application/json']], $body);
+
+        expect($headers)->toContain("Content-Length: {$length}")->and($emitted)->toBe($body);
+    })->with([
+        'small' => ['{"ok":true}', '11'],
+        'empty' => ['', '0'],
+        'larger than a chunk' => [str_repeat('a', 20_000), '20000'],
+    ]);
+
+    it('announces the length of a body that ends within the first chunk, seekable or not', function (array $extra): void {
+        [$headers, $body] = plumberEmitUnderCgi(200, [], 'streamed', $extra);
+
+        expect($headers)->toContain('Content-Length: 8')->and($body)->toBe('streamed');
+    })->with([
+        'body that cannot seek' => [['seekable' => false]],
+        'body of unknown size' => [['sizeKnown' => false]],
+    ]);
+
+    it('leaves the length to the server when it cannot frame the body', function (array $extra): void {
+        [$headers, $body] = plumberEmitUnderCgi(200, ['X-Keep' => ['1']], 'streamed', $extra);
+
+        // The anchor tells a response that was emitted from a child that produced nothing.
+        expect(implode("\n", $headers))->not->toContain('Content-Length')
+            ->and($headers)->toContain('X-Keep: 1');
+    })->with([
+        'longer than a chunk, cannot seek' => [['seekable' => false, 'chunk' => 3]],
+        'longer than a chunk, unknown size' => [['sizeKnown' => false, 'chunk' => 3]],
+        'output handler rewriting the body' => [['handler' => 'ob_gzhandler']],
+        'zlib.output_compression' => [['zlib' => true]],
+    ]);
+
+    it('keeps a Content-Length the response already has', function (): void {
+        [$headers] = plumberEmitUnderCgi(200, ['Content-Length' => ['5']], 'hello');
+
+        expect(array_values(array_filter($headers, static fn(string $line): bool => stripos($line, 'Content-Length') === 0)))
+            ->toBe(['Content-Length: 5']);
+    });
+
     it('uses the response reason phrase, falling back to the standard one', function (): void {
         [$headers] = plumberEmitUnderCgi(418, [], '', ['reason' => "I'm a teapot"]);
 

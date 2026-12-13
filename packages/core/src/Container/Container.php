@@ -81,12 +81,10 @@ final class Container implements ContainerInterface
     public function has(string $id): bool
     {
         return (
-            array_key_exists($id, $this->instances) || array_key_exists(
-                $id,
-                $this->definitions,
-            ) || isset($this->instantiable[$id]) || (
-                class_exists($id) && new ReflectionClass($id)->isInstantiable() && ($this->instantiable[$id] = true)
-            )
+            array_key_exists($id, $this->instances)
+            || array_key_exists($id, $this->definitions)
+            || isset($this->instantiable[$id])
+            || class_exists($id) && new ReflectionClass($id)->isInstantiable() && ($this->instantiable[$id] = true)
         );
     }
 

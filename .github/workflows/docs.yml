@@ -63,6 +63,7 @@ jobs:
           tools: composer
       - run: composer install --no-dev --no-interaction --no-progress --prefer-dist
       - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
       - run: pnpm run bench
       - run: pnpm run docs:build
       - if: github.event_name != 'pull_request'

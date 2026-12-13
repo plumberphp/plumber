@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use Override;
 use Plumber\Runtime\Contract\EmitterInterface;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\StreamInterface;
 use RuntimeException;
 
 /**
@@ -46,8 +47,10 @@ final readonly class SapiEmitter implements EmitterInterface
         $status = $response->getStatusCode();
         $bodiless = $status < 200 || $status === 204 || $status === 205 || $status === 304;
 
+        $hasLength = false;
         foreach ($response->getHeaders() as $name => $values) {
             $name = (string) $name;
+            $hasLength = $hasLength || strcasecmp($name, 'Content-Length') === 0;
             // The server does the message framing: Transfer-Encoding is its call, and a response that has no body
             // (RFC 9110 §8.6) must not announce one; a 304 may keep the Content-Length of what it stands for.
             if (
@@ -79,20 +82,58 @@ final readonly class SapiEmitter implements EmitterInterface
             return;
         }
 
-        $body = $response->getBody();
+        $this->emitBody($response->getBody(), announceLength: !$hasLength);
+    }
 
+    /**
+     * Nothing is echoed yet, so the first chunk still decides a header: a body of known length goes out with its
+     * Content-Length. Without it the server streams the response chunked, which costs a large body about a tenth of
+     * its throughput under FrankenPHP. A body that ends within the first chunk is that chunk; a longer one asks the
+     * stream for its size (an fstat), which only a rewound seekable body answers for every byte sent.
+     */
+    private function emitBody(StreamInterface $body, bool $announceLength): void
+    {
         if ($body->isSeekable()) {
             $body->rewind();
         }
 
-        while (!$body->eof()) {
-            $chunk = $body->read($this->chunkSize);
-
-            if ($chunk === '') {
-                break;
-            }
-
-            echo $chunk;
+        $chunk = $body->eof() ? '' : $body->read($this->chunkSize);
+        $length = $announceLength ? self::length($body, $chunk) : null;
+        if ($length !== null) {
+            header("Content-Length: {$length}");
         }
+
+        while ($chunk !== '') {
+            echo $chunk;
+            $chunk = $body->eof() ? '' : $body->read($this->chunkSize);
+        }
+    }
+
+    /**
+     * The body's length, or null when it is unknown or the output is rewritten on its way out.
+     */
+    private static function length(StreamInterface $body, string $first): ?int
+    {
+        if (!self::outputIsPlain()) {
+            return null;
+        }
+
+        if ($body->eof()) {
+            return strlen($first);
+        }
+
+        return $body->isSeekable() ? $body->getSize() : null;
+    }
+
+    /**
+     * Whether what is echoed reaches the client unchanged, so a Content-Length stays true: zlib.output_compression
+     * or an output handler other than PHP's plain buffer (ob_gzhandler, a minifier) changes the length on the way.
+     */
+    private static function outputIsPlain(): bool
+    {
+        return (
+            in_array(strtolower((string) ini_get('zlib.output_compression')), ['', '0', 'off'], strict: true)
+            && array_diff(ob_list_handlers(), ['default output handler']) === []
+        );
     }
 }

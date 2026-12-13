@@ -115,10 +115,15 @@ as long as the worker. [Container: worker mode](/guide/container#worker-mode) sh
 with `echo`, in chunks of 8 KiB. `new SapiEmitter(chunkSize: 65_536)` changes the chunk size; a size
 below 1 throws `InvalidArgumentException`.
 
-It leaves message framing to the server:
+It leaves message framing to the server, but tells it the body's length when it knows it:
 
 - `Set-Cookie` is never folded: each value is its own header line.
 - `Transfer-Encoding` is dropped.
+- A response without `Content-Length` gets one when the emitter knows the length: the body ends within the first
+  chunk, or it is seekable and of known size (every body `Responder` and `HttpFactory` create). Not when
+  `zlib.output_compression` or an output handler other than PHP's plain buffer rewrites the output. Without it
+  FrankenPHP streams any body over 2 KiB chunked, which costs a 100 KB response about a tenth of its throughput
+  (see [the comparison](/reference/comparison)). A `Content-Length` the response already has is kept.
 - A bodiless response (1xx, 204, 205, 304) gets no body and, except 304, no `Content-Length`.
 
 If headers were already sent, `emit()` throws a `RuntimeException` naming the file and line that sent them,

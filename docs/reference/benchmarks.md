@@ -6,7 +6,8 @@ description: "Measured cost per request for routing, the pipeline and a whole re
 
 Three layers, from the inside out: route matching alone, a whole request in-process, and HTTP through
 FrankenPHP in Docker. The first two are scripts in [`bench/`](https://github.com/plumberphp/plumber/tree/main/bench);
-run them yourself, numbers move with hardware and machine load. This page never types a number by hand: every
+run them yourself, numbers move with hardware and machine load. For Plumber next to Slim and Flight under the same conditions, see
+[Plumber, Slim and Flight](/reference/comparison). This page never types a number by hand: every
 figure below is read from the script output files when the site is built, and the HTTP layer has no published
 numbers, only the way to measure them.
 
