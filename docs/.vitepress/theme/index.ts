@@ -20,6 +20,7 @@ export default {
     app.component('ArchifyDiagram', ArchifyDiagram)
     // Lazy: their build-time data (highlighted code) loads only on the pages that use them.
     app.component('MagicMove', defineAsyncComponent(() => import('./MagicMove.vue')))
+    app.component('BenchChart', defineAsyncComponent(() => import('./BenchChart.vue')))
     app.component('ProjectTree', defineAsyncComponent(() => import('./ProjectTree.vue')))
     if (inBrowser) {
       transitionPages(router)
