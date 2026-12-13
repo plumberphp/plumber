@@ -169,6 +169,16 @@ describe('ListenerProvider', function (): void {
             ->toThrow(NotFoundException::class, 'App\\Nope');
     });
 
+    it('does not cache the listeners of an anonymous event class', function (): void {
+        $provider = new ListenerProvider()->listen(stdClass::class, static fn(): null => null);
+
+        foreach ([new class extends stdClass {}, new class extends stdClass {}] as $event) {
+            expect(count([...$provider->getListenersForEvent($event)]))->toBe(1);
+        }
+
+        expect((new ReflectionProperty($provider, 'resolved'))->getValue($provider))->toBe([]);
+    });
+
     it('fails at dispatch when the resolved listener is not callable', function (string|array $listener, string $message): void {
         $provider = new ListenerProvider(new Container())->listen(stdClass::class, $listener);
 

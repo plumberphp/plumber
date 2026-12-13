@@ -10,6 +10,7 @@ use LogicException;
 use Override;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\ListenerProviderInterface;
+use ReflectionClass;
 
 /**
  * PSR-14 listeners keyed by event type: a listener registered for a class also hears its subclasses, one registered
@@ -63,7 +64,9 @@ final class ListenerProvider implements ListenerProviderInterface
     {
         // psr/event-dispatcher documents the return as "iterable[callable]", which the analyzer misreads.
         // @mago-expect analysis:invalid-return-statement
-        return $this->resolved[$event::class] ??= $this->collect($event);
+        return new ReflectionClass($event)->isAnonymous()
+            ? $this->collect($event) // one class per instance: caching would grow without bound in a worker
+            : ($this->resolved[$event::class] ??= $this->collect($event));
     }
 
     /**
