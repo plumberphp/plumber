@@ -84,7 +84,9 @@ final class Container implements ContainerInterface
             array_key_exists($id, $this->instances) || array_key_exists(
                 $id,
                 $this->definitions,
-            ) || ($this->instantiable[$id] ??= class_exists($id) && new ReflectionClass($id)->isInstantiable())
+            ) || isset($this->instantiable[$id]) || (
+                class_exists($id) && new ReflectionClass($id)->isInstantiable() && ($this->instantiable[$id] = true)
+            )
         );
     }
 
