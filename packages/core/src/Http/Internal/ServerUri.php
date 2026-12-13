@@ -53,10 +53,10 @@ final readonly class ServerUri
         $target = $server['REQUEST_URI'] ?? null;
 
         if (!is_string($target) || $target === '') {
-            $script = $server['SCRIPT_NAME'] ?? null;
+            $path = $server['PATH_INFO'] ?? null;
             $query = $server['QUERY_STRING'] ?? null;
 
-            return [is_string($script) ? $script : '/', is_string($query) ? $query : ''];
+            return [is_string($path) && $path !== '' ? $path : '/', is_string($query) ? $query : ''];
         }
 
         if (!str_starts_with($target, '/') && $target !== '*') {

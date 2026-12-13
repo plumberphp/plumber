@@ -123,17 +123,17 @@ describe('ServerUri request target', function (): void {
             ->and((string) $uri)->toBe('http://real.test//evil.com/a?b=1');
     });
 
-    it('falls back to SCRIPT_NAME and QUERY_STRING when REQUEST_URI is missing or empty', function (mixed $requestUri): void {
-        $server = ['HTTP_HOST' => 'a.test', 'SCRIPT_NAME' => '/index.php', 'QUERY_STRING' => 'x=1'];
+    it('falls back to PATH_INFO and QUERY_STRING when REQUEST_URI is missing or empty', function (mixed $requestUri): void {
+        $server = ['HTTP_HOST' => 'a.test', 'PATH_INFO' => '/users', 'SCRIPT_NAME' => '/index.php', 'QUERY_STRING' => 'x=1'];
 
         if ($requestUri !== null) {
             $server['REQUEST_URI'] = $requestUri;
         }
 
-        expect(($this->uri)($server))->toBe('http://a.test/index.php?x=1');
+        expect(($this->uri)($server))->toBe('http://a.test/users?x=1');
     })->with([[null], [''], [42]]);
 
     it('falls back to / when nothing else is known', function (): void {
-        expect(($this->uri)(['HTTP_HOST' => 'a.test', 'SCRIPT_NAME' => 5, 'QUERY_STRING' => ['x']]))->toBe('http://a.test/');
+        expect(($this->uri)(['HTTP_HOST' => 'a.test', 'SCRIPT_NAME' => '/index.php', 'PATH_INFO' => 5, 'QUERY_STRING' => ['x']]))->toBe('http://a.test/');
     });
 });
