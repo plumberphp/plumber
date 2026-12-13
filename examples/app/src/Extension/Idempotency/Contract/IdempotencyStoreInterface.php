@@ -17,6 +17,12 @@ interface IdempotencyStoreInterface
     public const int KEEP_SECONDS = 86_400;
 
     /**
+     * How long a claim may stay unfinished. A request killed between claim() and complete() (fatal error, timeout,
+     * restart) never releases its key; past this, a retry takes the key over instead of waiting for KEEP_SECONDS.
+     */
+    public const int LEASE_SECONDS = 60;
+
+    /**
      * Claims the key, or reports what the request that claimed it first left behind:
      *
      * - Ok(null): the key is new (or expired). Run the request, then complete() or release() it.

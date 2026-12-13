@@ -32,7 +32,8 @@ final readonly class PdoIdempotencyStore implements IdempotencyStoreInterface
     {
         $id = ['principal' => $principal, 'key' => $key];
 
-        // An expired key is free again: its row goes first, so the INSERT below can take it.
+        // An expired key, or a claim nobody finished within the lease, is free again: its row goes first, so the
+        // INSERT below can take it.
         $this->db
             ->execute(
                 <<<'SQL'
@@ -41,9 +42,12 @@ final readonly class PdoIdempotencyStore implements IdempotencyStoreInterface
                     WHERE 1=1
                       AND principal = :principal
                       AND idempotency_key = :key
-                      AND created_at <= :expired
+                      AND (
+                        created_at <= :expired
+                        OR (status IS NULL AND created_at <= :abandoned)
+                      )
                     SQL,
-                [...$id, 'expired' => $now - self::KEEP_SECONDS],
+                [...$id, 'expired' => $now - self::KEEP_SECONDS, 'abandoned' => $now - self::LEASE_SECONDS],
             )
             ->expect('A DELETE from idempotency_keys violates no constraint.');
 

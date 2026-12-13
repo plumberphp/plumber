@@ -29,7 +29,11 @@ final class InMemoryIdempotencyStore implements IdempotencyStoreInterface
         $id = "{$principal}\0{$key}";
         $claim = $this->keys[$id] ?? null;
 
-        if ($claim === null || $claim['claimedAt'] <= ($now - self::KEEP_SECONDS)) {
+        if (
+            $claim === null
+            || $claim['claimedAt'] <= ($now - self::KEEP_SECONDS)
+            || $claim['response'] === null && $claim['claimedAt'] <= ($now - self::LEASE_SECONDS)
+        ) {
             $this->keys[$id] = ['fingerprint' => $fingerprint, 'claimedAt' => $now, 'response' => null];
 
             return ok(null);
