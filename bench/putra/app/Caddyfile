@@ -1,0 +1,25 @@
+{
+	admin :2019
+	metrics
+	auto_https off
+	frankenphp {
+		num_threads {$APP_THREADS:4}
+	}
+}
+
+:8080 {
+	root * /srv
+	log {
+		output discard
+	}
+	php_server {
+		env APP_FRAMEWORK {$APP_FRAMEWORK}
+		worker {
+			file /srv/worker.php
+			num {$APP_THREADS:4}
+			env APP_FRAMEWORK {$APP_FRAMEWORK}
+			env MAX_REQUESTS {$MAX_REQUESTS:0}
+			match *
+		}
+	}
+}

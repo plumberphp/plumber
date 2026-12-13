@@ -1,0 +1,19 @@
+# One FrankenPHP server for all three frameworks. BENCH_MODE picks the shape:
+#   classic: every request runs index.php, the app boots per request (php-fpm shape);
+#   worker:  worker.php boots the app once per worker and serves requests in a loop.
+# BENCH_FW and BENCH_SCENARIO reach PHP through `env`, in $_SERVER.
+{
+	admin off
+	auto_https off
+	frankenphp {
+		num_threads 4
+	}
+}
+
+:8080 {
+	root * /app/frankenphp/public
+	log {
+		output discard
+	}
+	import /app/frankenphp/{$BENCH_MODE}.caddy
+}

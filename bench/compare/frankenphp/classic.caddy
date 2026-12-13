@@ -1,0 +1,5 @@
+php_server {
+	env BENCH_FW {$BENCH_FW}
+	env BENCH_SCENARIO {$BENCH_SCENARIO}
+	try_files {path} index.php
+}

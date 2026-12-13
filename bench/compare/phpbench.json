@@ -1,0 +1,11 @@
+{
+    "$schema": "./tools/phpbench/vendor/phpbench/phpbench/phpbench.schema.json",
+    "runner.bootstrap": "vendor/autoload.php",
+    "runner.path": "benchmarks",
+    "runner.php_config": {
+        "opcache.enable_cli": 1,
+        "opcache.jit": "disable",
+        "memory_limit": "1G"
+    },
+    "runner.progress": "none"
+}
