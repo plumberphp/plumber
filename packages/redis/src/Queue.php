@@ -27,6 +27,8 @@ use Throwable;
  *
  * @phpstan-type Envelope array{id: string, job: class-string, payload: array<array-key, mixed>, attempts: int}
  */
+// Reserve, ack, retry, park and recover are one state machine over Redis lists.
+// @mago-expect lint:cyclomatic-complexity
 final readonly class Queue
 {
     /** Most delayed jobs moved to the queue per promotion. */
@@ -75,10 +77,7 @@ final readonly class Queue
                 ++$recovered;
             } elseif (++$envelope['attempts'] >= $this->maxAttempts) {
                 $this->redis->lpush("{$this->prefix}{$queue}:failed", [
-                    json_encode(
-                        $envelope + ['error' => 'The worker died while running the job.'],
-                        JSON_THROW_ON_ERROR,
-                    ),
+                    json_encode($envelope + ['error' => 'The worker died while running the job.'], JSON_THROW_ON_ERROR),
                 ]);
             } else {
                 $this->redis->rpush($this->prefix . $queue, [json_encode($envelope, JSON_THROW_ON_ERROR)]);
@@ -150,7 +149,9 @@ final readonly class Queue
     private function run(string $queue, string $raw): void
     {
         try {
-            $envelope = self::envelope($raw, true) ?? throw new \UnexpectedValueException('The job is not a job envelope.');
+            $envelope = self::envelope($raw, true) ?? throw new \UnexpectedValueException(
+                'The job is not a job envelope.',
+            );
         } catch (\JsonException|\UnexpectedValueException $error) {
             // A job nobody can read never succeeds: park it, or recover() would feed it back to the worker for ever.
             $this->logger->error('Unreadable job.', ['error' => $error->getMessage()]);
@@ -193,7 +194,11 @@ final readonly class Queue
             }
 
             $this->logger->warning('Job failed, retrying.', $context);
-            $this->enqueue($queue, $envelope, min($this->backoffMs * (1 << min($envelope['attempts'] - 1, 20)), $this->maxBackoffMs));
+            $this->enqueue(
+                $queue,
+                $envelope,
+                min($this->backoffMs * (1 << min($envelope['attempts'] - 1, 20)), $this->maxBackoffMs),
+            );
         }
     }
 

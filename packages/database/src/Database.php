@@ -25,6 +25,8 @@ use function Plumber\Result\ok;
 /**
  * Connects lazily, on the first query, through any driver: MySql, Postgres, Sqlite, or your own DriverInterface.
  */
+// One facade over query, transaction, savepoint, lock and retry paths: splitting it would only move the branches.
+// @mago-expect lint:cyclomatic-complexity
 final class Database implements DatabaseInterface
 {
     /** Drivers merge their options over these: native prepares, typed fetches. */
@@ -304,7 +306,7 @@ final class Database implements DatabaseInterface
             });
 
             Parameters::execute($this->driver, $statement, $sql, $params);
-        } catch (PDOException | InvalidArgumentException $e) {
+        } catch (PDOException|InvalidArgumentException $e) {
             // A failed prepare or a bad bind aborts a PostgreSQL transaction too.
             ++$this->failedStatements;
 
