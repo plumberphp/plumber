@@ -24,7 +24,8 @@ final readonly class RedisOrderRepository implements OrderRepositoryInterface
     /** SET option: write only if the key does not exist. */
     private const string ONLY_IF_ABSENT = 'NX';
 
-    private const int TTL_SECONDS = 86_400;
+    /** Longer than any marketplace retries a webhook for: the key is what de-duplicates them. */
+    private const int TTL_SECONDS = 2_592_000;
 
     public function __construct(
         private Redis $redis,
