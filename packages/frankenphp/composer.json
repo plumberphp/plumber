@@ -18,7 +18,8 @@
   "require": {
     "php": "^8.5",
     "plumberphp/core": "^0.7",
-    "psr/http-server-handler": "^1.0"
+    "psr/http-server-handler": "^1.0",
+    "psr/log": "^3.0"
   },
   "minimum-stability": "stable",
   "prefer-stable": true,
