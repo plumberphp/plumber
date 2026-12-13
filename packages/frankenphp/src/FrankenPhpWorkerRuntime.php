@@ -38,7 +38,10 @@ final readonly class FrankenPhpWorkerRuntime implements RuntimeInterface
         private ?LoggerInterface $logger = null,
     ) {
         if ($maxRequests < 0) {
-            throw new InvalidArgumentException('maxRequests must be 0 (no limit) or a positive number of requests.');
+            throw new InvalidArgumentException(sprintf(
+                'maxRequests must be 0 (no limit) or a positive number of requests, got %d.',
+                $maxRequests,
+            ));
         }
     }
 
