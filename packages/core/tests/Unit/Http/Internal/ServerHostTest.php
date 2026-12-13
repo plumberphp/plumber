@@ -24,7 +24,11 @@ describe('ServerHost::from', function (): void {
         expect(ServerHost::from(['HTTP_HOST' => $host]))->toBe(['a.test', null]);
     })->with(['a.test:0', 'a.test:00', 'a.test:65536', 'a.test:99999']);
 
-    it('falls back to SERVER_NAME for invalid hosts', function (string $host): void {
+    it('brackets a bare IPv6 SERVER_NAME', function (): void {
+        expect(ServerHost::from(['SERVER_NAME' => '::1', 'SERVER_PORT' => '8080']))->toBe(['[::1]', 8080]);
+    });
+
+    it('falls back to SERVER_NAME for invalid hosts',function (string $host): void {
         expect(ServerHost::from(['HTTP_HOST' => $host, 'SERVER_NAME' => 'fallback.test']))->toBe(['fallback.test', null]);
     })->with([
         'userinfo' => ['evil@x'],

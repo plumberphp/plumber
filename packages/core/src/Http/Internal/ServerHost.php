@@ -7,6 +7,7 @@ namespace Plumber\Http\Internal;
 use function is_numeric;
 use function is_string;
 use function preg_match;
+use function substr_count;
 
 /**
  * Picks host and port for a request from `$_SERVER`: a well-formed HTTP_HOST, else SERVER_NAME (with SERVER_PORT),
@@ -29,6 +30,10 @@ final class ServerHost
             $value = $server[$key] ?? null;
 
             // The regex splits off the port; UriSyntax has the final say, so a host taken here is one Uri accepts.
+            if (is_string($value) && $key === 'SERVER_NAME' && substr_count($value, ':') > 1 && $value[0] !== '[') {
+                $value = "[{$value}]"; // bare IPv6 literal
+            }
+
             if (!is_string($value) || preg_match(self::HOST, $value, $m) !== 1 || !UriSyntax::isHost($m['host'])) {
                 continue;
             }
