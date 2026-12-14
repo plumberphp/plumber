@@ -46,6 +46,7 @@ use App\User\Contract\UserRepositoryInterface;
 use App\User\Event\UserRegistered;
 use App\User\Listener\LogRegistration;
 use App\User\Listener\SendUserWebhook;
+use App\User\Repository\CachedUserRepository;
 use App\User\Repository\InMemoryUserRepository;
 use App\User\Repository\PdoUserRepository;
 use Plumber\App;
@@ -62,6 +63,7 @@ use Plumber\RabbitMq\RabbitMq;
 use Plumber\Redis\Redis;
 use Plumber\Routing\Router;
 use Predis\ClientInterface;
+use Psr\SimpleCache\CacheInterface;
 
 require __DIR__ . '/vendor/autoload.php';
 
@@ -79,18 +81,26 @@ $container->set(
     )),
 );
 $container->set(ClockInterface::class, static fn(): ClockInterface => new SystemClock());
-$container->set(UserRepositoryInterface::class, static fn(Container $c): UserRepositoryInterface => $memory
-    ? new InMemoryUserRepository()
-    : $c->make(PdoUserRepository::class)); // autowired: DatabaseInterface comes from the binding above
+// REDIS_URL (redis://redis:6379/0) moves the shared state, here the user cache, the rate limit counters and the
+// orders, from the worker's memory or the database to Redis. RABBITMQ_URL (amqp://user:pass@rabbitmq:5672) moves order
+// intake off the request path: the webhook queues it and bin/worker.php processes it. Both are optional.
+$redisUrl = (string) getenv('REDIS_URL');
+$rabbitUrl = (string) getenv('RABBITMQ_URL');
+$container->set(UserRepositoryInterface::class, static function (Container $c) use (
+    $memory,
+    $redisUrl,
+): UserRepositoryInterface {
+    $users = $memory ? new InMemoryUserRepository() : $c->make(PdoUserRepository::class); // autowired: DatabaseInterface comes from the binding above
+
+    // With Redis, reads go through its PSR-16 cache (stale-if-error, see CachedUserRepository).
+    return $redisUrl === ''
+        ? $users
+        : new CachedUserRepository($users, $c->make(CacheInterface::class), $c->make(ClockInterface::class));
+});
 // Tasks need the database: the realtime feed is shared by every worker, so there is no in-memory variant.
 $container->set(TaskRepositoryInterface::class, static fn(Container $c): TaskRepositoryInterface => $c->make(
     PdoTaskRepository::class,
 ));
-// REDIS_URL (redis://redis:6379/0) moves the shared state, here the rate limit counters and the orders, from the
-// worker's memory or the database to Redis. RABBITMQ_URL (amqp://user:pass@rabbitmq:5672) moves order intake off the
-// request path: the webhook queues it and bin/worker.php processes it. Both are optional.
-$redisUrl = (string) getenv('REDIS_URL');
-$rabbitUrl = (string) getenv('RABBITMQ_URL');
 $container->set(OrderRepositoryInterface::class, static fn(Container $c): OrderRepositoryInterface => $redisUrl !== ''
     ? new RedisOrderRepository($c->make(ClientInterface::class))
     : $c->make(InMemoryOrderRepository::class));
