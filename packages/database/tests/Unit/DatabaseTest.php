@@ -240,6 +240,31 @@ describe('queries', function (): void {
         expect($pdo->closes)->toBe(1);
     });
 
+    it('ends the iteration with the closed error when the loop body closes the Rows', function (): void {
+        $db = databaseMemoryDb();
+        $db->execute('INSERT INTO users (email) VALUES (?), (?), (?)', ['a', 'b', 'c'])->unwrap();
+        $rows = $db->query('SELECT email FROM users ORDER BY id');
+        $seen = 0;
+
+        expect(function () use ($rows, &$seen): void {
+            foreach ($rows as $row) {
+                ++$seen;
+                $rows->close();
+            }
+        })->toThrow(LogicException::class, 'The result set is closed.');
+        expect($seen)->toBe(1);
+    });
+
+    it('refuses to iterate a closed Rows', function (): void {
+        $rows = databaseMemoryDb()->query('SELECT 1 AS one');
+        $rows->close();
+
+        expect(function () use ($rows): void {
+            foreach ($rows as $row) {
+            }
+        })->toThrow(LogicException::class, 'The result set is closed.');
+    });
+
     it('all() closes the result set', function (): void {
         $db = databaseMemoryDb();
         $rows = $db->query('SELECT 1 AS one');

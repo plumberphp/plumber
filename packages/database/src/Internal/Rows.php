@@ -58,8 +58,10 @@ final class Rows implements RowsInterface
     public function getIterator(): Generator
     {
         try {
-            while (($row = $this->next()) !== null) {
-                yield $row;
+            $this->ensureOpen();
+            while (($columns = $this->statement->fetch(PDO::FETCH_ASSOC)) !== false) {
+                yield new Row($columns);
+                $this->ensureOpen(); // a close() inside the loop ends it with the error next() gives
             }
         } finally {
             $this->close();
