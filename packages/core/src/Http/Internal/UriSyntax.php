@@ -45,6 +45,17 @@ final class UriSyntax
         self::USER_INFO => self::PLAIN,
     ];
 
+    /** The components of the empty URI. */
+    public const array EMPTY = [
+        'scheme' => '',
+        'userInfo' => '',
+        'host' => '',
+        'port' => null,
+        'path' => '',
+        'query' => '',
+        'fragment' => '',
+    ];
+
     public const int MAX_PORT = 65_535;
 
     private const string REFERENCE = '/^(?:([^:\/?#]+):)?(?:\/\/([^\/?#]*))?([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/s';
@@ -105,16 +116,20 @@ final class UriSyntax
      */
     public static function components(string $uri): array
     {
-        $parsed = $uri === '' ? null : self::parse($uri);
+        if ($uri === '') {
+            return self::EMPTY;
+        }
+
+        $parsed = self::parse($uri);
 
         return [
-            'scheme' => strtolower($parsed?->getRawScheme() ?? ''),
-            'userInfo' => $parsed?->getRawUserInfo() ?? '',
-            'host' => strtolower($parsed?->getRawHost() ?? ''),
-            'port' => $parsed?->getPort(),
-            'path' => $parsed?->getRawPath() ?? '',
-            'query' => $parsed?->getRawQuery() ?? '',
-            'fragment' => $parsed?->getRawFragment() ?? '',
+            'scheme' => strtolower($parsed->getRawScheme() ?? ''),
+            'userInfo' => $parsed->getRawUserInfo() ?? '',
+            'host' => strtolower($parsed->getRawHost() ?? ''),
+            'port' => $parsed->getPort(),
+            'path' => $parsed->getRawPath(),
+            'query' => $parsed->getRawQuery() ?? '',
+            'fragment' => $parsed->getRawFragment() ?? '',
         ];
     }
 
