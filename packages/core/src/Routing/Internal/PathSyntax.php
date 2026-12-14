@@ -12,6 +12,8 @@ use function preg_last_error_msg;
 use function preg_match;
 use function restore_error_handler;
 use function set_error_handler;
+use function strlen;
+use function strspn;
 
 /**
  * What a route path may contain. A route that breaks these rules would register fine and fail on a request, or
@@ -23,6 +25,10 @@ final class PathSyntax
 {
     // A name PCRE accepts for a group: `(?P<1a>…)` does not compile.
     private const string NAME = '/^[A-Za-z_][A-Za-z0-9_]*$/';
+
+    // Every byte UriSyntax::PATH accepts but "%" (which needs two hex digits after it): a literal made of these
+    // alone is legal, found by one strspn() instead of a regex. A test holds it to UriSyntax::PATH.
+    public const string PLAIN = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!\$&'()*+,;=:@/";
 
     /**
      * @throws InvalidArgumentException when PCRE cannot use the name for a group.
@@ -42,6 +48,10 @@ final class PathSyntax
      */
     public static function assertLiteral(string $text, string $path): void
     {
+        if (strspn($text, self::PLAIN) === strlen($text)) {
+            return;
+        }
+
         $illegal = [];
         if (preg_match(UriSyntax::PATH, $text, $illegal) !== 1) {
             return;
