@@ -49,7 +49,7 @@ $app->container->get(Worker::class)->run('mail', maxJobs: 1_000);   // restart i
 
 - **At least once.** A job can run twice (a crash after the handler, before the acknowledgement), so handlers are
   idempotent. One job is in flight per worker (prefetch 1); start more processes for more parallelism.
-- **Retries.** A job that throws is published again after `backoffMs << attempt` (1 s, 2 s, 4 s, …) up to
+- **Retries.** A job that throws is published again after `backoffMs << (attempt - 1)` (1 s, 2 s, 4 s, …; the shift stops at 20) up to
   `maxAttempts` runs in total, then lands in `<queue>.failed` with the error. The worker keeps going.
 - **Delays** wait in `<queue>.delay.<ms>`, a queue whose messages all expire together and are dead-lettered back
   to `<queue>`: per-queue TTL, so a long delay never blocks a short one behind it.
@@ -74,7 +74,10 @@ $subscriber->listen('warehouse.orders', '#.OrderAccepted', function (string $eve
 ```
 
 `*` matches one word of the key, `#` any number. The queue is durable and named by you: events published while no
-consumer runs wait in it.
+consumer runs wait in it. An event that cannot be decoded, or whose callback throws, is parked in
+`<queue>.failed` (its body base64-encoded under `raw`, with the error) and the loop goes on; `listen()` stops only
+when the event could not be parked (the broker's failure, the event stays in the queue) or a reconnect replaced the
+channel, and returns the number of events handled.
 
 ## Order intake from marketplaces
 
