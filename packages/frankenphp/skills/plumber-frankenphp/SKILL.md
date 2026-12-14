@@ -190,7 +190,10 @@ With Pitfall 1's bug the second body is `{"user":"ada"}` and the test fails.
 ## Database connections
 
 A connection in a `set()` service persists. `plumberphp/database` drops one it knows is lost and reconnects on
-the next query (see the `plumber-database` skill); keep server idle timeouts above the worker's quietest stretch.
+the next query (see the `plumber-database` skill); keep server idle timeouts above the worker's quietest stretch. Session state (`SET`, advisory locks, a raw
+`BEGIN`) outlives the request too: `$db->reset()` clears most of it, called per request from an outermost
+middleware (`try { return $handler->handle($request); } finally { $db->reset(); }`); the `plumber-database` skill
+lists what it leaves.
 
 ## Review checklist
 

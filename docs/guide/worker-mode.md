@@ -61,7 +61,9 @@ GET /me                200 {"user":null}
 
 A test finds this class of bug: send two requests to the same `$app` with `$app->handle()`
 ([how](/guide/recipes/requests#send-a-request-without-a-server)) and compare. See [Runtimes](/guide/runtimes) and the
-[FrankenPHP worker runtime](/frankenphp/) for what else lives across requests.
+[FrankenPHP worker runtime](/frankenphp/) for what else lives across requests. A database connection keeps its
+session state too (`SET`s, temporary tables): `Database::reset()` clears most of it between requests, and the
+[per-driver table](/database/production#resetting-between-requests) lists what it leaves.
 
 ## Split boot from serving
 

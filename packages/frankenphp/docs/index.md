@@ -223,7 +223,9 @@ when files change.
 
 A database connection lives across requests too, and so does whatever a request leaves on it (temporary tables,
 `SET`s). `plumberphp/database` drops a connection it knows is lost and reconnects on a later query: see
-[long-lived workers](/database/production#long-lived-workers).
+[long-lived workers](/database/production#long-lived-workers). `Database::reset()` clears most of that state
+between requests (what it leaves is in the
+[per-driver table](/database/production#resetting-between-requests)): call it from an outermost middleware.
 
 ## Test for leaks without FrankenPHP
 

@@ -48,6 +48,7 @@
         "SSLMODE",
         "tmpfs",
         "unaliased",
+        "UNLISTEN",
         "usleep",
         "Vite",
         "vitepress",
