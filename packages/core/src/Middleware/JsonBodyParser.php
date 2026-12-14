@@ -7,6 +7,7 @@ namespace Plumber\Middleware;
 use JsonException;
 use Override;
 use Plumber\Http\Exception\HttpException;
+use Plumber\Http\Internal\InputStream;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;
@@ -18,6 +19,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * A body over the size limit is a 413; malformed JSON, too deep JSON, or JSON that isn't an object or array, a 400.
  * Integers beyond PHP_INT_MAX stay strings rather than losing precision as floats.
  */
+// Each limit and each way of reading the body is one branch.
+// @mago-expect lint:cyclomatic-complexity
 final readonly class JsonBodyParser implements MiddlewareInterface
 {
     private const int CHUNK_SIZE = 8_192;
@@ -44,15 +47,7 @@ final readonly class JsonBodyParser implements MiddlewareInterface
             return $handler->handle($request);
         }
 
-        $body = $request->getBody();
-        if ($body->isSeekable()) {
-            $body->rewind();
-        }
-
-        $json = $this->read($body, $request);
-        if ($body->isSeekable()) {
-            $body->rewind(); // for whatever reads the raw body next
-        }
+        $json = $this->body($request);
 
         if (trim($json) === '') {
             return $handler->handle($request);
@@ -102,6 +97,52 @@ final readonly class JsonBodyParser implements MiddlewareInterface
         $type = strtolower(trim(explode(';', $contentType)[0]));
 
         return $type === 'application/json' || str_ends_with($type, '+json');
+    }
+
+    /**
+     * The raw body: in one read when it is the request's own php://input, else from the start of the stream, which is
+     * left rewound for whatever reads it next.
+     *
+     * @throws HttpException 413 when the body is larger than the limit.
+     */
+    private function body(ServerRequestInterface $request): string
+    {
+        $body = $request->getBody();
+        $json = $body instanceof InputStream ? $this->readInput($body, $request) : null;
+        if ($json !== null) {
+            return $json;
+        }
+
+        if ($body->isSeekable()) {
+            $body->rewind();
+        }
+
+        $json = $this->read($body, $request);
+        if ($body->isSeekable()) {
+            $body->rewind();
+        }
+
+        return $json;
+    }
+
+    /**
+     * The request's own php://input in one read of at most one byte over the limit; null when the stream was in use
+     * already (see InputStream::readUpTo()).
+     *
+     * @throws HttpException 413 when the body is larger than the limit.
+     */
+    private function readInput(InputStream $body, ServerRequestInterface $request): ?string
+    {
+        $declared = self::declared($request);
+        if ($declared !== null && $declared > $this->maxBytes) {
+            throw new HttpException(413, 'The request body is too large.');
+        }
+
+        $json = $body->readUpTo($this->maxBytes + 1);
+
+        return $json !== null && strlen($json) > $this->maxBytes
+            ? throw new HttpException(413, 'The request body is too large.')
+            : $json;
     }
 
     /**
