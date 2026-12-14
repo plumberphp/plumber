@@ -14,21 +14,29 @@ use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
 /**
- * Runs the middleware in order, then the final handler. Immutable: each step is a new Pipeline one position on.
+ * Runs the middleware in order, then the final handler. Immutable, and linked once at construction: each node holds its
+ * middleware and the node after it, so handling a request allocates nothing.
  *
  * @phpstan-import-type MiddlewareSpec from Route
  */
 final readonly class Pipeline implements RequestHandlerInterface
 {
+    private ?MiddlewareInterface $current;
+
+    private ?self $next;
+
     /**
      * @param list<MiddlewareInterface> $middleware
      * @param Closure(ServerRequestInterface): ResponseInterface $final
      */
     public function __construct(
-        private array $middleware,
+        array $middleware,
         private Closure $final,
-        private int $position = 0,
-    ) {}
+    ) {
+        $this->current = array_shift($middleware);
+        // The last middleware's successor is a node without middleware: it calls the final handler.
+        $this->next = $this->current === null ? null : new self($middleware, $final);
+    }
 
     /**
      * @param list<MiddlewareSpec> $specs instances, closures and class names (resolved from the container later)
@@ -51,12 +59,8 @@ final readonly class Pipeline implements RequestHandlerInterface
     #[Override]
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $middleware = $this->middleware[$this->position] ?? null;
-
-        return (
-            $middleware?->process($request, clone($this, ['position' => $this->position + 1])) ?? ($this->final)(
-                $request,
-            )
-        );
+        return $this->current === null || $this->next === null
+            ? ($this->final)($request)
+            : $this->current->process($request, $this->next);
     }
 }

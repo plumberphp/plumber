@@ -459,6 +459,22 @@ describe('parameter resolution', function (): void {
         expect(new Container()->get(NullableClassDefaultNull::class)->x)->toBeNull();
     });
 
+    it('injects an instance bound to null as null, not the default', function (): void {
+        $container = new Container();
+        $container->instance(Contract::class, null);
+
+        expect($container->get(NullableClassNoDefault::class)->x)->toBeNull();
+    });
+
+    it('injects the very object a shared service resolved to, on every build', function (): void {
+        $container = new Container();
+        $container->share(Plain::class);
+        $first = $container->get(NeedsPlain::class);
+
+        expect($container->get(NeedsPlain::class)->plain)->toBe($first->plain)
+            ->and($first->plain)->toBe($container->get(Plain::class));
+    });
+
     it('prefers the binding over the default', function (): void {
         $container = new Container();
         $container->instance(Contract::class, $impl = new ContractImpl());
