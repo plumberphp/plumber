@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
+      "revision": "7ef5ebae8e95ec489eadbe6e13c949c6e9bdc7c7"
     }
   },
   "mainPath": [
@@ -28,8 +28,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 174,
-          "end_line": 204
+          "line": 201,
+          "end_line": 231
         }
       ]
     },
@@ -43,8 +43,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 178,
-          "end_line": 180
+          "line": 205,
+          "end_line": 207
         }
       ]
     },
@@ -58,13 +58,13 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 182,
-          "end_line": 184
+          "line": 209,
+          "end_line": 211
         },
         {
           "path": "packages/database/src/Database.php",
-          "line": 404,
-          "end_line": 415
+          "line": 452,
+          "end_line": 463
         }
       ]
     },
@@ -77,8 +77,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 185,
-          "end_line": 187
+          "line": 212,
+          "end_line": 214
         }
       ]
     },
@@ -91,8 +91,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 267,
-          "end_line": 279
+          "line": 294,
+          "end_line": 306
         }
       ]
     },
@@ -106,8 +106,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 188,
-          "end_line": 203
+          "line": 215,
+          "end_line": 230
         }
       ]
     },
@@ -120,8 +120,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 192,
-          "end_line": 195
+          "line": 219,
+          "end_line": 222
         }
       ]
     },
@@ -135,8 +135,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 190,
-          "end_line": 192
+          "line": 217,
+          "end_line": 219
         }
       ]
     },
@@ -150,8 +150,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 195,
-          "end_line": 199
+          "line": 222,
+          "end_line": 226
         }
       ]
     },
@@ -165,8 +165,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 186,
-          "end_line": 187
+          "line": 213,
+          "end_line": 214
         }
       ]
     }
