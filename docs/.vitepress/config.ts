@@ -190,6 +190,7 @@ export default defineConfig({
         items: [
           { text: 'Getting started', link: '/guide/getting-started' },
           { text: 'Architecture', link: '/guide/architecture' },
+          { text: 'Why Plumber PHP', link: '/guide/why' },
         ],
       },
       {

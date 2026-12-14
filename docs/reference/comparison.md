@@ -9,7 +9,8 @@ Plumber is slower, the tables say so, and a case that failed is shown as a failu
 
 ::: info Why this page exists
 This page is about transparency, not winning. Plumber started in December 2026, while Slim and Flight have
-been used in production for over a decade. It doesn't need to be the fastest, and in places it isn't. The page
+been used in production for over a decade. Slim and Flight are here for one reason only: they are micro-frameworks, the same
+kind of tool as Plumber. It doesn't need to be the fastest, and in places it isn't. The page
 shows what Plumber costs and where it falls short, so you can decide with the numbers in front of you. The
 setup and the code of all three apps are in [`bench/compare/`](https://github.com/plumberphp/plumber/tree/main/bench/compare); if a measurement looks unfair to
 Slim or Flight, open an issue.
