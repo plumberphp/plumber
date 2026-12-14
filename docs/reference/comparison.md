@@ -172,6 +172,10 @@ and JIT {{ env.jit ? 'on' : 'off' }} in-process; {{ env.http.server }}, {{ env.h
 - **One sample at a time.** A sample is one framework, one case, one runtime: its own process (in-process) or its
   own fresh FrankenPHP container (HTTP). Each case is measured in {{ env.passes }} passes and the tables show the
   median; the frameworks take turns inside every pass, so drift lands on all three alike.
+- **Warm-up.** Before the first HTTP sample of a run and of every pass (and after a wait for Docker or Low Power
+  Mode), the harness loads a raw hello server for 12 seconds with the same load generator and discards the result:
+  the first samples after a cold start or an idle spell run low for reasons outside PHP (Docker's VM, the CPU clock).
+  A single odd sample left over is absorbed by the median over the passes.
 - **In-process** times the whole request from globals to emitted JSON with {{ env.inproc }}. No server, no socket:
   the framework's own cost. Memory is the peak of that process above PHPBench's own. `$_SERVER` is the one FrankenPHP really hands a request, 50-odd
   entries with the environment variables, captured from the HTTP setup.
