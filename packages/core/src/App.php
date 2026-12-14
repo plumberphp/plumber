@@ -69,22 +69,16 @@ final class App implements RequestHandlerInterface
         // Always this router: routes are registered on it, so matching through another one would miss them.
         $container->instance(RouterInterface::class, $router);
 
-        $factory = new HttpFactory();
-        foreach ([
+        $http = new HttpFactory();
+        $container->fallback([
             LoggerInterface::class => new ErrorLogger(),
-            RequestFactoryInterface::class => $factory,
-            ResponseFactoryInterface::class => $factory,
-            ServerRequestFactoryInterface::class => $factory,
-            StreamFactoryInterface::class => $factory,
-            UploadedFileFactoryInterface::class => $factory,
-            UriFactoryInterface::class => $factory,
-        ] as $id => $default) {
-            if ($container->has($id)) {
-                continue;
-            }
-
-            $container->instance($id, $default);
-        }
+            RequestFactoryInterface::class => $http,
+            ResponseFactoryInterface::class => $http,
+            ServerRequestFactoryInterface::class => $http,
+            StreamFactoryInterface::class => $http,
+            UploadedFileFactoryInterface::class => $http,
+            UriFactoryInterface::class => $http,
+        ]);
     }
 
     /**
@@ -229,20 +223,14 @@ final class App implements RequestHandlerInterface
     private function pipeline(): Pipeline
     {
         $container = $this->container;
-        $routeHandler = new RouteHandler(
-            $container,
-            new HandlerInvoker($container, $container->make(Responder::class)),
-        );
+        $responder = $container->make(Responder::class);
+        $routeHandler = new RouteHandler($container, new HandlerInvoker($container, $responder));
 
         return Pipeline::of(
             $container,
             [
                 ...$this->outerMiddleware,
-                new ErrorMiddleware(
-                    $container->make(Responder::class),
-                    $container->make(LoggerInterface::class),
-                    $this->debug,
-                ),
+                new ErrorMiddleware($responder, $container->make(LoggerInterface::class), $this->debug),
                 ...$this->middleware,
                 new RoutingMiddleware($this->router),
             ],

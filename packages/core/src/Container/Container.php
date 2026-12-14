@@ -85,6 +85,18 @@ final class Container implements ContainerInterface
         $this->set($id, static fn(self $container): object => $container->autowire($id));
     }
 
+    /**
+     * Registers existing objects like instance(), skipping every id that already has a binding: defaults an
+     * application or an earlier extension may have replaced. Unlike has(), an autowirable class does not count as
+     * bound, so the check never loads or reflects on anything.
+     *
+     * @param array<string, object> $instances
+     */
+    public function fallback(array $instances): void
+    {
+        $this->instances += array_diff_key($instances, $this->definitions);
+    }
+
     public function instance(string $id, mixed $value): void
     {
         unset($this->definitions[$id]);
@@ -112,7 +124,12 @@ final class Container implements ContainerInterface
     /** Only declared classes and interfaces are cached, so a made-up id cannot grow the map. */
     private function probe(string $id): bool
     {
-        if (!class_exists($id) && !interface_exists($id, false)) {
+        // An interface is never instantiable: no reflection for it (the PSR defaults App checks are all interfaces).
+        if (interface_exists($id)) {
+            return $this->instantiable[$id] = false;
+        }
+
+        if (!class_exists($id)) {
             return false;
         }
 

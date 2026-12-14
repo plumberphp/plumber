@@ -50,6 +50,7 @@ $container->get(ReportBuilder::class) === $container->get(ReportBuilder::class);
 | `bind($id, $target)` | answers `$id` with what `$target` resolves to, same lifetime as the target |
 | `share($class)` | an autowired class, built once like `set()` |
 | `instance($id, $value)` | a ready value |
+| `fallback([$id => $value])` | ready values for the ids with no binding yet; an existing one stays |
 | `has($id)` | registered, or a class that can be autowired |
 | `get($id)` | PSR-11 lookup; unregistered concrete classes are autowired fresh |
 | `make(Foo::class)` | `get()` typed as `Foo` for static analysis |
