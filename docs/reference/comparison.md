@@ -56,7 +56,7 @@ const hasTuned = rows => rows.some(r => fws.some(fw => r.tuned[fw]))
 const httpSeries = (rows, field, withRaw) => [
   ...fws.flatMap(fw => [
     { label: names[fw], color: colors[fw], data: rows.map(r => value(r, fw, field) ?? 0) },
-    ...(hasTuned(rows) ? [{ label: `${names[fw]}, tuned`, color: tunedColors[fw], hatched: true, data: rows.map(r => r.tuned[fw]?.[field] ?? 0) }] : []),
+    ...(hasTuned(rows) ? [{ label: `${names[fw]} tuned`, color: tunedColors[fw], hatched: true, data: rows.map(r => r.tuned[fw]?.[field] ?? 0) }] : []),
   ]),
   ...(withRaw ? [{ label: names.raw, color: colors.raw, data: rows.map(r => r.raw?.[field] ?? 0) }] : []),
 ]
@@ -273,7 +273,7 @@ enough to collect.
 <BenchChart :labels="httpRows(group, runtime).map(r => r.key)" :series="httpSeries(httpRows(group, runtime), 'rps', hasRaw(group))" unit="requests per second" :height="300" />
 </ClientOnly>
 
-<table>
+<table class="cmp">
   <thead><tr><th>Case</th><th v-for="fw in fws" :key="fw" style="text-align: right">{{ names[fw] }}</th><th v-if="hasRaw(group)" style="text-align: right">{{ names.raw }}</th><th style="text-align: right">Plumber vs best</th></tr></thead>
   <tbody>
     <tr v-for="row in httpRows(group, runtime)" :key="row.key">
@@ -284,9 +284,9 @@ enough to collect.
         <template v-else>…</template>
         <template v-if="row.tuned[fw]">
           <br v-if="row.by[fw] && !row.by[fw].error">
-          <small class="tuned" :title="row.tuned[fw].error"><i class="swatch" :style="hatchStyle(fw)" />
-            <template v-if="row.tuned[fw].error">tuned failed · {{ row.tuned[fw].successPct }}% ok</template>
-            <template v-else><span style="font-weight: 600">{{ fmt(row.tuned[fw].rps) }}</span> tuned <span class="gain">{{ gain(row, fw) }}</span></template>
+          <small class="tuned" :title="row.tuned[fw].error ?? 'tuned'"><i class="swatch" :style="hatchStyle(fw)" />
+            <template v-if="row.tuned[fw].error">failed · {{ row.tuned[fw].successPct }}% ok</template>
+            <template v-else><span style="font-weight: 600">{{ fmt(row.tuned[fw].rps) }}</span> <span class="gain">{{ gain(row, fw) }}</span></template>
           </small>
         </template>
       </td>
@@ -295,7 +295,7 @@ enough to collect.
         <template v-else-if="row.raw">{{ fmt(row.raw.rps) }}<br><small>p99 {{ row.raw.p99ms }} ms</small></template>
         <template v-else-if="row.key.startsWith('hello')">…</template>
       </td>
-      <td style="text-align: right">{{ ratio(row, 'rps', false) || (best(row, 'rps', false) === 'plumber' ? 'best' : '') }}<template v-if="tunedRatio(row)"><br><small class="tuned"><i class="swatch" :style="hatchStyle('plumber')" />tuned: {{ tunedRatio(row) }}</small></template></td>
+      <td style="text-align: right">{{ ratio(row, 'rps', false) || (best(row, 'rps', false) === 'plumber' ? 'best' : '') }}<template v-if="tunedRatio(row)"><br><small class="tuned" title="Plumber vs best, tuned setups"><i class="swatch" :style="hatchStyle('plumber')" />tuned {{ tunedRatio(row) }}</small></template></td>
     </tr>
   </tbody>
 </table>
@@ -471,8 +471,14 @@ one machine, never across machines, and turn off macOS Low Power Mode first (the
   vertical-align: -1px;
   border-radius: 3px;
 }
-.tuned { opacity: .9; white-space: nowrap; }
+.tuned { opacity: .9; }
 .gain { font-variant-numeric: tabular-nums; opacity: .8; }
+/* The HTTP tables: six columns in a 640 px column. Tighter cells, and the figures under a number stay on one line. */
+.cmp th, .cmp td { padding: 6px 7px; font-size: 13px; line-height: 1.35; }
+.cmp th { font-size: 12px; }
+.cmp td:first-child { min-width: 64px; }
+.cmp small { font-size: 11px; white-space: nowrap; }
+.cmp .swatch { width: 10px; height: 10px; margin-right: 3px; vertical-align: -1px; }
 .runtime {
   margin-left: 6px;
   padding: 2px 10px;

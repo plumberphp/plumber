@@ -56,14 +56,18 @@ const hatch = (color: string): CanvasPattern | string => {
   return ctx.createPattern(tile, 'repeat') ?? color
 }
 
+// Many series (default and tuned per framework): thinner gaps between bars and a smaller legend keep them readable.
+const many = computed(() => props.series.length > 4)
+
 const data = computed(() => ({
   labels: props.labels,
   datasets: props.series.map(s => ({
     label: s.label,
     data: s.data,
     backgroundColor: s.hatched ? hatch(s.color) : s.color,
-    borderRadius: 3,
+    borderRadius: many.value ? 2 : 3,
     maxBarThickness: 28,
+    ...(many.value ? { categoryPercentage: 0.92, barPercentage: 0.96 } : {}),
   })),
 }))
 
@@ -73,7 +77,7 @@ const options = computed(() => ({
   maintainAspectRatio: false,
   animation: { duration: 250 },
   plugins: {
-    legend: { labels: { color: text.value, boxWidth: 12, boxHeight: 12 } },
+    legend: { labels: { color: text.value, boxWidth: many.value ? 10 : 12, boxHeight: many.value ? 10 : 12, padding: many.value ? 8 : 10, font: { size: many.value ? 11 : 12 } } },
     tooltip: {
       callbacks: { label: (ctx: any) => `${ctx.dataset.label}: ${ctx.parsed[props.horizontal ? 'x' : 'y'].toLocaleString('en-US')} ${props.unit}` },
     },
