@@ -151,3 +151,93 @@ describe('ServerHeaders::from', function (): void {
         });
     });
 });
+
+describe('ServerHeaders::from, one pass', function (): void {
+    /** The recovery as it was before Host and Authorization got their slots up front: build, then move to the front. */
+    $reference = static function (array $server, string $host): array {
+        $authorization = static function (array $server): ?string {
+            $redirected = $server['REDIRECT_HTTP_AUTHORIZATION'] ?? null;
+            $user = $server['PHP_AUTH_USER'] ?? null;
+            $password = $server['PHP_AUTH_PW'] ?? '';
+            $digest = $server['PHP_AUTH_DIGEST'] ?? null;
+
+            return match (true) {
+                is_string($redirected) && $redirected !== '' => $redirected,
+                is_string($user) => 'Basic ' . base64_encode($user . ':' . (is_string($password) ? $password : '')),
+                is_string($digest) && $digest !== '' => 'Digest ' . $digest,
+                default => null,
+            };
+        };
+
+        $entries = [];
+        $authorized = false;
+
+        foreach ($server as $key => $value) {
+            $key = (string) $key;
+            if (preg_match('/^(?:HTTP_|CONTENT_(?:TYPE|LENGTH)\z)/', $key) !== 1) {
+                continue;
+            }
+
+            if (!is_string($value) || $key === 'HTTP_HOST' || $key === 'HTTP_PROXY') {
+                continue;
+            }
+
+            $name = str_starts_with($key, 'HTTP_') ? substr($key, 5) : $key;
+            if ($name === $key && $value === '') {
+                continue;
+            }
+
+            $lower = strtolower(str_replace('_', '-', $name));
+            $authorized = $authorized || $lower === 'authorization';
+            $value = trim($value, " \t");
+
+            if (Plumber\Http\ValueObject\Headers::isToken($lower) && Plumber\Http\ValueObject\Headers::isValue($value)) {
+                $entries[$lower] = [ucwords($lower, '-'), [$value]];
+            }
+        }
+
+        $recovered = $authorized ? null : $authorization($server);
+        $recovered = $recovered === null ? null : trim($recovered, " \t");
+        $first = $recovered !== null && Plumber\Http\ValueObject\Headers::isValue($recovered)
+            ? ['Authorization', [$recovered]]
+            : $entries['authorization'] ?? null;
+
+        if ($first !== null) {
+            unset($entries['authorization']);
+            $entries = ['authorization' => $first] + $entries;
+        }
+
+        if ($host !== '') {
+            $entries = ['host' => ['Host', [$host]]] + $entries;
+        }
+
+        return Plumber\Http\ValueObject\Headers::fromEntries($entries)->all();
+    };
+
+    it('builds the same headers, in the same order, as moving entries to the front did', function () use ($reference): void {
+        mt_srand(20_261_217);
+        $names = [
+            'HTTP_ACCEPT', 'HTTP_HOST', 'HTTP_PROXY', 'HTTP_hOST', 'HTTP_Authorization', 'HTTP_AUTHORIZATION',
+            'HTTP_X_A_B', 'HTTP_USER_AGENT', 'CONTENT_TYPE', 'CONTENT_LENGTH', 'HTTP_CONTENT_TYPE', 'HTTP_', 'HTTP_X.Y',
+            'HTTP_X Y', 'HTTP_É', 'REDIRECT_HTTP_AUTHORIZATION', 'PHP_AUTH_USER', 'PHP_AUTH_PW', 'PHP_AUTH_DIGEST',
+            'PATH', 'SERVER_NAME', 'HTTP_x_lower', 'content_type', 'CONTENT_TYPEX', 'HTTP_0', 7, 42,
+        ];
+        $values = ['', 'a', ' padded ', "\ttab\t", "bad\r\nvalue", "nul\0", 'Bearer x', 'u', 'd', ['array'], 5, null, 'x y'];
+
+        for ($i = 0; $i < 20_000; $i++) {
+            $server = [];
+            for ($n = mt_rand(0, 8); $n > 0; $n--) {
+                $server[$names[mt_rand(0, count($names) - 1)]] = $values[mt_rand(0, count($values) - 1)];
+            }
+
+            foreach (['', 'example.test:8080'] as $host) {
+                expect(ServerHeaders::from($server, $host)->all())->toBe($reference($server, $host), json_encode([$server, $host], JSON_INVALID_UTF8_SUBSTITUTE));
+            }
+        }
+    });
+
+    it('keeps the URI host when a lookalike key tries to replace it', function (): void {
+        expect(ServerHeaders::from(['HTTP_hOST' => 'evil.test', 'HTTP_ACCEPT' => 'a'], 'good.test')->all())
+            ->toBe(['Host' => ['good.test'], 'Accept' => ['a']]);
+    });
+});

@@ -10,9 +10,10 @@ use Plumber\Http\Message\Uri;
 use Psr\Http\Message\UriInterface;
 
 use function is_string;
-use function preg_match;
 use function str_starts_with;
+use function strcspn;
 use function strtolower;
+use function substr;
 
 /**
  * Reconstructs the request URI from `$_SERVER`. Never throws: an unusable Host falls back to SERVER_NAME and then
@@ -63,10 +64,17 @@ final readonly class ServerUri
             return $this->absoluteTarget($target);
         }
 
-        $m = [];
-        preg_match('/^([^?#]*)(?:\?([^#]*))?/', $target, $m);
+        // Path up to the first ? or #; a query only if that is a ?, up to the next #.
+        $end = strcspn($target, '?#');
+        $path = substr($target, offset: 0, length: $end);
 
-        return [$m[1] ?? '/', $m[2] ?? ''];
+        if (($target[$end] ?? '') !== '?') {
+            return [$path, ''];
+        }
+
+        $query = substr($target, offset: $end + 1);
+
+        return [$path, substr($query, offset: 0, length: strcspn($query, '#'))];
     }
 
     /**

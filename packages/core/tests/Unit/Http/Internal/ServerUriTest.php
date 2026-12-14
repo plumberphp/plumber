@@ -137,3 +137,27 @@ describe('ServerUri request target', function (): void {
         expect(($this->uri)(['HTTP_HOST' => 'a.test', 'SCRIPT_NAME' => '/index.php', 'PATH_INFO' => 5, 'QUERY_STRING' => ['x']]))->toBe('http://a.test/');
     });
 });
+
+describe('ServerUri origin-form target split', function (): void {
+    it('splits path and query where the regex split did', function (): void {
+        mt_srand(20_261_218);
+        $alphabet = str_split("/ab?#=&%\n\r 1é*");
+        $count = count($alphabet) - 1;
+        $uri = new ServerUri(new HttpFactory());
+
+        for ($i = 0; $i < 20_000; $i++) {
+            $target = '/';
+            for ($n = mt_rand(0, 12); $n > 0; $n--) {
+                $target .= $alphabet[mt_rand(0, $count)];
+            }
+
+            preg_match('/^([^?#]*)(?:\?([^#]*))?/', $target, $m);
+            $got = $uri->from(['HTTP_HOST' => 'a.test', 'REQUEST_URI' => $target]);
+
+            expect([$got->getPath(), $got->getQuery()])->toBe([
+                \Plumber\Http\Internal\UriSyntax::encode($m[1], \Plumber\Http\Internal\UriSyntax::PATH),
+                \Plumber\Http\Internal\UriSyntax::encode(ltrim($m[2] ?? '', '?'), \Plumber\Http\Internal\UriSyntax::QUERY),
+            ], bin2hex($target));
+        }
+    });
+});
