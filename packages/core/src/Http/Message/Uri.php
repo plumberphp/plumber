@@ -23,16 +23,6 @@ final readonly class Uri implements UriInterface
 {
     private const array DEFAULT_PORTS = ['http' => 80, 'https' => 443, 'ftp' => 21, 'ws' => 80, 'wss' => 443];
 
-    private const array EMPTY = [
-        'scheme' => '',
-        'userInfo' => '',
-        'host' => '',
-        'port' => null,
-        'path' => '',
-        'query' => '',
-        'fragment' => '',
-    ];
-
     private string $scheme;
 
     private string $userInfo;
@@ -52,7 +42,7 @@ final readonly class Uri implements UriInterface
      */
     public function __construct(string $uri = '')
     {
-        $parts = $uri === '' ? self::EMPTY : UriSyntax::components($uri);
+        $parts = $uri === '' ? UriSyntax::EMPTY : UriSyntax::components($uri);
 
         $this->scheme = $parts['scheme'];
         $this->userInfo = $parts['userInfo'];
