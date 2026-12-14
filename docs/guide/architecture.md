@@ -87,7 +87,8 @@ request id), go in [outer middleware](/guide/middleware#failures-skip-the-way-ba
 
 The other first-party modules are [packages](/guide/packages) of their own: `Plumber\Codegen`
 (plumberphp/codegen), `Plumber\Database` (plumberphp/database), `Plumber\Events` (plumberphp/events),
-`Plumber\FrankenPhp` (plumberphp/frankenphp) and `Plumber\Mcp` (plumberphp/mcp).
+`Plumber\FrankenPhp` (plumberphp/frankenphp), `Plumber\Mcp` (plumberphp/mcp), `Plumber\RabbitMq`
+(plumberphp/rabbitmq) and `Plumber\Redis` (plumberphp/redis).
 
 The [Packages](/guide/packages) page draws core, the packages and where yours plug in.
 
