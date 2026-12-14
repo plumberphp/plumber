@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Plumber\Database\Internal;
 
+use PDO;
 use PDOStatement;
 
 /**
@@ -29,12 +30,17 @@ final class Prepared
     ) {}
 
     /**
-     * Closes the cursor, which makes the statement ready to execute again.
+     * Closes the cursor, which makes the statement ready to execute again, and unbinds its values: an idle statement
+     * kept by a long-lived Database must not hold a request's data (a blob, a password hash) until its next run.
      */
     public function release(): void
     {
         $this->broken = true;
         $this->statement->closeCursor();
+        foreach ($this->shape as $key) {
+            $this->statement->bindValue($key, null, PDO::PARAM_NULL); // local: no round trip
+        }
+
         $this->broken = false;
         $this->busy = false;
     }
