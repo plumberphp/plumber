@@ -8,6 +8,7 @@ use App\Http\Presenter\{UserPresenter, UserProblems};
 use App\JsonApi\{ApiProblem, CursorLinks, JsonApiResponder, PageQuery, ResourceDocument};
 use App\Shared\Error\InvalidInput;
 use App\Shared\Validation\Validation;
+use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Enum\UserAction;
 use App\User\Error\VersionMismatch;
@@ -73,7 +74,9 @@ final readonly class UserResourceController
     {
         $attributes = ResourceDocument::attributes($request, UserPresenter::TYPE, id: null);
 
-        $user = $register($attributes)->unwrapOrElse(UserProblems::raise(...));
+        $user = NewUser::fromInput($attributes)
+            ->andThen($register)
+            ->unwrapOrElse(UserProblems::raise(...));
         $resource = $this->presenter->resource($user);
 
         return $this->responder->resource($resource, 201, [

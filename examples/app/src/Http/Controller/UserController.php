@@ -6,6 +6,7 @@ namespace App\Http\Controller;
 
 use App\Shared\Error\InvalidInput;
 use App\User\Contract\UserRepositoryInterface as UserRepository;
+use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Error\{EmailTaken, UserNotFound};
 use App\User\UseCase\RegisterUser;
@@ -72,15 +73,17 @@ final readonly class UserController
     {
         $input = $request->getParsedBody();
 
-        return $register(is_array($input) ? $input : [])->match(
-            ok: fn(User $user): Response => $this->respond->json($user, 201, [
-                'location' => $this->router->url('users.show', ['id' => $user->id]),
-            ]),
-            err: fn(InvalidInput|EmailTaken $error): Response => match (true) {
-                $error instanceof InvalidInput => $this->respond->json(['errors' => $error->errors], 422),
-                default => $this->respond->json(['error' => "{$error->email} is already registered."], 409),
-            },
-        );
+        return NewUser::fromInput(is_array($input) ? $input : [])
+            ->andThen($register)
+            ->match(
+                ok: fn(User $user): Response => $this->respond->json($user, 201, [
+                    'location' => $this->router->url('users.show', ['id' => $user->id]),
+                ]),
+                err: fn(InvalidInput|EmailTaken $error): Response => match (true) {
+                    $error instanceof InvalidInput => $this->respond->json(['errors' => $error->errors], 422),
+                    default => $this->respond->json(['error' => "{$error->email} is already registered."], 409),
+                },
+            );
     }
 
     /**

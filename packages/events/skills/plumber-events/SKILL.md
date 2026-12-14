@@ -64,11 +64,9 @@ final readonly class RegisterUser
         private EventDispatcherInterface $events,
     ) {}
 
-    /** @param array<array-key, mixed> $input */
-    public function __invoke(array $input): Result // Result<User, InvalidInput|EmailTaken>
+    public function __invoke(NewUser $user): Result // Result<User, EmailTaken>
     {
-        return NewUser::fromInput($input)                  // Result<NewUser, InvalidInput>
-            ->andThen($this->users->add(...))              // Result<User, EmailTaken>
+        return $this->users->add($user)                    // Result<User, EmailTaken>
             ->inspect(fn(User $user) => $this->events->dispatch(new UserRegistered($user->id, $user->email)));
     }
 }

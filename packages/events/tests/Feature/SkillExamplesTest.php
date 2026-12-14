@@ -129,15 +129,10 @@ final readonly class RegisterUser
         private EventDispatcherInterface $events,
     ) {}
 
-    /**
-     * @param array<array-key, mixed> $input
-     *
-     * @return Result<User, InvalidInput|EmailTaken>
-     */
-    public function __invoke(array $input): Result
+    /** @return Result<User, EmailTaken> */
+    public function __invoke(NewUser $user): Result
     {
-        return NewUser::fromInput($input)
-            ->andThen($this->users->add(...))
+        return $this->users->add($user)
             ->inspect(fn(User $user) => $this->events->dispatch(new UserRegistered($user->id, $user->email)));
     }
 }
@@ -195,9 +190,9 @@ describe('plumber-events skill: register, dispatch, test', function (): void {
         $app->container->set(MailerInterface::class, static fn(): MailerInterface => $mailer);
         $register = $app->container->make(RegisterUser::class);
 
-        $first = $register(['name' => 'Ada', 'email' => 'ada@example.com']);
-        $taken = $register(['name' => 'Ada 2', 'email' => 'ada@example.com']);
-        $invalid = $register([]);
+        $first = NewUser::fromInput(['name' => 'Ada', 'email' => 'ada@example.com'])->andThen($register);
+        $taken = NewUser::fromInput(['name' => 'Ada 2', 'email' => 'ada@example.com'])->andThen($register);
+        $invalid = NewUser::fromInput([])->andThen($register);
 
         expect($first->isOk())
             ->toBeTrue()
@@ -221,8 +216,8 @@ describe('plumber-events skill: register, dispatch, test', function (): void {
         });
 
         $register = $app->container->make(RegisterUser::class);
-        $register(['name' => 'Ada', 'email' => 'ada@example.com']);
-        $register(['name' => 'Ada 2', 'email' => 'ada@example.com']);
+        (void) NewUser::fromInput(['name' => 'Ada', 'email' => 'ada@example.com'])->andThen($register);
+        (void) NewUser::fromInput(['name' => 'Ada 2', 'email' => 'ada@example.com'])->andThen($register);
 
         expect($seen)->toBe([1]);
     });

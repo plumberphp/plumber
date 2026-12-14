@@ -97,6 +97,9 @@ singletons only.
 2. **Take arguments by name and type.** Route parameters by name, cast to the declared type
    (`int $id`; a value that doesn't fit is a 404). The request as `ServerRequestInterface`. Any service
    the container has, per call.
+   Don't pass the body or query on as an `array`: parse it once, at the controller, into a value object
+   (`NewUser::fromInput($body)`, a `Result<NewUser, InvalidInput>`) and give that to the use case or repository.
+   An `array` parameter is for data that really is a map (JSON payloads, headers, SQL params).
 3. **Return the response.** An array or `JsonSerializable` becomes 200 JSON, a string 200 text, `null`
    204, a `ResponseInterface` passes through. A `Result` is refused (a 500, logged): map it with `->match()`.
    Use `Responder` for another status or headers.
@@ -130,7 +133,7 @@ final readonly class UserController
     #[Route(Method::Post, '/users', name: 'users.store')]
     public function store(ServerRequestInterface $request, RegisterUser $register): ResponseInterface
     {
-        return $register((array) $request->getParsedBody())->match(
+        return NewUser::fromInput((array) $request->getParsedBody())->andThen($register)->match(
             ok: fn(User $user) => $this->respond->json($user, 201, [
                 'location' => $this->router->url('users.show', ['id' => $user->id]),
             ]),

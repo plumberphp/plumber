@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\User\UseCase;
 
 use App\Shared\Contract\ClockInterface as Clock;
-use App\Shared\Error\InvalidInput;
 use App\User\Contract\UserRepositoryInterface as UserRepository;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
@@ -26,16 +25,11 @@ final readonly class RegisterUser
         private Dispatcher $events,
     ) {}
 
-    /**
-     * @param array<array-key, mixed> $input
-     *
-     * @return Result<User, InvalidInput|EmailTaken>
-     */
+    /** @return Result<User, EmailTaken> */
     #[\NoDiscard]
-    public function __invoke(array $input): Result
+    public function __invoke(NewUser $user): Result
     {
-        return NewUser::fromInput($input)
-            ->andThen(fn(NewUser $user): Result => $this->users->add($user, $this->clock->now()))
+        return $this->users->add($user, $this->clock->now())
             ->inspect(fn(User $user): object => $this->events->dispatch(new UserRegistered($user)));
     }
 }

@@ -66,13 +66,36 @@ final readonly class InvalidInput
     ) {}
 }
 
+final readonly class NewUser
+{
+    private function __construct(
+        public string $name,
+        public string $email,
+    ) {}
+
+    /**
+     * @param array<array-key, mixed> $input
+     *
+     * @return Result<self, InvalidInput>
+     */
+    public static function fromInput(array $input): Result
+    {
+        $name = $input['name'] ?? null;
+        $email = $input['email'] ?? null;
+
+        return is_string($name) && $name !== '' && is_string($email) && $email !== ''
+            ? ok(new self($name, $email))
+            : err(new InvalidInput(['name and email are required.']));
+    }
+}
+
 interface UserRepositoryInterface
 {
     /** @return Result<User, UserNotFound> */
     public function find(int $id): Result;
 
     /** @return Result<User, EmailTaken> */
-    public function add(string $name, string $email): Result;
+    public function add(NewUser $user): Result;
 }
 
 final class InMemoryUserRepository implements UserRepositoryInterface
@@ -87,17 +110,17 @@ final class InMemoryUserRepository implements UserRepositoryInterface
     }
 
     #[\Override]
-    public function add(string $name, string $email): Result
+    public function add(NewUser $new): Result
     {
         foreach ($this->users as $user) {
-            if ($user->email === $email) {
+            if ($user->email === $new->email) {
                 return err(new EmailTaken());
             }
         }
 
         $id = count($this->users) + 1;
 
-        return ok($this->users[$id] = new User($id, $name, $email));
+        return ok($this->users[$id] = new User($id, $new->name, $new->email));
     }
 }
 
@@ -107,19 +130,10 @@ final readonly class RegisterUser
         private UserRepositoryInterface $users,
     ) {}
 
-    /**
-     * @param array<array-key, mixed> $input
-     *
-     * @return Result<User, InvalidInput|EmailTaken>
-     */
-    public function __invoke(array $input): Result
+    /** @return Result<User, EmailTaken> */
+    public function __invoke(NewUser $user): Result
     {
-        $name = $input['name'] ?? null;
-        $email = $input['email'] ?? null;
-
-        return is_string($name) && $name !== '' && is_string($email) && $email !== ''
-            ? $this->users->add($name, $email)
-            : err(new InvalidInput(['name and email are required.']));
+        return $this->users->add($user);
     }
 }
 
@@ -146,7 +160,7 @@ final readonly class UserController
     #[Route(Method::Post, '/users', name: 'users.store')]
     public function store(ServerRequestInterface $request, RegisterUser $register): ResponseInterface
     {
-        return $register((array) $request->getParsedBody())->match(
+        return NewUser::fromInput((array) $request->getParsedBody())->andThen($register)->match(
             ok: fn(User $user) => $this->respond->json($user, 201, [
                 'location' => $this->router->url('users.show', ['id' => $user->id]),
             ]),
