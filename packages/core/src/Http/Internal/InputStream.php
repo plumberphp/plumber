@@ -139,7 +139,9 @@ final class InputStream implements StreamInterface
             return '';
         }
 
-        return stream_get_contents($this->input, $length) ?: '';
+        $contents = stream_get_contents($this->input, $length);
+
+        return $contents === false ? '' : $contents; // a body of "0" is a body
     }
 
     private function stream(): StreamInterface

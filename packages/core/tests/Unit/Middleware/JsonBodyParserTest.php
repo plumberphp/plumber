@@ -218,6 +218,15 @@ describe('JsonBodyParser', function (): void {
                 });
             });
 
+            it('rejects a body of "0" with 400 and leaves it readable', function () use ($input): void {
+                FakePhpInput::serve('0', function () use ($input): void {
+                    $request = $input();
+
+                    plumberExpectHttp(static fn() => new JsonBodyParser()->process($request, new CallbackHandler()), 400);
+                    expect($request->getBody()->getContents())->toBe('0');
+                });
+            });
+
             it('passes an empty body through', function () use ($input): void {
                 [$seen] = plumberJsonParse(new JsonBodyParser(), $input());
 

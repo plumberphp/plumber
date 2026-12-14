@@ -57,6 +57,14 @@ describe('InputStream', function (): void {
             });
         });
 
+        it('keeps a body of \"0\"', function (): void {
+            FakePhpInput::serve('0', function (): void {
+                $stream = new InputStream();
+
+                expect($stream->readUpTo(10))->toBe('0')->and($stream->getContents())->toBe('0');
+            });
+        });
+
         it('stops at the length', function (): void {
             FakePhpInput::serve('0123456789', function (): void {
                 expect(new InputStream()->readUpTo(4))->toBe('0123');
