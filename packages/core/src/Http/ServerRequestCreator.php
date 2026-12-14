@@ -33,11 +33,16 @@ final readonly class ServerRequestCreator
         $method = $server['REQUEST_METHOD'] ?? 'GET';
         $method = is_string($method) && Headers::isToken($method) ? $method : 'UNKNOWN';
 
+        $uri = new ServerUri($this->factory)->from($server);
+        $port = $uri->getPort();
+
         $request = new ServerRequest(
             $method,
-            new ServerUri($this->factory)->from($server),
+            $uri,
             $server,
-            ServerHeaders::from($server), // invalid header bytes are dropped, never thrown
+            // Host comes from the URI, in front: the request has no header copy to make for it. Invalid header bytes
+            // are dropped, never thrown.
+            ServerHeaders::from($server, $uri->getHost() . ($port === null ? '' : ':' . $port)),
             new InputStream(), // opened when read: a GET never opens php://input
             $this->protocol($server),
         );
