@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Presenter;
 
 use App\{JsonApi\ResourceObject, User\Entity\User};
-use DateTimeInterface;
+use DateTimeInterface as DateTime;
 use Plumber\Routing\Router;
 
 /**
@@ -28,7 +28,7 @@ final readonly class UserPresenter
                 'name' => $user->name,
                 'email' => $user->email,
                 'status' => $user->status->value,
-                'createdAt' => $user->createdAt->format(DateTimeInterface::ATOM),
+                'createdAt' => $user->createdAt->format(DateTime::ATOM),
             ],
             $this->router->url('v1.users.show', ['id' => $user->id]),
         );

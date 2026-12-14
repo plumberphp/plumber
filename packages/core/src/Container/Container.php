@@ -31,7 +31,7 @@ final class Container implements ContainerInterface
     /** @var array<string, true> ids being built right now, in order */
     private array $resolving = [];
 
-    /** @var array<string, bool> id => an instantiable class; keys are type names from code, so the map is bounded */
+    /** @var array<string, bool> id => is an instantiable class; keys are declared classes and interfaces, so the map is bounded */
     private array $instantiable = [];
 
     /**
@@ -66,6 +66,25 @@ final class Container implements ContainerInterface
         $this->definitions[$id] = [$factory, false];
     }
 
+    /**
+     * Answers `$id` with whatever `$target` resolves to, so it shares the target's lifetime: bind an interface to
+     * its implementation without a closure.
+     *
+     * @param class-string|string $target
+     */
+    public function bind(string $id, string $target): void
+    {
+        $this->factory($id, static fn(self $container): mixed => $container->get($target));
+    }
+
+    /**
+     * Makes an autowired class shared: built once, on first get(), like set().
+     */
+    public function share(string $id): void
+    {
+        $this->set($id, static fn(self $container): object => $container->autowire($id));
+    }
+
     public function instance(string $id, mixed $value): void
     {
         unset($this->definitions[$id]);
@@ -79,13 +98,25 @@ final class Container implements ContainerInterface
     #[Override]
     public function has(string $id): bool
     {
-        return (
+        if (
             array_key_exists($id, $this->instances)
             || array_key_exists($id, $this->definitions)
             || array_key_exists($id, self::SELF)
-            || isset($this->instantiable[$id])
-            || class_exists($id) && new ReflectionClass($id)->isInstantiable() && ($this->instantiable[$id] = true)
-        );
+        ) {
+            return true;
+        }
+
+        return $this->instantiable[$id] ?? $this->probe($id);
+    }
+
+    /** Only declared classes and interfaces are cached, so a made-up id cannot grow the map. */
+    private function probe(string $id): bool
+    {
+        if (!class_exists($id) && !interface_exists($id, false)) {
+            return false;
+        }
+
+        return $this->instantiable[$id] = new ReflectionClass($id)->isInstantiable();
     }
 
     /**

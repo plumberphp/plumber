@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Extension\ApiAuth\ValueObject\{ApiKeys, Principal};
-use App\Extension\Health\Contract\HealthCheckInterface;
+use App\Extension\Health\Contract\HealthCheckInterface as HealthCheck;
 use App\Extension\Health\Error\CheckFailed;
 use App\Extension\Health\Health;
 use App\Extension\Tracing\Tracing;
@@ -16,7 +16,7 @@ use function Plumber\{Result\err, Result\ok};
 /**
  * The example's extensions, each on an App of its own: what they register, and what a client sees.
  */
-final readonly class ExamplePassingCheck implements HealthCheckInterface
+final readonly class ExamplePassingCheck implements HealthCheck
 {
     #[Override]
     public function check(): Result
@@ -25,7 +25,7 @@ final readonly class ExamplePassingCheck implements HealthCheckInterface
     }
 }
 
-final readonly class ExampleFailingCheck implements HealthCheckInterface
+final readonly class ExampleFailingCheck implements HealthCheck
 {
     #[Override]
     public function check(): Result

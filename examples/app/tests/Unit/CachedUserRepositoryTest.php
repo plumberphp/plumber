@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Shared\Contract\ClockInterface;
-use App\User\Contract\UserRepositoryInterface;
+use App\Shared\Contract\ClockInterface as Clock;
+use App\User\Contract\UserRepositoryInterface as UserRepository;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Enum\UserStatus;
@@ -73,7 +73,7 @@ final class CachedUserRepositoryTestCache implements Cache
     }
 }
 
-final class CachedUserRepositoryTestSource implements UserRepositoryInterface
+final class CachedUserRepositoryTestSource implements UserRepository
 {
     public int $reads = 0;
     public bool $down = false;
@@ -133,7 +133,7 @@ function exampleCachedUsers(int $count = 1): array
     $source = new CachedUserRepositoryTestSource();
     $cache = new CachedUserRepositoryTestCache();
     $time = new ArrayObject([1_000_000]);
-    $clock = new readonly class($time) implements ClockInterface {
+    $clock = new readonly class($time) implements Clock {
         /** @param ArrayObject<int, int> $time */
         public function __construct(
             private ArrayObject $time,

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\User\UseCase;
 
-use App\{User\Contract\UserRepositoryInterface, User\Entity\User, User\Error\UserNotFound};
+use App\{User\Contract\UserRepositoryInterface as UserRepository, User\Entity\User, User\Error\UserNotFound};
 use Plumber\Result\Result;
 
 /**
@@ -13,7 +13,7 @@ use Plumber\Result\Result;
 final readonly class GetUser
 {
     public function __construct(
-        private UserRepositoryInterface $users,
+        private UserRepository $users,
     ) {}
 
     /**

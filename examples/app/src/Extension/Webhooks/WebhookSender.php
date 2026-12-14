@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Extension\Webhooks;
 
-use App\Extension\Webhooks\Contract\WebhookTransportInterface;
+use App\Extension\Webhooks\Contract\WebhookTransportInterface as WebhookTransport;
 use App\Extension\Webhooks\Error\DeliveryFailed;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use DateTimeImmutable;
-use DateTimeInterface;
+use DateTimeInterface as DateTime;
 use Plumber\Result\Result;
 
 /**
@@ -20,7 +20,7 @@ final readonly class WebhookSender
     public function __construct(
         #[\SensitiveParameter]
         private WebhookSecret $secret,
-        private WebhookTransportInterface $transport,
+        private WebhookTransport $transport,
         private string $url,
     ) {}
 
@@ -35,7 +35,7 @@ final readonly class WebhookSender
         $id = 'msg_' . bin2hex(random_bytes(12));
         $body = json_encode([
             'type' => $type,
-            'timestamp' => $now->format(DateTimeInterface::RFC3339),
+            'timestamp' => $now->format(DateTime::RFC3339),
             'data' => $data,
         ], JSON_THROW_ON_ERROR);
 

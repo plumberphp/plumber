@@ -5,16 +5,16 @@ declare(strict_types=1);
 namespace App\Extension\Idempotency\Middleware;
 
 use App\Extension\ApiAuth\ValueObject\Principal;
-use App\Extension\Idempotency\Contract\IdempotencyStoreInterface;
+use App\Extension\Idempotency\Contract\IdempotencyStoreInterface as IdempotencyStore;
 use App\Extension\Idempotency\Error\{KeyReused, RequestInProgress};
 use App\Extension\Idempotency\ValueObject\StoredResponse;
-use App\Shared\Contract\ClockInterface;
+use App\Shared\Contract\ClockInterface as Clock;
 use Plumber\Http\Exception\HttpException;
 use Psr\Http\Message\{
     ResponseFactoryInterface as ResponseFactory,
     ResponseInterface as Response,
     ServerRequestInterface as Request,
-    StreamFactoryInterface
+    StreamFactoryInterface as StreamFactory
 };
 use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface as Handler};
 use Throwable;
@@ -38,10 +38,10 @@ final readonly class Idempotent implements Middleware
     private const int MAX_LENGTH = 255;
 
     public function __construct(
-        private IdempotencyStoreInterface $store,
-        private ClockInterface $clock,
+        private IdempotencyStore $store,
+        private Clock $clock,
         private ResponseFactory $responses,
-        private StreamFactoryInterface $streams,
+        private StreamFactory $streams,
     ) {}
 
     #[\Override]

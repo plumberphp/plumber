@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\Extension\Health;
 
-use App\Extension\Health\Contract\HealthCheckInterface;
-use Plumber\{App, Contract\ExtensionInterface, Http\Responder};
+use App\Extension\Health\Contract\HealthCheckInterface as HealthCheck;
+use Plumber\{App, Contract\ExtensionInterface as Extension, Http\Responder};
 use Psr\Http\Message\ResponseInterface as Response;
 
 /**
@@ -17,12 +17,12 @@ use Psr\Http\Message\ResponseInterface as Response;
  *
  *     $app->extend(new Health(['database' => DatabaseCheck::class]));
  */
-final readonly class Health implements ExtensionInterface
+final readonly class Health implements Extension
 {
     public const string MEDIA_TYPE = 'application/health+json';
 
     /**
-     * @param array<string, class-string<HealthCheckInterface>> $checks name => check, built by the container
+     * @param array<string, class-string<HealthCheck>> $checks name => check, built by the container
      */
     public function __construct(
         private array $checks = [],

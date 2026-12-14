@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace App\Order\Intake;
 
-use App\{Order\Contract\OrderIntakeInterface, Order\Enum\Marketplace, Order\Job\IntakeOrder};
+use App\{Order\Contract\OrderIntakeInterface as OrderIntake, Order\Enum\Marketplace, Order\Job\IntakeOrder};
 use Override;
 use Plumber\RabbitMq\Jobs;
 
 /** Stage 1 in production: put the raw payload on `orders.intake` (the broker has it before this returns). */
-final readonly class QueuedOrderIntake implements OrderIntakeInterface
+final readonly class QueuedOrderIntake implements OrderIntake
 {
     public function __construct(
         private Jobs $jobs,

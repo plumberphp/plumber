@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Order\Intake;
 
-use App\Order\Contract\{OrderIntakeInterface, OrderRepositoryInterface};
+use App\Order\Contract\{OrderIntakeInterface as OrderIntake, OrderRepositoryInterface as OrderRepository};
 use App\Order\Entity\Order;
 use App\Order\Enum\{Marketplace, OrderStatus};
 use App\Order\Event\OrderAccepted;
@@ -12,10 +12,10 @@ use Override;
 use Psr\EventDispatcher\EventDispatcherInterface as Events;
 
 /** Without RabbitMQ (no RABBITMQ_URL): both stages run inside the request. Same result, none of the isolation. */
-final readonly class InlineOrderIntake implements OrderIntakeInterface
+final readonly class InlineOrderIntake implements OrderIntake
 {
     public function __construct(
-        private OrderRepositoryInterface $orders,
+        private OrderRepository $orders,
         private Events $events,
     ) {}
 

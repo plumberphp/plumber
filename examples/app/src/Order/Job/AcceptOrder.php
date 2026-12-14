@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Order\Job;
 
-use App\{Order\Contract\OrderRepositoryInterface, Order\Enum\Marketplace, Order\Event\OrderAccepted};
+use App\{Order\Contract\OrderRepositoryInterface as OrderRepository, Order\Enum\Marketplace, Order\Event\OrderAccepted};
 use Psr\EventDispatcher\EventDispatcherInterface as Events;
 
 /**
@@ -16,7 +16,7 @@ final readonly class AcceptOrder
     public const string QUEUE = 'orders.accept';
 
     public function __construct(
-        private OrderRepositoryInterface $orders,
+        private OrderRepository $orders,
         private Events $events,
     ) {}
 

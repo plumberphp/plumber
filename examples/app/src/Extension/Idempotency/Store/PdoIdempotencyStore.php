@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace App\Extension\Idempotency\Store;
 
-use App\Extension\Idempotency\Contract\IdempotencyStoreInterface;
+use App\Extension\Idempotency\Contract\IdempotencyStoreInterface as IdempotencyStore;
 use App\Extension\Idempotency\Error\{KeyReused, RequestInProgress};
 use App\Extension\Idempotency\ValueObject\StoredResponse;
-use Plumber\{Database\Contract\DatabaseInterface, Database\Error\RowNotFound, Database\ValueObject\Row, Result\Result};
+use Plumber\{
+    Database\Contract\DatabaseInterface as Database,
+    Database\Error\RowNotFound,
+    Database\ValueObject\Row,
+    Result\Result
+};
 
 use function Plumber\{Result\err, Result\ok};
 
@@ -15,10 +20,10 @@ use function Plumber\{Result\err, Result\ok};
  * Keys in the idempotency_keys table (database/004_api_patterns.sql), shared by every worker. The primary key makes
  * the claim atomic: of two requests with the same key, one INSERT wins and the other sees its row.
  */
-final readonly class PdoIdempotencyStore implements IdempotencyStoreInterface
+final readonly class PdoIdempotencyStore implements IdempotencyStore
 {
     public function __construct(
-        private DatabaseInterface $db,
+        private Database $db,
     ) {}
 
     #[\Override]

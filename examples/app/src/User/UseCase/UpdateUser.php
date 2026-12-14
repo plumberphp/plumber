@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\User\UseCase;
 
 use App\Shared\Error\InvalidInput;
-use App\User\Contract\UserRepositoryInterface;
+use App\User\Contract\UserRepositoryInterface as UserRepository;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Error\{EmailTaken, UserNotFound, VersionMismatch};
@@ -19,7 +19,7 @@ use Plumber\Result\Result;
 final readonly class UpdateUser
 {
     public function __construct(
-        private UserRepositoryInterface $users,
+        private UserRepository $users,
     ) {}
 
     /**

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\User\Repository;
 
-use App\User\Contract\UserRepositoryInterface;
+use App\User\Contract\UserRepositoryInterface as UserRepository;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Enum\UserStatus;
@@ -15,11 +15,11 @@ use Plumber\Result\Result;
 use function Plumber\{Result\err, Result\ok};
 
 /**
- * A drop-in UserRepositoryInterface without a database (USER_STORAGE=memory). Its state lives as long
+ * A drop-in UserRepository without a database (USER_STORAGE=memory). Its state lives as long
  * as the container's shared instance: one request in classic mode, the worker's lifetime in
  * worker mode, and it is never shared between worker threads.
  */
-final class InMemoryUserRepository implements UserRepositoryInterface
+final class InMemoryUserRepository implements UserRepository
 {
     /** @var array<int, User> */
     private array $users = [];

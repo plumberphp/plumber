@@ -6,9 +6,9 @@ namespace App\User\Listener;
 
 use App\Extension\Webhooks\Error\DeliveryFailed;
 use App\Extension\Webhooks\WebhookSender;
-use App\Shared\Contract\ClockInterface;
+use App\Shared\Contract\ClockInterface as Clock;
 use App\User\Event\UserRegistered;
-use DateTimeInterface;
+use DateTimeInterface as DateTime;
 use Psr\Log\LoggerInterface as Logger;
 
 /**
@@ -20,7 +20,7 @@ final readonly class SendUserWebhook
 {
     public function __construct(
         private WebhookSender $sender,
-        private ClockInterface $clock,
+        private Clock $clock,
         private Logger $logger,
     ) {}
 
@@ -35,7 +35,7 @@ final readonly class SendUserWebhook
                     'id' => $user->id,
                     'name' => $user->name,
                     'email' => $user->email,
-                    'createdAt' => $user->createdAt->format(DateTimeInterface::ATOM),
+                    'createdAt' => $user->createdAt->format(DateTime::ATOM),
                 ],
                 $this->clock->now(),
             )

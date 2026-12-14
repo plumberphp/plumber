@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\{Http\Controller\EventController, Realtime\Sse\EventStream, Shared\Contract\ClockInterface};
+use App\{Http\Controller\EventController, Realtime\Sse\EventStream, Shared\Contract\ClockInterface as Clock};
 use Plumber\Http\Factory\HttpFactory;
 
 describe('EventStream', function (): void {
@@ -70,7 +70,7 @@ describe('EventStream', function (): void {
 
 describe('EventController', function (): void {
     it('answers text/event-stream and resumes after Last-Event-ID', function (): void {
-        $clock = new class implements ClockInterface {
+        $clock = new class implements Clock {
             public function now(): DateTimeImmutable
             {
                 return new DateTimeImmutable('2026-01-01T00:00:00+00:00');

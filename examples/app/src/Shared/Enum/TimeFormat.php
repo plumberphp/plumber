@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Shared\Enum;
 
 use DateTimeImmutable;
-use DateTimeInterface;
+use DateTimeInterface as DateTime;
 use DateTimeZone;
 
 /**
@@ -20,7 +20,7 @@ enum TimeFormat: string
     public function format(DateTimeImmutable $time): string|int
     {
         return match ($this) {
-            self::Iso => $time->format(DateTimeInterface::ATOM),
+            self::Iso => $time->format(DateTime::ATOM),
             self::Unix => $time->getTimestamp(),
             self::Http => $time->setTimezone(new DateTimeZone('UTC'))->format('D, d M Y H:i:s \G\M\T'),
         };

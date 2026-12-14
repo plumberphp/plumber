@@ -208,6 +208,40 @@ describe('registration', function (): void {
         expect($container->get('svc'))->not->toBe($container->get('svc'));
     });
 
+    it('bind() answers an id with its target, keeping the target\'s lifetime', function (): void {
+        $container = new Container();
+        $container->set('shared', static fn(): Plain => new Plain());
+        $container->bind(Contract::class, 'shared');
+        $container->bind('fresh', Plain::class);
+
+        expect($container->get(Contract::class))
+            ->toBe($container->get('shared'))
+            ->and($container->get('fresh'))
+            ->not->toBe($container->get('fresh'));
+    });
+
+    it('share() builds an autowired class once', function (): void {
+        $container = new Container();
+        $container->share(NeedsPlain::class);
+
+        expect($container->get(NeedsPlain::class))->toBe($container->get(NeedsPlain::class));
+    });
+
+    it('answers has() for interfaces and abstract classes repeatedly', function (): void {
+        $container = new Container();
+
+        expect($container->has(Contract::class))
+            ->toBeFalse()
+            ->and($container->has(Contract::class))
+            ->toBeFalse()
+            ->and($container->has(AbstractThing::class))
+            ->toBeFalse()
+            ->and($container->has('No\\Such\\Class'))
+            ->toBeFalse()
+            ->and($container->has(Plain::class))
+            ->toBeTrue();
+    });
+
     it('returns a registered instance as is', function (): void {
         $container = new Container();
         $plain = new Plain();

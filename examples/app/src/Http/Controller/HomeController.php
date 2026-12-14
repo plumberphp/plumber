@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controller;
 
-use App\{Http\Middleware\RequestId, Shared\Contract\ClockInterface, Shared\Enum\TimeFormat};
+use App\{Http\Middleware\RequestId, Shared\Contract\ClockInterface as Clock, Shared\Enum\TimeFormat};
 use Plumber\{Http\Enum\Method, Routing\Attribute\Route};
 use Psr\Http\Message\ServerRequestInterface as Request;
 
@@ -37,12 +37,12 @@ final readonly class HomeController
 
     /**
      * Handler arguments: a backed enum route parameter (unknown values are a 404) and an
-     * interface (ClockInterface) injected by the container per method call.
+     * interface (Clock) injected by the container per method call.
      *
      * @return array{format: string, now: string|int}
      */
     #[Route(Method::Get, '/time/{format}', name: 'time')]
-    public function time(TimeFormat $format, ClockInterface $clock): array
+    public function time(TimeFormat $format, Clock $clock): array
     {
         return ['format' => $format->value, 'now' => $format->format($clock->now())];
     }

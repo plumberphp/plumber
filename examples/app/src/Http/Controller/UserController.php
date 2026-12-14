@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controller;
 
 use App\Shared\Error\InvalidInput;
-use App\User\Contract\UserRepositoryInterface;
+use App\User\Contract\UserRepositoryInterface as UserRepository;
 use App\User\Entity\User;
 use App\User\Error\{EmailTaken, UserNotFound};
 use App\User\UseCase\RegisterUser;
@@ -13,11 +13,11 @@ use Plumber\Http\Enum\Method;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Responder;
 use Plumber\Routing\Attribute\Route;
-use Plumber\Routing\Contract\RouterInterface;
+use Plumber\Routing\Contract\RouterInterface as Router;
 use Psr\{Http\Message\ResponseInterface as Response, Http\Message\ServerRequestInterface as Request};
 
 /**
- * Constructor injection of interfaces (UserRepositoryInterface, RouterInterface) and services (Responder,
+ * Constructor injection of interfaces (UserRepository, Router) and services (Responder,
  * RegisterUser); the container picks the implementations bound in bootstrap.php.
  */
 final readonly class UserController
@@ -25,9 +25,9 @@ final readonly class UserController
     private const int PAGE_SIZE = 50;
 
     public function __construct(
-        private UserRepositoryInterface $users,
+        private UserRepository $users,
         private Responder $respond,
-        private RouterInterface $router,
+        private Router $router,
     ) {}
 
     /**

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Http\Controller;
 
 use App\Realtime\Sse\EventStream;
-use App\Shared\Contract\ClockInterface;
-use App\Task\Contract\TaskRepositoryInterface;
+use App\Shared\Contract\ClockInterface as Clock;
+use App\Task\Contract\TaskRepositoryInterface as TaskRepository;
 use App\Task\Dto\TaskDraft;
 use App\Task\Entity\Task;
 use App\Task\Error\{InvalidTask, TaskConflict};
@@ -39,9 +39,9 @@ final readonly class TaskController
     private const int RETRY_MILLISECONDS = 1_000;
 
     public function __construct(
-        private TaskRepositoryInterface $tasks,
+        private TaskRepository $tasks,
         private Responder $respond,
-        private ClockInterface $clock,
+        private Clock $clock,
     ) {}
 
     /**
@@ -50,7 +50,7 @@ final readonly class TaskController
     #[Route(Method::Get, '/api/tasks', name: 'tasks.index')]
     public function index(): array
     {
-        $cursor = $this->tasks->head(); // before the list: see TaskRepositoryInterface::all()
+        $cursor = $this->tasks->head(); // before the list: see TaskRepository::all()
 
         return ['cursor' => $cursor, 'items' => $this->tasks->all()];
     }

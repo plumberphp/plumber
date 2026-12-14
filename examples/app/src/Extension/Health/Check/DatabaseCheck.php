@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace App\Extension\Health\Check;
 
-use App\{Extension\Health\Contract\HealthCheckInterface, Extension\Health\Error\CheckFailed};
+use App\{Extension\Health\Contract\HealthCheckInterface as HealthCheck, Extension\Health\Error\CheckFailed};
 use PDOException;
-use Plumber\{Database\Contract\DatabaseInterface, Result\Result};
+use Plumber\{Database\Contract\DatabaseInterface as Database, Result\Result};
 
 use function Plumber\Result\err;
 
 /**
  * The database answers a query. Connecting is lazy, so this is also the first connection of a fresh worker.
  */
-final readonly class DatabaseCheck implements HealthCheckInterface
+final readonly class DatabaseCheck implements HealthCheck
 {
     public function __construct(
-        private DatabaseInterface $db,
+        private Database $db,
     ) {}
 
     #[\Override]

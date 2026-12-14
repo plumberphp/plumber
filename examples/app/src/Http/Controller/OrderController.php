@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controller;
 
 use App\Extension\RateLimit\Middleware\Throttle;
-use App\Order\Contract\{OrderIntakeInterface, OrderRepositoryInterface};
+use App\Order\Contract\{OrderIntakeInterface as OrderIntake, OrderRepositoryInterface as OrderRepository};
 use App\Order\Enum\Marketplace;
 use InvalidArgumentException;
 use Plumber\{Http\Enum\Method, Http\Exception\HttpException, Http\Responder, Routing\Attribute\Route};
@@ -27,7 +27,7 @@ final readonly class OrderController
      * A real endpoint verifies the marketplace's signature over the raw body first (each signs differently).
      */
     #[Route(Method::Post, '/webhooks/orders/{marketplace}', name: 'orders.webhook', middleware: [Throttle::class])]
-    public function webhook(Request $request, Marketplace $marketplace, OrderIntakeInterface $intake): Response
+    public function webhook(Request $request, Marketplace $marketplace, OrderIntake $intake): Response
     {
         $raw = $request->getParsedBody();
         if (!is_array($raw)) {
@@ -46,7 +46,7 @@ final readonly class OrderController
     }
 
     #[Route(Method::Get, '/orders/{marketplace}/{id}', name: 'orders.show')]
-    public function show(Marketplace $marketplace, string $id, OrderRepositoryInterface $orders): Response
+    public function show(Marketplace $marketplace, string $id, OrderRepository $orders): Response
     {
         $order = $orders->find($marketplace, $id) ?? throw new HttpException(404, 'No such order.');
 

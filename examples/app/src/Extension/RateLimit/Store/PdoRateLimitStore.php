@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace App\Extension\RateLimit\Store;
 
-use App\Extension\RateLimit\Contract\RateLimitStoreInterface;
-use Plumber\Database\Contract\DatabaseInterface;
+use App\Extension\RateLimit\Contract\RateLimitStoreInterface as RateLimitStore;
+use Plumber\Database\Contract\DatabaseInterface as Database;
 
 /**
  * Counters in the rate_limits table (database/004_api_patterns.sql), shared by every worker. Portable SQL, one row
  * per bucket: the UPDATE counts the hit atomically, and starts the count again when the window has moved on.
  */
-final readonly class PdoRateLimitStore implements RateLimitStoreInterface
+final readonly class PdoRateLimitStore implements RateLimitStore
 {
     public function __construct(
-        private DatabaseInterface $db,
+        private Database $db,
     ) {}
 
     #[\Override]

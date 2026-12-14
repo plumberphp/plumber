@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace App\User\Repository;
 
-use App\Shared\Contract\ClockInterface;
-use App\User\Contract\UserRepositoryInterface;
+use App\Shared\Contract\ClockInterface as Clock;
+use App\User\Contract\UserRepositoryInterface as UserRepository;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Enum\UserStatus;
@@ -19,7 +19,7 @@ use Throwable;
 use function Plumber\{Result\err, Result\ok};
 
 /**
- * Read-through cache around any UserRepositoryInterface, on a PSR-16 cache (Redis in production: it is shared by
+ * Read-through cache around any UserRepository, on a PSR-16 cache (Redis in production: it is shared by
  * every worker, so a write in one is seen by all).
  *
  * - find() is stale-while-error: an entry is fresh for $ttl seconds, then kept $stale more. A stale hit asks the
@@ -36,14 +36,14 @@ use function Plumber\{Result\err, Result\ok};
  * Not done on purpose: single-flight. PSR-16 has no atomic add, so after an expiry several workers may refill the
  * same key; use a Redis lock (SET NX) around the refill if the database can't take that.
  */
-final readonly class CachedUserRepository implements UserRepositoryInterface
+final readonly class CachedUserRepository implements UserRepository
 {
     private const string GENERATION = 'users.generation';
 
     public function __construct(
-        private UserRepositoryInterface $inner,
+        private UserRepository $inner,
         private Cache $cache,
-        private ClockInterface $clock,
+        private Clock $clock,
         private int $ttl = 60,
         private int $stale = 600,
         private int $missingTtl = 10,

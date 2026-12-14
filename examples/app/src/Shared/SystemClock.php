@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Shared;
 
-use App\Shared\Contract\ClockInterface;
+use App\Shared\Contract\ClockInterface as Clock;
 use DateTimeImmutable;
 use DateTimeZone;
 
-final readonly class SystemClock implements ClockInterface
+final readonly class SystemClock implements Clock
 {
     public function __construct(
         private DateTimeZone $timezone = new DateTimeZone('UTC'),

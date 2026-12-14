@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-use App\Extension\Idempotency\Contract\IdempotencyStoreInterface;
+use App\Extension\Idempotency\Contract\IdempotencyStoreInterface as IdempotencyStore;
 use App\Extension\Idempotency\Error\{KeyReused, RequestInProgress};
 use App\Extension\Idempotency\Store\{InMemoryIdempotencyStore, PdoIdempotencyStore};
 use App\Extension\Idempotency\ValueObject\StoredResponse;
-use App\Extension\RateLimit\Contract\RateLimitStoreInterface;
+use App\Extension\RateLimit\Contract\RateLimitStoreInterface as RateLimitStore;
 use App\Extension\RateLimit\Store\{InMemoryRateLimitStore, PdoRateLimitStore};
-use App\Extension\Webhooks\Contract\WebhookTransportInterface;
+use App\Extension\Webhooks\Contract\WebhookTransportInterface as WebhookTransport;
 use App\Extension\Webhooks\Error\{DeliveryFailed, InvalidSignature};
 use App\Extension\Webhooks\Transport\StreamTransport;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use App\Extension\Webhooks\WebhookSender;
-use App\Shared\Contract\ClockInterface;
+use App\Shared\Contract\ClockInterface as Clock;
 use Plumber\{App, Database\Database, Database\Driver\Sqlite, Result\Result, Tests\Support\Requests};
 use Psr\Http\Message\ResponseInterface as Response;
 
@@ -27,7 +27,7 @@ const EXAMPLE_WEBHOOK_SECRET = 'whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw';
 
 function exampleFixedClock(App $app, string $at = '2026-12-11 10:00:10'): void
 {
-    $app->container->set(ClockInterface::class, static fn(): ClockInterface => new readonly class($at) implements ClockInterface {
+    $app->container->set(Clock::class, static fn(): Clock => new readonly class($at) implements Clock {
         public function __construct(
             private string $at,
         ) {}
@@ -112,8 +112,8 @@ describe('Idempotency-Key', function (): void {
 });
 
 dataset('idempotency stores', [
-    'in memory' => [static fn(): IdempotencyStoreInterface => new InMemoryIdempotencyStore()],
-    'pdo (sqlite)' => [static fn(): IdempotencyStoreInterface => new PdoIdempotencyStore(exampleSqlite(
+    'in memory' => [static fn(): IdempotencyStore => new InMemoryIdempotencyStore()],
+    'pdo (sqlite)' => [static fn(): IdempotencyStore => new PdoIdempotencyStore(exampleSqlite(
         <<<'SQL'
             CREATE TABLE idempotency_keys (
                 principal TEXT NOT NULL,
@@ -129,9 +129,9 @@ dataset('idempotency stores', [
     ))],
 ]);
 
-describe('IdempotencyStoreInterface', function (): void {
+describe('IdempotencyStore', function (): void {
     it('claims a key once, then reports it running, then replays it', function (Closure $make): void {
-        /** @var IdempotencyStoreInterface $store */
+        /** @var IdempotencyStore $store */
         $store = $make();
         $response = new StoredResponse(201, ['Location' => ['/v1/users/1']], '{"data":{}}');
 
@@ -146,13 +146,13 @@ describe('IdempotencyStoreInterface', function (): void {
     })->with('idempotency stores');
 
     it('frees a released key, and one older than a day', function (Closure $make): void {
-        /** @var IdempotencyStoreInterface $store */
+        /** @var IdempotencyStore $store */
         $store = $make();
 
         expect($store->claim('ci', 'k', 'f', 1_000)->unwrap())->toBeNull();
         $store->release('ci', 'k');
         expect($store->claim('ci', 'k', 'other', 1_000)->unwrap())->toBeNull()
-            ->and($store->claim('ci', 'k', 'f', 1_000 + IdempotencyStoreInterface::KEEP_SECONDS)->unwrap())->toBeNull();
+            ->and($store->claim('ci', 'k', 'f', 1_000 + IdempotencyStore::KEEP_SECONDS)->unwrap())->toBeNull();
     })->with('idempotency stores');
 });
 
@@ -177,15 +177,15 @@ describe('rate limit', function (): void {
 });
 
 dataset('rate limit stores', [
-    'in memory' => [static fn(): RateLimitStoreInterface => new InMemoryRateLimitStore()],
-    'pdo (sqlite)' => [static fn(): RateLimitStoreInterface => new PdoRateLimitStore(exampleSqlite(
+    'in memory' => [static fn(): RateLimitStore => new InMemoryRateLimitStore()],
+    'pdo (sqlite)' => [static fn(): RateLimitStore => new PdoRateLimitStore(exampleSqlite(
         'CREATE TABLE rate_limits (bucket TEXT NOT NULL PRIMARY KEY, window_start INTEGER NOT NULL, hits INTEGER NOT NULL)',
     ))],
 ]);
 
-describe('RateLimitStoreInterface', function (): void {
+describe('RateLimitStore', function (): void {
     it('counts the hits of each bucket, and starts again in a new window', function (Closure $make): void {
-        /** @var RateLimitStoreInterface $store */
+        /** @var RateLimitStore $store */
         $store = $make();
 
         expect([$store->hit('a', 60), $store->hit('a', 60), $store->hit('b', 60), $store->hit('a', 120)])
@@ -193,7 +193,7 @@ describe('RateLimitStoreInterface', function (): void {
     })->with('rate limit stores');
 });
 
-final class ExampleRecordingTransport implements WebhookTransportInterface
+final class ExampleRecordingTransport implements WebhookTransport
 {
     /** @var list<array{url: string, headers: array<string, string>, body: string}> */
     public array $sent = [];
@@ -244,7 +244,7 @@ describe('webhooks', function (): void {
         putenv('WEBHOOK_SECRET');
         putenv('WEBHOOK_URL');
         $transport = new ExampleRecordingTransport();
-        $app->container->instance(WebhookTransportInterface::class, $transport);
+        $app->container->instance(WebhookTransport::class, $transport);
 
         expect(exampleRegister($app, 'Ada', 'ada@example.com')->getStatusCode())->toBe(201)
             ->and($transport->sent)->toHaveCount(1);
@@ -270,7 +270,7 @@ describe('webhooks', function (): void {
         $app = exampleApp();
         putenv('WEBHOOK_SECRET');
         putenv('WEBHOOK_URL');
-        $app->container->instance(WebhookTransportInterface::class, new ExampleRecordingTransport(fail: true));
+        $app->container->instance(WebhookTransport::class, new ExampleRecordingTransport(fail: true));
 
         $response = exampleSend($app, Requests::json('POST', '/users', ['name' => 'Ada', 'email' => 'ada@example.com']), $log);
 

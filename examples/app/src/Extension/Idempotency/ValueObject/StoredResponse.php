@@ -7,7 +7,7 @@ namespace App\Extension\Idempotency\ValueObject;
 use Psr\{
     Http\Message\ResponseFactoryInterface as ResponseFactory,
     Http\Message\ResponseInterface as Response,
-    Http\Message\StreamFactoryInterface
+    Http\Message\StreamFactoryInterface as StreamFactory
 };
 
 /**
@@ -38,7 +38,7 @@ final readonly class StoredResponse
         return new self($response->getStatusCode(), $headers, $body);
     }
 
-    public function toResponse(ResponseFactory $responses, StreamFactoryInterface $streams): Response
+    public function toResponse(ResponseFactory $responses, StreamFactory $streams): Response
     {
         $response = $responses->createResponse($this->status)->withBody($streams->createStream($this->body));
         foreach ($this->headers as $name => $values) {

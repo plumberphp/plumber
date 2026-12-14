@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Extension\RateLimit\Store;
 
-use App\Extension\RateLimit\Contract\RateLimitStoreInterface;
+use App\Extension\RateLimit\Contract\RateLimitStoreInterface as RateLimitStore;
 use Override;
 use Predis\ClientInterface as Redis;
 
@@ -13,7 +13,7 @@ use Predis\ClientInterface as Redis;
  * table to prune. The expiry (twice the window) is renewed on every hit, so a
  * counter nobody hits any more ends on its own.
  */
-final readonly class RedisRateLimitStore implements RateLimitStoreInterface
+final readonly class RedisRateLimitStore implements RateLimitStore
 {
     public function __construct(
         private Redis $redis,

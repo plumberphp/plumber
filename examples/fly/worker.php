@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use Plumber\FrankenPhp\FrankenPhpWorkerRuntime;
+use Plumber\FrankenPhp\FrankenPhpWorkerRuntime as Runtime;
 use Psr\Http\Server\RequestHandlerInterface as Handler;
 
 // FrankenPHP worker entry (docker/caddy/worker.caddyfile): boots the app once, then serves many requests.
 /** @var Handler $app */
 $app = require __DIR__ . '/bootstrap.php';
 
-new FrankenPhpWorkerRuntime(maxRequests: 10_000)->run($app); // restart the worker every 10k requests; 0 = never
+new Runtime(maxRequests: 10_000)->run($app); // restart the worker every 10k requests; 0 = never

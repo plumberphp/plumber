@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace App\Order\Job;
 
-use App\{Order\Contract\OrderRepositoryInterface, Order\Entity\Order, Order\Enum\Marketplace, Order\Enum\OrderStatus};
+use App\{
+    Order\Contract\OrderRepositoryInterface as OrderRepository,
+    Order\Entity\Order,
+    Order\Enum\Marketplace,
+    Order\Enum\OrderStatus
+};
 use Plumber\RabbitMq\Jobs;
 
 /**
@@ -17,7 +22,7 @@ final readonly class IntakeOrder
     public const string QUEUE = 'orders.intake';
 
     public function __construct(
-        private OrderRepositoryInterface $orders,
+        private OrderRepository $orders,
         private Jobs $jobs,
     ) {}
 

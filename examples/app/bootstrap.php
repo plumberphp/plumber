@@ -28,15 +28,15 @@ use App\Http\Controller\{
 };
 use App\Http\Middleware\{RequestId, RequireApiKey};
 use App\JsonApi\JsonApiMiddleware;
-use App\Order\Contract\{OrderIntakeInterface, OrderRepositoryInterface};
+use App\Order\Contract\{OrderIntakeInterface as OrderIntake, OrderRepositoryInterface as OrderRepository};
 use App\Order\Event\OrderAccepted;
 use App\Order\Intake\{InlineOrderIntake, QueuedOrderIntake};
 use App\Order\Repository\{InMemoryOrderRepository, RedisOrderRepository};
-use App\Shared\Contract\ClockInterface;
+use App\Shared\Contract\ClockInterface as Clock;
 use App\Shared\SystemClock;
-use App\Task\Contract\TaskRepositoryInterface;
+use App\Task\Contract\TaskRepositoryInterface as TaskRepository;
 use App\Task\Repository\PdoTaskRepository;
-use App\User\Contract\UserRepositoryInterface;
+use App\User\Contract\UserRepositoryInterface as UserRepository;
 use App\User\Event\UserRegistered;
 use App\User\Listener\{LogRegistration, SendUserWebhook};
 use App\User\Repository\{CachedUserRepository, InMemoryUserRepository, PdoUserRepository};
@@ -51,13 +51,13 @@ use Plumber\Middleware\JsonBodyParser;
 use Plumber\RabbitMq\{EventPublisher, RabbitMq};
 use Plumber\Redis\Redis;
 use Plumber\Routing\Router;
-use Predis\ClientInterface;
+use Predis\ClientInterface as Client;
 use Psr\SimpleCache\CacheInterface as Cache;
 
 require __DIR__ . '/vendor/autoload.php';
 
 // Composition root: the only place that knows concrete classes. Everything else asks for
-// interfaces (UserRepositoryInterface, ClockInterface, DatabaseInterface, RouterInterface, PSR-3/PSR-17) and the
+// interfaces (UserRepository, Clock, DatabaseInterface, RouterInterface, PSR-3/PSR-17) and the
 // container injects what is bound here. Runs once per worker in worker mode.
 $container = new Container();
 // USER_STORAGE=memory (tests, a quick try) keeps everything in the worker; anything else needs the database.
@@ -69,31 +69,24 @@ $container->set(
         static fn(MissingSetting|InvalidSetting $e): never => throw new LogicException($e->message),
     )),
 );
-$container->set(ClockInterface::class, static fn(): ClockInterface => new SystemClock());
+$container->set(Clock::class, static fn(): Clock => new SystemClock());
 // REDIS_URL (redis://redis:6379/0) moves the shared state, here the user cache, the rate limit counters and the
 // orders, from the worker's memory or the database to Redis. RABBITMQ_URL (amqp://user:pass@rabbitmq:5672) moves order
 // intake off the request path: the webhook queues it and bin/worker.php processes it. Both are optional.
 $redisUrl = (string) getenv('REDIS_URL');
 $rabbitUrl = (string) getenv('RABBITMQ_URL');
-$container->set(UserRepositoryInterface::class, static function (Container $c) use (
-    $memory,
-    $redisUrl,
-): UserRepositoryInterface {
+$container->set(UserRepository::class, static function (Container $c) use ($memory, $redisUrl): UserRepository {
     $users = $memory ? new InMemoryUserRepository() : $c->make(PdoUserRepository::class); // autowired: DatabaseInterface comes from the binding above
 
     // With Redis, reads go through its PSR-16 cache (stale-if-error, see CachedUserRepository).
-    return $redisUrl === ''
-        ? $users
-        : new CachedUserRepository($users, $c->make(Cache::class), $c->make(ClockInterface::class));
+    return $redisUrl === '' ? $users : new CachedUserRepository($users, $c->make(Cache::class), $c->make(Clock::class));
 });
 // Tasks need the database: the realtime feed is shared by every worker, so there is no in-memory variant.
-$container->set(TaskRepositoryInterface::class, static fn(Container $c): TaskRepositoryInterface => $c->make(
-    PdoTaskRepository::class,
-));
-$container->set(OrderRepositoryInterface::class, static fn(Container $c): OrderRepositoryInterface => $redisUrl !== ''
-    ? new RedisOrderRepository($c->make(ClientInterface::class))
+$container->set(TaskRepository::class, static fn(Container $c): TaskRepository => $c->make(PdoTaskRepository::class));
+$container->set(OrderRepository::class, static fn(Container $c): OrderRepository => $redisUrl !== ''
+    ? new RedisOrderRepository($c->make(Client::class))
     : $c->make(InMemoryOrderRepository::class));
-$container->set(OrderIntakeInterface::class, static fn(Container $c): OrderIntakeInterface => $rabbitUrl !== ''
+$container->set(OrderIntake::class, static fn(Container $c): OrderIntake => $rabbitUrl !== ''
     ? $c->make(QueuedOrderIntake::class)
     : $c->make(InlineOrderIntake::class));
 // Configuration can't be autowired, so this middleware gets an explicit factory.
@@ -139,7 +132,7 @@ $app->controllers(
 );
 
 if ($redisUrl !== '') {
-    $app->extend(new Redis($redisUrl)); // ClientInterface, a PSR-16 Cache and Queue; connects on first use
+    $app->extend(new Redis($redisUrl)); // Client, a PSR-16 Cache and Queue; connects on first use
 }
 
 if ($rabbitUrl !== '') {

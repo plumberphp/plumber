@@ -6,7 +6,7 @@ namespace App\User\Entity;
 
 use App\User\Enum\UserStatus;
 use DateTimeImmutable;
-use DateTimeInterface;
+use DateTimeInterface as DateTime;
 use JsonSerializable;
 
 final readonly class User implements JsonSerializable
@@ -32,7 +32,7 @@ final readonly class User implements JsonSerializable
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
-            'created_at' => $this->createdAt->format(DateTimeInterface::ATOM),
+            'created_at' => $this->createdAt->format(DateTime::ATOM),
         ];
     }
 }

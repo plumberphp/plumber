@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\User\UseCase;
 
-use App\Shared\Contract\ClockInterface;
+use App\Shared\Contract\ClockInterface as Clock;
 use App\Shared\Error\InvalidInput;
-use App\User\Contract\UserRepositoryInterface;
+use App\User\Contract\UserRepositoryInterface as UserRepository;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Error\EmailTaken;
@@ -21,8 +21,8 @@ use Psr\EventDispatcher\EventDispatcherInterface as Dispatcher;
 final readonly class RegisterUser
 {
     public function __construct(
-        private UserRepositoryInterface $users,
-        private ClockInterface $clock,
+        private UserRepository $users,
+        private Clock $clock,
         private Dispatcher $events,
     ) {}
 

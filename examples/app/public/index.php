@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Plumber\{App, Runtime\SapiRuntime};
+use Plumber\{App, Runtime\SapiRuntime as Runtime};
 use Psr\Log\LoggerInterface as Logger;
 
 /** @var App $app */
@@ -13,4 +13,4 @@ $app->handlePhpErrors();
 
 $logger = $app->container->make(Logger::class);
 
-new SapiRuntime(logger: $logger)->run($app);
+new Runtime(logger: $logger)->run($app);

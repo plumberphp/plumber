@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Order\Repository;
 
-use App\{Order\Contract\OrderRepositoryInterface, Order\Entity\Order, Order\Enum\Marketplace};
+use App\{Order\Contract\OrderRepositoryInterface as OrderRepository, Order\Entity\Order, Order\Enum\Marketplace};
 use Override;
 
 /** Orders live in the worker: fine for a quick try and the tests, not across processes (the queue worker is one). */
-final class InMemoryOrderRepository implements OrderRepositoryInterface
+final class InMemoryOrderRepository implements OrderRepository
 {
     /** @var array<string, Order> */
     private array $orders = [];

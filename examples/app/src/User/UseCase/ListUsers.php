@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\User\UseCase;
 
-use App\{JsonApi\Page, JsonApi\PageQuery, User\Contract\UserRepositoryInterface, User\Entity\User};
+use App\{JsonApi\Page, JsonApi\PageQuery, User\Contract\UserRepositoryInterface as UserRepository, User\Entity\User};
 
 /**
  * One page of users. Asks the repository for one row more than the page: the extra row says whether another page lies
@@ -14,7 +14,7 @@ use App\{JsonApi\Page, JsonApi\PageQuery, User\Contract\UserRepositoryInterface,
 final readonly class ListUsers
 {
     public function __construct(
-        private UserRepositoryInterface $users,
+        private UserRepository $users,
     ) {}
 
     /**

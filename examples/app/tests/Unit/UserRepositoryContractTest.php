@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use App\User\Contract\UserRepositoryInterface;
+use App\User\Contract\UserRepositoryInterface as UserRepository;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Enum\UserStatus;
@@ -14,9 +14,9 @@ use Plumber\{Database\Database, Database\Driver\Sqlite};
  * What /v1/users relies on, pinned for both implementations: paging in both directions and the compare-and-set
  * update. The PDO one runs on SQLite, like PdoUserRepositoryTest.
  */
-function exampleRepositoryWithUsers(Closure $make, int $count): UserRepositoryInterface
+function exampleRepositoryWithUsers(Closure $make, int $count): UserRepository
 {
-    /** @var UserRepositoryInterface $repository */
+    /** @var UserRepository $repository */
     $repository = $make();
     for ($i = 1; $i <= $count; $i++) {
         $repository
@@ -28,8 +28,8 @@ function exampleRepositoryWithUsers(Closure $make, int $count): UserRepositoryIn
 }
 
 dataset('repositories', [
-    'in memory' => [static fn(): UserRepositoryInterface => new InMemoryUserRepository()],
-    'pdo (sqlite)' => [static function (): UserRepositoryInterface {
+    'in memory' => [static fn(): UserRepository => new InMemoryUserRepository()],
+    'pdo (sqlite)' => [static function (): UserRepository {
         $db = new Database(new Sqlite());
         $db->execute(
             <<<'SQL'
@@ -48,7 +48,7 @@ dataset('repositories', [
     }],
 ]);
 
-describe('UserRepositoryInterface', function (): void {
+describe('UserRepository', function (): void {
     it('pages forwards and backwards, always in id order', function (Closure $make): void {
         $repository = exampleRepositoryWithUsers($make, 5);
         $ids = static fn(array $users): array => array_map(static fn(User $user): int => $user->id, $users);

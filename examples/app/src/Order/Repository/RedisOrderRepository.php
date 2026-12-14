@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace App\Order\Repository;
 
-use App\{Order\Contract\OrderRepositoryInterface, Order\Entity\Order, Order\Enum\Marketplace, Order\Enum\OrderStatus};
+use App\{
+    Order\Contract\OrderRepositoryInterface as OrderRepository,
+    Order\Entity\Order,
+    Order\Enum\Marketplace,
+    Order\Enum\OrderStatus
+};
 use Override;
 use Predis\ClientInterface as Redis;
 
@@ -13,7 +18,7 @@ use Predis\ClientInterface as Redis;
  * retries racing each other, exactly one wins. Redis is not a system of record: a real shop writes the order to its
  * database here, and keeps the NX key (or a UNIQUE index) for the check.
  */
-final readonly class RedisOrderRepository implements OrderRepositoryInterface
+final readonly class RedisOrderRepository implements OrderRepository
 {
     /** SET option: expire after the seconds that follow. */
     private const string EXPIRE = 'EX';

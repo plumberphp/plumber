@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace App\Extension\Webhooks\Middleware;
 
-use App\Extension\RateLimit\Contract\RateLimitStoreInterface;
+use App\Extension\RateLimit\Contract\RateLimitStoreInterface as RateLimitStore;
 use App\Extension\Webhooks\Error\InvalidSignature;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
-use App\Shared\Contract\ClockInterface;
+use App\Shared\Contract\ClockInterface as Clock;
 use Plumber\Http\Exception\HttpException;
 use Psr\Http\Message\{
     ResponseFactoryInterface as ResponseFactory,
@@ -27,8 +27,8 @@ final readonly class VerifyWebhook implements Middleware
     public function __construct(
         #[\SensitiveParameter]
         private WebhookSecret $secret,
-        private ClockInterface $clock,
-        private RateLimitStoreInterface $seen,
+        private Clock $clock,
+        private RateLimitStore $seen,
         private ResponseFactory $responses,
     ) {}
 

@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use App\Http\Controller\{PageController, TaskController};
-use App\Shared\Contract\ClockInterface;
-use App\Task\Contract\TaskRepositoryInterface;
+use App\Shared\Contract\ClockInterface as Clock;
+use App\Task\Contract\TaskRepositoryInterface as TaskRepository;
 use App\Task\Dto\TaskDraft;
 use App\Task\Entity\Task;
 use App\Task\Enum\ChangeKind;
@@ -50,8 +50,8 @@ function taskApp(?PdoTaskRepository $repository = null): App
 {
     $repository ??= taskRepository();
     $container = new Container();
-    $container->set(TaskRepositoryInterface::class, static fn(): TaskRepositoryInterface => $repository);
-    $container->set(ClockInterface::class, static fn(): ClockInterface => new class implements ClockInterface {
+    $container->set(TaskRepository::class, static fn(): TaskRepository => $repository);
+    $container->set(Clock::class, static fn(): Clock => new class implements Clock {
         public function now(): DateTimeImmutable
         {
             return taskNow();

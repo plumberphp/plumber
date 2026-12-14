@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace App\Extension\RateLimit\Middleware;
 
 use App\Extension\ApiAuth\ValueObject\Principal;
-use App\Extension\RateLimit\Contract\RateLimitStoreInterface;
-use App\Shared\Contract\ClockInterface;
+use App\Extension\RateLimit\Contract\RateLimitStoreInterface as RateLimitStore;
+use App\Shared\Contract\ClockInterface as Clock;
 use Plumber\Http\Exception\HttpException;
 use Psr\Http\Message\{ResponseInterface as Response, ServerRequestInterface as Request};
 use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface as Handler};
@@ -23,8 +23,8 @@ final readonly class Throttle implements Middleware
      * @param positive-int $window seconds
      */
     public function __construct(
-        private RateLimitStoreInterface $store,
-        private ClockInterface $clock,
+        private RateLimitStore $store,
+        private Clock $clock,
         private int $limit,
         private int $window,
     ) {}

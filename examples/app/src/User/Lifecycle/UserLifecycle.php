@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\User\Lifecycle;
 
-use App\User\Contract\UserRepositoryInterface;
+use App\User\Contract\UserRepositoryInterface as UserRepository;
 use App\User\Entity\User;
 use App\User\Enum\{UserAction as A, UserStatus as S};
 use App\User\Error\{TransitionRefused, UserNotFound, VersionMismatch};
@@ -32,7 +32,7 @@ final readonly class UserLifecycle
     private Definition $definition;
 
     public function __construct(
-        private UserRepositoryInterface $users,
+        private UserRepository $users,
     ) {
         $this->definition = self::definition();
     }

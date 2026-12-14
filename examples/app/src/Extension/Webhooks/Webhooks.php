@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Extension\Webhooks;
 
-use App\Extension\Webhooks\Contract\WebhookTransportInterface;
+use App\Extension\Webhooks\Contract\WebhookTransportInterface as WebhookTransport;
 use App\Extension\Webhooks\Middleware\VerifyWebhook;
 use App\Extension\Webhooks\Transport\StreamTransport;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
-use Plumber\{App, Container\Container, Contract\ExtensionInterface, Routing\Router};
+use Plumber\{App, Container\Container, Contract\ExtensionInterface as Extension, Routing\Router};
 use Psr\Http\Message\{
     ResponseFactoryInterface as ResponseFactory,
     ResponseInterface as Response,
@@ -24,9 +24,9 @@ use Psr\Log\LoggerInterface as Logger;
  *
  *     $app->extend(new Webhooks(WebhookSecret::fromString(getenv('WEBHOOK_SECRET')), url: 'https://…'));
  *
- * The transport is StreamTransport unless WebhookTransportInterface is bound already.
+ * The transport is StreamTransport unless WebhookTransport is bound already.
  */
-final readonly class Webhooks implements ExtensionInterface
+final readonly class Webhooks implements Extension
 {
     public function __construct(
         #[\SensitiveParameter]
@@ -42,17 +42,14 @@ final readonly class Webhooks implements ExtensionInterface
         $container = $app->container;
 
         $container->instance(WebhookSecret::class, $secret);
-        if (!$container->has(WebhookTransportInterface::class)) {
-            $container->set(
-                WebhookTransportInterface::class,
-                static fn(): WebhookTransportInterface => new StreamTransport(),
-            );
+        if (!$container->has(WebhookTransport::class)) {
+            $container->set(WebhookTransport::class, static fn(): WebhookTransport => new StreamTransport());
         }
         $container->set(
             WebhookSender::class,
             static fn(Container $c): WebhookSender => new WebhookSender(
                 $secret,
-                $c->make(WebhookTransportInterface::class),
+                $c->make(WebhookTransport::class),
                 $url,
             ),
         );

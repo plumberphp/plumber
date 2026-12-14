@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace App\Task\Repository;
 
-use App\Task\Contract\TaskRepositoryInterface;
+use App\Task\Contract\TaskRepositoryInterface as TaskRepository;
 use App\Task\Dto\TaskDraft;
 use App\Task\Entity\{Change, Task};
 use App\Task\Enum\ChangeKind;
 use App\Task\Error\TaskConflict;
 use DateTimeImmutable;
 use DateTimeZone;
-use Plumber\{Database\Contract\DatabaseInterface, Database\ValueObject\Row, Result\Result};
+use Plumber\{Database\Contract\DatabaseInterface as Database, Database\ValueObject\Row, Result\Result};
 
 use function Plumber\{Result\err, Result\ok};
 
-final readonly class PdoTaskRepository implements TaskRepositoryInterface
+final readonly class PdoTaskRepository implements TaskRepository
 {
     /**
      * Writers take turns. An auto-increment `seq` is handed out when a transaction inserts, not when it commits,
@@ -27,7 +27,7 @@ final readonly class PdoTaskRepository implements TaskRepositoryInterface
     private const int LOCK_TIMEOUT = 5;
 
     public function __construct(
-        private DatabaseInterface $db,
+        private Database $db,
     ) {}
 
     #[\Override]
@@ -92,9 +92,7 @@ final readonly class PdoTaskRepository implements TaskRepositoryInterface
     {
         return $this->db->lock(
             self::WRITE_LOCK,
-            fn(DatabaseInterface $db): Result => $db->transaction(
-                fn(DatabaseInterface $tx): Result => $this->write($tx, $draft, $now),
-            ),
+            fn(Database $db): Result => $db->transaction(fn(Database $tx): Result => $this->write($tx, $draft, $now)),
             self::LOCK_TIMEOUT,
         );
     }
@@ -105,9 +103,7 @@ final readonly class PdoTaskRepository implements TaskRepositoryInterface
     {
         return $this->db->lock(
             self::WRITE_LOCK,
-            static fn(DatabaseInterface $db): Result => $db->transaction(static function (DatabaseInterface $tx) use (
-                $id,
-            ): Result {
+            static fn(Database $db): Result => $db->transaction(static function (Database $tx) use ($id): Result {
                 $rev = $tx
                     ->fetchOne(
                         <<<'SQL'
@@ -187,7 +183,7 @@ final readonly class PdoTaskRepository implements TaskRepositoryInterface
     /**
      * @return Result<Task, TaskConflict>
      */
-    private function write(DatabaseInterface $db, TaskDraft $draft, DateTimeImmutable $now): Result
+    private function write(Database $db, TaskDraft $draft, DateTimeImmutable $now): Result
     {
         $params = ['id' => $draft->id, 'title' => $draft->title, 'done' => $draft->done];
 
@@ -239,7 +235,7 @@ final readonly class PdoTaskRepository implements TaskRepositoryInterface
         return ok($task);
     }
 
-    private static function record(DatabaseInterface $db, ChangeKind $kind, string $id, int $rev, ?Task $task): void
+    private static function record(Database $db, ChangeKind $kind, string $id, int $rev, ?Task $task): void
     {
         $db
             ->execute(

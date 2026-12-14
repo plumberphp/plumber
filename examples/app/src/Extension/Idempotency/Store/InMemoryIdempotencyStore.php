@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Extension\Idempotency\Store;
 
-use App\Extension\Idempotency\Contract\IdempotencyStoreInterface;
+use App\Extension\Idempotency\Contract\IdempotencyStoreInterface as IdempotencyStore;
 use App\Extension\Idempotency\Error\{KeyReused, RequestInProgress};
 use App\Extension\Idempotency\ValueObject\StoredResponse;
 use Plumber\Result\Result;
@@ -15,7 +15,7 @@ use function Plumber\{Result\err, Result\ok};
  * One worker's keys, for tests and USER_STORAGE=memory. Workers don't share them: use PdoIdempotencyStore when more
  * than one serves the API.
  */
-final class InMemoryIdempotencyStore implements IdempotencyStoreInterface
+final class InMemoryIdempotencyStore implements IdempotencyStore
 {
     /** @var array<string, array{fingerprint: string, claimedAt: int, response: ?StoredResponse}> */
     private array $keys = [];

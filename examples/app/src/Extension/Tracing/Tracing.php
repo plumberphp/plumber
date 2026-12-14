@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Extension\Tracing;
 
 use App\Extension\Tracing\Middleware\TraceRequests;
-use Plumber\{App, Container\Container, Contract\ExtensionInterface};
+use Plumber\{App, Container\Container, Contract\ExtensionInterface as Extension};
 use Psr\Log\LoggerInterface as Logger;
 
 /**
@@ -17,7 +17,7 @@ use Psr\Log\LoggerInterface as Logger;
  * A handler reads $request->getAttribute(TraceContext::class) and sends ->header() as traceparent on its own
  * outgoing calls, so the next service continues the same trace.
  */
-final readonly class Tracing implements ExtensionInterface
+final readonly class Tracing implements Extension
 {
     public function __construct(
         private bool $log = true,

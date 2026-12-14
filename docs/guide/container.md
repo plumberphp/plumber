@@ -47,6 +47,8 @@ $container->get(ReportBuilder::class) === $container->get(ReportBuilder::class);
 |---|---|
 | `set($id, $factory)` | shared service, factory runs once |
 | `factory($id, $factory)` | new instance per `get()` |
+| `bind($id, $target)` | answers `$id` with what `$target` resolves to, same lifetime as the target |
+| `share($class)` | an autowired class, built once like `set()` |
 | `instance($id, $value)` | a ready value |
 | `has($id)` | registered, or a class that can be autowired |
 | `get($id)` | PSR-11 lookup; unregistered concrete classes are autowired fresh |

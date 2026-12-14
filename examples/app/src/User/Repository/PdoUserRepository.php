@@ -4,23 +4,23 @@ declare(strict_types=1);
 
 namespace App\User\Repository;
 
-use App\User\Contract\UserRepositoryInterface;
+use App\User\Contract\UserRepositoryInterface as UserRepository;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Enum\UserStatus;
 use App\User\Error\{EmailTaken, UserNotFound, VersionMismatch};
 use DateTimeImmutable;
-use Plumber\Database\Contract\DatabaseInterface;
+use Plumber\Database\Contract\DatabaseInterface as Database;
 use Plumber\Database\Error\{ConstraintViolation, RowNotFound};
 use Plumber\Database\ValueObject\Row;
 use Plumber\Result\Result;
 
 use function Plumber\{Result\err, Result\ok};
 
-final readonly class PdoUserRepository implements UserRepositoryInterface
+final readonly class PdoUserRepository implements UserRepository
 {
     public function __construct(
-        private DatabaseInterface $db,
+        private Database $db,
     ) {}
 
     #[\Override]
