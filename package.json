@@ -11,7 +11,8 @@
     "bench:local": "bench/reference.sh",
     "bench": "mkdir -p docs/.vitepress/bench && php -d opcache.enable_cli=1 bench/dispatch.php --json > docs/.vitepress/bench/dispatch.json && php -d opcache.enable_cli=1 bench/router.php --json > docs/.vitepress/bench/router.json",
     "typecheck": "vue-tsc --noEmit",
-    "bench:compare": "bench/compare/continuous.sh"
+    "bench:compare": "bench/compare/continuous.sh",
+    "bench:instructions": "php bench/compare/instructions/run.php && php bench/compare/report.php"
   },
   "devDependencies": {
     "@fontsource/maple-mono": "^5.3.1",

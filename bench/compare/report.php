@@ -213,6 +213,10 @@ $report = [
     'security' => is_file(__DIR__ . '/results/security.json')
         ? json_decode((string) file_get_contents(__DIR__ . '/results/security.json'), true, flags: JSON_THROW_ON_ERROR)
         : null,
+    // instructions/run.php: written once per run, not per sample.
+    'instructions' => is_file(__DIR__ . '/results/instructions.json')
+        ? json_decode((string) file_get_contents(__DIR__ . '/results/instructions.json'), true, flags: JSON_THROW_ON_ERROR)
+        : null,
 ];
 
 @mkdir(dirname($out), recursive: true);
