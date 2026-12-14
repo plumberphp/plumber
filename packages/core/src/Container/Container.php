@@ -194,6 +194,12 @@ final class Container implements ContainerInterface
     {
         $arguments = [];
         foreach ($this->plans[$class] ??= self::plan($class) as [$name, $dependency, $optional, $nullable, $type]) {
+            // A shared service is the common case: take it without the has() + get() round trip.
+            if ($dependency !== null && array_key_exists($dependency, $this->instances)) {
+                $arguments[$name] = $this->instances[$dependency];
+                continue;
+            }
+
             if ($dependency !== null && $this->has($dependency)) {
                 $arguments[$name] = $this->get($dependency);
                 continue;
