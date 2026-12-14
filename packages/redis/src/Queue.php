@@ -232,7 +232,7 @@ final readonly class Queue
 
     private static function nowMs(): int
     {
-        return (int) (microtime(true) * 1000);
+        return (int) (microtime(true) * 1_000);
     }
 
     /**

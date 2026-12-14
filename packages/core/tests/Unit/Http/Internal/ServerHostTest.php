@@ -9,14 +9,14 @@ describe('ServerHost::from', function (): void {
         expect(ServerHost::from($server))->toBe($expected);
     })->with([
         'plain' => [['HTTP_HOST' => 'example.com'], ['example.com', null]],
-        'with port' => [['HTTP_HOST' => 'example.com:8080'], ['example.com', 8080]],
+        'with port' => [['HTTP_HOST' => 'example.com:8080'], ['example.com', 8_080]],
         'trailing dot' => [['HTTP_HOST' => 'example.com.'], ['example.com.', null]],
-        'ipv4' => [['HTTP_HOST' => '127.0.0.1:3000'], ['127.0.0.1', 3000]],
+        'ipv4' => [['HTTP_HOST' => '127.0.0.1:3000'], ['127.0.0.1', 3_000]],
         'ipv6' => [['HTTP_HOST' => '[::1]'], ['[::1]', null]],
-        'ipv6 with port' => [['HTTP_HOST' => '[::1]:8080'], ['[::1]', 8080]],
+        'ipv6 with port' => [['HTTP_HOST' => '[::1]:8080'], ['[::1]', 8_080]],
         'ipv6 full' => [['HTTP_HOST' => '[2001:db8::7]:443'], ['[2001:db8::7]', 443]],
         'uppercase kept' => [['HTTP_HOST' => 'EXAMPLE.com'], ['EXAMPLE.com', null]],
-        'max port' => [['HTTP_HOST' => 'a.test:65535'], ['a.test', 65535]],
+        'max port' => [['HTTP_HOST' => 'a.test:65535'], ['a.test', 65_535]],
         'min port' => [['HTTP_HOST' => 'a.test:1'], ['a.test', 1]],
     ]);
 
@@ -25,7 +25,7 @@ describe('ServerHost::from', function (): void {
     })->with(['a.test:0', 'a.test:00', 'a.test:65536', 'a.test:99999']);
 
     it('brackets a bare IPv6 SERVER_NAME', function (): void {
-        expect(ServerHost::from(['SERVER_NAME' => '::1', 'SERVER_PORT' => '8080']))->toBe(['[::1]', 8080]);
+        expect(ServerHost::from(['SERVER_NAME' => '::1', 'SERVER_PORT' => '8080']))->toBe(['[::1]', 8_080]);
     });
 
     it('falls back to SERVER_NAME for invalid hosts',function (string $host): void {
@@ -61,14 +61,14 @@ describe('ServerHost::from', function (): void {
     it('uses SERVER_NAME with SERVER_PORT', function (array $server, array $expected): void {
         expect(ServerHost::from($server))->toBe($expected);
     })->with([
-        'numeric string port' => [['SERVER_NAME' => 'a.test', 'SERVER_PORT' => '8080'], ['a.test', 8080]],
-        'int port' => [['SERVER_NAME' => 'a.test', 'SERVER_PORT' => 8080], ['a.test', 8080]],
+        'numeric string port' => [['SERVER_NAME' => 'a.test', 'SERVER_PORT' => '8080'], ['a.test', 8_080]],
+        'int port' => [['SERVER_NAME' => 'a.test', 'SERVER_PORT' => 8_080], ['a.test', 8_080]],
         'port in name wins' => [['SERVER_NAME' => 'a.test:81', 'SERVER_PORT' => '8080'], ['a.test', 81]],
         'zero' => [['SERVER_NAME' => 'a.test', 'SERVER_PORT' => '0'], ['a.test', null]],
         'too big' => [['SERVER_NAME' => 'a.test', 'SERVER_PORT' => '70000'], ['a.test', null]],
         'non-numeric' => [['SERVER_NAME' => 'a.test', 'SERVER_PORT' => 'abc'], ['a.test', null]],
         'missing' => [['SERVER_NAME' => 'a.test'], ['a.test', null]],
-        'ipv6 name' => [['SERVER_NAME' => '[::1]', 'SERVER_PORT' => '8000'], ['[::1]', 8000]],
+        'ipv6 name' => [['SERVER_NAME' => '[::1]', 'SERVER_PORT' => '8000'], ['[::1]', 8_000]],
     ]);
 
     it('ignores SERVER_PORT when HTTP_HOST is used', function (): void {

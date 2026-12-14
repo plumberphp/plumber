@@ -102,7 +102,7 @@ describe('UploadedFile from a stream', function (): void {
     });
 
     it('copies a large stream in chunks', function (): void {
-        $data = str_repeat('0123456789', 5000);
+        $data = str_repeat('0123456789', 5_000);
         $target = ($this->target)();
 
         (new UploadedFile(Stream::fromString($data)))->moveTo($target);

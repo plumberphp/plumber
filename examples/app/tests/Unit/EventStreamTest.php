@@ -29,7 +29,7 @@ describe('EventStream', function (): void {
         $chunks = [];
 
         while (!$stream->eof()) {
-            $chunks[] = $stream->read(8192);
+            $chunks[] = $stream->read(8_192);
         }
 
         expect($chunks)->toBe(["data: 1\n\n", "data: 2\n\n", ''])
@@ -42,7 +42,7 @@ describe('EventStream', function (): void {
         ob_start();
         echo "data: 1\n\n";
 
-        new EventStream((static fn(): Generator => yield ['data' => 2])())->read(8192);
+        new EventStream((static fn(): Generator => yield ['data' => 2])())->read(8_192);
 
         $buffered = (string) ob_get_clean();
         $sent = (string) ob_get_clean();

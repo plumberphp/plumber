@@ -557,16 +557,16 @@ describe('transactions', function (): void {
 
 describe('lost connection', function (): void {
     dataset('lost connections', [
-        'MySQL gone away (2006)' => [ScriptedPdo::lost(2006)],
-        'MySQL lost during query (2013)' => [ScriptedPdo::lost(2013)],
-        'MariaDB idle disconnect (4031)' => [ScriptedPdo::lost(4031)],
+        'MySQL gone away (2006)' => [ScriptedPdo::lost(2_006)],
+        'MySQL lost during query (2013)' => [ScriptedPdo::lost(2_013)],
+        'MariaDB idle disconnect (4031)' => [ScriptedPdo::lost(4_031)],
         'SQLSTATE class 08' => [ScriptedPdo::lost(7, '08006')],
     ]);
 
     dataset('other failures', [
         'syntax error' => [(function (): PDOException {
             $e = new PDOException('syntax');
-            $e->errorInfo = ['42000', 1064, 'syntax'];
+            $e->errorInfo = ['42000', 1_064, 'syntax'];
 
             return $e;
         })()],

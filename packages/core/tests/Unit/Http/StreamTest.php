@@ -363,7 +363,7 @@ describe('A string stream', function (): void {
     });
 
     it('moves to php://temp when written past 2 MiB, and keeps its content and position', function (): void {
-        $s = Stream::fromString(str_repeat('a', 2 * 1024 * 1024));
+        $s = Stream::fromString(str_repeat('a', 2 * 1_024 * 1_024));
         $s->seek(0, SEEK_END);
 
         expect($s->write('b'))->toBe(1)->and($s->getMetadata('uri'))->toBe('php://temp');

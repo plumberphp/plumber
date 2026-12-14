@@ -102,7 +102,7 @@ final class EventStream implements StreamInterface
         $out = '';
 
         while (!$this->eof()) {
-            $out .= $this->read(8192);
+            $out .= $this->read(8_192);
         }
 
         return $out;

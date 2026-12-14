@@ -421,7 +421,7 @@ describe('match()', function (): void {
         $router = plumberNewRouter();
         $router->get('/{a:[a-z-]+}-{b:[a-z-]+}', static fn() => null);
 
-        expect(static fn() => $router->match(Method::Get, '/' . str_repeat('-', 20000) . 'x/'))
+        expect(static fn() => $router->match(Method::Get, '/' . str_repeat('-', 20_000) . 'x/'))
             ->toThrow(RuntimeException::class, 'Route matching failed');
     });
 });

@@ -45,7 +45,7 @@ describe('ServerUri host', function (): void {
     it('handles IPv6 hosts', function (): void {
         $uri = (new ServerUri(new HttpFactory()))->from(['HTTP_HOST' => '[::1]:8080', 'REQUEST_URI' => '/x']);
 
-        expect($uri->getHost())->toBe('[::1]')->and($uri->getPort())->toBe(8080)->and((string) $uri)->toBe('http://[::1]:8080/x');
+        expect($uri->getHost())->toBe('[::1]')->and($uri->getPort())->toBe(8_080)->and((string) $uri)->toBe('http://[::1]:8080/x');
     });
 
     it('drops bad ports and keeps the host', function (string $host): void {

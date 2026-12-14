@@ -141,7 +141,7 @@ describe('Response', function (): void {
     it('rejects statuses outside 100-599', function (int $code): void {
         expect(fn() => new Response($code))->toThrow(InvalidArgumentException::class, 'Invalid HTTP status')
             ->and(fn() => (new Response())->withStatus($code))->toThrow(InvalidArgumentException::class);
-    })->with([[99], [0], [600], [1000], [-200]]);
+    })->with([[99], [0], [600], [1_000], [-200]]);
 
     it('accepts the boundaries 100 and 599', function (): void {
         expect((new Response(100))->getStatusCode())->toBe(100)->and((new Response(599))->getStatusCode())->toBe(599);

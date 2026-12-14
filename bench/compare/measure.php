@@ -65,7 +65,7 @@ function inproc(array $sample): array
         // Worker: one app serving every request, leaks included. Classic: one build and one request, as php-fpm runs
         // it; a loop of builds would count the garbage a process never lives long enough to collect.
         'peakKb' => (int) round(
-            (($sample['mode'] === 'worker' ? $main : $runs['benchOnce'] ?? $main)['memPeak'] - $base['memPeak']) / 1024,
+            (($sample['mode'] === 'worker' ? $main : $runs['benchOnce'] ?? $main)['memPeak'] - $base['memPeak']) / 1_024,
         ),
         'bootUs' => $runs['benchBoot']['us'] ?? null,
         'files' => is_array($files) ? $files['files'] : null,

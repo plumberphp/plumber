@@ -103,7 +103,7 @@ describe('ParameterCaster', function (): void {
         'int overflow falls back to float' => [
             fn() => plumberParamType(static fn(int|float $x) => 1),
             '99999999999999999999',
-            99999999999999999999.0,
+            99_999_999_999_999_999_999.0,
         ],
     ]);
 

@@ -144,24 +144,24 @@ describe('IdempotencyStoreInterface', function (): void {
         $store = $make();
         $response = new StoredResponse(201, ['Location' => ['/v1/users/1']], '{"data":{}}');
 
-        expect($store->claim('ci', 'k', 'f', 1000)->unwrap())->toBeNull()
-            ->and($store->claim('ci', 'k', 'f', 1001)->unwrapErr())->toEqual(new RequestInProgress())
-            ->and($store->claim('ci', 'k', 'other', 1001)->unwrapErr())->toEqual(new KeyReused())
-            ->and($store->claim('other caller', 'k', 'f', 1001)->unwrap())->toBeNull();
+        expect($store->claim('ci', 'k', 'f', 1_000)->unwrap())->toBeNull()
+            ->and($store->claim('ci', 'k', 'f', 1_001)->unwrapErr())->toEqual(new RequestInProgress())
+            ->and($store->claim('ci', 'k', 'other', 1_001)->unwrapErr())->toEqual(new KeyReused())
+            ->and($store->claim('other caller', 'k', 'f', 1_001)->unwrap())->toBeNull();
 
         $store->complete('ci', 'k', $response);
 
-        expect($store->claim('ci', 'k', 'f', 1002)->unwrap())->toEqual($response);
+        expect($store->claim('ci', 'k', 'f', 1_002)->unwrap())->toEqual($response);
     })->with('idempotency stores');
 
     it('frees a released key, and one older than a day', function (Closure $make): void {
         /** @var IdempotencyStoreInterface $store */
         $store = $make();
 
-        expect($store->claim('ci', 'k', 'f', 1000)->unwrap())->toBeNull();
+        expect($store->claim('ci', 'k', 'f', 1_000)->unwrap())->toBeNull();
         $store->release('ci', 'k');
-        expect($store->claim('ci', 'k', 'other', 1000)->unwrap())->toBeNull()
-            ->and($store->claim('ci', 'k', 'f', 1000 + IdempotencyStoreInterface::KEEP_SECONDS)->unwrap())->toBeNull();
+        expect($store->claim('ci', 'k', 'other', 1_000)->unwrap())->toBeNull()
+            ->and($store->claim('ci', 'k', 'f', 1_000 + IdempotencyStoreInterface::KEEP_SECONDS)->unwrap())->toBeNull();
     })->with('idempotency stores');
 });
 
@@ -225,19 +225,19 @@ describe('webhooks', function (): void {
         $secret = WebhookSecret::fromString(EXAMPLE_WEBHOOK_SECRET);
         $body = '{"test": 2432232314}';
 
-        expect($secret->sign('msg_p5jXN8AQM9LWM0D4loKWxJek', 1614265330, $body))
+        expect($secret->sign('msg_p5jXN8AQM9LWM0D4loKWxJek', 1_614_265_330, $body))
             ->toBe('v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE=');
     });
 
     it('verifies one of several signatures, and refuses a tampered, stale or incomplete message', function (): void {
         $secret = WebhookSecret::fromString(EXAMPLE_WEBHOOK_SECRET);
-        $signature = $secret->sign('msg_1', 1000, '{}');
-        $verify = static fn(string $id, string $timestamp, string $signatures, string $body, int $now = 1000): Result => $secret
+        $signature = $secret->sign('msg_1', 1_000, '{}');
+        $verify = static fn(string $id, string $timestamp, string $signatures, string $body, int $now = 1_000): Result => $secret
             ->verify($id, $timestamp, $signatures, $body, $now);
 
         expect($verify('msg_1', '1000', "v1,old {$signature}", '{}')->isOk())->toBeTrue()
             ->and($verify('msg_1', '1000', $signature, '{"x":1}')->unwrapErr())->toEqual(new InvalidSignature('No webhook-signature matches.'))
-            ->and($verify('msg_1', '1000', $signature, '{}', now: 1301)->unwrapErr()->reason)->toContain('too far')
+            ->and($verify('msg_1', '1000', $signature, '{}', now: 1_301)->unwrapErr()->reason)->toContain('too far')
             ->and($verify('', '1000', $signature, '{}')->isErr())->toBeTrue()
             ->and($verify('msg_1', 'soon', $signature, '{}')->isErr())->toBeTrue();
     });

@@ -43,7 +43,7 @@ use function substr_replace;
 final class Stream implements StreamInterface
 {
     /** Where php://temp moves its content to a file; a string stream grown past it does the same. */
-    private const int MEMORY_LIMIT = 2 * 1024 * 1024;
+    private const int MEMORY_LIMIT = 2 * 1_024 * 1_024;
 
     /** @var resource|null */
     private $resource;

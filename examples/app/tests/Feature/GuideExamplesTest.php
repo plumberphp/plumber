@@ -364,7 +364,7 @@ namespace App\Tests\Feature\GuideExamples {
                 ->and($stored['file'])->toMatch('/^[0-9a-f]{32}\.png$/')
                 ->and(file_get_contents("{$directory}/{$stored['file']}"))->toBe($png)
                 ->and($upload('<?php echo 1;'))->toBe([422, '{"error":"Send a PNG, JPEG or WebP image."}'])
-                ->and($upload($png, size: 3 * 1024 * 1024)[0])->toBe(413)
+                ->and($upload($png, size: 3 * 1_024 * 1_024)[0])->toBe(413)
                 ->and($upload('', UPLOAD_ERR_INI_SIZE))->toBe([400, '{"error":"Send one file as \"avatar\"."}'])
                 ->and(answer($app, 'POST', '/avatars')[0])->toBe(400)
                 ->and(scandir($directory))->toHaveCount(3); // ".", ".." and the one image

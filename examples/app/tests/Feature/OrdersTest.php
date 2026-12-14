@@ -49,7 +49,7 @@ describe('order intake, inline (no RABBITMQ_URL)', function (): void {
             ->toMatchArray(['id' => $id, 'total' => $total]);
     })->with([
         'temu' => ['temu', ['parent_order_sn' => 'PO-1', 'amount' => '19.90'], 'PO-1', 19.9],
-        'kaufland' => ['kaufland', ['id_order' => 'K-7', 'price_cents' => 4590], 'K-7', 45.9],
+        'kaufland' => ['kaufland', ['id_order' => 'K-7', 'price_cents' => 4_590], 'K-7', 45.9],
     ]);
 
     it('takes a webhook that is sent twice once', function (): void {

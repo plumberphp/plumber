@@ -25,12 +25,12 @@ use UnexpectedValueException;
 // @mago-expect lint:kan-defect
 final class Server
 {
-    private const int MAX_HEADERS = 8192;
+    private const int MAX_HEADERS = 8_192;
 
     /** Queued output a peer may fall behind by before it is dropped. */
     private const int MAX_OUT = 4_194_304;
 
-    private const int MAX_CONNECTIONS = 1024;
+    private const int MAX_CONNECTIONS = 1_024;
 
     /** Seconds of silence after which a connection is dropped. */
     private const int IDLE_SECONDS = 300;
@@ -204,7 +204,7 @@ final class Server
 
     private function receive(Connection $connection): void
     {
-        $data = fread($connection->socket, 65536);
+        $data = fread($connection->socket, 65_536);
 
         if ($data === false || $data === '') {
             // Readable and empty: the peer closed (or the read failed).

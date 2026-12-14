@@ -208,7 +208,7 @@ describe('order intake from marketplaces', function (): void {
 
         $webhooks = [
             ['temu', ['parent_order_sn' => 'PO-1', 'amount' => '19.90']],
-            ['kaufland', ['id_order' => 'K-7', 'price_cents' => 4590]],
+            ['kaufland', ['id_order' => 'K-7', 'price_cents' => 4_590]],
             ['woocommerce', ['id' => 301, 'total' => '12.00']],
             ['temu', ['parent_order_sn' => 'PO-1', 'amount' => '19.90']], // the marketplace retried
         ];

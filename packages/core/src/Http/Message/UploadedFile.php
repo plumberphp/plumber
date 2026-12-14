@@ -162,7 +162,7 @@ final class UploadedFile implements UploadedFileInterface
         $target = Stream::fromFile($to, 'wb');
 
         try {
-            while (!$source->eof() && ($chunk = $source->read(8192)) !== '') {
+            while (!$source->eof() && ($chunk = $source->read(8_192)) !== '') {
                 $target->write($chunk);
             }
         } finally {

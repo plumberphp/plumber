@@ -24,7 +24,7 @@ use PDOException;
 final readonly class ConstraintViolation implements JsonSerializable
 {
     // ER_CHECK_CONSTRAINT_VIOLATED, which MySQL 8.0.16+ reports with the generic SQLSTATE HY000.
-    private const int MYSQL_CHECK_VIOLATED = 3819;
+    private const int MYSQL_CHECK_VIOLATED = 3_819;
 
     public function __construct(
         public string $sqlState,

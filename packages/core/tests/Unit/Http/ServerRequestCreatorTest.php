@@ -69,7 +69,7 @@ describe('ServerRequestCreator basics', function (): void {
         expect($content)->toBe("POST\n{$body}");
     })->with([
         'JSON' => ['{"name":"plumber"}'],
-        'longer than one read' => [str_repeat('0123456789', 3000)],
+        'longer than one read' => [str_repeat('0123456789', 3_000)],
     ]);
 
     it('defaults the method to GET', function (): void {
@@ -251,7 +251,7 @@ describe('ServerRequestCreator URI handling', function (): void {
         $r = ($this->make)();
 
         expect($r->getUri()->getHost())->toBe('[::1]')
-            ->and($r->getUri()->getPort())->toBe(8080)
+            ->and($r->getUri()->getPort())->toBe(8_080)
             ->and($r->getHeaderLine('Host'))->toBe('[::1]:8080');
     });
 

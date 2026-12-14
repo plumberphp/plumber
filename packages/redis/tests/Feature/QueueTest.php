@@ -165,7 +165,7 @@ it('caps the backoff shift so a high attempt count cannot overflow', function ()
     $envelope = json_encode(['id' => 'x', 'job' => RedisBoom::class, 'payload' => [], 'attempts' => 69]);
     $this->redis->lpush("{$this->prefix}default", [$envelope]);
 
-    $before = (int) (microtime(true) * 1000);
+    $before = (int) (microtime(true) * 1_000);
     $queue->work(maxJobs: 1);
 
     $scores = $this->redis->zrange("{$this->prefix}default:delayed", 0, -1, ['withscores' => true]);
@@ -187,7 +187,7 @@ it('caps the delay of a retry at maxBackoffMs, even for a huge backoffMs', funct
     $envelope = json_encode(['id' => 'x', 'job' => RedisBoom::class, 'payload' => [], 'attempts' => 30]);
     $this->redis->lpush("{$this->prefix}default", [$envelope]);
 
-    $before = (int) (microtime(true) * 1000);
+    $before = (int) (microtime(true) * 1_000);
     $queue->work(maxJobs: 1);
 
     $scores = $this->redis->zrange("{$this->prefix}default:delayed", 0, -1, ['withscores' => true]);

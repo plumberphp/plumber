@@ -389,7 +389,7 @@ describe('plumber-database skill: bind it once', function (): void {
         $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'app', 'DB_PASSWORD' => 'secret'];
 
         expect($boot($env)->port)
-            ->toBe(3306)
+            ->toBe(3_306)
             ->and($boot($env)->host)
             ->toBe('localhost')
             ->and($boot($env)->charset)

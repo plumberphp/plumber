@@ -41,4 +41,4 @@ foreach ($spec['headers'] as $name => $values) {
     }
 }
 
-new SapiEmitter($spec['chunk'] ?? 8192)->emit($response);
+new SapiEmitter($spec['chunk'] ?? 8_192)->emit($response);

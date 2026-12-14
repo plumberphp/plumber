@@ -25,21 +25,21 @@ describe('database errors', function (): void {
 
     it('keeps the parameters and the driver\'s message out of JSON', function (): void {
         $notFound = new RowNotFound('SELECT id FROM users WHERE token = ?', ['secret-token']);
-        $violation = new ConstraintViolation('23000', "Duplicate entry 'secret@x.io' for key 'users.email'", 1062);
+        $violation = new ConstraintViolation('23000', "Duplicate entry 'secret@x.io' for key 'users.email'", 1_062);
 
         expect(json_encode($notFound))->toBe('{"sql":"SELECT id FROM users WHERE token = ?"}')
             ->and(json_encode($violation))->toBe('{"sqlState":"23000","driverCode":1062}');
     });
 
     it('carries the driver\'s code, which tells MySQL violations apart', function (int $code): void {
-        $e = new PDOException('violation', 23000);
+        $e = new PDOException('violation', 23_000);
         $e->errorInfo = ['23000', $code, 'violation'];
 
         expect(ConstraintViolation::from($e)?->driverCode)->toBe($code);
-    })->with(['duplicate key' => [1062], 'missing parent row' => [1452], 'NOT NULL' => [1048]]);
+    })->with(['duplicate key' => [1_062], 'missing parent row' => [1_452], 'NOT NULL' => [1_048]]);
 
     it('has no driver code when the driver gave none', function (): void {
-        expect(ConstraintViolation::from(new PDOException('violation', 23000))?->driverCode)->toBeNull();
+        expect(ConstraintViolation::from(new PDOException('violation', 23_000))?->driverCode)->toBeNull();
     });
 
     it('says what to do about a setting, ready for an exception', function (): void {
@@ -88,9 +88,9 @@ describe('database errors', function (): void {
             expect($violation->sqlState)->toBe('23000')->and($violation->message)->toBe($e->getMessage());
         }
     })->with([
-        'ER_CHECK_CONSTRAINT_VIOLATED' => ['HY000', 3819, true],
-        'lock wait timeout' => ['HY000', 1205, false],
+        'ER_CHECK_CONSTRAINT_VIOLATED' => ['HY000', 3_819, true],
+        'lock wait timeout' => ['HY000', 1_205, false],
         'no driver code' => ['HY000', null, false],
-        'code 3819 under another SQLSTATE' => ['42000', 3819, false],
+        'code 3819 under another SQLSTATE' => ['42000', 3_819, false],
     ]);
 });

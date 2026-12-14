@@ -27,7 +27,7 @@ describe('Uri parsing', function (): void {
         expect($u->getScheme())->toBe('https')
             ->and($u->getUserInfo())->toBe('user:pa%20ss')
             ->and($u->getHost())->toBe('example.com')
-            ->and($u->getPort())->toBe(8443)
+            ->and($u->getPort())->toBe(8_443)
             ->and($u->getAuthority())->toBe('user:pa%20ss@example.com:8443')
             ->and($u->getPath())->toBe('/a/b%20c')
             ->and($u->getQuery())->toBe('x=1&y=2')
@@ -51,7 +51,7 @@ describe('Uri parsing', function (): void {
         ['wss://a:443/', null],
         ['http://a:443/', 443],
         ['https://a:80/', 80],
-        ['http://a:8080/', 8080],
+        ['http://a:8080/', 8_080],
         ['gopher://a:80/', 80],
         ['//a:80/', 80],
         ['http://a/', null],
@@ -59,7 +59,7 @@ describe('Uri parsing', function (): void {
 
     it('accepts port 0 and the maximum port', function (): void {
         expect((new Uri('http://a:0/'))->getPort())->toBe(0)
-            ->and((new Uri('http://a:65535/'))->getPort())->toBe(65535);
+            ->and((new Uri('http://a:65535/'))->getPort())->toBe(65_535);
     });
 
     it('rejects out-of-range ports', function (): void {
@@ -69,7 +69,7 @@ describe('Uri parsing', function (): void {
     it('parses IPv6 hosts', function (): void {
         $u = new Uri('http://[::1]:8080/x');
 
-        expect($u->getHost())->toBe('[::1]')->and($u->getPort())->toBe(8080)->and($u->getAuthority())->toBe('[::1]:8080');
+        expect($u->getHost())->toBe('[::1]')->and($u->getPort())->toBe(8_080)->and($u->getAuthority())->toBe('[::1]:8080');
     });
 
     it('handles reference forms', function (string $uri, array $expected): void {
@@ -175,10 +175,10 @@ describe('Uri withers', function (): void {
 
         expect($u->withPort(null)->getPort())->toBeNull()
             ->and($u->withPort(0)->getPort())->toBe(0)
-            ->and($u->withPort(65535)->getPort())->toBe(65535)
+            ->and($u->withPort(65_535)->getPort())->toBe(65_535)
             ->and($u->withPort(80)->getPort())->toBeNull()
             ->and(fn() => $u->withPort(-1))->toThrow(InvalidArgumentException::class, 'Invalid port')
-            ->and(fn() => $u->withPort(65536))->toThrow(InvalidArgumentException::class);
+            ->and(fn() => $u->withPort(65_536))->toThrow(InvalidArgumentException::class);
     });
 
     it('withPath/withQuery/withFragment encode and strip leading delimiters', function (): void {
@@ -246,7 +246,7 @@ describe('Uri __toString', function (): void {
     });
 
     it('has no authority without a host, even when userinfo and port are set', function (): void {
-        $u = (new Uri())->withUserInfo('u')->withPort(8080);
+        $u = (new Uri())->withUserInfo('u')->withPort(8_080);
 
         expect($u->getAuthority())->toBe('')->and((string) $u)->toBe('');
     });
@@ -254,11 +254,11 @@ describe('Uri __toString', function (): void {
 
 describe('Uri::fromValidParts()', function (): void {
     it('builds the same URI as the withers would', function (): void {
-        $parts = Uri::fromValidParts('https', 'api.example.com', 8443, '/a b/ü', '?q=1 2');
+        $parts = Uri::fromValidParts('https', 'api.example.com', 8_443, '/a b/ü', '?q=1 2');
         $withers = new Uri()
             ->withScheme('https')
             ->withHost('api.example.com')
-            ->withPort(8443)
+            ->withPort(8_443)
             ->withPath('/a b/ü')
             ->withQuery('?q=1 2');
 

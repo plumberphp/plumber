@@ -27,12 +27,12 @@ function databaseTlsCert(string $name): string
 
 function databaseTlsMySql(?string $ca, string $host = '127.0.0.1', array $options = []): Database
 {
-    return new Database(new MySql('app', 'app', 'secret', host: $host, port: 13306, options: $options, sslCa: $ca));
+    return new Database(new MySql('app', 'app', 'secret', host: $host, port: 13_306, options: $options, sslCa: $ca));
 }
 
 function databaseTlsPostgres(?SslMode $mode, ?string $ca, string $host = 'localhost'): Database
 {
-    return new Database(new Postgres('app', 'app', 'secret', host: $host, port: 15432, sslMode: $mode, sslRootCert: $ca));
+    return new Database(new Postgres('app', 'app', 'secret', host: $host, port: 15_432, sslMode: $mode, sslRootCert: $ca));
 }
 
 function databaseTlsOne(Database $db): int

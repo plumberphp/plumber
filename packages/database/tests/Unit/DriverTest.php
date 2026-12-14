@@ -52,8 +52,8 @@ function databaseFakeLockServer(string $function, int|null $answer, array &$call
 
 // A driver whose PDO extension is missing has nothing to test: leave it out rather than fail
 dataset('server drivers', fn(): array => array_filter([
-    'MySql' => extension_loaded('pdo_mysql') ? [MySql::class, 3306] : null,
-    'Postgres' => extension_loaded('pdo_pgsql') ? [Postgres::class, 5432] : null,
+    'MySql' => extension_loaded('pdo_mysql') ? [MySql::class, 3_306] : null,
+    'Postgres' => extension_loaded('pdo_pgsql') ? [Postgres::class, 5_432] : null,
 ]));
 
 describe('Database::PDO_DEFAULTS', function (): void {
@@ -110,7 +110,7 @@ describe('fromEnvironment()', function (): void {
     })->with('server drivers')->with(['', 'abc', '0', '65536', '3306x']);
 
     it('reads a valid port', function (string $driver) use ($required): void {
-        expect($driver::fromEnvironment([...$required, 'DB_PORT' => '6543'])->unwrap()->port)->toBe(6543);
+        expect($driver::fromEnvironment([...$required, 'DB_PORT' => '6543'])->unwrap()->port)->toBe(6_543);
     })->with('server drivers');
 
     it('reports a value that would inject a connection parameter, without quoting it', function (
@@ -247,14 +247,14 @@ describe('MySql', function (): void {
     it('tells a lost connection from a failed statement', function (PDOException $e, bool $lost): void {
         expect(new MySql('app', 'root', '')->isConnectionLost($e))->toBe($lost);
     })->with([
-        'gone away (2006)' => [databasePdoError('HY000', 2006), true],
-        'lost during query (2013)' => [databasePdoError('HY000', 2013), true],
-        'MariaDB idle disconnect (4031)' => [databasePdoError('HY000', 4031), true],
-        'SQLSTATE class 08' => [databasePdoError('08S01', 2002), true],
-        'syntax error' => [databasePdoError('42000', 1064), false],
-        'duplicate key' => [databasePdoError('23000', 1062), false],
-        'lock wait timeout' => [databasePdoError('HY000', 1205), false],
-        'deadlock' => [databasePdoError('40001', 1213), false],
+        'gone away (2006)' => [databasePdoError('HY000', 2_006), true],
+        'lost during query (2013)' => [databasePdoError('HY000', 2_013), true],
+        'MariaDB idle disconnect (4031)' => [databasePdoError('HY000', 4_031), true],
+        'SQLSTATE class 08' => [databasePdoError('08S01', 2_002), true],
+        'syntax error' => [databasePdoError('42000', 1_064), false],
+        'duplicate key' => [databasePdoError('23000', 1_062), false],
+        'lock wait timeout' => [databasePdoError('HY000', 1_205), false],
+        'deadlock' => [databasePdoError('40001', 1_213), false],
         'no errorInfo' => [new PDOException('plain'), false],
         'SQLSTATE class 08 as the code only' => [databasePdoCodeOnly('08006'), true],
     ]);
@@ -264,7 +264,7 @@ describe('Postgres', function (): void {
     beforeEach(fn() => extension_loaded('pdo_pgsql') || $this->markTestSkipped('pdo_pgsql is not loaded'));
 
     it('builds the DSN', function (): void {
-        expect(new Postgres('app', 'u', 'p', host: 'db.internal', port: 6543)->dsn)
+        expect(new Postgres('app', 'u', 'p', host: 'db.internal', port: 6_543)->dsn)
             ->toBe('pgsql:host=db.internal;port=6543;dbname=app')
             ->and(new Postgres('app', 'u', 'p', sslMode: SslMode::VerifyFull, sslRootCert: '/etc/ssl/ca.pem')->dsn)
             ->toBe('pgsql:host=localhost;port=5432;dbname=app;sslmode=verify-full;sslrootcert=/etc/ssl/ca.pem');

@@ -30,7 +30,7 @@ $sent = false;
 stream_set_timeout($socket, 0, 200_000);
 
 while (microtime(true) < $deadline && !feof($socket)) {
-    $buffer .= (string) fread($socket, 65536);
+    $buffer .= (string) fread($socket, 65_536);
 
     if (!$sent && ($end = strpos($buffer, "\r\n\r\n")) !== false) {
         $buffer = substr($buffer, $end + 4);

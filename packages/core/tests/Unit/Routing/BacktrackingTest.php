@@ -36,7 +36,7 @@ afterEach(function (): void {
 
 describe('linear matching of segments with several placeholders', function (): void {
     it('neither throws nor hangs on a long run of separators', function (string $pattern, string $tail): void {
-        $path = '/' . str_repeat('-', 20000) . $tail;
+        $path = '/' . str_repeat('-', 20_000) . $tail;
 
         [$routed, $alone, $seconds] = plumberBacktrackingProbe($pattern, $path);
 
@@ -52,10 +52,10 @@ describe('linear matching of segments with several placeholders', function (): v
     ]);
 
     it('finds the right split in a long run of separators', function (): void {
-        [$routed, $alone, $seconds] = plumberBacktrackingProbe('/{a}-{b?}', '/' . str_repeat('-', 20000) . '.jsox');
+        [$routed, $alone, $seconds] = plumberBacktrackingProbe('/{a}-{b?}', '/' . str_repeat('-', 20_000) . '.jsox');
 
         expect($routed)->not->toBeNull()
-            ->and($routed['a'])->toBe(str_repeat('-', 19999))
+            ->and($routed['a'])->toBe(str_repeat('-', 19_999))
             ->and($routed['b'])->toBe('.jsox')
             ->and($alone)->toBe($routed)
             ->and($seconds)->toBeLessThan(2.0);
@@ -63,15 +63,15 @@ describe('linear matching of segments with several placeholders', function (): v
 
     it('matches a long run of dashes as a={n-1} dashes, b=one', function (): void {
         // "/-----": the first variable is as long as possible, the second needs one character.
-        [$routed, $alone] = plumberBacktrackingProbe('/{a}-{b}', '/' . str_repeat('-', 20000));
+        [$routed, $alone] = plumberBacktrackingProbe('/{a}-{b}', '/' . str_repeat('-', 20_000));
 
-        expect($routed)->toBe(['a' => str_repeat('-', 19998), 'b' => '-'])->and($alone)->toBe($routed);
+        expect($routed)->toBe(['a' => str_repeat('-', 19_998), 'b' => '-'])->and($alone)->toBe($routed);
     });
 
     it('matches {a}-{b}.{c} when the dashes come after the dot', function (): void {
-        [$routed, $alone, $seconds] = plumberBacktrackingProbe('/{a}-{b}.{c}', '/p-q.r' . str_repeat('-', 8000));
+        [$routed, $alone, $seconds] = plumberBacktrackingProbe('/{a}-{b}.{c}', '/p-q.r' . str_repeat('-', 8_000));
 
-        expect($routed)->toBe(['a' => 'p', 'b' => 'q', 'c' => 'r' . str_repeat('-', 8000)])
+        expect($routed)->toBe(['a' => 'p', 'b' => 'q', 'c' => 'r' . str_repeat('-', 8_000)])
             ->and($alone)->toBe($routed)
             ->and($seconds)->toBeLessThan(2.0);
     });
@@ -80,7 +80,7 @@ describe('linear matching of segments with several placeholders', function (): v
         string $pattern,
         string $prefix,
     ): void {
-        [$routed, $alone] = plumberBacktrackingProbe($pattern, $prefix . str_repeat('-', 20000) . '/');
+        [$routed, $alone] = plumberBacktrackingProbe($pattern, $prefix . str_repeat('-', 20_000) . '/');
 
         expect($routed)->toBeNull()->and($alone)->toBeNull();
     })->with([
@@ -91,7 +91,7 @@ describe('linear matching of segments with several placeholders', function (): v
     it('reports 404 for a split segment that fails, with the default backtrack limit', function (): void {
         $router = new Router();
         $router->get('/{a}-{b}', static fn() => null);
-        $result = $router->match(Method::Get, '/' . str_repeat('-', 20000) . '/');
+        $result = $router->match(Method::Get, '/' . str_repeat('-', 20_000) . '/');
 
         expect($result->isErr())->toBeTrue()
             ->and($result->unwrapErr())->toBeInstanceOf(RouteNotFound::class);
@@ -106,15 +106,15 @@ describe('documented limitation: loud failure, never a silent 404', function ():
 
         expect(static fn() => $route->matches($path))->toThrow(RuntimeException::class, 'Route matching failed');
     })->with([
-        'custom constraints' => ['/{a:[a-z-]+}-{b:[a-z-]+}', '/' . str_repeat('-', 20000) . 'x/'],
-        'optional slash placeholder after it' => ['/{a}-{b}/{x?}', '/' . str_repeat('-', 20000) . '/'],
+        'custom constraints' => ['/{a:[a-z-]+}-{b:[a-z-]+}', '/' . str_repeat('-', 20_000) . 'x/'],
+        'optional slash placeholder after it' => ['/{a}-{b}/{x?}', '/' . str_repeat('-', 20_000) . '/'],
     ]);
 
     it('throws a RuntimeException through a Router too', function (): void {
         $router = new Router();
         $router->get('/{a:[a-z-]+}-{b:[a-z-]+}', static fn() => null);
 
-        expect(static fn() => $router->match(Method::Get, '/' . str_repeat('-', 20000) . 'x/'))
+        expect(static fn() => $router->match(Method::Get, '/' . str_repeat('-', 20_000) . 'x/'))
             ->toThrow(RuntimeException::class, 'Route matching failed');
     });
 });

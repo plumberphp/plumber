@@ -66,7 +66,7 @@ final class ScriptedPdo extends PDO
     }
 
     /** @param int|string|null $errorCode */
-    public static function lost(int $driverCode = 2006, string $sqlState = 'HY000'): PDOException
+    public static function lost(int $driverCode = 2_006, string $sqlState = 'HY000'): PDOException
     {
         $e = new PDOException('MySQL server has gone away');
         $e->errorInfo = [$sqlState, $driverCode, 'MySQL server has gone away'];

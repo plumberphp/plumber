@@ -86,7 +86,7 @@ final class Postgres implements DriverInterface
         #[\SensitiveParameter]
         string $password,
         public readonly string $host = 'localhost',
-        public readonly int $port = 5432,
+        public readonly int $port = 5_432,
         public readonly array $options = [],
         ?SslMode $sslMode = null,
         public readonly ?string $sslRootCert = null,

@@ -72,12 +72,12 @@ $app->post('/avatars', static function (ServerRequestInterface $request, Respond
     }
 
     $size = $file->getSize();
-    if ($size === null || $size > 2 * 1024 * 1024) {
+    if ($size === null || $size > 2 * 1_024 * 1_024) {
         throw new HttpException(413, 'The image must be at most 2 MiB.');
     }
 
     // The type from the file's first bytes, not from the client's Content-Type.
-    $extension = match (new finfo(FILEINFO_MIME_TYPE)->buffer($file->getStream()->read(4096))) {
+    $extension = match (new finfo(FILEINFO_MIME_TYPE)->buffer($file->getStream()->read(4_096))) {
         'image/png' => 'png',
         'image/jpeg' => 'jpg',
         'image/webp' => 'webp',

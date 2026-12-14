@@ -103,7 +103,7 @@ describe('MethodTable', function (): void {
         $router->any('/a/{x}', static fn() => null);
         $router->any('/{slug}', static fn() => null);
         $router->any('/a/b/c/{d}', static fn() => null);
-        $path = str_repeat('/a', 128000);
+        $path = str_repeat('/a', 128_000);
 
         gc_collect_cycles();
         $before = memory_get_peak_usage();
@@ -111,13 +111,13 @@ describe('MethodTable', function (): void {
         $growth = memory_get_peak_usage() - $before;
 
         expect($result->isErr())->toBeTrue()
-            ->and($growth)->toBeLessThan(8 * 1024 * 1024);
+            ->and($growth)->toBeLessThan(8 * 1_024 * 1_024);
     });
 
     it('still matches a deep path that a route does cover', function (): void {
         $router = new Router();
         $router->any('/{path:.+}', static fn() => null);
-        $path = str_repeat('/a', 128000);
+        $path = str_repeat('/a', 128_000);
 
         $found = $router->match(Method::Get, $path)->unwrap();
 

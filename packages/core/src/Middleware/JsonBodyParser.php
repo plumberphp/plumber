@@ -20,7 +20,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  */
 final readonly class JsonBodyParser implements MiddlewareInterface
 {
-    private const int CHUNK_SIZE = 8192;
+    private const int CHUNK_SIZE = 8_192;
 
     /**
      * The largest body decoded (128 KiB). PHP array hashing is unseeded, so keys chosen to collide make decoding

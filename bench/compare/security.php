@@ -26,7 +26,7 @@ function checks(): array
 {
     $json = ['Content-Type: application/json'];
     $deep = str_repeat('[', 10_000) . str_repeat(']', 10_000);
-    $big = '{"blob":"' . str_repeat('x', 8 * 1024 * 1024) . '"}';
+    $big = '{"blob":"' . str_repeat('x', 8 * 1_024 * 1_024) . '"}';
     $parsed = static fn(string $body): bool => isset(json_decode($body, true)['body']['name']);
 
     return [

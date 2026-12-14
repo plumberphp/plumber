@@ -18,7 +18,7 @@ use RuntimeException;
 // @mago-expect lint:cyclomatic-complexity
 final readonly class SapiEmitter implements EmitterInterface
 {
-    private const int CHUNK_SIZE = 8192;
+    private const int CHUNK_SIZE = 8_192;
 
     /**
      * A body of known size up to this goes out in one write: every write is a trip to the server (a cgo call under

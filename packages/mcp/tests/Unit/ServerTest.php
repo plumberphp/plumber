@@ -111,6 +111,6 @@ it('serves the app over MCP on STDIO', function (): void {
     $service = json_decode($responses[8]['result']['content'][0]['text'] ?? '', true);
     expect($service['type'] ?? null)->toBe(PoliteGreeter::class);
 
-    expect($responses[9]['error']['code'] ?? null)->toBe(-32602)
+    expect($responses[9]['error']['code'] ?? null)->toBe(-32_602)
         ->and($responses[10]['result']['content'][0]['text'] ?? '')->toBe('/users/7?tab=posts');
 });

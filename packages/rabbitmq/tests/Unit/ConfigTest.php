@@ -10,7 +10,7 @@ it('reads a DSN', function (): void {
     expect($config->host)
         ->toBe('mq.internal')
         ->and($config->port)
-        ->toBe(5673)
+        ->toBe(5_673)
         ->and($config->user)
         ->toBe('ada')
         ->and($config->password)
@@ -22,7 +22,7 @@ it('reads a DSN', function (): void {
 it('defaults port, credentials and vhost', function (): void {
     $config = Config::fromDsn('amqp://mq');
 
-    expect([$config->port, $config->user, $config->password, $config->vhost])->toBe([5672, 'guest', 'guest', '/']);
+    expect([$config->port, $config->user, $config->password, $config->vhost])->toBe([5_672, 'guest', 'guest', '/']);
 });
 
 it('rejects anything that is not an amqp DSN', function (string $dsn): void {
@@ -32,7 +32,7 @@ it('rejects anything that is not an amqp DSN', function (string $dsn): void {
 it('reads amqps and heartbeat, defaulting the TLS port', function (): void {
     $config = Config::fromDsn('amqps://mq?heartbeat=30');
 
-    expect([$config->tls, $config->port, $config->heartbeat])->toBe([true, 5671, 30]);
+    expect([$config->tls, $config->port, $config->heartbeat])->toBe([true, 5_671, 30]);
 });
 
 it('keeps the password out of dumps', function (): void {

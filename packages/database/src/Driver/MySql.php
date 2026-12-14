@@ -28,7 +28,7 @@ final class MySql implements DriverInterface
     private const int CONNECT_TIMEOUT = 10;
 
     // Server has gone away, lost connection during query, disconnected for inactivity (MariaDB).
-    private const array CONNECTION_LOST = [2006, 2013, 4031];
+    private const array CONNECTION_LOST = [2_006, 2_013, 4_031];
 
     // A ";" would add a DSN parameter of its own; pdo_mysql reads the DSN as a C string, so a NUL would cut off the rest.
     private const string UNSAFE = '/[;\x00]/';
@@ -70,7 +70,7 @@ final class MySql implements DriverInterface
         #[\SensitiveParameter]
         string $password,
         public readonly string $host = 'localhost',
-        public readonly int $port = 3306,
+        public readonly int $port = 3_306,
         public readonly string $charset = 'utf8mb4',
         public readonly array $options = [],
         public readonly ?string $sslCa = null,

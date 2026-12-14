@@ -156,8 +156,8 @@ describe('TaskController', function (): void {
 
         $response = $app->handle(Requests::make('GET', '/api/tasks/stream', ['Last-Event-ID' => '1']));
         $body = $response->getBody();
-        $hello = $body->read(8192);
-        $change = $body->read(8192);
+        $hello = $body->read(8_192);
+        $change = $body->read(8_192);
         $body->close();
 
         expect($response->getHeaderLine('Content-Type'))->toBe('text/event-stream')

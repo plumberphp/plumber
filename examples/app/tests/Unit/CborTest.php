@@ -11,11 +11,11 @@ describe('Cbor', function (): void {
         [0, '00'],
         [23, '17'],
         [24, '1818'],
-        [1000, '1903e8'],
+        [1_000, '1903e8'],
         [1_000_000, '1a000f4240'],
         [4_294_967_296, '1b0000000100000000'],
         [-1, '20'],
-        [-1000, '3903e7'],
+        [-1_000, '3903e7'],
         [1.1, 'fb3ff199999999999a'],
         [false, 'f4'],
         [true, 'f5'],
@@ -41,7 +41,7 @@ describe('Cbor', function (): void {
     ]);
 
     it('decodes single-precision floats', function (): void {
-        expect(Cbor::decode(hex2bin('fa47c35000')))->toBe(100000.0);
+        expect(Cbor::decode(hex2bin('fa47c35000')))->toBe(100_000.0);
     });
 
     it('refuses what it cannot or must not decode', function (string $hex): void {

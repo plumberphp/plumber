@@ -210,7 +210,7 @@ final class Database implements DatabaseInterface
             }
 
             // Don't overshoot a short timeout: sleep the poll interval, or the time left (ns -> us) if that is less.
-            usleep(max(0, (int) min(self::LOCK_POLL_MICROSECONDS, $remaining / 1000)));
+            usleep(max(0, (int) min(self::LOCK_POLL_MICROSECONDS, $remaining / 1_000)));
         }
 
         $pdo = $this->pdo();

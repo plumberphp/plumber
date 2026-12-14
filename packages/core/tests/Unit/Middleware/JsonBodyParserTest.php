@@ -290,7 +290,7 @@ describe('JsonBodyParser', function (): void {
         ): void {
             $parser = new JsonBodyParser(maxBytes: 100);
             $body = new TestStream(
-                '[' . str_repeat('1,', 5000) . '1]',
+                '[' . str_repeat('1,', 5_000) . '1]',
                 seekable: false,
                 sizeKnown: false,
                 neverEof: $neverEof,

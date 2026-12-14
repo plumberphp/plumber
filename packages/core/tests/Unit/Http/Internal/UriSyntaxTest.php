@@ -55,7 +55,7 @@ describe('UriSyntax::components', function (): void {
             'scheme' => 'https',
             'userInfo' => 'U:P',
             'host' => 'host.test',
-            'port' => 8443,
+            'port' => 8_443,
             'path' => '/a%20b',
             'query' => 'q=1%202',
             'fragment' => 'f%20g',

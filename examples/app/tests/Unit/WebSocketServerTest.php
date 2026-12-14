@@ -40,7 +40,7 @@ final class WsClient
     {
         for ($i = 0; $i < 4; $i++) {
             $this->server->tick(0.01);
-            $this->buffer .= (string) fread($this->socket, 65536);
+            $this->buffer .= (string) fread($this->socket, 65_536);
         }
     }
 
@@ -158,7 +158,7 @@ describe('WebSocket Server', function (): void {
     });
 
     it('closes with the right code', function (string $path, string $frame, int $code): void {
-        $server = wsServer(1000);
+        $server = wsServer(1_000);
         $c = new WsClient($server, $path);
         $c->head();
         $c->frame();
@@ -171,17 +171,17 @@ describe('WebSocket Server', function (): void {
         $m = static fn(Opcode $o, string $p): string => Frame::encode($o, $p, mask: true);
 
         return [
-            'text on /cbor' => ['/cbor', $m(Opcode::Text, '{}'), 1003],
-            'binary on /json' => ['/json', $m(Opcode::Binary, '{}'), 1003],
-            'bad CBOR' => ['/cbor', $m(Opcode::Binary, "\x19\x03"), 1007],
-            'bad JSON' => ['/json', $m(Opcode::Text, '{'), 1007],
-            'unmasked frame' => ['/json', Frame::encode(Opcode::Text, '{}'), 1002],
-            'frame over the limit' => ['/json', $m(Opcode::Text, str_repeat('x', 2000)), 1002],
-            'unknown opcode' => ['/json', "\x83\x80xxxx", 1002],
-            'reserved bits' => ['/json', "\xc1\x80xxxx", 1002],
-            'continuation without a message' => ['/json', $m(Opcode::Continuation, 'x'), 1002],
-            'fragmented ping' => ['/json', chr(0x09) . "\x80xxxx", 1002],
-            'client close' => ['/json', $m(Opcode::Close, pack('n', 1000)), 1000],
+            'text on /cbor' => ['/cbor', $m(Opcode::Text, '{}'), 1_003],
+            'binary on /json' => ['/json', $m(Opcode::Binary, '{}'), 1_003],
+            'bad CBOR' => ['/cbor', $m(Opcode::Binary, "\x19\x03"), 1_007],
+            'bad JSON' => ['/json', $m(Opcode::Text, '{'), 1_007],
+            'unmasked frame' => ['/json', Frame::encode(Opcode::Text, '{}'), 1_002],
+            'frame over the limit' => ['/json', $m(Opcode::Text, str_repeat('x', 2_000)), 1_002],
+            'unknown opcode' => ['/json', "\x83\x80xxxx", 1_002],
+            'reserved bits' => ['/json', "\xc1\x80xxxx", 1_002],
+            'continuation without a message' => ['/json', $m(Opcode::Continuation, 'x'), 1_002],
+            'fragmented ping' => ['/json', chr(0x09) . "\x80xxxx", 1_002],
+            'client close' => ['/json', $m(Opcode::Close, pack('n', 1_000)), 1_000],
         ];
     });
 
@@ -195,14 +195,14 @@ describe('WebSocket Server', function (): void {
         $c->send($big . chr(0x00) . chr(0x80 | 100) . 'kkkk' . str_repeat('x', 100));
 
         [$opcode, $payload] = $c->frame();
-        expect($opcode)->toBe(Opcode::Close)->and(unpack('n', $payload)[1])->toBe(1009);
+        expect($opcode)->toBe(Opcode::Close)->and(unpack('n', $payload)[1])->toBe(1_009);
 
         $d = new WsClient($server, '/json');
         $d->head();
         $d->frame();
         $d->send($big . Frame::encode(Opcode::Text, '{}', mask: true));
         [, $payload] = $d->frame();
-        expect(unpack('n', $payload)[1])->toBe(1002);
+        expect(unpack('n', $payload)[1])->toBe(1_002);
         $server->close();
     });
 
@@ -217,7 +217,7 @@ describe('WebSocket Server', function (): void {
         'plain GET' => ["GET /json HTTP/1.1\r\nHost: x\r\n\r\n", '400'],
         'bad key' => ["GET /json HTTP/1.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: x\r\nSec-WebSocket-Version: 13\r\n\r\n", '400'],
         'POST' => ["POST /json HTTP/1.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: " . 'a2tra2tra2tra2tra2tra2s=' . "\r\nSec-WebSocket-Version: 13\r\n\r\n", '400'],
-        'endless headers' => ["GET /json HTTP/1.1\r\nX: " . str_repeat('a', 9000), '431'],
+        'endless headers' => ["GET /json HTTP/1.1\r\nX: " . str_repeat('a', 9_000), '431'],
     ]);
 
     it('drops a client that hangs up and refuses to bind a taken address', function (): void {
