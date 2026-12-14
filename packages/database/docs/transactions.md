@@ -98,6 +98,9 @@ The rules around the work:
   the database.
 - A failing `COMMIT` (a deferred constraint, a dead connection) is not an `Err`. It throws the
   `PDOException`, after the transaction is rolled back, or the connection dropped when it can't be.
+- DDL (`CREATE`, `ALTER`, `DROP`) on MySQL and MariaDB commits implicitly: the transaction has already ended when the
+  work returns, `transaction()` does not commit again, and a rollback after it has nothing to undo. Keep schema
+  changes out of a transaction that must be atomic.
 
 ### PostgreSQL aborts a failed transaction
 
