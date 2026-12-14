@@ -106,12 +106,9 @@ Here the middleware saves the user in a shared service. A request without an `x-
 previous request's user:
 
 ```php [bootstrap.php: wrong]
-use Plumber\App;
-use Plumber\Container\Container;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\MiddlewareInterface;
-use Psr\Http\Server\RequestHandlerInterface;
+use Plumber\{App, Container\Container};
+use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
+use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
 
 final class CurrentUser
 {

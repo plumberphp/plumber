@@ -10,8 +10,7 @@ composer require plumberphp/database
 ```
 
 ```php
-use Plumber\Database\Database;
-use Plumber\Database\Driver\Sqlite;
+use Plumber\{Database\Database, Database\Driver\Sqlite};
 
 $db = new Database(new Sqlite()); // in memory; or Postgres / MySql, see below
 
@@ -75,10 +74,8 @@ On a server, read the connection from the environment. An `Err` says which varia
 message at boot (`unwrap()` would only say "Called unwrap() on Err"):
 
 ```php
-use Plumber\Database\Database;
-use Plumber\Database\Driver\Postgres; // or MySql
-use Plumber\Database\Error\InvalidSetting;
-use Plumber\Database\Error\MissingSetting;
+use Plumber\{Database\Database, Database\Driver\Postgres, Database\Error\InvalidSetting, Database\Error\MissingSetting};
+// or MySql
 
 $db = new Database(Postgres::fromEnvironment()->unwrapOrElse(
     static fn(MissingSetting|InvalidSetting $e): never => throw new LogicException($e->message),

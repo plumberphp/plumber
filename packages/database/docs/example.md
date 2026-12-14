@@ -67,13 +67,11 @@ use Closure;
 use DateTimeImmutable;
 use DateTimeZone;
 use Plumber\Database\Contract\DatabaseInterface;
-use Plumber\Database\Error\LockNotAcquired;
-use Plumber\Database\Error\RowNotFound;
+use Plumber\Database\Error\{LockNotAcquired, RowNotFound};
 use Plumber\Database\ValueObject\Row;
 use Plumber\Result\Result;
 
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use function Plumber\{Result\err, Result\ok};
 
 enum OrderStatus: string
 {

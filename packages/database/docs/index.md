@@ -36,8 +36,7 @@ declare(strict_types=1);
 
 require __DIR__ . '/vendor/autoload.php';
 
-use Plumber\Database\Database;
-use Plumber\Database\Driver\Sqlite;
+use Plumber\{Database\Database, Database\Driver\Sqlite};
 
 $db = new Database(new Sqlite()); // a private, in-memory database
 
@@ -200,9 +199,7 @@ The constructor's `sslRootCert:` argument follows the same rules.
 Each driver takes its settings as constructor arguments too:
 
 ```php
-use Plumber\Database\Driver\MySql;
-use Plumber\Database\Driver\Postgres;
-use Plumber\Database\Enum\SslMode;
+use Plumber\{Database\Driver\MySql, Database\Driver\Postgres, Database\Enum\SslMode};
 
 new Postgres(
     'app',

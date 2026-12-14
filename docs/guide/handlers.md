@@ -85,17 +85,14 @@ A controller gets constructor injection, and its methods get the per-call inject
 ```php
 use App\User\Contract\UserRepositoryInterface;
 use App\User\Entity\User;
-use App\User\Error\EmailTaken;
-use App\User\Error\InvalidInput;
-use App\User\Error\UserNotFound;
+use App\User\Error\{EmailTaken, InvalidInput, UserNotFound};
 use App\User\UseCase\RegisterUser;
 use Plumber\Http\Enum\Method;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Responder;
 use Plumber\Routing\Attribute\Route;
 use Plumber\Routing\Contract\RouterInterface;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
 
 final readonly class UserController
 {

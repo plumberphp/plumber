@@ -11,8 +11,7 @@ parameters. What the handler receives and returns is on [handlers](/guide/handle
 ## Registering routes
 
 ```php
-use Plumber\App;
-use Plumber\Http\Enum\Method;
+use Plumber\{App, Http\Enum\Method};
 
 $app = new App();
 
@@ -164,8 +163,7 @@ middleware applied. `$routes->controllers(...)` takes them too (see below).
 A `#[Route]` attribute on a controller method is another way to register it:
 
 ```php
-use Plumber\Http\Enum\Method;
-use Plumber\Routing\Attribute\Route;
+use Plumber\{Http\Enum\Method, Routing\Attribute\Route};
 use Psr\Http\Message\ServerRequestInterface;
 
 final readonly class UserController
@@ -219,8 +217,7 @@ Keys that are not placeholders become the query string. Inside a service or a ha
 `RouterInterface` instead of reaching for `$app`:
 
 ```php
-use Plumber\Http\Responder;
-use Plumber\Routing\Contract\RouterInterface;
+use Plumber\{Http\Responder, Routing\Contract\RouterInterface};
 use Psr\Http\Message\ResponseInterface;
 
 final readonly class CreateUser

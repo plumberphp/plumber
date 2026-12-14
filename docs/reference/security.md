@@ -33,8 +33,7 @@ clients can reach the app.
 ### What a client sees
 
 ```php
-use Plumber\App;
-use Plumber\Http\Exception\HttpException;
+use Plumber\{App, Http\Exception\HttpException};
 
 $app = new App(debug: false);
 $app->get('/boom', static function (): never {

@@ -135,8 +135,7 @@ instead of sending it makes the whole runtime testable without a server. `SapiRu
 from the superglobals, so a test sets the ones it needs first:
 
 ```php
-use Plumber\Runtime\Contract\EmitterInterface;
-use Plumber\Runtime\SapiRuntime;
+use Plumber\{Runtime\Contract\EmitterInterface, Runtime\SapiRuntime};
 use Psr\Http\Message\ResponseInterface;
 
 final class CapturingEmitter implements EmitterInterface
@@ -170,10 +169,7 @@ Core's building blocks are public, so a runtime for another server is a few line
 | `LastResort::serve(Closure, ?LoggerInterface)` | runs one request; whatever escapes the app is logged (through the logger, else `error_log()`) and answered with a bare 500 |
 
 ```php
-use Plumber\Http\ServerRequestCreator;
-use Plumber\Runtime\Contract\RuntimeInterface;
-use Plumber\Runtime\LastResort;
-use Plumber\Runtime\SapiEmitter;
+use Plumber\{Http\ServerRequestCreator, Runtime\Contract\RuntimeInterface, Runtime\LastResort, Runtime\SapiEmitter};
 use Psr\Http\Server\RequestHandlerInterface;
 
 final readonly class LoopRuntime implements RuntimeInterface

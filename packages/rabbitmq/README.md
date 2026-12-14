@@ -8,9 +8,7 @@ composer require plumberphp/rabbitmq
 ```
 
 ```php
-use Plumber\RabbitMq\Jobs;
-use Plumber\RabbitMq\RabbitMq;
-use Plumber\RabbitMq\Worker;
+use Plumber\{RabbitMq\Jobs, RabbitMq\RabbitMq, RabbitMq\Worker};
 
 $app->extend(new RabbitMq('amqp://user:pass@rabbitmq:5672'));
 

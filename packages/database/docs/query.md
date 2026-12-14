@@ -368,9 +368,7 @@ To log slow queries, wrap the `Database` in a decorator of your own. It hands it
 
 ```php
 use Closure;
-use Plumber\Database\Contract\DatabaseInterface;
-use Plumber\Database\Contract\RowsInterface;
-use Plumber\Result\Result;
+use Plumber\{Database\Contract\DatabaseInterface, Database\Contract\RowsInterface, Result\Result};
 
 final class TimedDatabase implements DatabaseInterface
 {

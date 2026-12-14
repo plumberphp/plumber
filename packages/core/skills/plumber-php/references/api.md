@@ -220,8 +220,7 @@ per-request state.
 extension binds services and may add middleware and routes:
 
 ```php
-use Plumber\App;
-use Plumber\Contract\ExtensionInterface;
+use Plumber\{App, Contract\ExtensionInterface};
 
 final readonly class ClockExtension implements ExtensionInterface
 {

@@ -94,8 +94,7 @@ failure case (the example app's `NewUser::fromInput()` does this):
 ```php
 use Plumber\Result\Result;
 
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use function Plumber\{Result\err, Result\ok};
 
 final readonly class Contact
 {
@@ -135,8 +134,7 @@ A database constraint (a unique email) failing is an expected outcome, so `execu
 `Err(ConstraintViolation)` instead of throwing. Turn it into the answer the client should get:
 
 ```php
-use Plumber\Database\Contract\DatabaseInterface;
-use Plumber\Database\Error\ConstraintViolation;
+use Plumber\{Database\Contract\DatabaseInterface, Database\Error\ConstraintViolation};
 
 $app->post('/subscribers', static function (
     ServerRequestInterface $request,

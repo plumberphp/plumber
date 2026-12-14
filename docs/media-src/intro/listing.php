@@ -2,11 +2,7 @@
 
 declare(strict_types=1);
 
-use Plumber\App;
-use Plumber\Container\Container;
-use Plumber\Events\Events;
-use Plumber\Middleware\JsonBodyParser;
-use Plumber\Routing\Router;
+use Plumber\{App, Container\Container, Events\Events, Middleware\JsonBodyParser, Routing\Router};
 
 require __DIR__ . '/vendor/autoload.php';
 

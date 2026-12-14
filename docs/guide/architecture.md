@@ -38,10 +38,8 @@ path, is an exception that unwinds the pipeline up to `ErrorMiddleware`, so code
 global middleware does not run for it.
 
 ```php
-use Plumber\App;
-use Plumber\Routing\ValueObject\RouteMatch;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\RequestHandlerInterface;
+use Plumber\{App, Routing\ValueObject\RouteMatch};
+use Psr\{Http\Message\ServerRequestInterface, Http\Server\RequestHandlerInterface};
 
 $app = new App();
 
@@ -125,10 +123,8 @@ these unless you bound them first:
 logger or PSR-17 factory any time before then changes what the whole pipeline uses:
 
 ```php
-use Plumber\App;
-use Plumber\Log\ErrorLogger;
-use Psr\Log\AbstractLogger;
-use Psr\Log\LoggerInterface;
+use Plumber\{App, Log\ErrorLogger};
+use Psr\{Log\AbstractLogger, Log\LoggerInterface};
 
 $app = new App();
 
@@ -159,8 +155,7 @@ services and may add middleware or routes. `$app->extend(...)` calls it once, in
 binds the PSR-14 dispatcher and listener provider this way. A small one of your own:
 
 ```php
-use Plumber\App;
-use Plumber\Contract\ExtensionInterface;
+use Plumber\{App, Contract\ExtensionInterface};
 
 final readonly class Health implements ExtensionInterface
 {

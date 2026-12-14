@@ -63,9 +63,7 @@ gets back. Answers show the file as `/app/bootstrap.php`; yours shows where it r
 
 declare(strict_types=1);
 
-use Plumber\App;
-use Plumber\Container\Container;
-use Plumber\Middleware\JsonBodyParser;
+use Plumber\{App, Container\Container, Middleware\JsonBodyParser};
 use Psr\Http\Message\ServerRequestInterface as Request;
 
 interface Mailer {} // nothing binds it
@@ -99,11 +97,11 @@ return $app;
 ```json
 [
     {"methods": ["GET"], "path": "/users/{id:\\d+}", "name": "users.show",
-     "handler": "Closure at /app/bootstrap.php:22", "middleware": []},
+     "handler": "Closure at /app/bootstrap.php:20", "middleware": []},
     {"methods": ["GET"], "path": "/users", "name": null,
-     "handler": "Closure at /app/bootstrap.php:23", "middleware": []},
+     "handler": "Closure at /app/bootstrap.php:21", "middleware": []},
     {"methods": ["POST"], "path": "/users", "name": null,
-     "handler": "Closure at /app/bootstrap.php:24", "middleware": []}
+     "handler": "Closure at /app/bootstrap.php:22", "middleware": []}
 ]
 ```
 
@@ -118,7 +116,7 @@ line above).
 
 ```json
 {"status": 200, "route": {"methods": ["GET"], "path": "/users/{id:\\d+}", "name": "users.show",
- "handler": "Closure at /app/bootstrap.php:22", "middleware": []}, "params": {"id": "42"}}
+ "handler": "Closure at /app/bootstrap.php:20", "middleware": []}, "params": {"id": "42"}}
 ```
 
 `route_url` turns a route name and values into a URL. `id` fills the `{id}` placeholder; `fields` is not in the

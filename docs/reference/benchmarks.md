@@ -94,8 +94,7 @@ lookups that matter. The first call builds the matcher, so keep it out of the ti
 `Result` that must not be ignored, hence the `(void)` casts.
 
 ```php
-use Plumber\Http\Enum\Method;
-use Plumber\Routing\Router;
+use Plumber\{Http\Enum\Method, Routing\Router};
 
 require __DIR__ . '/vendor/autoload.php';
 
@@ -208,8 +207,7 @@ The report lists the 20 most expensive functions. In worker mode, building the P
 routing, the handler and the JSON encoding. Time both on your machine to see it, without a profiler:
 
 ```php
-use Plumber\App;
-use Plumber\Http\ServerRequestCreator;
+use Plumber\{App, Http\ServerRequestCreator};
 
 require __DIR__ . '/vendor/autoload.php';
 

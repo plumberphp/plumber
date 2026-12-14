@@ -27,9 +27,7 @@ Expected failures are `Result` values (plumberphp/result-php); defects throw.
 // bootstrap.php
 declare(strict_types=1);
 
-use Plumber\App;
-use Plumber\Container\Container;
-use Plumber\Middleware\JsonBodyParser;
+use Plumber\{App, Container\Container, Middleware\JsonBodyParser};
 
 require __DIR__ . '/vendor/autoload.php';
 
@@ -110,10 +108,7 @@ singletons only.
 **A controller with a `Result` and its error path:**
 
 ```php
-use Plumber\Http\Enum\Method;
-use Plumber\Http\Responder;
-use Plumber\Routing\Attribute\Route;
-use Plumber\Routing\Contract\RouterInterface;
+use Plumber\{Http\Enum\Method, Http\Responder, Routing\Attribute\Route, Routing\Contract\RouterInterface};
 
 final readonly class UserController
 {

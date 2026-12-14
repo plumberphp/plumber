@@ -57,8 +57,7 @@ way [events](/events/) lets you bind your own dispatcher: bind only if the conta
 // One file per type in a real package; shown together here.
 namespace Acme\Health;
 
-use Plumber\App;
-use Plumber\Contract\ExtensionInterface;
+use Plumber\{App, Contract\ExtensionInterface};
 
 interface HealthCheck
 {

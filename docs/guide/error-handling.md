@@ -46,11 +46,7 @@ files wants rotation and retention. Bind Monolog; nothing else in the app change
 details: a 500 body is `{"error": "Internal Server Error"}`, and the exception, trace and request go to the log.
 
 ```php
-use Monolog\Formatter\LineFormatter;
-use Monolog\Handler\RotatingFileHandler;
-use Monolog\Level;
-use Monolog\Logger;
-use Monolog\Processor\PsrLogMessageProcessor;
+use Monolog\{Formatter\LineFormatter, Handler\RotatingFileHandler, Level, Logger, Processor\PsrLogMessageProcessor};
 use Plumber\App;
 use Psr\Log\LoggerInterface;
 
@@ -92,9 +88,7 @@ Sentry is a dependency, so it stays out of core: it plugs in as a logger. A deco
 
 ```php
 use Plumber\Log\ErrorLogger;
-use Psr\Log\AbstractLogger;
-use Psr\Log\LoggerInterface;
-use Psr\Log\LogLevel;
+use Psr\{Log\AbstractLogger, Log\LoggerInterface, Log\LogLevel};
 use Stringable;
 use Sentry\State\Scope;
 use Throwable;

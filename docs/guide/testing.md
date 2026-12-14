@@ -39,8 +39,7 @@ replace only the emitter (the one part that writes to the SAPI) and set the glob
 
 ```php
 use Override;
-use Plumber\Runtime\Contract\EmitterInterface;
-use Plumber\Runtime\SapiRuntime;
+use Plumber\{Runtime\Contract\EmitterInterface, Runtime\SapiRuntime};
 use Psr\Http\Message\ResponseInterface;
 
 final class RecordingEmitter implements EmitterInterface

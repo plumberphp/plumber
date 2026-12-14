@@ -240,8 +240,7 @@ every time it runs, the list grows for the life of the worker.
 `ListenerProvider` and `EventDispatcher` work on their own:
 
 ```php
-use Plumber\Events\EventDispatcher;
-use Plumber\Events\ListenerProvider;
+use Plumber\{Events\EventDispatcher, Events\ListenerProvider};
 
 $dispatcher = new EventDispatcher($provider = new ListenerProvider($container));
 $provider->listen(UserRegistered::class, SendWelcomeEmail::class);

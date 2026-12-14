@@ -28,9 +28,7 @@ php-fpm and PHP's built-in server.
 
 declare(strict_types=1);
 
-use Plumber\App;
-use Plumber\Middleware\JsonBodyParser;
-use Plumber\Runtime\SapiRuntime;
+use Plumber\{App, Middleware\JsonBodyParser, Runtime\SapiRuntime};
 use Psr\Http\Message\ServerRequestInterface;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
@@ -122,15 +120,10 @@ The container builds classes from their constructor types. Bind an interface to 
 `set()`, then ask for the interface anywhere:
 
 ```php
-use Plumber\Result\Result;
-use Plumber\App;
-use Plumber\Container\Container;
-use Plumber\Http\Responder;
-use Plumber\Middleware\JsonBodyParser;
+use Plumber\{App, Container\Container, Http\Responder, Middleware\JsonBodyParser, Result\Result};
 use Psr\Http\Message\ServerRequestInterface;
 
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use function Plumber\{Result\err, Result\ok};
 
 enum NoteError
 {

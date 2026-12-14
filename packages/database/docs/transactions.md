@@ -163,8 +163,7 @@ MySQL's lock wait timeout (code `1205`) only undoes the statement that waited, u
 `innodb_rollback_on_timeout`: retrying the whole transaction is your call.
 
 ```php
-use Plumber\Database\Contract\DatabaseInterface;
-use Plumber\Result\Result;
+use Plumber\{Database\Contract\DatabaseInterface, Result\Result};
 
 /**
  * $work runs again after a deadlock or a serialization failure, so it must only touch the database.

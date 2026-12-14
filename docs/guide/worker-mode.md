@@ -13,10 +13,8 @@ must not be stored in it.
 This middleware stores the caller in a shared service, and only when a header is present:
 
 ```php
-use Plumber\App;
-use Plumber\Container\Container;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\RequestHandlerInterface;
+use Plumber\{App, Container\Container};
+use Psr\{Http\Message\ServerRequestInterface, Http\Server\RequestHandlerInterface};
 
 final class CurrentUser
 {
@@ -77,9 +75,7 @@ returns the app, and give each runtime its own small entry script:
 
 declare(strict_types=1);
 
-use Plumber\App;
-use Plumber\Container\Container;
-use Plumber\Middleware\JsonBodyParser;
+use Plumber\{App, Container\Container, Middleware\JsonBodyParser};
 
 require __DIR__ . '/vendor/autoload.php';
 

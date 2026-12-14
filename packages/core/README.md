@@ -21,10 +21,7 @@ script run (php-fpm, PHP's built-in server).
 
 declare(strict_types=1);
 
-use Plumber\App;
-use Plumber\Http\Exception\HttpException;
-use Plumber\Middleware\JsonBodyParser;
-use Plumber\Runtime\SapiRuntime;
+use Plumber\{App, Http\Exception\HttpException, Middleware\JsonBodyParser, Runtime\SapiRuntime};
 use Psr\Http\Message\ServerRequestInterface;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
@@ -67,16 +64,10 @@ A taken name or an empty title is not an exception. Code that can fail returns a
 to a status. Services are asked for by interface; the container injects what you bound.
 
 ```php
-use Plumber\Result\Result;
-use Plumber\App;
-use Plumber\Container\Container;
-use Plumber\Http\Responder;
-use Plumber\Middleware\JsonBodyParser;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
+use Plumber\{App, Container\Container, Http\Responder, Middleware\JsonBodyParser, Result\Result};
+use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
 
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use function Plumber\{Result\err, Result\ok};
 
 enum NoteError
 {
@@ -180,8 +171,7 @@ data belongs on the request, never in a shared service.
 
 ```php
 use Plumber\App;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\RequestHandlerInterface;
+use Psr\{Http\Message\ServerRequestInterface, Http\Server\RequestHandlerInterface};
 
 final class CurrentUser
 {
@@ -205,8 +195,7 @@ $app->get('/me', static fn(CurrentUser $user): array => ['user' => $user->id]);
 
 ```php
 use Plumber\App;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\RequestHandlerInterface;
+use Psr\{Http\Message\ServerRequestInterface, Http\Server\RequestHandlerInterface};
 
 // Right: put it on the request; it is gone when the request is.
 $app = new App();

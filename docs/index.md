@@ -51,9 +51,7 @@ composer require plumberphp/core
 ```
 
 ```php
-use Plumber\App;
-use Plumber\Middleware\JsonBodyParser;
-use Plumber\Runtime\SapiRuntime;
+use Plumber\{App, Middleware\JsonBodyParser, Runtime\SapiRuntime};
 use Psr\Http\Message\ServerRequestInterface;
 
 $app = new App();

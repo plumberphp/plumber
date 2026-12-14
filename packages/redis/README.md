@@ -8,8 +8,7 @@ composer require plumberphp/redis
 ```
 
 ```php
-use Plumber\Redis\Queue;
-use Plumber\Redis\Redis;
+use Plumber\{Redis\Queue, Redis\Redis};
 use Psr\SimpleCache\CacheInterface as SimpleCache;
 
 $app->extend(new Redis('redis://redis:6379/0'));

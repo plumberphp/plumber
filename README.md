@@ -29,10 +29,7 @@ Everything that needs an extension of its own ships as a separate package, so co
 | [`plumberphp/mcp`](https://plumberphp.dev/mcp/) | an MCP server that lets coding agents read the running app's routes and container, and send it requests |
 
 ```php
-use Plumber\App;
-use Plumber\Http\Exception\HttpException;
-use Plumber\Middleware\JsonBodyParser;
-use Plumber\Runtime\SapiRuntime;
+use Plumber\{App, Http\Exception\HttpException, Middleware\JsonBodyParser, Runtime\SapiRuntime};
 
 $app = new App();
 
