@@ -32,11 +32,13 @@ final class Statements
     private int $lastUsed = 0;
 
     /**
-     * The idle statement for $sql, now busy, if it was last executed with the same parameter keys.
+     * The idle statement for $sql, now busy, if it was last executed with the same parameter keys. Not one that
+     * returns rows inside a transaction ($transacting): if a migration outdated its plan, PostgreSQL refuses it and
+     * aborts the transaction, which a new prepare would not have done.
      *
      * @param list<int|string> $shape
      */
-    public function take(PDO $pdo, string $sql, array $shape): ?Prepared
+    public function take(PDO $pdo, string $sql, array $shape, bool $transacting): ?Prepared
     {
         $now = (int) hrtime(true);
         if ($pdo !== $this->pdo || ($now - $this->lastUsed) > self::IDLE_NANOSECONDS) {
@@ -46,7 +48,7 @@ final class Statements
 
         $this->lastUsed = $now;
         $prepared = $this->entries[$sql] ?? null;
-        if ($prepared === null || $prepared->busy) {
+        if ($prepared === null || $prepared->busy || $transacting && $prepared->returnsRows) {
             return null;
         }
 

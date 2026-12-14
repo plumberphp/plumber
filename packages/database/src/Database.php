@@ -348,7 +348,7 @@ final class Database implements DatabaseInterface
             return null;
         }
 
-        $prepared = $this->statements->take($pdo, $sql, $shape);
+        $prepared = $this->statements->take($pdo, $sql, $shape, $pdo->inTransaction());
         if ($prepared === null) {
             return null;
         }
@@ -383,7 +383,7 @@ final class Database implements DatabaseInterface
         });
 
         Parameters::execute($this->driver, $statement, $sql, $normalized);
-        $prepared = new Prepared($statement, $shape);
+        $prepared = new Prepared($statement, $shape, $statement->columnCount() > 0);
         $this->statements->keep($this->pdo(), $sql, $prepared);
 
         return $prepared;
