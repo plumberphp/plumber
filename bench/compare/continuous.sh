@@ -10,6 +10,10 @@
 #
 # It waits instead of measuring while macOS Low Power Mode is on or Docker is down. Run one at a time: two runs
 # would measure each other.
+#
+# Before the first HTTP sample of a run, of every pass, and after any of those waits, it drives a raw hello server for
+# a fixed time (measure.php warmup) and throws the numbers away: the first samples after a cold start or an idle
+# period come out low for reasons outside PHP (Docker's VM, the CPU clock, the oha image). A restart warms up again.
 set -u
 
 cd "$(dirname "$0")"
@@ -39,6 +43,8 @@ note() {
     echo "$(date '+%H:%M:%S') $*" | tee -a "$log"
 }
 
+warmed= # the pass the discarded warm-up last ran for; empty = it is due
+
 note "start: $(php plan.php status)"
 if [ ! -s results/security.json ]; then
     note 'security checks'
@@ -47,6 +53,7 @@ fi
 while :; do
     if [ "$(uname)" = Darwin ] && pmset -g | grep -Eq 'lowpowermode[[:space:]]+1'; then
         note 'Low Power Mode is on: waiting'
+        warmed=
         sleep 60
         continue
     fi
@@ -55,12 +62,31 @@ while :; do
     [ -z "$id" ] && break
 
     file="results/$id.json"
+    case "$id" in
+        *"~http~"*)
+            pass=${id%%~*}
+            if [ "$warmed" != "$pass" ]; then
+                timeout 300 php measure.php warmup > results/.warmup.tmp 2>> "$log"
+                code=$?
+                if [ "$code" -eq 75 ]; then
+                    note 'Docker is not answering, waiting'
+                    sleep 30
+                    continue
+                fi
+
+                note "warm-up before $id (discarded): $(cat results/.warmup.tmp)"
+                rm -f results/.warmup.tmp
+                warmed=$pass
+            fi
+            ;;
+    esac
     # 15 minutes is far beyond any sample: hitting it is a hang, and a hang is a result.
     timeout 900 php -d opcache.enable_cli=1 measure.php "$id" > "$file.tmp" 2>> "$log"
     code=$?
     if [ "$code" -eq 75 ]; then
         rm -f "$file.tmp"
         note "$id: Docker is not answering, waiting"
+        warmed=
         sleep 30
         continue
     fi

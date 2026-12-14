@@ -21,8 +21,14 @@ define('CONTAINER', getenv('BENCH_CONTAINER') ?: 'bench-compare');
 define('PROBE_PORT', (int) (getenv('BENCH_PORT') ?: 29_600));
 const TEMPFAIL = 75;
 const WORKERS = 4; // worker.caddy: `num 4`
+const WARMUP_SECONDS = 12;
 
 $id = $argv[1] ?? '';
+if ($id === 'warmup') {
+    echo json_encode(warmup(), JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), "\n";
+    exit(0);
+}
+
 $sample = array_find(Plan::samples(), static fn(array $s): bool => $s['id'] === $id);
 if ($sample === null) {
     fwrite(STDERR, "unknown sample: {$id}\n");
@@ -155,38 +161,10 @@ function http(array $sample): array
     }
 
     $case = Plan::httpCases()[$sample['case']];
-    docker('rm -f ' . CONTAINER);
-    $started = docker(sprintf(
-        'run -d --rm --name %s %s -p 127.0.0.1:%d:8080 -e BENCH_MODE=%s -e BENCH_TUNED=%d -e BENCH_FW=%s -e BENCH_SCENARIO=%s -v %s:/app:ro -v %s:/usr/local/etc/php/conf.d/zz-bench.ini:ro %s frankenphp run --config /app/frankenphp/Caddyfile',
-        CONTAINER,
-        ($case['pinned'] ?? false) ? '--cpuset-cpus=0-3' : '--cpus=4',
-        PROBE_PORT,
-        Plan::shape($sample['mode']),
-        (int) Plan::isTuned($sample['mode']),
-        Plan::appOf($sample['fw']),
-        escapeshellarg($case['scenario']),
-        escapeshellarg(__DIR__),
-        escapeshellarg(__DIR__ . '/frankenphp/' . (Plan::isTuned($sample['mode']) ? 'opcache-tuned.ini' : 'opcache.ini')),
-        IMAGE,
-    ), $ok);
-    if (!$ok) {
-        return ['error' => 'the server did not start: ' . substr($started, 0, 300)];
-    }
-
+    $probe = start($case, $sample['mode'], $sample['fw']);
     try {
-        // Ready means the app answers the case correctly, not merely that the port is open.
-        $probe = ['error' => 'not probed'];
-        for ($try = 0; $try < 60; $try++) {
-            $probe = probe($case);
-            if (!isset($probe['error'])) {
-                break;
-            }
-
-            usleep(250_000);
-        }
-
         if (isset($probe['error'])) {
-            return ['error' => $probe['error'], 'serverLog' => substr(docker('logs --tail 20 ' . CONTAINER), -1_000)];
+            return $probe;
         }
 
         oha($case, min(2_000, $case['n']), min($case['c'], 16)); // warm opcache and every worker or thread
@@ -200,6 +178,74 @@ function http(array $sample): array
     } finally {
         docker('rm -f ' . CONTAINER);
     }
+}
+
+/**
+ * The discarded warm-up (continuous.sh runs it before the first HTTP sample of a run and of every pass, and after
+ * a wait for Docker or Low Power Mode): the raw hello app in worker mode, driven for WARMUP_SECONDS by the same oha
+ * image on the same path as a sample, so the Docker VM, the CPU and the image are as awake as they will be. Nothing
+ * of it is recorded: the output is a log line.
+ *
+ * @return array<string, mixed>
+ */
+function warmup(): array
+{
+    docker('info --format {{.ServerVersion}}', $ok);
+    if (!$ok) {
+        fwrite(STDERR, "docker is not answering\n");
+        exit(TEMPFAIL);
+    }
+
+    $case = Plan::httpCases()['hello'];
+    $started = microtime(true);
+    $probe = start($case, 'worker', 'raw');
+    try {
+        $run = isset($probe['error']) ? $probe : oha($case, 0, 16, WARMUP_SECONDS);
+    } finally {
+        docker('rm -f ' . CONTAINER);
+    }
+
+    return ['warmup' => isset($run['error']) ? $run['error'] : "{$run['n']} requests, {$run['rps']} req/s"]
+        + ['seconds' => round(microtime(true) - $started, 1)];
+}
+
+/**
+ * Starts the server of a sample and waits until the app answers the case correctly (not merely until the port is
+ * open). Returns the probe: ['server' => ...], or ['error' => ..., 'serverLog' => ...].
+ *
+ * @return array<string, mixed>
+ */
+function start(array $case, string $runtime, string $fw): array
+{
+    docker('rm -f ' . CONTAINER);
+    $started = docker(sprintf(
+        'run -d --rm --name %s %s -p 127.0.0.1:%d:8080 -e BENCH_MODE=%s -e BENCH_TUNED=%d -e BENCH_FW=%s -e BENCH_SCENARIO=%s -v %s:/app:ro -v %s:/usr/local/etc/php/conf.d/zz-bench.ini:ro %s frankenphp run --config /app/frankenphp/Caddyfile',
+        CONTAINER,
+        ($case['pinned'] ?? false) ? '--cpuset-cpus=0-3' : '--cpus=4',
+        PROBE_PORT,
+        Plan::shape($runtime),
+        (int) Plan::isTuned($runtime),
+        Plan::appOf($fw),
+        escapeshellarg($case['scenario']),
+        escapeshellarg(__DIR__),
+        escapeshellarg(__DIR__ . '/frankenphp/' . (Plan::isTuned($runtime) ? 'opcache-tuned.ini' : 'opcache.ini')),
+        IMAGE,
+    ), $ok);
+    if (!$ok) {
+        return ['error' => 'the server did not start: ' . substr($started, 0, 300)];
+    }
+
+    $probe = ['error' => 'not probed'];
+    for ($try = 0; $try < 60; $try++) {
+        $probe = probe($case);
+        if (!isset($probe['error'])) {
+            return $probe;
+        }
+
+        usleep(250_000);
+    }
+
+    return ['error' => $probe['error'], 'serverLog' => substr(docker('logs --tail 20 ' . CONTAINER), -1_000)];
 }
 
 /**
@@ -330,9 +376,10 @@ function probe(array $case): array
  *
  * @return array<string, mixed>
  */
-function oha(array $case, int $requests, int $connections): array
+function oha(array $case, int $requests, int $connections, int $seconds = 0): array
 {
-    $args = ['-n', (string) $requests, '-c', (string) $connections, '--no-tui', '--output-format', 'json', '-m', $case['method'], '-H', 'Accept: application/json'];
+    // $seconds > 0 runs for that long instead of for a request count (the warm-up).
+    $args = [...($seconds > 0 ? ['-z', "{$seconds}s"] : ['-n', (string) $requests]), '-c', (string) $connections, '--no-tui', '--output-format', 'json', '-m', $case['method'], '-H', 'Accept: application/json'];
     if ($case['body'] !== null) {
         array_push($args, '-T', 'application/json', '-d', $case['body']);
     }
@@ -348,6 +395,7 @@ function oha(array $case, int $requests, int $connections): array
     $codes = array_map('intval', $data['statusCodeDistribution'] ?? []);
     $errors = array_map('intval', $data['errorDistribution'] ?? []);
     $good = $codes[(string) $case['status']] ?? 0;
+    $seconds > 0 && $requests = array_sum($codes);
     $row = [
         'n' => $requests,
         'c' => $connections,
