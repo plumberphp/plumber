@@ -14,6 +14,8 @@ use Plumber\Http\Responder;
 use Plumber\Routing\HandlerInvoker;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use ReflectionProperty;
+use WeakReference;
 
 final class Clock
 {
@@ -28,6 +30,19 @@ final class InvokableHandler
     public function __invoke(string $name): string
     {
         return "hello {$name}";
+    }
+}
+
+final class Counter
+{
+    public int $calls = 0;
+}
+
+final class NewDefaultHandler
+{
+    public function show(Counter $counter = new Counter()): string
+    {
+        return (string) ++$counter->calls;
     }
 }
 
@@ -264,6 +279,54 @@ describe('HandlerInvoker', function (): void {
     it('lets the container fail for an unknown handler class', function (): void {
         expect(static fn() => plumberInvoker()->invoke(['Missing\\Handler', 'x'], plumberRequest(), []))
             ->toThrow(NotFoundException::class);
+    });
+
+    it('frees the plan of a closure with the closure, without a gc run', function (): void {
+        $invoker = plumberInvoker();
+        $closure = static fn(int $id): array => [$id];
+        $weak = WeakReference::create($closure);
+
+        $invoker->invoke($closure, plumberRequest(), ['id' => '1']);
+        unset($closure);
+
+        expect($weak->get())->toBeNull();
+    });
+
+    it('keeps one plan per registered controller method, never one per request', function (): void {
+        $invoker = plumberInvoker();
+        foreach (range(1, 50) as $id) {
+            $invoker->invoke([MethodHandler::class, 'show'], plumberRequest(), ['id' => (string) $id]);
+        }
+
+        $plans = new ReflectionProperty($invoker, 'methods')->getValue($invoker);
+
+        expect(array_keys($plans))->toBe([MethodHandler::class . '::show']);
+    });
+
+    it('does not share plans between invokers', function (): void {
+        $first = plumberInvoker();
+        $second = plumberInvoker();
+        $first->invoke([MethodHandler::class, 'show'], plumberRequest(), ['id' => '1']);
+
+        expect(new ReflectionProperty($second, 'methods')->getValue($second))->toBe([]);
+    });
+
+    it('builds a default that is an object per call, not once per plan', function (): void {
+        $invoker = plumberInvoker();
+        $handler = [NewDefaultHandler::class, 'show'];
+
+        expect((string) $invoker->invoke($handler, plumberRequest(), [])->getBody())->toBe('1')
+            ->and((string) $invoker->invoke($handler, plumberRequest(), [])->getBody())->toBe('1')
+            ->and(new ReflectionProperty($invoker, 'methods')->getValue($invoker))->toBe([]);
+    });
+
+    it('keeps the same answer for a cached plan', function (): void {
+        $invoker = plumberInvoker();
+        $handler = static fn(ServerRequestInterface $request, int $id, string $q = 'none'): array => [$id, $q];
+
+        foreach ([1, 2] as $_) {
+            expect((string) $invoker->invoke($handler, plumberRequest(), ['id' => '7'])->getBody())->toBe('[7,"none"]');
+        }
     });
 
     it('returns a ResponseInterface', function (): void {

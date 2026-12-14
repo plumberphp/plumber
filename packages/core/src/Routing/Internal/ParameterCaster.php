@@ -33,6 +33,17 @@ final class ParameterCaster
      */
     public static function cast(string $value, ?ReflectionType $type): mixed
     {
+        return self::castTo($value, self::plan($type));
+    }
+
+    /**
+     * What cast() needs of a declared type, read by reflection once: the member type names, narrowest first, a
+     * backed enum as [class, whether it is int-backed]. Holds no reflection object.
+     *
+     * @return list<string|array{class-string<BackedEnum>, bool}>
+     */
+    public static function plan(?ReflectionType $type): array
+    {
         $names = match (true) {
             $type instanceof ReflectionNamedType => [$type->getName()],
             $type instanceof ReflectionUnionType => array_map(
@@ -43,8 +54,29 @@ final class ParameterCaster
         };
         usort($names, static fn(string $a, string $b): int => (self::ORDER[$a] ?? 3) <=> (self::ORDER[$b] ?? 3));
 
-        foreach ($names as $name) {
+        return array_map(
+            /** @return string|array{class-string<BackedEnum>, bool} */
+            static fn(string $name): string|array => (
+                !array_key_exists($name, self::ORDER) && is_subclass_of($name, BackedEnum::class)
+                    ? [$name, (string) new ReflectionEnum($name)->getBackingType() === 'int']
+                    : $name
+            ),
+            $names,
+        );
+    }
+
+    /**
+     * @param list<string|array{class-string<BackedEnum>, bool}> $plan from plan()
+     *
+     * @throws HttpException 404 when the value doesn't fit the type: no such resource.
+     */
+    public static function castTo(string $value, array $plan): mixed
+    {
+        foreach ($plan as $name) {
             $cast = match (true) {
+                is_array($name) => ($key = $name[1] ? self::int($value) : $value) === null
+                    ? null
+                    : $name[0]::tryFrom($key),
                 $name === 'string', $name === 'mixed' => $value,
                 $name === 'int' => self::int($value),
                 $name === 'float' => preg_match(self::FLOAT, $value) === 1
@@ -55,7 +87,6 @@ final class ParameterCaster
                     'false', '0' => false,
                     default => null,
                 },
-                is_subclass_of($name, BackedEnum::class) => self::enum($name, $value),
                 default => null,
             };
             if ($cast !== null && (!is_float($cast) || is_finite($cast))) {
@@ -71,15 +102,5 @@ final class ParameterCaster
         return preg_match(self::INT, $value) === 1
             ? filter_var($value, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE)
             : null;
-    }
-
-    /**
-     * @param class-string<BackedEnum> $enum
-     */
-    private static function enum(string $enum, string $value): ?BackedEnum
-    {
-        $key = (string) new ReflectionEnum($enum)->getBackingType() === 'int' ? self::int($value) : $value;
-
-        return $key === null ? null : $enum::tryFrom($key);
     }
 }
