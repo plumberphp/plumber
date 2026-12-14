@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Plumber\Http\Internal;
 
+use Plumber\Http\ValueObject\Headers;
+
 use function array_keys;
 use function base64_encode;
 use function is_string;
@@ -12,6 +14,7 @@ use function str_replace;
 use function str_starts_with;
 use function strtolower;
 use function substr;
+use function trim;
 use function ucwords;
 
 /**
@@ -24,15 +27,15 @@ final class ServerHeaders
     private const string HEADER_KEY = '/^(?:HTTP_|CONTENT_(?:TYPE|LENGTH)\z)/';
 
     /**
-     * `Host` is skipped (it is derived from the request URI) and so is `HTTP_PROXY` (httpoxy).
+     * `Host` is skipped (it is derived from the request URI) and so is `HTTP_PROXY` (httpoxy). A header that is not
+     * valid HTTP is dropped, never thrown: this is client input. Name, casing and value are settled in this one pass.
      *
      * @param array<array-key, mixed> $server
-     *
-     * @return array<string, string>
      */
-    public static function from(array $server): array
+    public static function from(array $server): Headers
     {
-        $headers = [];
+        $entries = [];
+        $authorized = false;
 
         // $_SERVER holds every environment variable too (50 entries and more under FrankenPHP), and few of them are
         // headers: preg_grep() picks those in C, a PHP loop over all of them cost a request about 3 µs.
@@ -49,13 +52,28 @@ final class ServerHeaders
                 continue; // an empty CONTENT_TYPE or CONTENT_LENGTH is the SAPI's default, not a header
             }
 
-            $headers[ucwords(strtolower(str_replace(search: '_', replace: '-', subject: $name)), separators: '-')] =
-                $value;
+            $lower = strtolower(str_replace(search: '_', replace: '-', subject: $name));
+            $authorized = $authorized || $lower === 'authorization'; // even an invalid one: no other credentials then
+            $value = trim($value, characters: " \t");
+
+            if (Headers::isToken($lower) && Headers::isValue($value)) {
+                $entries[$lower] = [ucwords($lower, separators: '-'), [$value]];
+            }
         }
 
-        $authorization = $headers['Authorization'] ?? self::authorization($server);
+        // Authorization goes first; without one, it is recovered from what the web server made of it.
+        $recovered = $authorized ? null : self::authorization($server);
+        $recovered = $recovered === null ? null : trim($recovered, characters: " \t");
+        $first = $recovered !== null && Headers::isValue($recovered)
+            ? ['Authorization', [$recovered]]
+            : $entries['authorization'] ?? null;
 
-        return $authorization === null ? $headers : ['Authorization' => $authorization] + $headers;
+        if ($first !== null) {
+            unset($entries['authorization']);
+            $entries = ['authorization' => $first] + $entries;
+        }
+
+        return Headers::fromEntries($entries);
     }
 
     /**
