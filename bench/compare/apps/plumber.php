@@ -83,7 +83,12 @@ return [
 
         return $app;
     },
+    // A runtime belongs to its app, as in production: FrankenPhpWorkerRuntime is built once at worker boot and then
+    // serves every request, and a classic script builds one per process (so per request). The first run() for an
+    // app builds it; the worker loop calls run() again with the same app and reuses it.
     'run' => static function (App $app): void {
-        new SapiRuntime()->run($app);
+        static $runtimes = new WeakMap();
+
+        ($runtimes[$app] ??= new SapiRuntime())->run($app);
     },
 ];
