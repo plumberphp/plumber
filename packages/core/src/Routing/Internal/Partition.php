@@ -14,7 +14,6 @@ use Plumber\Routing\ValueObject\RouteMatch;
  * @internal
  *
  * @phpstan-type Entry array{int, Route}
- * @phpstan-type Chunk array{regex: string, entries: non-empty-list<Entry>}
  */
 final readonly class Partition
 {
@@ -22,7 +21,7 @@ final readonly class Partition
     private const int CHUNK_SIZE = 64;
 
     /**
-     * @param list<Chunk> $chunks in index order
+     * @param list<CombinedRegex> $chunks in index order
      * @param list<Entry> $standalone in index order
      */
     private function __construct(
@@ -81,19 +80,22 @@ final readonly class Partition
     private function dynamic(string $path, int $before): ?array
     {
         foreach ($this->chunks as $chunk) {
-            if ($chunk['entries'][0][0] >= $before) {
+            if ($chunk->indexes[0] >= $before) {
                 return null;
             }
 
             $groups = [];
-            if (!PathCompiler::match($chunk['regex'], $path, $groups)) {
+            if (!PathCompiler::match($chunk->regex, $path, $groups)) {
                 continue;
             }
 
-            [$index, $route] = $chunk['entries'][(int) $groups['MARK']];
+            $mark = (int) $groups['MARK'];
+            $index = $chunk->indexes[$mark];
             if ($index >= $before) {
                 return null;
             }
+
+            $route = $chunk->routes[$mark];
 
             return [$index, new RouteMatch($route, $route->compiled->positionalValues($groups))];
         }
@@ -103,10 +105,8 @@ final readonly class Partition
 
     /**
      * @param non-empty-list<Entry> $entries
-     *
-     * @return Chunk
      */
-    private static function chunk(array $entries): array
+    private static function chunk(array $entries): CombinedRegex
     {
         $alternatives = array_map(
             static fn(int $position, array $entry): string => "{$entry[1]->compiled->pattern}(*MARK:{$position})",
@@ -117,9 +117,10 @@ final readonly class Partition
         // (?|...) restarts group numbers in every alternative, so parameters are positional.
         $delimiter = PathCompiler::DELIMITER;
 
-        return [
-            'regex' => $delimiter . '^(?|' . implode('|', $alternatives) . ')$' . $delimiter . 'D',
-            'entries' => $entries,
-        ];
+        return new CombinedRegex(
+            $delimiter . '^(?|' . implode('|', $alternatives) . ')$' . $delimiter . 'D',
+            array_column($entries, 0),
+            array_column($entries, 1),
+        );
     }
 }

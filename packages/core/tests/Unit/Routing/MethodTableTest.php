@@ -141,3 +141,25 @@ describe('CompiledMatcher', function (): void {
             ->and($matcher->any('/nothing'))->toBeFalse();
     });
 });
+
+describe('MethodTable combined regexes', function (): void {
+    it('finds the first registered route across more routes than one regex holds', function (): void {
+        $router = new Router();
+        $routes = [];
+        foreach (range(0, 149) as $i) {
+            $routes[$i] = $router->get("/n/{a}/{$i}", static fn() => $i);
+        }
+
+        $late = $router->get('/n/{a}/{b}', static fn() => 'late');
+
+        foreach ([0, 63, 64, 65, 128, 149] as $i) {
+            $match = $router->match(Method::Get, "/n/x/{$i}")->unwrap();
+
+            expect($match->route)->toBe($routes[$i])->and($match->params)->toBe(['a' => 'x']);
+        }
+
+        $match = $router->match(Method::Get, '/n/x/zzz')->unwrap();
+
+        expect($match->route)->toBe($late)->and($match->params)->toBe(['a' => 'x', 'b' => 'zzz']);
+    });
+});
