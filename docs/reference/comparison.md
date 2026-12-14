@@ -44,7 +44,7 @@ const inprocRows = mode => [...new Set(inproc.filter(r => r.mode === mode).map(r
 const httpRows = (group, rt) => [...new Set(http.filter(r => r.group === group && r.runtime === rt && r.fw !== 'raw').map(r => r.label))]
   .map(key => {
     const find = (fw, runtime = rt) => http.find(r => r.group === group && r.runtime === runtime && r.label === key && r.fw === fw)
-    // tuned: the same case in the tuned runtime, for the cases that were measured there (core subset); else all holes.
+    // tuned: the same case in the tuned runtime (every HTTP case but the no-framework one); holes until measured.
     return { key, by: Object.fromEntries(fws.map(fw => [fw, find(fw)])), raw: find('raw'), tuned: Object.fromEntries(fws.map(fw => [fw, find(fw, `${rt}-tuned`)])) }
   })
 const hasRaw = group => http.some(r => r.group === group && r.fw === 'raw')
@@ -155,10 +155,10 @@ and JIT {{ env.jit ? 'on' : 'off' }} in-process; {{ env.http.server }}, {{ env.h
 - **In-process** times the whole request from globals to emitted JSON with {{ env.inproc }}. No server, no socket:
   the framework's own cost. Memory is the peak of that process above PHPBench's own. `$_SERVER` is the one FrankenPHP really hands a request, 50-odd
   entries with the environment variables, captured from the HTTP setup.
-- **Tuned** is a second setup of the same HTTP cases for the core subset (every scenario, a 1,000-item response, a
-  16 KB body): each framework with the production options its documentation recommends, on a PHP tuned the same
-  way for all three ([the list](#the-tuned-setup)). It is measured beside the default one and shown next to it,
-  never instead of it.
+- **Tuned** is a second setup of every HTTP case (the no-framework floor excepted, it has nothing to tune): each
+  framework with the production options its documentation recommends, on a PHP tuned the same way for all three
+  ([the list](#the-tuned-setup)), on the same server shape and CPU pinning. It is measured beside the default one
+  and shown next to it, never instead of it.
 - **HTTP** is {{ env.http.server }}, loaded by {{ env.http.client }}. *Classic* runs the entry script per request,
   as php-fpm does; *worker* boots the app once per worker.
 
@@ -309,8 +309,8 @@ enough to collect.
 
 What "tuned" means, and the reason for each knob. The server is the same for all three (4 CPUs, 4 threads and
 workers); a tuned sample runs the same case and is checked against the same exact response as a default one, so
-a knob that changed an answer would have shown as a failure. Only the core subset is measured tuned: every scenario,
-a 1,000-item response and a 16 KB request body ({{ env.tuning.cases.length }} cases, in worker and in classic mode).
+a knob that changed an answer would have shown as a failure. Every HTTP case is measured tuned
+({{ env.tuning.cases.length }} cases, in worker and in classic mode), except the no-framework floor.
 
 <template v-for="[key, title] in [['php', 'PHP, the same for all three'], ['plumber', 'Plumber'], ['slim', 'Slim'], ['flight', 'Flight']]" :key="key">
 

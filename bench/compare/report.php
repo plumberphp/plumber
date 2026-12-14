@@ -98,11 +98,7 @@ $byCase = byKey($results, 'http');
 foreach ([...Plan::RUNTIMES, ...Plan::TUNED_RUNTIMES] as $runtime) {
     foreach (Plan::groups() as $group => $labels) {
         foreach ($labels as $label => $key) {
-            if (Plan::isTuned($runtime) && !in_array($key, Plan::TUNED_CASES, true)) {
-                continue;
-            }
-
-            foreach (Plan::frameworksFor(Plan::httpCases()[$key]) as $fw) {
+            foreach (Plan::frameworksFor(Plan::httpCases()[$key], Plan::isTuned($runtime)) as $fw) {
                 $runs = $byCase["{$runtime}|{$key}|{$fw}"] ?? [];
                 if ($runs === []) {
                     continue;
@@ -148,12 +144,12 @@ $report = [
         ],
         'inproc' => 'PHPBench 1.4 (tools/phpbench): 10 iterations of 2,000 requests, each iteration in a fresh process',
         'passes' => Plan::PASSES,
-        // The "best setup" (runtimes worker-tuned and classic-tuned, cases Plan::TUNED_CASES): the same server shape,
+        // The "best setup" (runtimes worker-tuned and classic-tuned, every HTTP case): the same server shape,
         // the knobs of every framework in src/Tuning.php.
         'tuning' => [
             'knobs' => Tuning::all(),
             'notes' => Tuning::notes(),
-            'cases' => Plan::TUNED_CASES,
+            'cases' => array_keys(Plan::httpCases()),
         ],
         'http' => [
             'server' => 'FrankenPHP (dunglas/frankenphp:1-php8.5) in Docker, 4 CPUs, 4 threads/workers',

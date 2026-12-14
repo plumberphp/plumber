@@ -24,17 +24,11 @@ final class Plan
     public const array RUNTIMES = ['worker', 'classic'];
 
     /**
-     * The same two shapes with the "best setup" of every framework (see Tuning): runtime ids end in -tuned, and only
-     * TUNED_CASES run in them. The id of a tuned sample is a new id, so the untuned samples and their results are
-     * untouched.
+     * The same two shapes with the "best setup" of every framework (see Tuning): runtime ids end in -tuned, and every
+     * HTTP case runs in them, except that the no-framework floor (raw) has nothing to tune. The id of a tuned sample is
+     * a new id, so the untuned samples and their results are untouched.
      */
     public const array TUNED_RUNTIMES = ['worker-tuned', 'classic-tuned'];
-
-    /** The core subset measured tuned: every scenario, a big response and a mid-size request body. */
-    public const array TUNED_CASES = [
-        'empty', 'hello', 'param', 'routes20', 'routes200', 'miss20', 'controller', 'middleware', 'json', 'full',
-        'list-1000', 'post-16k',
-    ];
 
     /**
      * HTTP groups, in page order: group => label => case key. A case measured once can appear in several groups.
@@ -188,11 +182,7 @@ final class Plan
 
             foreach ([...self::RUNTIMES, ...self::TUNED_RUNTIMES] as $runtime) {
                 foreach (self::httpCases() as $key => $case) {
-                    if (self::isTuned($runtime) && !in_array($key, self::TUNED_CASES, true)) {
-                        continue;
-                    }
-
-                    foreach (self::frameworksFor($case) as $fw) {
+                    foreach (self::frameworksFor($case, self::isTuned($runtime)) as $fw) {
                         $samples[] = self::sample('http', $pass, $fw, $runtime, $key);
                     }
                 }
@@ -203,13 +193,14 @@ final class Plan
     }
 
     /**
-     * The frameworks a case runs on: raw (no framework) only where a case asks for the server's own floor.
+     * The frameworks a case runs on: raw (no framework) only where a case asks for the server's own floor, and never
+     * tuned (there is nothing of it to tune).
      *
      * @return list<string>
      */
-    public static function frameworksFor(array $case): array
+    public static function frameworksFor(array $case, bool $tuned = false): array
     {
-        return ($case['raw'] ?? false) ? [...self::FRAMEWORKS, 'raw'] : self::FRAMEWORKS;
+        return ($case['raw'] ?? false) && !$tuned ? [...self::FRAMEWORKS, 'raw'] : self::FRAMEWORKS;
     }
 
     public static function isTuned(string $runtime): bool
