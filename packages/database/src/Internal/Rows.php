@@ -59,6 +59,7 @@ final class Rows implements RowsInterface
     {
         try {
             $this->ensureOpen();
+            /** @var array<string, mixed>|false $columns */
             while (($columns = $this->statement->fetch(PDO::FETCH_ASSOC)) !== false) {
                 yield new Row($columns);
                 $this->ensureOpen(); // a close() inside the loop ends it with the error next() gives
