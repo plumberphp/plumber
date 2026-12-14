@@ -14,6 +14,7 @@ use function rawurlencode;
 use function sprintf;
 use function str_starts_with;
 use function strlen;
+use function strspn;
 use function strtolower;
 use function substr;
 
@@ -34,6 +35,16 @@ final class UriSyntax
 
     public const string USER_INFO = "/%(?![0-9A-Fa-f]{2})|[^A-Za-z0-9\\-._~!\$&'()*+,;=%]/";
 
+    /** Unreserved and sub-delims: what no component ever encodes. `%` is left out, a valid escape needs the regex. */
+    private const string PLAIN = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~!\$&'()*+,;=";
+
+    /** Per component, the bytes {@see encode()} leaves alone: a value made of these needs no regex. */
+    private const array UNCHANGED = [
+        self::PATH => self::PLAIN . ':@/',
+        self::QUERY => self::PLAIN . ':@/?',
+        self::USER_INFO => self::PLAIN,
+    ];
+
     public const int MAX_PORT = 65_535;
 
     private const string REFERENCE = '/^(?:([^:\/?#]+):)?(?:\/\/([^\/?#]*))?([^?#]*)(?:\?([^#]*))?(?:#(.*))?$/s';
@@ -43,6 +54,10 @@ final class UriSyntax
      */
     public static function encode(string $value, string $illegal): string
     {
+        if (strspn($value, self::UNCHANGED[$illegal]) === strlen($value)) {
+            return $value;
+        }
+
         return (string) preg_replace_callback(
             $illegal,
             /** @param array<array-key, string> $match */

@@ -37,6 +37,48 @@ describe('UriSyntax::encode', function (): void {
     ]);
 });
 
+describe('UriSyntax::encode fast path', function (): void {
+    /** The regex path alone: what encode() did before it skipped values that need no encoding. */
+    $slow = static fn(string $value, string $illegal): string => (string) preg_replace_callback(
+        $illegal,
+        static fn(array $match): string => rawurlencode($match[0]),
+        $value,
+    );
+
+    $components = ['path' => UriSyntax::PATH, 'query' => UriSyntax::QUERY, 'userinfo' => UriSyntax::USER_INFO];
+
+    it('equals the regex path for every byte, alone and in context', function (string $illegal) use ($slow): void {
+        for ($byte = 0; $byte < 256; $byte++) {
+            foreach ([chr($byte), "/a" . chr($byte), chr($byte) . "b/", "a" . chr($byte) . chr($byte) . "z"] as $value) {
+                expect(UriSyntax::encode($value, $illegal))->toBe($slow($value, $illegal), "byte {$byte}");
+            }
+        }
+    })->with($components);
+
+    it('equals the regex path for random strings', function (string $illegal) use ($slow): void {
+        mt_srand(20_261_216);
+        // Mostly bytes the fast path accepts, so most strings sit on the edge of it; the rest of the byte range and
+        // escapes (valid and stray) are in the mix.
+        $alphabet = str_split("abcXYZ019-._~!\$&'()*+,;=:@/?%%2F%zz%4");
+        $count = count($alphabet) - 1;
+
+        for ($i = 0; $i < 20_000; $i++) {
+            $value = '';
+            for ($n = mt_rand(0, 24); $n > 0; $n--) {
+                $value .= mt_rand(0, 19) === 0 ? chr(mt_rand(0, 255)) : $alphabet[mt_rand(0, $count)];
+            }
+
+            expect(UriSyntax::encode($value, $illegal))->toBe($slow($value, $illegal), bin2hex($value));
+        }
+    })->with($components);
+
+    it('returns a clean value as it is, an escape-free path included', function (): void {
+        expect(UriSyntax::encode('/items/42/edit', UriSyntax::PATH))->toBe('/items/42/edit')
+            ->and(UriSyntax::encode('a=b&c=d', UriSyntax::QUERY))->toBe('a=b&c=d')
+            ->and(UriSyntax::encode('', UriSyntax::USER_INFO))->toBe('');
+    });
+});
+
 describe('UriSyntax::components', function (): void {
     it('returns empty parts for an empty string', function (): void {
         expect(UriSyntax::components(''))->toBe([
