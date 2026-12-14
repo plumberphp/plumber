@@ -1,0 +1,13 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  # Container CPU and memory of the app under test (and of Postgres for test 2).
+  - job_name: cadvisor
+    static_configs:
+      - targets: ['cadvisor:8080']
+  # FrankenPHP / Caddy: requests, busy and ready workers.
+  - job_name: frankenphp
+    static_configs:
+      - targets: ['app:2019']
+# k6 pushes its own metrics through remote write (--web.enable-remote-write-receiver).

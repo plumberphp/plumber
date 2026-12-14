@@ -12,6 +12,17 @@ function plumberRouteFor(string $path, Method|array $methods = Method::Get): Rou
 }
 
 describe('Route', function (): void {
+    it('compiles a static route only when its regex is asked for', function (): void {
+        $route = plumberRouteFor('/about');
+        $raw = new ReflectionProperty(Route::class, 'compiledPath');
+
+        expect($route->isStatic)->toBeTrue()
+            ->and($raw->getRawValue($route))->toBeNull()
+            ->and($route->matches('/about'))->toBe([])
+            ->and($raw->getRawValue($route))->not->toBeNull()
+            ->and(plumberRouteFor('/users/{id}')->isStatic)->toBeFalse();
+    });
+
     it('exposes what it was built with', function (): void {
         $handler = static fn() => 1;
         $route = new Route([Method::Get, Method::Post], '/x', $handler, ['mw']);

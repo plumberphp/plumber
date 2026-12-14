@@ -1,0 +1,12 @@
+{
+  "name": "plumberphp/bench-compare-tools",
+  "description": "PHPBench, kept out of the compared apps' autoloader.",
+  "license": "MIT",
+  "type": "project",
+  "require": {
+    "phpbench/phpbench": "^1.4"
+  },
+  "config": {
+    "sort-packages": true
+  }
+}

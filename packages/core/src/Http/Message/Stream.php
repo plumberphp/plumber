@@ -24,27 +24,41 @@ use function is_resource;
 use function sprintf;
 use function stream_get_contents;
 use function stream_get_meta_data;
+use function strlen;
 use function strpbrk;
+use function substr;
+use function substr_replace;
 
 /**
- * A PSR-7 stream over a PHP stream resource. Mutable by nature; detach() and close() leave it unusable.
+ * A PSR-7 stream over a PHP stream resource, or over a string.
  *
- * An empty fromString() stream opens its php://temp only once something is written, sought or detached: the
- * default body of every message is such a stream, and most of them are replaced without being touched.
+ * fromString() keeps its content in a string and opens a php://temp only when something asks for the resource
+ * (detach(), getMetadata()), seeks past the end, or writes it beyond 2 MiB (where php://temp would move to a file).
+ * Most bodies are a JSON document written once and read once: a string serves them without a stream, its buffers,
+ * or a second copy of the content. Mutable by nature; detach() and close() leave it unusable.
  */
+// Two streams in one class, a string and a resource, so that fromString() keeps returning a Stream.
+// @mago-expect lint:cyclomatic-complexity
+// @mago-expect lint:kan-defect
 final class Stream implements StreamInterface
 {
+    /** Where php://temp moves its content to a file; a string stream grown past it does the same. */
+    private const int MEMORY_LIMIT = 2 * 1024 * 1024;
+
     /** @var resource|null */
     private $resource;
+
+    /** The content of a string stream; null for a resource stream, or a detached or closed one. */
+    private ?string $buffer = null;
+
+    /** The position in $buffer, never past its end. */
+    private int $position = 0;
 
     private bool $seekable = false;
 
     private bool $readable = false;
 
     private bool $writable = false;
-
-    /** An empty php://temp stream that is not opened yet. */
-    private bool $pending = false;
 
     private static ?self $empty = null;
 
@@ -69,15 +83,12 @@ final class Stream implements StreamInterface
     }
 
     /**
-     * @throws RuntimeException when the temporary stream cannot be opened or written
+     * A readable, writable and seekable stream holding $content, positioned at its start.
      */
     public static function fromString(string $content = ''): self
     {
-        $stream = clone self::$empty ??= self::pending();
-
-        if ($content !== '') {
-            $stream->materialize($content);
-        }
+        $stream = clone self::$empty ??= self::empty();
+        $stream->buffer = $content;
 
         return $stream;
     }
@@ -108,6 +119,12 @@ final class Stream implements StreamInterface
     #[\Override]
     public function __toString(): string
     {
+        if ($this->buffer !== null) {
+            $this->position = strlen($this->buffer);
+
+            return $this->buffer;
+        }
+
         try {
             if ($this->seekable) {
                 $this->rewind();
@@ -122,7 +139,7 @@ final class Stream implements StreamInterface
     #[\Override]
     public function close(): void
     {
-        $this->pending = false; // nothing was opened, so nothing to close
+        $this->buffer = null; // nothing was opened, so nothing to close
         $resource = $this->detach();
         // Closed elsewhere, a resource would make fclose() throw, and __destruct() with it.
         if (is_resource($resource)) {
@@ -133,7 +150,7 @@ final class Stream implements StreamInterface
     #[\Override]
     public function detach()
     {
-        $resource = $this->pending ? $this->materialize() : $this->resource;
+        $resource = $this->buffer !== null ? $this->materialize() : $this->resource;
 
         $this->resource = null;
         $this->seekable = false;
@@ -146,8 +163,8 @@ final class Stream implements StreamInterface
     #[\Override]
     public function getSize(): ?int
     {
-        if ($this->pending) {
-            return 0;
+        if ($this->buffer !== null) {
+            return strlen($this->buffer);
         }
 
         if ($this->resource === null) {
@@ -162,6 +179,10 @@ final class Stream implements StreamInterface
     #[\Override]
     public function tell(): int
     {
+        if ($this->buffer !== null) {
+            return $this->position;
+        }
+
         $position = ftell($this->open());
 
         return $position === false ? throw new RuntimeException('Cannot determine the stream position.') : $position;
@@ -170,6 +191,10 @@ final class Stream implements StreamInterface
     #[\Override]
     public function eof(): bool
     {
+        if ($this->buffer !== null) {
+            return $this->position >= strlen($this->buffer);
+        }
+
         return $this->resource === null || feof($this->resource);
     }
 
@@ -184,6 +209,23 @@ final class Stream implements StreamInterface
     {
         if (!$this->seekable) {
             throw new RuntimeException($this->resource === null ? 'Stream is detached.' : 'Stream is not seekable.');
+        }
+
+        if ($this->buffer !== null) {
+            $target = match ($whence) {
+                SEEK_SET => $offset,
+                SEEK_CUR => $this->position + $offset,
+                SEEK_END => strlen($this->buffer) + $offset,
+                default => -1,
+            };
+            if ($target >= 0 && $target <= strlen($this->buffer)) {
+                $this->position = $target;
+
+                return;
+            }
+
+            // Past the end or invalid: php://temp decides, as it did before the content was a string.
+            $this->materialize();
         }
 
         if (fseek($this->open(), $offset, $whence) === -1) {
@@ -206,7 +248,17 @@ final class Stream implements StreamInterface
     #[\Override]
     public function write(string $string): int
     {
-        $resource = $this->open();
+        if ($this->buffer !== null && ($this->position + strlen($string)) <= self::MEMORY_LIMIT) {
+            $length = strlen($string);
+            $this->buffer = $this->position === strlen($this->buffer)
+                ? $this->buffer . $string
+                : substr_replace($this->buffer, $string, $this->position, $length);
+            $this->position += $length;
+
+            return $length;
+        }
+
+        $resource = $this->buffer !== null ? $this->materialize() : $this->open();
 
         if (!$this->writable) {
             throw new RuntimeException('Stream is not writable.');
@@ -224,21 +276,34 @@ final class Stream implements StreamInterface
     #[\Override]
     public function read(int $length): string
     {
+        if ($length < 0) {
+            throw new RuntimeException('Cannot read a negative number of bytes.');
+        }
+
+        if ($this->buffer !== null) {
+            $chunk = substr($this->buffer, $this->position, $length);
+            $this->position += strlen($chunk);
+
+            return $chunk;
+        }
+
         $resource = $this->readableResource();
 
-        return match (true) {
-            $length < 0 => throw new RuntimeException('Cannot read a negative number of bytes.'),
-            $length === 0 => '',
-            default => StreamIo::attempt(static fn(): string|false => fread(
-                $resource,
-                $length,
-            ), 'Cannot read from the stream.'),
-        };
+        return $length === 0
+            ? ''
+            : StreamIo::attempt(static fn(): string|false => fread($resource, $length), 'Cannot read from the stream.');
     }
 
     #[\Override]
     public function getContents(): string
     {
+        if ($this->buffer !== null) {
+            $rest = $this->position === 0 ? $this->buffer : substr($this->buffer, $this->position);
+            $this->position = strlen($this->buffer);
+
+            return $rest;
+        }
+
         $resource = $this->readableResource();
 
         return StreamIo::attempt(static fn(): string|false => stream_get_contents(
@@ -252,7 +317,7 @@ final class Stream implements StreamInterface
     #[\Override]
     public function getMetadata(?string $key = null)
     {
-        if ($this->pending) {
+        if ($this->buffer !== null) {
             $this->materialize();
         }
 
@@ -284,31 +349,33 @@ final class Stream implements StreamInterface
      */
     private function open()
     {
-        return (
-            $this->resource
-            ?? ($this->pending ? $this->materialize() : throw new RuntimeException('Stream is detached.'))
-        );
+        return $this->resource ?? throw new RuntimeException('Stream is detached.');
     }
 
     /**
+     * Moves a string stream's content into php://temp, at the same position.
+     *
      * @return resource
      *
      * @throws RuntimeException when php://temp cannot be opened or written
      */
-    private function materialize(string $content = '')
+    private function materialize()
     {
-        $this->pending = false;
+        $resource = StreamIo::temp((string) $this->buffer);
+        fseek($resource, $this->position);
+        $this->buffer = null;
+        $this->position = 0;
 
-        return $this->resource = StreamIo::temp($content);
+        return $this->resource = $resource;
     }
 
     /**
-     * The empty stream fromString() clones: readable, writable and seekable, with nothing opened yet.
+     * The empty string stream fromString() clones: readable, writable and seekable.
      */
-    private static function pending(): self
+    private static function empty(): self
     {
         $stream = new ReflectionClass(self::class)->newInstanceWithoutConstructor();
-        $stream->pending = true;
+        $stream->buffer = '';
         $stream->seekable = true;
         $stream->readable = true;
         $stream->writable = true;

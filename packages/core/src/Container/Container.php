@@ -18,6 +18,8 @@ use ReflectionNamedType;
  * set() services are shared: in worker mode they live across requests, so never register per-request state
  * as shared. factory() services and autowired classes are built fresh on every get().
  */
+// Bindings, autowiring and answering for itself without a self-reference: one resolver, branching by nature.
+// @mago-expect lint:cyclomatic-complexity
 final class Container implements ContainerInterface
 {
     /** @var array<string, array{Closure(self): mixed, bool}> id => [factory, shared] */
@@ -39,11 +41,8 @@ final class Container implements ContainerInterface
      */
     private array $plans = [];
 
-    public function __construct()
-    {
-        $this->instance(self::class, $this);
-        $this->instance(ContainerInterface::class, $this);
-    }
+    /** The ids the container answers with itself, unless they are bound to something else. */
+    private const array SELF = [self::class => true, ContainerInterface::class => true];
 
     /**
      * Registers a shared service: the factory runs once, on first get().
@@ -83,6 +82,7 @@ final class Container implements ContainerInterface
         return (
             array_key_exists($id, $this->instances)
             || array_key_exists($id, $this->definitions)
+            || array_key_exists($id, self::SELF)
             || isset($this->instantiable[$id])
             || class_exists($id) && new ReflectionClass($id)->isInstantiable() && ($this->instantiable[$id] = true)
         );
@@ -97,6 +97,12 @@ final class Container implements ContainerInterface
     {
         if (array_key_exists($id, $this->instances)) {
             return $this->instances[$id];
+        }
+
+        // The container answers for itself without holding itself: a self-reference would keep it, and everything
+        // it built, alive until the cycle collector runs, instead of freeing it with its last reference.
+        if (array_key_exists($id, self::SELF) && !array_key_exists($id, $this->definitions)) {
+            return $this;
         }
 
         if (array_key_exists($id, $this->resolving)) {

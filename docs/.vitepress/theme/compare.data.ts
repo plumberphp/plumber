@@ -20,11 +20,14 @@ export interface InprocRow extends Failure {
   peakKb: number | null
   files: number | null
   spreadPct: number | null
+  /** PHPBench's relative standard deviation between the iterations of one sample, in percent. */
+  rstdev?: number | null
   samples: number
 }
 
 export interface HttpRow extends Failure {
-  fw: Framework
+  /** raw: no framework, the server's own ceiling (the connections group only). */
+  fw: Framework | 'raw'
   runtime: 'worker' | 'classic'
   group: string
   label: string
@@ -38,6 +41,21 @@ export interface HttpRow extends Failure {
   samples: number
 }
 
+/** One hostile request (bench/compare/security.php) and what each framework answered. */
+export interface SecurityCheck {
+  label: string
+  why: string
+}
+
+export interface SecurityResult {
+  fw: Framework
+  check: string
+  safe: boolean
+  status: number
+  ms: number
+  excerpt: string
+}
+
 export interface Compare {
   environment: {
     php: string
@@ -48,13 +66,14 @@ export interface Compare {
     jit: boolean
     measuredAt: string
     versions: Record<Framework, string>
-    iterations: number
+    inproc?: string
     passes: number
     http: { server: string; php: string | null; client: string }
   }
   progress: { done: number; total: number; failed: number; pass: number; complete: boolean; updatedAt: string | null }
   inproc: InprocRow[]
   http: HttpRow[]
+  security: { checks: Record<string, SecurityCheck>; results: SecurityResult[]; at: string } | null
 }
 
 declare const data: Compare | null

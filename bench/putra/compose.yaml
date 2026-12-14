@@ -1,0 +1,86 @@
+# Anton Putra-style comparison, locally: one framework at a time behind the same limits, a ramp of clients until it
+# fails, and Prometheus + Grafana watching latency, throughput, availability, CPU and memory. See README.md.
+name: putra
+
+x-limits: &limits
+  cpus: '2'
+  mem_limit: 512m
+
+services:
+  db:
+    image: postgres:18
+    container_name: putra-db
+    environment:
+      POSTGRES_USER: bench
+      POSTGRES_PASSWORD: bench
+      POSTGRES_DB: bench
+    command: ['postgres', '-c', 'max_connections=200']
+    volumes:
+      - ./initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'bench']
+      interval: 2s
+    <<: *limits
+
+  # APP_FRAMEWORK picks plumber, slim or flight; run.sh starts one at a time.
+  app:
+    image: dunglas/frankenphp:1-php8.5
+    container_name: putra-app
+    command: ['frankenphp', 'run', '--config', '/srv/Caddyfile']
+    environment:
+      APP_FRAMEWORK: ${APP_FRAMEWORK:-plumber}
+      APP_THREADS: ${APP_THREADS:-4}
+      MAX_REQUESTS: ${MAX_REQUESTS:-0}
+      DB_DSN: pgsql:host=db;dbname=bench
+      DB_USER: bench
+      DB_PASSWORD: bench
+    volumes:
+      - ./app:/srv:ro
+      - ../compare:/compare:ro
+      - ../compare/frankenphp/opcache.ini:/usr/local/etc/php/conf.d/zz-bench.ini:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    <<: *limits
+
+  k6:
+    image: grafana/k6:1.4.2
+    profiles: [load]
+    command: ['run', '--out', 'experimental-prometheus-rw', '--tag', 'testid=${APP_FRAMEWORK:-plumber}-${TEST:-get}', '/k6/test.js']
+    environment:
+      TEST: ${TEST:-get}
+      MAX_CLIENTS: ${MAX_CLIENTS:-1000}
+      STAGE_S: ${STAGE_S:-15}
+      K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/write
+      K6_PROMETHEUS_RW_TREND_STATS: p(90),p(99),avg
+    volumes:
+      - ./k6:/k6:ro
+    cpus: '4'
+
+  prometheus:
+    image: prom/prometheus:v3.8.0
+    command: ['--config.file=/etc/prometheus/prometheus.yml', '--web.enable-remote-write-receiver']
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+    ports:
+      - 127.0.0.1:9090:9090
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.52.1
+    privileged: true
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+
+  grafana:
+    image: grafana/grafana:12.3.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: 'true'
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - 127.0.0.1:3000:3000

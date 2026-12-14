@@ -14,19 +14,28 @@ use RuntimeException;
 /**
  * Sends a response through PHP's header() and output.
  */
+// HTTP framing rules (bodiless statuses, Content-Length, Set-Cookie) and the write size: each branch is one rule.
+// @mago-expect lint:cyclomatic-complexity
 final readonly class SapiEmitter implements EmitterInterface
 {
     private const int CHUNK_SIZE = 8192;
 
     /**
-     * @param int $chunkSize bytes read from the body per write
+     * A body of known size up to this goes out in one write: every write is a trip to the server (a cgo call under
+     * FrankenPHP), and a body Responder made is already one string in memory.
+     */
+    private const int ONE_WRITE = 1_048_576;
+
+    /**
+     * @param ?int $chunkSize bytes read from the body per write; by default 8 KiB, or the whole body in one write
+     *                        when its size is known and at most 1 MiB
      *
      * @throws InvalidArgumentException if the chunk size is below 1
      */
     public function __construct(
-        private int $chunkSize = self::CHUNK_SIZE,
+        private ?int $chunkSize = null,
     ) {
-        if ($chunkSize < 1) {
+        if (($chunkSize ?? 1) < 1) {
             throw new InvalidArgumentException(sprintf(
                 'The chunk size must be at least 1 byte, %d given.',
                 $chunkSize,
@@ -97,7 +106,8 @@ final readonly class SapiEmitter implements EmitterInterface
             $body->rewind();
         }
 
-        $chunk = $body->eof() ? '' : $body->read($this->chunkSize);
+        $size = $this->chunkSize ?? self::chunkFor($body->getSize());
+        $chunk = $body->eof() ? '' : $body->read($size);
         $length = $announceLength ? self::length($body, $chunk) : null;
         if ($length !== null) {
             header("Content-Length: {$length}");
@@ -105,8 +115,15 @@ final readonly class SapiEmitter implements EmitterInterface
 
         while ($chunk !== '') {
             echo $chunk;
-            $chunk = $body->eof() ? '' : $body->read($this->chunkSize);
+            $chunk = $body->eof() ? '' : $body->read($size);
         }
+    }
+
+    private static function chunkFor(?int $bodySize): int
+    {
+        $bodySize ??= 0;
+
+        return $bodySize > 0 && $bodySize <= self::ONE_WRITE ? $bodySize : self::CHUNK_SIZE;
     }
 
     /**

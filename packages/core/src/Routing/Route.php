@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use Plumber\Http\Enum\Method;
 use Plumber\Routing\Internal\CompiledPath;
 use Plumber\Routing\Internal\PathCompiler;
+use Plumber\Routing\Internal\PathSyntax;
 use Psr\Http\Server\MiddlewareInterface;
 use Stringable;
 
@@ -27,7 +28,18 @@ final class Route
     public private(set) array $middleware;
 
     /** @internal for Routing\Internal\MethodTable and Partition; its type is not public API */
-    public readonly CompiledPath $compiled;
+    public CompiledPath $compiled {
+        get => $this->compiledPath ??= CompiledPath::literal($this->path);
+    }
+
+    /**
+     * Compiled at registration for a route with placeholders. A static route is found by its path text alone, so
+     * its regex is built only if something asks for it: an app with hundreds of static routes keeps none of them.
+     */
+    private ?CompiledPath $compiledPath = null;
+
+    /** @internal whether the path has no placeholders, so a lookup by its text finds it */
+    public readonly bool $isStatic;
 
     /**
      * @param non-empty-list<Method> $methods
@@ -43,7 +55,11 @@ final class Route
         array $middleware = [],
     ) {
         $this->middleware = $middleware;
-        $this->compiled = str_contains($path, '{') ? PathCompiler::compile($path) : CompiledPath::literal($path);
+        $this->isStatic = !str_contains($path, '{');
+        $this->compiledPath = $this->isStatic ? null : PathCompiler::compile($path);
+        if ($this->isStatic) {
+            PathSyntax::assertLiteral($path, $path); // an invalid path still fails at registration
+        }
     }
 
     public function name(string $name): static

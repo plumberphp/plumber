@@ -36,6 +36,17 @@ describe('App construction', function (): void {
             ->and($app->container->get(RouterInterface::class))->toBe($app->router);
     });
 
+    it('is freed with its last reference, after serving, without the cycle collector', function (): void {
+        $app = new App();
+        $app->get('/', static fn(): array => []);
+        $app->handle(Requests::make('GET', '/'));
+        $weak = WeakReference::create($app);
+        $container = WeakReference::create($app->container);
+        unset($app);
+
+        expect($weak->get())->toBeNull()->and($container->get())->toBeNull();
+    });
+
     it('binds the logger and the six PSR-17 factories by default', function (): void {
         $container = new App()->container;
 

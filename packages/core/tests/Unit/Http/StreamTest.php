@@ -79,7 +79,7 @@ describe('Stream construction', function (): void {
         $path = ($this->tmp)('abc');
         $s = Stream::fromFile($path);
 
-        expect($s->getContents())->toBe('abc')->and($s->getMetadata('uri'))->toBe($path);
+        expect($s->read(0))->toBe('')->and($s->getContents())->toBe('abc')->and($s->getMetadata('uri'))->toBe($path);
 
         expect(fn() => Stream::fromFile($path, 'zz'))->toThrow(InvalidArgumentException::class, 'Invalid stream mode')
             ->and(fn() => Stream::fromFile($path, ''))->toThrow(InvalidArgumentException::class);
@@ -128,7 +128,7 @@ describe('Stream modes', function (): void {
         $s = Stream::fromString();
 
         expect($s->write('abc'))->toBe(3)->and($s->write('de'))->toBe(2)
-            ->and($s->getSize())->toBe(5)->and($s->tell())->toBe(5)->and($s->eof())->toBeFalse();
+            ->and($s->getSize())->toBe(5)->and($s->tell())->toBe(5)->and($s->eof())->toBeTrue();
     });
 
     it('persists written data to a file', function (): void {
@@ -288,7 +288,7 @@ describe('An empty stream before its first use', function (): void {
             ->and($b->getSize())->toBe(0);
     });
 
-    it('is readable, writable and seekable, and opens php://temp on first write', function (): void {
+    it('is readable, writable and seekable, and keeps what is written', function (): void {
         $s = Stream::fromString();
 
         expect($s->isReadable())->toBeTrue()
@@ -333,6 +333,60 @@ describe('An empty stream before its first use', function (): void {
 
     it('rejects a negative read like any other stream', function (): void {
         expect(fn() => Stream::fromString()->read(-1))->toThrow(RuntimeException::class, 'negative');
+    });
+});
+
+describe('A string stream', function (): void {
+    it('overwrites in place from the current position, like php://temp', function (): void {
+        $s = Stream::fromString('abcdef');
+        $s->seek(2);
+
+        expect($s->write('XY'))->toBe(2)
+            ->and($s->tell())->toBe(4)
+            ->and($s->getContents())->toBe('ef')
+            ->and((string) $s)->toBe('abXYef');
+
+        $s->seek(5);
+        $s->write('123');
+
+        expect((string) $s)->toBe('abXYe123')->and($s->getSize())->toBe(8);
+    });
+
+    it('hands a seek past its end or an unknown whence to php://temp', function (): void {
+        $s = Stream::fromString('abc');
+        $s->seek(5);
+        $s->write('Z');
+
+        expect($s->getMetadata('uri'))->toBe('php://temp')
+            ->and((string) $s)->toBe("abc\0\0Z")
+            ->and(fn() => Stream::fromString('abc')->seek(0, 99))->toThrow(RuntimeException::class, 'Cannot seek');
+    });
+
+    it('moves to php://temp when written past 2 MiB, and keeps its content and position', function (): void {
+        $s = Stream::fromString(str_repeat('a', 2 * 1024 * 1024));
+        $s->seek(0, SEEK_END);
+
+        expect($s->write('b'))->toBe(1)->and($s->getMetadata('uri'))->toBe('php://temp');
+
+        $s->seek(-2, SEEK_END);
+        expect($s->getContents())->toBe('ab');
+    });
+
+    it('detaches into a resource at the same position', function (): void {
+        $s = Stream::fromString('abcdef');
+        $s->read(4);
+        $resource = $s->detach();
+
+        expect(stream_get_contents($resource))->toBe('ef');
+        fclose($resource);
+    });
+
+    it('is at its end once read or written to it', function (): void {
+        $s = Stream::fromString('abc');
+
+        expect($s->eof())->toBeFalse()
+            ->and($s->read(3))->toBe('abc')
+            ->and($s->eof())->toBeTrue();
     });
 });
 

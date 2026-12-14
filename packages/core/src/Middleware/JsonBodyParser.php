@@ -49,7 +49,7 @@ final readonly class JsonBodyParser implements MiddlewareInterface
             $body->rewind();
         }
 
-        $json = $this->read($body);
+        $json = $this->read($body, $request);
         if ($body->isSeekable()) {
             $body->rewind(); // for whatever reads the raw body next
         }
@@ -84,6 +84,16 @@ final readonly class JsonBodyParser implements MiddlewareInterface
     }
 
     /**
+     * The Content-Length the client sent, when it is one plain number.
+     */
+    private static function declared(ServerRequestInterface $request): ?int
+    {
+        $length = $request->getHeaderLine('Content-Length');
+
+        return preg_match('/^\d{1,18}$/D', $length) === 1 ? (int) $length : null;
+    }
+
+    /**
      * One Content-Type value: `application/json` or `+json`, parameters (`; charset=utf-8`) aside. Every value
      * counts, so a request that repeats the header can't slip a JSON body past the parser.
      */
@@ -95,20 +105,25 @@ final readonly class JsonBodyParser implements MiddlewareInterface
     }
 
     /**
-     * Reads no more than the limit allows, whatever the body claims its size is.
+     * Reads no more than the limit allows, whatever the body claims its size is. A body whose size is known (from
+     * the stream, or Content-Length for php://input) is read in one call instead of 8 KiB at a time.
      *
      * @throws HttpException 413 when the body is larger than the limit.
      */
-    private function read(StreamInterface $body): string
+    private function read(StreamInterface $body, ServerRequestInterface $request): string
     {
+        // php://input reports no size, or 0, whatever is sent.
         $size = $body->getSize();
+        $size = $size !== null && $size > 0 ? $size : self::declared($request);
         if ($size !== null && $size > $this->maxBytes) {
             throw new HttpException(413, 'The request body is too large.');
         }
 
+        // One byte more than expected: a body longer than it claimed shows at once, and is still bounded below.
+        $want = $size !== null && $size > 0 ? $size + 1 : self::CHUNK_SIZE;
         $json = '';
         while (!$body->eof() && strlen($json) <= $this->maxBytes) {
-            $chunk = $body->read(self::CHUNK_SIZE);
+            $chunk = $body->read(min($want, $this->maxBytes + 1 - strlen($json)));
             if ($chunk === '') {
                 break;
             }

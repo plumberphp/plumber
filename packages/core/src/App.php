@@ -33,6 +33,7 @@ use Psr\Http\Message\UriFactoryInterface;
 use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
+use WeakReference;
 
 /**
  * The application: a PSR-15 handler running outer middleware → error handling → global middleware → routing →
@@ -61,7 +62,9 @@ final class App implements RequestHandlerInterface
         public readonly bool $debug = false,
         public readonly Router $router = new Router(),
     ) {
-        $container->instance(self::class, $this);
+        // Weakly: the container holding the app that holds it would be a cycle, freed only by the cycle collector.
+        $app = WeakReference::create($this);
+        $container->factory(self::class, static fn(): ?self => $app->get());
         $container->instance(Router::class, $router);
         // Always this router: routes are registered on it, so matching through another one would miss them.
         $container->instance(RouterInterface::class, $router);

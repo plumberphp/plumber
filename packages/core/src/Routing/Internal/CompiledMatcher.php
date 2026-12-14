@@ -27,10 +27,13 @@ final class CompiledMatcher
 
     public function find(Method $method, string $path): ?RouteMatch
     {
-        $this->tables[$method->value] ??= MethodTable::of(array_filter(
-            $this->routes,
-            static fn(Route $route): bool => $route->allows($method),
-        ));
+        if (!isset($this->tables[$method->value])) {
+            $routes = array_filter($this->routes, static fn(Route $route): bool => $route->allows($method));
+            // Every route allows it (an API of GETs, say): keep the one list rather than a copy of it.
+            $this->tables[$method->value] = MethodTable::of(
+                count($routes) === count($this->routes) ? $this->routes : $routes,
+            );
+        }
 
         return $this->tables[$method->value]->find($path);
     }

@@ -31,6 +31,10 @@ final readonly class RouteHandler implements RequestHandlerInterface
             throw new LogicException('No route was matched: add RoutingMiddleware before RouteHandler.');
         }
 
+        if ($match->route->middleware === []) {
+            return $this->invoker->invoke($match->route->handler, $request, $match->params);
+        }
+
         return Pipeline::of(
             $this->container,
             $match->route->middleware,

@@ -5,14 +5,13 @@ declare(strict_types=1);
 namespace Plumber\Http;
 
 use Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Internal\InputStream;
 use Plumber\Http\Internal\ServerHeaders;
 use Plumber\Http\Internal\ServerUri;
 use Plumber\Http\Internal\UploadedFiles;
 use Plumber\Http\Message\ServerRequest;
 use Plumber\Http\ValueObject\Headers;
 use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Message\StreamInterface;
-use Throwable;
 
 use function is_string;
 use function preg_match;
@@ -39,12 +38,22 @@ final readonly class ServerRequestCreator
             new ServerUri($this->factory)->from($server),
             $server,
             Headers::valid(ServerHeaders::from($server)), // invalid header bytes are dropped, never thrown
-            $this->body(),
+            new InputStream(), // opened when read: a GET never opens php://input
             $this->protocol($server),
-        )
-            ->withCookieParams($_COOKIE)
-            ->withQueryParams($_GET)
-            ->withUploadedFiles(UploadedFiles::normalize($_FILES));
+        );
+
+        // Each with*() is a copy of the request: skip the ones that would set what is already there, nothing.
+        if ($_COOKIE !== []) {
+            $request = $request->withCookieParams($_COOKIE);
+        }
+
+        if ($_GET !== []) {
+            $request = $request->withQueryParams($_GET);
+        }
+
+        if ($_FILES !== []) {
+            $request = $request->withUploadedFiles(UploadedFiles::normalize($_FILES));
+        }
 
         $isForm =
             preg_match(
@@ -67,14 +76,5 @@ final readonly class ServerRequestCreator
         return is_string($protocol) && preg_match('#^HTTP/([0-9](?:\.[0-9])?)$#D', $protocol, $matches) === 1
             ? $matches[1]
             : '1.1';
-    }
-
-    private function body(): StreamInterface
-    {
-        try {
-            return $this->factory->createStreamFromFile('php://input');
-        } catch (Throwable) {
-            return $this->factory->createStream();
-        }
     }
 }

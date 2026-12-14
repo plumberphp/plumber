@@ -21,12 +21,15 @@ use Plumber\Routing\ValueObject\RouteMatch;
 final readonly class MethodTable
 {
     /**
-     * @param array<string, Entry> $static
+     * @param array<string, int> $static path => index of the first static route with that path: an int per route,
+     *                                   not an [index, route] pair, which would cost an array each
+     * @param array<int, Route> $routes the routes of $static, by index
      * @param array<string, Partition> $partitions by literal prefix
      * @param int $depth the most segments in a prefix: a request path's deeper prefixes have no partition
      */
     private function __construct(
         private array $static,
+        private array $routes,
         private array $partitions,
         private int $depth,
     ) {}
@@ -39,8 +42,8 @@ final readonly class MethodTable
         $static = [];
         $partitions = [];
         foreach ($routes as $index => $route) {
-            if ($route->compiled->isStatic()) {
-                $static[$route->path] ??= [$index, $route];
+            if ($route->isStatic) {
+                $static[$route->path] ??= $index;
             } else {
                 $partitions[self::prefix($route->path)][] = [$index, $route];
             }
@@ -49,13 +52,13 @@ final readonly class MethodTable
         // A numeric prefix ("2024") is an int key by now.
         $depth = max([0, ...array_map(self::depth(...), array_map(strval(...), array_keys($partitions)))]);
 
-        return new self($static, array_map(Partition::of(...), $partitions), $depth);
+        return new self($static, $routes, array_map(Partition::of(...), $partitions), $depth);
     }
 
     public function find(string $path): ?RouteMatch
     {
-        $static = $this->static[$path] ?? null;
-        $best = $static === null ? null : [$static[0], new RouteMatch($static[1], [])];
+        $index = $this->static[$path] ?? null;
+        $best = $index === null ? null : [$index, new RouteMatch($this->routes[$index], [])];
         if ($this->partitions === []) {
             return $best[1] ?? null;
         }
