@@ -310,3 +310,59 @@ describe('Statements', function (): void {
         expect($prepared->busy)->toBeFalse()->and($prepared->broken)->toBeFalse()->and($pdo->closes)->toBe(1);
     });
 });
+
+describe('statement reuse and request data', function (): void {
+    it('holds no value of a request once the statement is idle', function (): void {
+        $db = new Database(new Sqlite());
+        (void) $db->execute('CREATE TABLE blobs (id INTEGER PRIMARY KEY, body TEXT)');
+        (void) $db->execute('INSERT INTO blobs (id, body) VALUES (?, ?)', [0, 'warm']); // prepares and keeps it
+        (void) $db->fetchOne('SELECT body FROM blobs WHERE id = ?', [0]);
+
+        $before = memory_get_usage();
+        $blob = str_repeat('x', 1_000_000);
+        (void) $db->execute('INSERT INTO blobs (id, body) VALUES (?, ?)', [1, $blob]);
+        $row = $db->fetchOne('SELECT body FROM blobs WHERE id = ?', [1])->unwrap();
+        expect(strlen($row->string('body')))->toBe(1_000_000);
+        unset($blob, $row);
+
+        // a blob held by the cached statements would be 1 MB or more
+        expect(memory_get_usage() - $before)->toBeLessThan(8_192);
+    });
+
+    it('holds no value after a query that was abandoned, or that bound named parameters', function (): void {
+        $db = new Database(new Sqlite());
+        (void) $db->execute('CREATE TABLE blobs (id INTEGER PRIMARY KEY, body TEXT)');
+        (void) $db->execute('INSERT INTO blobs (id, body) VALUES (:id, :body)', ['id' => 0, 'body' => 'warm']);
+        foreach ($db->query('SELECT body FROM blobs WHERE body = :body', ['body' => 'warm']) as $row) {
+            break;
+        }
+        unset($row);
+
+        $before = memory_get_usage();
+        $blob = str_repeat('y', 1_000_000);
+        (void) $db->execute('INSERT INTO blobs (id, body) VALUES (:id, :body)', ['id' => 1, 'body' => $blob]);
+        foreach ($db->query('SELECT body FROM blobs WHERE body = :body', ['body' => $blob]) as $row) {
+            break;
+        }
+        unset($blob, $row);
+
+        expect(memory_get_usage() - $before)->toBeLessThan(8_192);
+    });
+
+    it('still binds every value of the next run correctly', function (): void {
+        $db = new Database(new Sqlite());
+        (void) $db->execute('CREATE TABLE blobs (id INTEGER PRIMARY KEY, body TEXT, n INTEGER)');
+
+        foreach ([[1, 'a', 10], [2, 'b', null], [3, 'c', 30]] as [$id, $body, $n]) {
+            (void) $db->execute('INSERT INTO blobs (id, body, n) VALUES (?, ?, ?)', [$id, $body, $n]);
+        }
+
+        $rows = array_map(static fn($row) => $row->columns, $db->fetchAll('SELECT id, body, n FROM blobs ORDER BY id'));
+
+        expect($rows)->toBe([
+            ['id' => 1, 'body' => 'a', 'n' => 10],
+            ['id' => 2, 'body' => 'b', 'n' => null],
+            ['id' => 3, 'body' => 'c', 'n' => 30],
+        ]);
+    });
+});
