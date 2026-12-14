@@ -7,7 +7,6 @@ namespace Plumber\Http\Internal;
 use Override;
 use Plumber\Http\Message\Stream;
 use Psr\Http\Message\StreamInterface;
-use Throwable;
 
 /**
  * The request body: php://input, opened on first use. Most requests (every GET) never read their body, so they never
@@ -18,6 +17,9 @@ use Throwable;
 final class InputStream implements StreamInterface
 {
     private ?StreamInterface $stream = null;
+
+    /** @var resource|null php://input as readUpTo() left it (at its end), until the stream object takes it over */
+    private $input;
 
     #[Override]
     public function __toString(): string
@@ -112,16 +114,61 @@ final class InputStream implements StreamInterface
         return $this->stream()->getMetadata($key);
     }
 
+    /**
+     * Reads at most $length bytes of the body from its start in one call, without building the stream object around
+     * php://input; whatever uses the body next still sees it from the start. Null when the stream was already in
+     * use: read it through the stream methods then.
+     *
+     * @param positive-int $length
+     */
+    public function readUpTo(int $length): ?string
+    {
+        if ($this->stream !== null) {
+            return null;
+        }
+
+        if ($this->input === null) {
+            $this->input = self::open();
+        } else {
+            rewind($this->input);
+        }
+
+        if ($this->input === null) {
+            $this->stream = Stream::fromString();
+
+            return '';
+        }
+
+        return stream_get_contents($this->input, $length) ?: '';
+    }
+
     private function stream(): StreamInterface
     {
         if ($this->stream !== null) {
             return $this->stream;
         }
 
-        try {
-            return $this->stream = Stream::fromFile('php://input');
-        } catch (Throwable) {
+        $input = $this->input ?? self::open();
+        if ($input === null) {
             return $this->stream = Stream::fromString();
         }
+
+        $stream = new Stream($input);
+        if ($this->input !== null && $stream->isSeekable()) {
+            $stream->rewind(); // readUpTo() read it: what uses the stream next starts from the beginning
+        }
+        $this->input = null;
+
+        return $this->stream = $stream;
+    }
+
+    /**
+     * @return resource|null null when php://input cannot be opened
+     */
+    private static function open()
+    {
+        // @mago-expect lint:no-error-control-operator
+        // The failure is the null returned; a set_error_handler() per request would cost more than the open itself.
+        return @fopen('php://input', 'r') ?: null;
     }
 }

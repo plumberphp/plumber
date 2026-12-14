@@ -3,8 +3,10 @@
 declare(strict_types=1);
 
 use Plumber\Http\Exception\HttpException;
+use Plumber\Http\Internal\InputStream;
 use Plumber\Middleware\JsonBodyParser;
 use Plumber\Tests\Support\CallbackHandler;
+use Plumber\Tests\Support\FakePhpInput;
 use Plumber\Tests\Support\Requests;
 use Plumber\Tests\Support\TestStream;
 use Psr\Http\Message\ServerRequestInterface;
@@ -170,6 +172,68 @@ describe('JsonBodyParser', function (): void {
 
             plumberExpectHttp(static fn() => new JsonBodyParser(maxBytes: 100)->process($request, new CallbackHandler()), 413);
             expect($stream->reads)->toBe([]);
+        });
+
+        describe('php://input', function (): void {
+            $input = static fn(): ServerRequestInterface => plumberJsonRequest('')->withBody(new InputStream());
+
+            it('decodes the body in a single read, and leaves it readable', function () use ($input): void {
+                $json = json_encode(['blob' => str_repeat('x', 100_000)], JSON_THROW_ON_ERROR);
+
+                FakePhpInput::serve($json, function () use ($input, $json): void {
+                    [$seen] = plumberJsonParse(new JsonBodyParser(), $input());
+
+                    expect(strlen($seen->getParsedBody()['blob']))->toBe(100_000)
+                        ->and(FakePhpInput::$opens)->toBe(1)
+                        ->and($seen->getBody()->getContents())->toBe($json);
+                });
+            });
+
+            it('refuses a body longer than the limit with 413 after one byte too many', function () use ($input): void {
+                FakePhpInput::serve('{"a":"0123456789"}', function () use ($input): void {
+                    plumberExpectHttp(static fn() => new JsonBodyParser(maxBytes: 10)->process($input(), new CallbackHandler()), 413);
+                });
+            });
+
+            it('accepts a body of exactly the limit', function () use ($input): void {
+                FakePhpInput::serve('{"a":12}', function () use ($input): void {
+                    [$seen] = plumberJsonParse(new JsonBodyParser(maxBytes: 8), $input());
+
+                    expect($seen->getParsedBody())->toBe(['a' => 12]);
+                });
+            });
+
+            it('refuses a Content-Length over the limit without opening the body', function () use ($input): void {
+                FakePhpInput::serve('{}', function () use ($input): void {
+                    $request = $input()->withHeader('Content-Length', '999999');
+
+                    plumberExpectHttp(static fn() => new JsonBodyParser(maxBytes: 100)->process($request, new CallbackHandler()), 413);
+                    expect(FakePhpInput::$opens)->toBe(0);
+                });
+            });
+
+            it('rejects malformed JSON with 400', function () use ($input): void {
+                FakePhpInput::serve('{"a":', function () use ($input): void {
+                    plumberExpectHttp(static fn() => new JsonBodyParser()->process($input(), new CallbackHandler()), 400);
+                });
+            });
+
+            it('passes an empty body through', function () use ($input): void {
+                [$seen] = plumberJsonParse(new JsonBodyParser(), $input());
+
+                expect($seen->getParsedBody())->toBeNull();
+            });
+
+            it('reads a body that was already in use from its start', function () use ($input): void {
+                FakePhpInput::serve('{"a":1}', function () use ($input): void {
+                    $request = $input();
+                    $request->getBody()->getContents();
+
+                    [$seen] = plumberJsonParse(new JsonBodyParser(), $request);
+
+                    expect($seen->getParsedBody())->toBe(['a' => 1]);
+                });
+            });
         });
 
         it('reads bodies larger than one chunk', function (): void {
