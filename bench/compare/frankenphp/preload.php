@@ -10,7 +10,7 @@ declare(strict_types=1);
 
 $fw = getenv('BENCH_FW');
 $roots = [
-    'plumber' => ['plumberphp/core'],
+    'plumber' => ['plumberphp/core', 'plumberphp/frankenphp'],
     'slim' => ['slim/slim', 'nyholm/psr7', 'nyholm/psr7-server', 'php-di/php-di'],
     'flight' => ['flightphp/core', 'php-di/php-di'],
 ][$fw] ?? null;

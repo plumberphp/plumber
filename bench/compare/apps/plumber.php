@@ -2,10 +2,12 @@
 
 declare(strict_types=1);
 
+use Bench\Greeter;
 use Bench\Items;
 use Bench\PlumberController;
 use Bench\Scenarios;
 use Plumber\App;
+use Plumber\FrankenPhp\FrankenPhpWorkerRuntime;
 use Plumber\Http\Enum\Method;
 use Plumber\Middleware\JsonBodyParser;
 use Plumber\Runtime\SapiRuntime;
@@ -15,8 +17,16 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 return [
     'name' => 'plumber',
-    'build' => static function (string $scenario): App {
+    // Tuned: what Plumber's guides recommend for production, nothing more (see Bench\Tuning). The controller and its
+    // dependency are built once per worker instead of autowired on every request (guide/container: "A controller is
+    // autowired on every request, unless you set() it"); both are stateless, which is what makes that safe.
+    'build' => static function (string $scenario, bool $tuned = false): App {
         $app = new App();
+
+        if ($tuned && ($scenario === 'controller' || $scenario === 'full')) {
+            $app->container->share(Greeter::class);
+            $app->container->share(PlumberController::class);
+        }
 
         if (Scenarios::middleware($scenario)) {
             foreach (['x-a', 'x-b', 'x-c'] as $header) {
@@ -90,5 +100,11 @@ return [
         static $runtimes = new WeakMap();
 
         ($runtimes[$app] ??= new SapiRuntime())->run($app);
+    },
+    // Tuned worker: the documented worker runtime (guide/runtimes) owns the request loop, so worker.php hands it the
+    // app instead of looping itself. It is the same per-request work (request from globals, app, emitter, last-resort
+    // wrapper) plus a gc_collect_cycles() after each request.
+    'loop' => static function (App $app): void {
+        new FrankenPhpWorkerRuntime()->run($app);
     },
 ];

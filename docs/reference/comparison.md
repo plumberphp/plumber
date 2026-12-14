@@ -252,8 +252,8 @@ enough to collect.
   the same hue, and a third line in the cell with the difference. Tuned means every framework runs with the
   PHP settings that suit production (the tracing JIT, a preloaded app, a bigger opcache, no assertions) and with the
   production options its own documentation recommends: Slim a route cache, a compiled PHP-DI container and Nyholm
-  PSR-7; Flight its recommended production configuration and a compiled PHP-DI container; Plumber has no option of
-  its own, so only the PHP settings apply. The server is the same for all three. Every knob is listed under
+  PSR-7; Flight its recommended production configuration and a compiled PHP-DI container; Plumber its documented worker runtime
+  (<code>FrankenPhpWorkerRuntime</code>) and a controller built once instead of autowired per request. The server is the same for all three. Every knob is listed under
   <a href="#the-tuned-setup">the tuned setup</a>. The "Plumber vs best" column compares the default setups; the tuned
   gap is the labelled line under it.</small></p>
 </div>
@@ -326,6 +326,18 @@ a knob that changed an answer would have shown as a failure. Every HTTP case is 
     </tr>
   </tbody>
 </table>
+
+<details v-if="env.tuning.considered?.[key]?.length">
+<summary>Everything else its documentation offers, and why it is not a knob</summary>
+<table>
+  <thead><tr><th>Option</th><th>Verdict</th><th>Why</th><th>Source</th></tr></thead>
+  <tbody>
+    <tr v-for="c in env.tuning.considered[key]" :key="c.item">
+      <td>{{ c.item }}</td><td>{{ c.verdict }}</td><td>{{ c.why }}</td><td><a :href="c.source">{{ c.source.replace('https://', '') }}</a></td>
+    </tr>
+  </tbody>
+</table>
+</details>
 
 </template>
 

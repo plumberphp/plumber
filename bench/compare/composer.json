@@ -10,6 +10,13 @@
       "options": {
         "symlink": false
       }
+    },
+    {
+      "type": "path",
+      "url": "../../packages/frankenphp",
+      "options": {
+        "symlink": false
+      }
     }
   ],
   "require": {
@@ -19,6 +26,7 @@
     "nyholm/psr7-server": "^1.1",
     "php-di/php-di": "^7.0",
     "plumberphp/core": "@dev",
+    "plumberphp/frankenphp": "@dev",
     "slim/psr7": "^1.7",
     "slim/slim": "^4.15"
   },

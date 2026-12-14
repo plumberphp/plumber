@@ -11,7 +11,17 @@ declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
 $adapter = require __DIR__ . '/../apps/' . $_SERVER['BENCH_FW'] . '.php';
-$app = $adapter['build']($_SERVER['BENCH_SCENARIO'], getenv('BENCH_TUNED') === '1');
+$tuned = getenv('BENCH_TUNED') === '1';
+$app = $adapter['build']($_SERVER['BENCH_SCENARIO'], $tuned);
+
+// An adapter whose documented worker runtime owns the request loop (Plumber's FrankenPhpWorkerRuntime) runs it in
+// its tuned build; the others, and every default build, loop here around their own "run from globals" step.
+if ($tuned && isset($adapter['loop'])) {
+    $adapter['loop']($app);
+
+    return;
+}
+
 $handle = static function () use ($adapter, $app): void {
     $adapter['run']($app);
 };

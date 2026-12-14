@@ -73,6 +73,7 @@ export interface Compare {
     tuning?: {
       knobs: Record<'php' | Framework, { knob: string; why: string; source: string }[]>
       notes: Partial<Record<Framework, string>>
+      considered: Record<Framework, { item: string; verdict: string; why: string; source: string }[]>
       cases: string[]
     }
     http: { server: string; php: string | null; client: string }

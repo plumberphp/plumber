@@ -53,44 +53,76 @@ file_put_contents("{$dir}/Caddyfile", <<<'CADDY'
     CADDY);
 
 $cases = Plan::httpCases();
-$hello = $cases['hello'];
+$all = in_array('--all', $argv, true);
+// One probe per scenario: --all checks every scenario the plan measures, otherwise only `hello`.
+$probes = ['hello' => $cases['hello']];
+foreach ($all ? $cases : [] as $case) {
+    $probes[$case['scenario']] ??= $case;
+}
+
+/** @return array{int, string}|null status and body, null when nothing answered */
+$send = static function (array $case): ?array {
+    $http_response_header = [];
+    $context = stream_context_create(['http' => [
+        'method' => $case['method'],
+        'ignore_errors' => true,
+        'timeout' => 5,
+        'header' => "Accept: application/json\r\n" . ($case['body'] === null ? '' : "Content-Type: application/json\r\n"),
+        'content' => $case['body'] ?? '',
+    ]]);
+    $body = @file_get_contents('http://127.0.0.1:' . PORT . $case['uri'], false, $context);
+
+    return $body === false ? null : [preg_match('#^HTTP/\S+ (\d+)#', $http_response_header[0] ?? '', $m) === 1 ? (int) $m[1] : 0, $body];
+};
+$right = static fn(?array $answer, array $case): bool => $answer !== null && $answer[0] === $case['status'] && ($case['json'] === null || json_decode($answer[1], true) === $case['json']);
+
 $status = 0;
-foreach (array_slice($argv, 1) ?: Plan::FRAMEWORKS as $fw) {
+$fws = array_values(array_filter(array_slice($argv, 1), static fn(string $a): bool => !str_starts_with($a, '-')));
+foreach ($fws ?: Plan::FRAMEWORKS as $fw) {
     foreach (['worker', 'classic'] as $shape) {
-        passthru('docker rm -f ' . NAME . ' >/dev/null 2>&1');
-        $cmd = sprintf(
-            'docker run -d --rm --name %s --cpus=4 -p 127.0.0.1:%d:8080 -e BENCH_MODE=%s -e BENCH_TUNED=1 -e BENCH_FW=%s -e BENCH_SCENARIO=hello -v %s:/app:ro -v %s:/smoke:ro -v %s:/usr/local/etc/php/conf.d/zz-bench.ini:ro %s frankenphp run --config /smoke/Caddyfile 2>&1',
-            NAME, PORT, $shape, $fw, escapeshellarg(__DIR__), escapeshellarg($dir), escapeshellarg(__DIR__ . '/frankenphp/opcache-tuned.ini'), IMAGE,
-        );
-        exec($cmd, $out, $code);
-        $body = false;
-        for ($i = 0; $i < 60 && $body === false; $i++) {
-            usleep(250_000);
-            $body = @file_get_contents('http://127.0.0.1:' . PORT . '/hello');
-        }
+        foreach ($probes as $scenario => $case) {
+            passthru('docker rm -f ' . NAME . ' >/dev/null 2>&1');
+            $cmd = sprintf(
+                'docker run -d --rm --name %s --cpus=4 -p 127.0.0.1:%d:8080 -e BENCH_MODE=%s -e BENCH_TUNED=1 -e BENCH_FW=%s -e BENCH_SCENARIO=%s -v %s:/app:ro -v %s:/smoke:ro -v %s:/usr/local/etc/php/conf.d/zz-bench.ini:ro %s frankenphp run --config /smoke/Caddyfile 2>&1',
+                NAME, PORT, $shape, $fw, $scenario, escapeshellarg(__DIR__), escapeshellarg($dir), escapeshellarg(__DIR__ . '/frankenphp/opcache-tuned.ini'), IMAGE,
+            );
+            exec($cmd, $out, $code);
+            $answer = null;
+            for ($i = 0; $i < 60 && $answer === null; $i++) {
+                usleep(250_000);
+                $answer = $send($case);
+            }
 
-        $ok = $body !== false && json_decode($body, true) === $hello['json'];
-        for ($i = 0; $ok && $i < 2_000; $i++) {
-            $ok = @file_get_contents('http://127.0.0.1:' . PORT . '/hello') === $body;
-        }
+            $ok = $right($answer, $case);
+            for ($i = 0, $n = $scenario === 'hello' ? 2_000 : 50; $ok && $i < $n; $i++) {
+                $ok = $right($send($case), $case);
+            }
 
-        $report = @file_get_contents('http://127.0.0.1:' . PORT . '/__status');
-        echo "== {$fw} / {$shape}: hello " . ($ok ? 'answers right' : 'WRONG') . "\n";
-        if ($report === false) {
-            echo shell_exec('docker logs --tail 15 ' . NAME . ' 2>&1'), "\n";
-            $status = 1;
-            continue;
-        }
+            echo "== {$fw} / {$shape} / {$scenario}: " . ($ok ? 'answers right' : 'WRONG ' . substr($answer[1] ?? 'no answer', 0, 200)) . "\n";
+            $status |= $ok ? 0 : 1;
+            if ($scenario !== 'hello') {
+                continue;
+            }
 
-        $r = json_decode($report, true);
-        $p = $r['preload'] ?? [];
-        printf(
-            "   %s PHP %s, preload: %d functions, %d classes, %d scripts, %.1f MB; JIT enabled=%s on=%s buffer %.1f of %.0f MB used; %d scripts cached, %d hits\n",
-            $r['sapi'], $r['php'], count($p['functions'] ?? []), count($p['classes'] ?? []), count($p['scripts'] ?? []), ($p['memory_consumption'] ?? 0) / 1_048_576,
-            var_export($r['jit']['enabled'], true), var_export($r['jit']['on'], true), ($r['jit']['buffer_size'] - $r['jit']['buffer_free']) / 1_048_576, $r['jit']['buffer_size'] / 1_048_576, $r['cached'], $r['hits'],
-        );
-        echo '   ini: ', json_encode($r['ini'], JSON_UNESCAPED_SLASHES), "\n";
-        $status |= $ok && $p !== [] && $r['jit']['on'] ? 0 : 1;
+            $report = @file_get_contents('http://127.0.0.1:' . PORT . '/__status');
+            if ($report === false) {
+                echo shell_exec('docker logs --tail 15 ' . NAME . ' 2>&1'), "\n";
+                $status = 1;
+                continue;
+            }
+
+            $r = json_decode($report, true);
+            $p = $r['preload'] ?? [];
+            printf(
+                "   %s PHP %s, preload: %d functions, %d classes, %d scripts, %.1f MB; JIT enabled=%s on=%s buffer %.1f of %.0f MB used; %d scripts cached, %d hits\n",
+                $r['sapi'], $r['php'], count($p['functions'] ?? []), count($p['classes'] ?? []), count($p['scripts'] ?? []), ($p['memory_consumption'] ?? 0) / 1_048_576,
+                var_export($r['jit']['enabled'], true), var_export($r['jit']['on'], true), ($r['jit']['buffer_size'] - $r['jit']['buffer_free']) / 1_048_576, $r['jit']['buffer_size'] / 1_048_576, $r['cached'], $r['hits'],
+            );
+            echo '   ini: ', json_encode($r['ini'], JSON_UNESCAPED_SLASHES), "\n";
+            $runtime = $fw !== 'plumber' || in_array('plumber\\frankenphp\\frankenphpworkerruntime', array_map('strtolower', $p['classes'] ?? []), true);
+            echo '   ', $fw === 'plumber' ? 'FrankenPhpWorkerRuntime ' . ($runtime ? 'is' : 'is NOT') . " among the preloaded classes\n" : '';
+            $status |= $p !== [] && $r['jit']['on'] && $runtime ? 0 : 1;
+        }
     }
 }
 

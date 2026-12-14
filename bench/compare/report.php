@@ -149,6 +149,7 @@ $report = [
         'tuning' => [
             'knobs' => Tuning::all(),
             'notes' => Tuning::notes(),
+            'considered' => Tuning::considered(),
             'cases' => array_keys(Plan::httpCases()),
         ],
         'http' => [
