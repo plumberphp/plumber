@@ -28,7 +28,8 @@ export interface InprocRow extends Failure {
 export interface HttpRow extends Failure {
   /** raw: no framework, the server's own ceiling (the connections group only). */
   fw: Framework | 'raw'
-  runtime: 'worker' | 'classic'
+  /** worker-tuned and classic-tuned: the same case with each framework's best setup (bench/compare/src/Tuning.php). */
+  runtime: 'worker' | 'classic' | 'worker-tuned' | 'classic-tuned'
   group: string
   label: string
   case: string
@@ -68,6 +69,12 @@ export interface Compare {
     versions: Record<Framework, string>
     inproc?: string
     passes: number
+    /** The "best setup": the knobs per framework (php is shared), a note where there are none, and the cases measured. */
+    tuning?: {
+      knobs: Record<'php' | Framework, { knob: string; why: string; source: string }[]>
+      notes: Partial<Record<Framework, string>>
+      cases: string[]
+    }
     http: { server: string; php: string | null; client: string }
   }
   progress: { done: number; total: number; failed: number; pass: number; complete: boolean; updatedAt: string | null }

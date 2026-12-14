@@ -9,7 +9,8 @@ import { Bar } from 'vue-chartjs'
 
 Chart.register(BarController, BarElement, CategoryScale, LinearScale, Legend, Tooltip)
 
-export interface Series { label: string; data: number[]; color: string }
+/** hatched: the bars are filled with diagonal stripes, so a pair of series of one hue differs in more than shade. */
+export interface Series { label: string; data: number[]; color: string; hatched?: boolean }
 
 const props = defineProps<{
   labels: string[]
@@ -34,12 +35,33 @@ const readTheme = () => {
 onMounted(readTheme)
 watch(isDark, () => requestAnimationFrame(readTheme))
 
+// A diagonal-stripe fill: the series colour with light stripes. Browser only, like the whole chart.
+const hatch = (color: string): CanvasPattern | string => {
+  const tile = document.createElement('canvas')
+  tile.width = tile.height = 8
+  const ctx = tile.getContext('2d')
+  if (!ctx) return color
+  ctx.fillStyle = color
+  ctx.fillRect(0, 0, 8, 8)
+  ctx.strokeStyle = 'rgba(255, 255, 255, .45)'
+  ctx.lineWidth = 2
+  ctx.beginPath()
+  ctx.moveTo(-2, 10)
+  ctx.lineTo(10, -2)
+  ctx.moveTo(-2, 2)
+  ctx.lineTo(2, -2)
+  ctx.moveTo(6, 10)
+  ctx.lineTo(10, 6)
+  ctx.stroke()
+  return ctx.createPattern(tile, 'repeat') ?? color
+}
+
 const data = computed(() => ({
   labels: props.labels,
   datasets: props.series.map(s => ({
     label: s.label,
     data: s.data,
-    backgroundColor: s.color,
+    backgroundColor: s.hatched ? hatch(s.color) : s.color,
     borderRadius: 3,
     maxBarThickness: 28,
   })),

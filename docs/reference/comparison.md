@@ -1,11 +1,13 @@
 ---
-description: "Plumber, Slim and Flight under the same conditions: time and memory in-process (PHPBench) and over HTTP on FrankenPHP (classic and worker), with and without routes, controllers, middleware and request bodies, across connections, payload and response sizes; and what each does with hostile requests. Failures included."
+description: "Plumber, Slim and Flight under the same conditions: time and memory in-process (PHPBench) and over HTTP on FrankenPHP (classic and worker), with and without routes, controllers, middleware and request bodies, across connections, payload and response sizes; and what each does with hostile requests. Failures included, and a tuned setup (JIT, preload, each framework's production options) next to the default one for the core cases."
 ---
 
 # Plumber, Slim and Flight
 
 The same JSON API, written once per framework, measured the same way. Nothing here is tuned for Plumber: where
-Plumber is slower, the tables say so, and a case that failed is shown as a failure, not left out.
+Plumber is slower, the tables say so, and a case that failed is shown as a failure, not left out. Every number is
+the default setup of each framework; a few HTTP cases also show each framework's [tuned setup](#the-tuned-setup),
+next to the default one.
 
 ::: info Why this page exists
 This page is about transparency, not winning. Plumber started in December 2026, while Slim and Flight have
@@ -23,6 +25,10 @@ import { computed, ref } from 'vue'
 const fws = ['plumber', 'slim', 'flight']
 const names = { plumber: 'Plumber', slim: 'Slim', flight: 'Flight', raw: 'No framework' }
 const colors = { plumber: '#6366f1', slim: '#f59e0b', flight: '#14b8a6', raw: '#94a3b8' }
+// Tuned: the same hue, a darker shade and a hatched fill (the shade alone is not the only difference, for readers who
+// cannot tell the hues apart). Both shades work on the light and the dark theme.
+const tunedColors = { plumber: '#3730a3', slim: '#b45309', flight: '#0f766e' }
+const hatchStyle = fw => ({ background: `repeating-linear-gradient(135deg, ${tunedColors[fw]} 0 3px, rgba(255, 255, 255, .5) 3px 5px)` })
 const env = data?.environment
 const progress = data?.progress
 const inproc = data?.inproc ?? []
@@ -37,14 +43,30 @@ const inprocRows = mode => [...new Set(inproc.filter(r => r.mode === mode).map(r
 // The no-framework baseline (raw) sits next to a row, never in `by`: it is the server's ceiling, not a contender.
 const httpRows = (group, rt) => [...new Set(http.filter(r => r.group === group && r.runtime === rt && r.fw !== 'raw').map(r => r.label))]
   .map(key => {
-    const find = fw => http.find(r => r.group === group && r.runtime === rt && r.label === key && r.fw === fw)
-    return { key, by: Object.fromEntries(fws.map(fw => [fw, find(fw)])), raw: find('raw') }
+    const find = (fw, runtime = rt) => http.find(r => r.group === group && r.runtime === runtime && r.label === key && r.fw === fw)
+    // tuned: the same case in the tuned runtime, for the cases that were measured there (core subset); else all holes.
+    return { key, by: Object.fromEntries(fws.map(fw => [fw, find(fw)])), raw: find('raw'), tuned: Object.fromEntries(fws.map(fw => [fw, find(fw, `${rt}-tuned`)])) }
   })
 const hasRaw = group => http.some(r => r.group === group && r.fw === 'raw')
 
 const value = (row, fw, field) => row.by[fw]?.[field] ?? null
 const series = (rows, field) => fws.map(fw => ({ label: names[fw], color: colors[fw], data: rows.map(r => value(r, fw, field) ?? 0) }))
-const httpSeries = (rows, field, withRaw) => [...series(rows, field), ...(withRaw ? [{ label: names.raw, color: colors.raw, data: rows.map(r => r.raw?.[field] ?? 0) }] : [])]
+// Each framework's default series, followed by its tuned one when any row of the chart has tuned data.
+const hasTuned = rows => rows.some(r => fws.some(fw => r.tuned[fw]))
+const httpSeries = (rows, field, withRaw) => [
+  ...fws.flatMap(fw => [
+    { label: names[fw], color: colors[fw], data: rows.map(r => value(r, fw, field) ?? 0) },
+    ...(hasTuned(rows) ? [{ label: `${names[fw]}, tuned`, color: tunedColors[fw], hatched: true, data: rows.map(r => r.tuned[fw]?.[field] ?? 0) }] : []),
+  ]),
+  ...(withRaw ? [{ label: names.raw, color: colors.raw, data: rows.map(r => r.raw?.[field] ?? 0) }] : []),
+]
+const anyTuned = http.some(r => r.runtime.endsWith('-tuned'))
+const gain = (row, fw) => {
+  const d = row.by[fw]?.rps, t = row.tuned[fw]?.rps
+  return d && t ? `${t >= d ? '+' : '−'}${Math.abs(Math.round((t / d - 1) * 100))}%` : ''
+}
+// The gap to the best framework among the tuned values, like ratio() for the default ones.
+const tunedRatio = row => ratio({ by: row.tuned }, 'rps', false) || (best({ by: row.tuned }, 'rps', false) === 'plumber' ? 'best' : '')
 // The winner of a row: only among frameworks that answered every request; a failed run cannot win.
 const best = (row, field, lower) => {
   const ok = fws.filter(fw => value(row, fw, field) != null && !row.by[fw]?.error)
@@ -133,6 +155,10 @@ and JIT {{ env.jit ? 'on' : 'off' }} in-process; {{ env.http.server }}, {{ env.h
 - **In-process** times the whole request from globals to emitted JSON with {{ env.inproc }}. No server, no socket:
   the framework's own cost. Memory is the peak of that process above PHPBench's own. `$_SERVER` is the one FrankenPHP really hands a request, 50-odd
   entries with the environment variables, captured from the HTTP setup.
+- **Tuned** is a second setup of the same HTTP cases for the core subset (every scenario, a 1,000-item response, a
+  16 KB body): each framework with the production options its documentation recommends, on a PHP tuned the same
+  way for all three ([the list](#the-tuned-setup)). It is measured beside the default one and shown next to it,
+  never instead of it.
 - **HTTP** is {{ env.http.server }}, loaded by {{ env.http.client }}. *Classic* runs the entry script per request,
   as php-fpm does; *worker* boots the app once per worker.
 
@@ -216,6 +242,22 @@ enough to collect.
 
 ## Over HTTP
 
+<div v-if="anyTuned" class="legend">
+  <p>
+    <strong>Default</strong> <span v-for="fw in fws" :key="fw" class="chip"><i class="swatch" :style="{ background: colors[fw] }" />{{ names[fw] }}</span>
+    <span class="gap" />
+    <strong>Tuned</strong> <span v-for="fw in fws" :key="fw" class="chip"><i class="swatch" :style="hatchStyle(fw)" />{{ names[fw] }}</span>
+  </p>
+  <p><small>Where a case has a <strong>tuned</strong> value, it sits next to the default one: a hatched, darker bar of
+  the same hue, and a third line in the cell with the difference. Tuned means every framework runs with the
+  PHP settings that suit production (the tracing JIT, a preloaded app, a bigger opcache, no assertions) and with the
+  production options its own documentation recommends: Slim a route cache, a compiled PHP-DI container and Nyholm
+  PSR-7; Flight its recommended production configuration and a compiled PHP-DI container; Plumber has no option of
+  its own, so only the PHP settings apply. The server is the same for all three. Every knob is listed under
+  <a href="#the-tuned-setup">the tuned setup</a>. The "Plumber vs best" column compares the default setups; the tuned
+  gap is the labelled line under it.</small></p>
+</div>
+
 <p>
   Runtime:
   <button v-for="rt in ['worker', 'classic']" :key="rt" class="runtime" :class="{ active: runtime === rt }" @click="runtime = rt">FrankenPHP {{ rt }}</button>
@@ -240,16 +282,52 @@ enough to collect.
         <template v-if="row.by[fw]?.error">failed · {{ row.by[fw].successPct }}% ok</template>
         <template v-else-if="row.by[fw]">{{ fmt(row.by[fw].rps) }}<br><small>p99 {{ row.by[fw].p99ms }} ms</small></template>
         <template v-else>…</template>
+        <template v-if="row.tuned[fw]">
+          <br v-if="row.by[fw] && !row.by[fw].error">
+          <small class="tuned" :title="row.tuned[fw].error"><i class="swatch" :style="hatchStyle(fw)" />
+            <template v-if="row.tuned[fw].error">tuned failed · {{ row.tuned[fw].successPct }}% ok</template>
+            <template v-else><span style="font-weight: 600">{{ fmt(row.tuned[fw].rps) }}</span> tuned <span class="gain">{{ gain(row, fw) }}</span></template>
+          </small>
+        </template>
       </td>
       <td v-if="hasRaw(group)" style="text-align: right; opacity: .7" :title="row.raw?.error">
         <template v-if="row.raw?.error">failed · {{ row.raw.successPct }}% ok</template>
         <template v-else-if="row.raw">{{ fmt(row.raw.rps) }}<br><small>p99 {{ row.raw.p99ms }} ms</small></template>
         <template v-else-if="row.key.startsWith('hello')">…</template>
       </td>
-      <td style="text-align: right">{{ ratio(row, 'rps', false) || (best(row, 'rps', false) === 'plumber' ? 'best' : '') }}</td>
+      <td style="text-align: right">{{ ratio(row, 'rps', false) || (best(row, 'rps', false) === 'plumber' ? 'best' : '') }}<template v-if="tunedRatio(row)"><br><small class="tuned"><i class="swatch" :style="hatchStyle('plumber')" />tuned: {{ tunedRatio(row) }}</small></template></td>
     </tr>
   </tbody>
 </table>
+
+</template>
+
+## The tuned setup
+
+<p v-if="!env.tuning">Not measured in this build.</p>
+<template v-else>
+
+What "tuned" means, and the reason for each knob. The server is the same for all three (4 CPUs, 4 threads and
+workers); a tuned sample runs the same case and is checked against the same exact response as a default one, so
+a knob that changed an answer would have shown as a failure. Only the core subset is measured tuned: every scenario,
+a 1,000-item response and a 16 KB request body ({{ env.tuning.cases.length }} cases, in worker and in classic mode).
+
+<template v-for="[key, title] in [['php', 'PHP, the same for all three'], ['plumber', 'Plumber'], ['slim', 'Slim'], ['flight', 'Flight']]" :key="key">
+
+<h3 :id="`tuned-${key}`">{{ title }}</h3>
+
+<p v-if="env.tuning.notes[key]">{{ env.tuning.notes[key] }}</p>
+
+<table v-if="env.tuning.knobs[key].length">
+  <thead><tr><th>Setting</th><th>Why</th><th>Source</th></tr></thead>
+  <tbody>
+    <tr v-for="k in env.tuning.knobs[key]" :key="k.knob">
+      <td><code>{{ k.knob }}</code></td><td>{{ k.why }}</td><td><a :href="k.source">{{ k.source.replace('https://', '') }}</a></td>
+    </tr>
+  </tbody>
+</table>
+
+</template>
 
 </template>
 
@@ -383,6 +461,18 @@ sample's raw result lands in `bench/compare/results/`; stop and start again at w
 one machine, never across machines, and turn off macOS Low Power Mode first (the runner waits while it is on).
 
 <style scoped>
+.legend .chip { margin-right: 12px; white-space: nowrap; }
+.legend .gap { display: inline-block; width: 24px; }
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 5px;
+  vertical-align: -1px;
+  border-radius: 3px;
+}
+.tuned { opacity: .9; white-space: nowrap; }
+.gain { font-variant-numeric: tabular-nums; opacity: .8; }
 .runtime {
   margin-left: 6px;
   padding: 2px 10px;
