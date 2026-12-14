@@ -37,7 +37,8 @@ WEBHOOK_URL=https://receiver.example/hooks   # optional: where user.registered g
 - Out: `SendUserWebhook` listens to `UserRegistered` and POSTs `{"type": "user.registered", "timestamp",
   "data"}`. A failed delivery is logged, never thrown: the user is registered either way.
 - In: `POST /webhooks/inbound` passes only messages the secret signed within five minutes (400
-  otherwise), compared with `hash_equals()`, over the raw body as it arrived.
+  otherwise), compared with `hash_equals()`, over the raw body as it arrived. A message it has passed already (the same `webhook-id` and
+  timestamp) is acknowledged with 204 and not handled again, so a retried delivery does the work once.
 
 <ArchifyDiagram name="webhooks" title="Signed webhooks, out and in" :height="520" />
 
