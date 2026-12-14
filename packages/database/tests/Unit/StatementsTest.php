@@ -11,6 +11,8 @@ use Plumber\Database\Internal\Statements;
 use Plumber\Database\Tests\Support\ScriptedDriver;
 use Plumber\Database\Tests\Support\ScriptedPdo;
 
+use function Plumber\Result\ok;
+
 function statementsDb(?ScriptedPdo &$pdo = null, ?DriverInterface $driver = null): Database
 {
     $pdo = new ScriptedPdo();
@@ -131,15 +133,36 @@ describe('statement reuse', function (): void {
 
     it('does not retry an outdated plan inside a transaction: it aborted it', function (): void {
         $db = statementsDb($pdo);
-        (void) $db->fetchOne('SELECT n FROM t WHERE id = ?', [1]);
+        (void) $db->execute('UPDATE t SET n = ? WHERE id = ?', [1, 1]);
 
         $pdo->nextExecuteFailure = ScriptedPdo::cachedPlanChanged();
 
-        expect(fn() => $db->transaction(fn(Database $db) => $db->fetchOne('SELECT n FROM t WHERE id = ?', [2])))
+        expect(fn() => $db->transaction(fn(Database $db) => $db->execute('UPDATE t SET n = ? WHERE id = ?', [2, 1])))
             ->toThrow(PDOException::class, 'cached plan must not change result type');
         expect($pdo->prepares)->toBe(1)
-            ->and($db->fetchOne('SELECT n FROM t WHERE id = ?', [2])->unwrap()->int('n'))->toBe(20)
+            ->and($db->execute('UPDATE t SET n = ? WHERE id = ?', [3, 1])->unwrap())->toBe(1)
             ->and($pdo->prepares)->toBe(2);
+    });
+
+    it('prepares a statement that returns rows anew inside a transaction, which a migration must not abort', function (): void {
+        $db = statementsDb($pdo);
+        (void) $db->fetchOne('SELECT n FROM t WHERE id = ?', [1]); // kept
+        $update = 'UPDATE t SET n = ? WHERE id = ?';
+        (void) $db->execute($update, [1, 1]); // kept
+
+        (void) $db->transaction(function (Database $db) use ($pdo, $update) {
+            $prepares = $pdo->prepares;
+            (void) $db->fetchOne('SELECT n FROM t WHERE id = ?', [1]);
+            expect($pdo->prepares)->toBe($prepares + 1);
+            (void) $db->execute($update, [2, 1]); // no result columns: reused
+            expect($pdo->prepares)->toBe($prepares + 1);
+
+            return ok(1);
+        });
+        $prepares = $pdo->prepares;
+        (void) $db->fetchOne('SELECT n FROM t WHERE id = ?', [1]); // the kept one, outside again
+
+        expect($pdo->prepares)->toBe($prepares);
     });
 
     it('does not retry any other failure', function (): void {
@@ -266,7 +289,7 @@ describe('Statements', function (): void {
         $prepared->release();
         $prepared->broken = true; // what a closeCursor() that threw leaves
 
-        expect($statements->take($pdo, 'SELECT 1', []))->toBeNull()
+        expect($statements->take($pdo, 'SELECT 1', [], transacting: false))->toBeNull()
             ->and(statementsEntries($statements))->toBe([]);
     });
 
@@ -276,7 +299,7 @@ describe('Statements', function (): void {
         $busy = new Prepared($pdo->prepare('SELECT 1'), []);
         $statements->keep($pdo, 'SELECT 1', $busy);
 
-        expect($statements->take($pdo, 'SELECT 1', []))->toBeNull();
+        expect($statements->take($pdo, 'SELECT 1', [], transacting: false))->toBeNull();
 
         $statements->keep($pdo, 'SELECT 1', new Prepared($pdo->prepare('SELECT 1'), []));
 
@@ -315,15 +338,16 @@ describe('statement reuse and request data', function (): void {
     it('holds no value of a request once the statement is idle', function (): void {
         $db = new Database(new Sqlite());
         (void) $db->execute('CREATE TABLE blobs (id INTEGER PRIMARY KEY, body TEXT)');
-        (void) $db->execute('INSERT INTO blobs (id, body) VALUES (?, ?)', [0, 'warm']); // prepares and keeps it
-        (void) $db->fetchOne('SELECT body FROM blobs WHERE id = ?', [0]);
+        $round = static function (int $id, int $size) use ($db): void {
+            $blob = str_repeat('x', $size);
+            (void) $db->execute('INSERT INTO blobs (id, body) VALUES (?, ?)', [$id, $blob]);
+            $row = $db->fetchOne('SELECT body FROM blobs WHERE id = ?', [$id])->unwrap();
+            expect(strlen($row->string('body')))->toBe($size);
+        };
+        $round(0, 10); // prepares and keeps both statements, and runs every line once (coverage allocates on the first)
 
         $before = memory_get_usage();
-        $blob = str_repeat('x', 1_000_000);
-        (void) $db->execute('INSERT INTO blobs (id, body) VALUES (?, ?)', [1, $blob]);
-        $row = $db->fetchOne('SELECT body FROM blobs WHERE id = ?', [1])->unwrap();
-        expect(strlen($row->string('body')))->toBe(1_000_000);
-        unset($blob, $row);
+        $round(1, 1_000_000);
 
         // a blob held by the cached statements would be 1 MB or more
         expect(memory_get_usage() - $before)->toBeLessThan(8_192);
@@ -332,19 +356,17 @@ describe('statement reuse and request data', function (): void {
     it('holds no value after a query that was abandoned, or that bound named parameters', function (): void {
         $db = new Database(new Sqlite());
         (void) $db->execute('CREATE TABLE blobs (id INTEGER PRIMARY KEY, body TEXT)');
-        (void) $db->execute('INSERT INTO blobs (id, body) VALUES (:id, :body)', ['id' => 0, 'body' => 'warm']);
-        foreach ($db->query('SELECT body FROM blobs WHERE body = :body', ['body' => 'warm']) as $row) {
-            break;
-        }
-        unset($row);
+        $round = static function (int $id, int $size) use ($db): void {
+            $blob = str_repeat('y', $size);
+            (void) $db->execute('INSERT INTO blobs (id, body) VALUES (:id, :body)', ['id' => $id, 'body' => $blob]);
+            foreach ($db->query('SELECT body FROM blobs WHERE body = :body', ['body' => $blob]) as $row) {
+                break;
+            }
+        };
+        $round(0, 10);
 
         $before = memory_get_usage();
-        $blob = str_repeat('y', 1_000_000);
-        (void) $db->execute('INSERT INTO blobs (id, body) VALUES (:id, :body)', ['id' => 1, 'body' => $blob]);
-        foreach ($db->query('SELECT body FROM blobs WHERE body = :body', ['body' => $blob]) as $row) {
-            break;
-        }
-        unset($blob, $row);
+        $round(1, 1_000_000);
 
         expect(memory_get_usage() - $before)->toBeLessThan(8_192);
     });

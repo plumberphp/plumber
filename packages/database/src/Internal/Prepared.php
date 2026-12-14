@@ -23,10 +23,13 @@ final class Prepared
     /**
      * @param list<int|string> $shape the parameter keys it was executed with: a reused statement keeps the values
      * bound by its last execution, so it only runs again with the same keys, each of which is bound anew
+     * @param bool $returnsRows whether it has result columns, which a schema change can make a reused statement
+     * refuse (PostgreSQL: "cached plan must not change result type")
      */
     public function __construct(
         public readonly PDOStatement $statement,
         public readonly array $shape,
+        public readonly bool $returnsRows = false,
     ) {}
 
     /**

@@ -38,7 +38,9 @@ connection, and after 5 seconds without a query, which is where a server's idle 
 the prepare reconnects as above. The price: a connection that dies *within* those 5 seconds (a server killed
 mid-burst) fails the one statement that finds it, as it does on PostgreSQL, and the next query reconnects.
 A statement that fails is forgotten, and PostgreSQL's "cached plan must not change result type" (a migration
-changed a table under a running worker) is prepared again outside a transaction.
+changed a table under a running worker) is prepared again outside a transaction. Inside one, a statement that
+returns rows is always prepared anew, since that error would abort the transaction. An idle statement holds none
+of the values it was last run with.
 
 ### Nothing is replaced inside a transaction or a lock
 

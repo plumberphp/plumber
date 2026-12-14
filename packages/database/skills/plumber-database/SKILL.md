@@ -448,7 +448,8 @@ PostgreSQL the first statement after a drop throws and the next one reconnects. 
 a lost connection is never replaced until the work returns: every later query of the work fails on the dead
 connection too, never running outside the transaction or without the lock. Keep server idle timeouts above the
 worker's quietest stretch. A query that ran in the last 5 seconds skips the prepare (up to 32 prepared statements
-are kept, keyed by SQL text, dropped with the connection): a connection that dies within those 5 seconds fails the
+are kept, keyed by SQL text, dropped with the connection; inside a transaction a statement that returns rows is
+prepared anew): a connection that dies within those 5 seconds fails the
 one statement that finds it, and the next query reconnects.
 
 Slow-query logging: no hook on `Database`. Write a decorator implementing `DatabaseInterface` that times
