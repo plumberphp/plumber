@@ -6,10 +6,14 @@ use Bench\Greeter;
 use Bench\Items;
 use Bench\PlumberController;
 use Bench\Scenarios;
+use Bench\Stats;
 use Plumber\App;
 use Plumber\FrankenPhp\FrankenPhpWorkerRuntime;
 use Plumber\Http\Enum\Method;
+use Plumber\Http\Factory\HttpFactory;
 use Plumber\Middleware\JsonBodyParser;
+use Plumber\Runtime\Contract\EmitterInterface;
+use Plumber\Runtime\SapiEmitter;
 use Plumber\Runtime\SapiRuntime;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -105,6 +109,34 @@ return [
     // app instead of looping itself. It is the same per-request work (request from globals, app, emitter, last-resort
     // wrapper) plus a gc_collect_cycles() after each request.
     'loop' => static function (App $app): void {
-        new FrankenPhpWorkerRuntime()->run($app);
+        // The runtime owns the loop, so the per-request timing of src/Stats.php is hung on its two public seams: the
+        // handler (it answers /__bench_stats before the app) and the emitter (the end of the request).
+        $handler = new class($app) implements RequestHandlerInterface {
+            public function __construct(private readonly App $app) {}
+
+            public function handle(ServerRequestInterface $request): ResponseInterface
+            {
+                if (!Stats::requested()) {
+                    return $this->app->handle($request);
+                }
+
+                $http = new HttpFactory();
+
+                return $http->createResponse()
+                    ->withHeader('content-type', 'application/json')
+                    ->withBody($http->createStream(Stats::snapshot()));
+            }
+        };
+        $emitter = new class(new SapiEmitter()) implements EmitterInterface {
+            public function __construct(private readonly EmitterInterface $inner) {}
+
+            public function emit(ResponseInterface $response): void
+            {
+                $this->inner->emit($response);
+                Stats::requested() || Stats::record();
+            }
+        };
+
+        new FrankenPhpWorkerRuntime(emitter: $emitter)->run($handler);
     },
 ];

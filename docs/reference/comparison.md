@@ -41,11 +41,16 @@ const pct = progress ? Math.round(progress.done / progress.total * 100) : 0
 const inprocRows = mode => [...new Set(inproc.filter(r => r.mode === mode).map(r => r.scenario))]
   .map(key => ({ key, by: Object.fromEntries(fws.map(fw => [fw, inproc.find(r => r.mode === mode && r.scenario === key && r.fw === fw)])) }))
 // The no-framework baseline (raw) sits next to a row, never in `by`: it is the server's ceiling, not a contender.
+// The noise floor in percent (bench/compare/report.php): the case's own A/A figure, else the runtime's typical one;
+// null until A/A samples exist. The tuned rows use the default setups' floor.
+const noise = env?.noise
+const noiseFloor = (caseKey, rt) => noise && Object.keys(noise.cases).length ? (noise.cases[`${rt}|${caseKey}`] ?? noise.global[rt] ?? null) : null
 const httpRows = (group, rt) => [...new Set(http.filter(r => r.group === group && r.runtime === rt && r.fw !== 'raw').map(r => r.label))]
   .map(key => {
     const find = (fw, runtime = rt) => http.find(r => r.group === group && r.runtime === runtime && r.label === key && r.fw === fw)
     // tuned: the same case in the tuned runtime (every HTTP case but the no-framework one); holes until measured.
-    return { key, by: Object.fromEntries(fws.map(fw => [fw, find(fw)])), raw: find('raw'), tuned: Object.fromEntries(fws.map(fw => [fw, find(fw, `${rt}-tuned`)])) }
+    const caseKey = http.find(r => r.group === group && r.runtime === rt && r.label === key)?.case
+    return { key, floor: noiseFloor(caseKey, rt), by: Object.fromEntries(fws.map(fw => [fw, find(fw)])), raw: find('raw'), tuned: Object.fromEntries(fws.map(fw => [fw, find(fw, `${rt}-tuned`)])) }
   })
 const hasRaw = group => http.some(r => r.group === group && r.fw === 'raw')
 
@@ -66,7 +71,15 @@ const gain = (row, fw) => {
   return d && t ? `${t >= d ? '+' : '−'}${Math.abs(Math.round((t / d - 1) * 100))}%` : ''
 }
 // The gap to the best framework among the tuned values, like ratio() for the default ones.
-const tunedRatio = row => ratio({ by: row.tuned }, 'rps', false) || (best({ by: row.tuned }, 'rps', false) === 'plumber' ? 'best' : '')
+// How far the best other framework is ahead of Plumber, in percent (negative: Plumber leads the runner-up).
+const lead = by => {
+  const others = fws.filter(fw => fw !== 'plumber' && by[fw]?.rps && !by[fw].error).map(fw => by[fw].rps)
+  return by.plumber?.rps && !by.plumber.error && others.length ? (Math.max(...others) / by.plumber.rps - 1) * 100 : null
+}
+// A gap inside the noise floor is a tie, whoever is ahead.
+const isTie = (by, floor) => floor != null && lead(by) != null && Math.abs(lead(by)) <= floor
+const verdict = (by, floor) => isTie(by, floor) ? 'tie' : ratio({ by }, 'rps', false) || (best({ by }, 'rps', false) === 'plumber' ? 'best' : '')
+const tunedRatio = row => row.floor != null && isTie(row.tuned, row.floor) ? 'tie' : ratio({ by: row.tuned }, 'rps', false) || (best({ by: row.tuned }, 'rps', false) === 'plumber' ? 'best' : '')
 // The winner of a row: only among frameworks that answered every request; a failed run cannot win.
 const best = (row, field, lower) => {
   const ok = fws.filter(fw => value(row, fw, field) != null && !row.by[fw]?.error)
@@ -159,6 +172,13 @@ and JIT {{ env.jit ? 'on' : 'off' }} in-process; {{ env.http.server }}, {{ env.h
   framework with the production options its documentation recommends, on a PHP tuned the same way for all three
   ([the list](#the-tuned-setup)), on the same server shape and CPU pinning. It is measured beside the default one
   and shown next to it, never instead of it.
+- **Noise.** Plumber is measured twice in the same pass (an A/A pair) for the scenario cases, one large response
+  and one large request body, in both runtimes, and the difference between the two is how much measuring alone
+  moves a number. A gap in "Plumber vs best" inside that floor is shown as a tie. The bars stay as measured.
+- **PHP time.** In worker mode each worker also records how long it spent on every request, from FrankenPHP
+  handing it over to the end of the response, and the harness reads that after the load
+  ([`Stats.php`](https://github.com/plumberphp/plumber/blob/main/bench/compare/src/Stats.php)). It leaves out the
+  network and the load generator, so it is the steadiest figure of a cell: the median of the per-request times.
 - **HTTP** is {{ env.http.server }}, loaded by {{ env.http.client }}. *Classic* runs the entry script per request,
   as php-fpm does; *worker* boots the app once per worker.
 
@@ -258,6 +278,12 @@ enough to collect.
   gap is the labelled line under it.</small></p>
 </div>
 
+<p v-if="env.noise && Object.keys(env.noise.cases).length"><small><strong>tie</strong>: the gap in "Plumber vs best" is inside the noise floor, which is how far two runs of the <em>same</em> Plumber app differ
+  in this setup (the A/A pairs of {{ Object.keys(env.noise.cases).length }} cases, the median over the passes: typically ±{{ env.noise.global.worker }}% in worker mode and
+  ±{{ env.noise.global.classic }}% in classic, the 75th percentile of the cases' own floors, used for a case without a pair); the tuned rows use the same floor.
+  In the worker tables <strong>PHP x µs</strong> is the median time the worker spent on a request, from FrankenPHP handing it over to the end of the response: no network, no load generator, the same
+  for all three, and the steadiest figure of the cell.</small></p>
+
 <p>
   Runtime:
   <button v-for="rt in ['worker', 'classic']" :key="rt" class="runtime" :class="{ active: runtime === rt }" @click="runtime = rt">FrankenPHP {{ rt }}</button>
@@ -280,7 +306,7 @@ enough to collect.
       <td>{{ row.key }}</td>
       <td v-for="fw in fws" :key="fw" style="text-align: right" :style="{ fontWeight: best(row, 'rps', false) === fw ? 700 : 400 }" :title="row.by[fw]?.error">
         <template v-if="row.by[fw]?.error">failed · {{ row.by[fw].successPct }}% ok</template>
-        <template v-else-if="row.by[fw]">{{ fmt(row.by[fw].rps) }}<br><small>p99 {{ row.by[fw].p99ms }} ms</small></template>
+        <template v-else-if="row.by[fw]">{{ fmt(row.by[fw].rps) }}<br><small>p99 {{ row.by[fw].p99ms }} ms</small><template v-if="row.by[fw].serverUs != null"><br><small title="Median time the worker spent on a request, from FrankenPHP handing it over to the end of the response">PHP {{ row.by[fw].serverUs }} µs</small></template></template>
         <template v-else>…</template>
         <template v-if="row.tuned[fw]">
           <br v-if="row.by[fw] && !row.by[fw].error">
@@ -288,6 +314,7 @@ enough to collect.
             <template v-if="row.tuned[fw].error">failed · {{ row.tuned[fw].successPct }}% ok</template>
             <template v-else><span style="font-weight: 600">{{ fmt(row.tuned[fw].rps) }}</span> <span class="gain">{{ gain(row, fw) }}</span></template>
           </small>
+          <template v-if="row.tuned[fw].serverUs != null"><br><small class="tuned" title="Median time the worker spent on a request, tuned setup"><i class="swatch" :style="hatchStyle(fw)" />PHP {{ row.tuned[fw].serverUs }} µs</small></template>
         </template>
       </td>
       <td v-if="hasRaw(group)" style="text-align: right; opacity: .7" :title="row.raw?.error">
@@ -295,7 +322,7 @@ enough to collect.
         <template v-else-if="row.raw">{{ fmt(row.raw.rps) }}<br><small>p99 {{ row.raw.p99ms }} ms</small></template>
         <template v-else-if="row.key.startsWith('hello')">…</template>
       </td>
-      <td style="text-align: right">{{ ratio(row, 'rps', false) || (best(row, 'rps', false) === 'plumber' ? 'best' : '') }}<template v-if="tunedRatio(row)"><br><small class="tuned" title="Plumber vs best, tuned setups"><i class="swatch" :style="hatchStyle('plumber')" />tuned {{ tunedRatio(row) }}</small></template></td>
+      <td style="text-align: right" :title="row.floor != null ? `noise floor ±${row.floor}%` : undefined">{{ verdict(row.by, row.floor) }}<template v-if="tunedRatio(row)"><br><small class="tuned" title="Plumber vs best, tuned setups"><i class="swatch" :style="hatchStyle('plumber')" />tuned {{ tunedRatio(row) }}</small></template></td>
     </tr>
   </tbody>
 </table>

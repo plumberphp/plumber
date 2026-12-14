@@ -19,6 +19,16 @@ final class Plan
 
     public const int PASSES = 3;
 
+    /**
+     * The noise floor: Plumber measured twice, as two samples of their own, so the difference between the two is
+     * what measuring alone does to a number. 'plumber-aa' builds exactly the Plumber app (see appOf()); it runs
+     * after the three frameworks, in the default setups only, and never reaches the tables.
+     */
+    public const string AA = 'plumber-aa';
+
+    /** The cases that have an A/A sample: the scenario group, one big response, one big request body. */
+    public const array AA_CASES = ['empty', 'hello', 'param', 'routes20', 'routes200', 'miss20', 'controller', 'middleware', 'json', 'full', 'list-1000', 'post-16k'];
+
 
     /** HTTP runtimes: FrankenPHP with a fresh boot per request (php-fpm shape), or worker mode (boot once). */
     public const array RUNTIMES = ['worker', 'classic'];
@@ -182,7 +192,12 @@ final class Plan
 
             foreach ([...self::RUNTIMES, ...self::TUNED_RUNTIMES] as $runtime) {
                 foreach (self::httpCases() as $key => $case) {
-                    foreach (self::frameworksFor($case, self::isTuned($runtime)) as $fw) {
+                    $fws = self::frameworksFor($case, self::isTuned($runtime));
+                    if (!self::isTuned($runtime) && in_array($key, self::AA_CASES, true)) {
+                        $fws[] = self::AA;
+                    }
+
+                    foreach ($fws as $fw) {
                         $samples[] = self::sample('http', $pass, $fw, $runtime, $key);
                     }
                 }
@@ -201,6 +216,12 @@ final class Plan
     public static function frameworksFor(array $case, bool $tuned = false): array
     {
         return ($case['raw'] ?? false) && !$tuned ? [...self::FRAMEWORKS, 'raw'] : self::FRAMEWORKS;
+    }
+
+    /** The app a sample's framework id builds: the A/A twin builds Plumber's. */
+    public static function appOf(string $fw): string
+    {
+        return $fw === self::AA ? 'plumber' : $fw;
     }
 
     public static function isTuned(string $runtime): bool

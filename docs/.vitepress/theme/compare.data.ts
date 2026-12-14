@@ -39,6 +39,8 @@ export interface HttpRow extends Failure {
   p50ms: number | null
   p99ms: number | null
   spreadPct: number | null
+  /** Worker only: median µs per request inside the worker (bench/compare/src/Stats.php). */
+  serverUs?: number | null
   samples: number
 }
 
@@ -70,6 +72,8 @@ export interface Compare {
     inproc?: string
     passes: number
     /** The "best setup": the knobs per framework (php is shared), a note where there are none, and the cases measured. */
+    /** The A/A noise floor in percent of requests per second, per "runtime|case" and per runtime for cases with no pair. */
+    noise?: { cases: Record<string, number>; global: Record<'worker' | 'classic', number>; method: string }
     tuning?: {
       knobs: Record<'php' | Framework, { knob: string; why: string; source: string }[]>
       notes: Partial<Record<Framework, string>>

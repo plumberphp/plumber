@@ -8,6 +8,8 @@
 
 declare(strict_types=1);
 
+use Bench\Stats;
+
 require __DIR__ . '/../vendor/autoload.php';
 
 $adapter = require __DIR__ . '/../apps/' . $_SERVER['BENCH_FW'] . '.php';
@@ -23,7 +25,15 @@ if ($tuned && isset($adapter['loop'])) {
 }
 
 $handle = static function () use ($adapter, $app): void {
+    if (Stats::requested()) {
+        header('Content-Type: application/json');
+        echo Stats::snapshot();
+
+        return;
+    }
+
     $adapter['run']($app);
+    Stats::record();
 };
 
 while (frankenphp_handle_request($handle)) {

@@ -20,6 +20,7 @@ const OHA = 'ghcr.io/hatoo/oha:1.17.0';
 define('CONTAINER', getenv('BENCH_CONTAINER') ?: 'bench-compare');
 define('PROBE_PORT', (int) (getenv('BENCH_PORT') ?: 29_600));
 const TEMPFAIL = 75;
+const WORKERS = 4; // worker.caddy: `num 4`
 
 $id = $argv[1] ?? '';
 $sample = array_find(Plan::samples(), static fn(array $s): bool => $s['id'] === $id);
@@ -162,7 +163,7 @@ function http(array $sample): array
         PROBE_PORT,
         Plan::shape($sample['mode']),
         (int) Plan::isTuned($sample['mode']),
-        $sample['fw'],
+        Plan::appOf($sample['fw']),
         escapeshellarg($case['scenario']),
         escapeshellarg(__DIR__),
         escapeshellarg(__DIR__ . '/frankenphp/' . (Plan::isTuned($sample['mode']) ? 'opcache-tuned.ini' : 'opcache.ini')),
@@ -189,12 +190,99 @@ function http(array $sample): array
         }
 
         oha($case, min(2_000, $case['n']), min($case['c'], 16)); // warm opcache and every worker or thread
+        // Worker mode: the time the workers spent per request during the run itself (src/Stats.php), not the warm-up.
+        $worker = Plan::shape($sample['mode']) === 'worker';
+        $before = $worker ? threadStats() : null;
         $run = oha($case, $case['n'], $case['c']);
+        $after = $worker ? threadStats() : null;
 
-        return $run + ['server' => $probe['server']];
+        return $run + ['server' => $probe['server']] + ($worker ? serverTime($before, $after) : []);
     } finally {
         docker('rm -f ' . CONTAINER);
     }
+}
+
+/**
+ * Every worker thread's counters (src/Stats.php), thread id => snapshot. A burst of stats requests, eight at a time on
+ * their own connections, until all four threads have answered; null when some never did within 200 requests.
+ *
+ * @return array<string, array{n: int, sum: float, perUs: int, hist: array<int, int>}>|null
+ */
+function threadStats(): ?array
+{
+    $seen = [];
+    for ($sent = 0; $sent < 200 && count($seen) < WORKERS; $sent += 8) {
+        $multi = curl_multi_init();
+        $handles = [];
+        for ($i = 0; $i < 8; $i++) {
+            $handles[] = $handle = curl_init('http://127.0.0.1:' . PROBE_PORT . '/__bench_stats');
+            curl_setopt_array($handle, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 5, CURLOPT_FRESH_CONNECT => true]);
+            curl_multi_add_handle($multi, $handle);
+        }
+
+        do {
+            curl_multi_exec($multi, $active);
+            $active && curl_multi_select($multi, 1.0);
+        } while ($active);
+
+        foreach ($handles as $handle) {
+            $snapshot = json_decode((string) curl_multi_getcontent($handle), true);
+            if (is_array($snapshot) && isset($snapshot['id'])) {
+                $snapshot['hist'] = (array) $snapshot['hist'];
+                $seen[$snapshot['id']] = $snapshot;
+            }
+
+            curl_multi_remove_handle($multi, $handle);
+        }
+
+        curl_multi_close($multi);
+    }
+
+    return count($seen) === WORKERS ? $seen : null;
+}
+
+/**
+ * What the workers did between two snapshots: the median and the mean of the µs per request, and how many requests.
+ * The median is the headline (one slow request, a GC run, does not move it); it is read off the histogram, so it is
+ * as fine as a bucket (a quarter of a microsecond). Null values when a snapshot is missing.
+ *
+ * @return array{server_us: ?float, server_us_mean?: float, server_n?: int}
+ */
+function serverTime(?array $before, ?array $after): array
+{
+    if ($before === null || $after === null) {
+        return ['server_us' => null];
+    }
+
+    $n = 0;
+    $sum = 0.0;
+    $hist = [];
+    foreach ($after as $id => $now) {
+        $then = $before[$id] ?? ['n' => 0, 'sum' => 0.0, 'hist' => []];
+        $n += $now['n'] - $then['n'];
+        $sum += $now['sum'] - $then['sum'];
+        foreach ($now['hist'] as $bucket => $count) {
+            $delta = $count - ($then['hist'][$bucket] ?? 0);
+            $delta > 0 && $hist[(int) $bucket] = ($hist[(int) $bucket] ?? 0) + $delta;
+        }
+    }
+
+    if ($n <= 0) {
+        return ['server_us' => null];
+    }
+
+    ksort($hist);
+    $seen = 0;
+    $median = 0.0;
+    foreach ($hist as $bucket => $count) {
+        $seen += $count;
+        if ($seen * 2 >= $n) {
+            $median = ($bucket + 0.5) / 4; // Stats::PER_US
+            break;
+        }
+    }
+
+    return ['server_us' => round($median, 2), 'server_us_mean' => round($sum / $n, 2), 'server_n' => $n];
 }
 
 /** Runs a docker command, returns its output; $ok tells whether it exited 0. */

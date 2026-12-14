@@ -39,7 +39,7 @@ for ($queue = $roots; $queue !== []; ) {
 }
 
 // Bench\ classes: the ones every app shares, and the app's own.
-$bench = ['Greeter', 'Items', 'Scenarios', ...match ($fw) {
+$bench = ['Greeter', 'Items', 'Scenarios', 'Stats', ...match ($fw) {
     'plumber' => ['PlumberController'],
     'slim' => ['SlimController'],
     'flight' => ['FlightController', 'FlightHeader'],
