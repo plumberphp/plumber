@@ -60,13 +60,14 @@ final readonly class ServerRequestCreator
             $request = $request->withUploadedFiles(UploadedFiles::normalize($_FILES));
         }
 
-        $isForm =
-            preg_match(
-                '#^(?:application/x-www-form-urlencoded|multipart/form-data)\b#i',
-                $request->getHeaderLine('Content-Type'),
-            ) === 1;
-
-        return $method === 'POST' && $isForm ? $request->withParsedBody($_POST) : $request;
+        // Only a POST has a parsed body to take over: any other method skips the Content-Type lookup and the regex.
+        return $method === 'POST'
+        && preg_match(
+            '#^(?:application/x-www-form-urlencoded|multipart/form-data)\b#i',
+            $request->getHeaderLine('Content-Type'),
+        ) === 1
+            ? $request->withParsedBody($_POST)
+            : $request;
     }
 
     /**
@@ -75,6 +76,10 @@ final readonly class ServerRequestCreator
     private function protocol(array $server): string
     {
         $protocol = $server['SERVER_PROTOCOL'] ?? '';
+
+        if ($protocol === 'HTTP/1.1') {
+            return '1.1'; // nearly every request: no regex for the one value it would yield
+        }
 
         $matches = [];
 
