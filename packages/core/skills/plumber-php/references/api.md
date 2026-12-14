@@ -173,6 +173,7 @@ Malformed, too deep, or not an object/array: 400.
 | `bind(string $id, string $target)` | `$id` resolves to `$target`, with the target's lifetime: `bind(Iface::class, Impl::class)` |
 | `share(string $class)` | an autowired class, built once like `set()` |
 | `instance(string $id, mixed $value)` | a ready value |
+| `fallback(array $instances)` | ready values for the ids that have no binding yet (`App` registers its defaults this way); never reflects, an autowirable class does not count as bound |
 | `has(string $id): bool` | registered, or an instantiable class |
 | `get(string $id): mixed` | lookup; unregistered concrete classes are autowired fresh each time |
 | `make(Foo::class): Foo` | `get()` with a type check, for static analysis |
