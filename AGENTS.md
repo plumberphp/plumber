@@ -68,6 +68,14 @@ Each ships in its package's Composer archive and is linked into `.claude/skills/
 `plumber-mcp`, `plumber-rabbitmq`, `plumber-redis`. Keep them in sync with the API; run every changed code sample against the packages before
 committing.
 
+## Docs sync
+
+After any change to `packages/*/src` (public API), `examples/` or a `composer.json` constraint, sync the docs with
+the repo-only `plumber-docs-sync` skill (`.claude/skills/`), or delegate to the `docs-sync` agent
+(`.claude/agents/`). Its gates run in seconds: `php .claude/skills/plumber-docs-sync/scripts/check-symbols.php`
+(dead `Plumber\…` names in docs) and `…/stale-diagrams.php` (diagram source lines moved since their pinned
+revision). A Stop hook asks for a sync when public API changed but no docs surface did.
+
 ## Commits and releases
 
 Conventional commits with the package as scope (`feat(database):`, `fix(core):`, `docs:` …): release notes
