@@ -594,4 +594,36 @@ describe('constructor plans', function (): void {
             ->and($container->has(PrivateConstructor::class))
             ->toBeFalse();
     });
+
+    it('registers fallbacks only for ids without a binding', function (): void {
+        $container = new Container();
+        $kept = new Plain();
+        $instance = new Plain();
+        $other = new Plain();
+        $container->instance('kept', $kept);
+        $container->set('defined', static fn(): Plain => $instance);
+        $container->factory('fresh', static fn(): Plain => new Plain());
+
+        $container->fallback(['kept' => $other, 'defined' => $other, 'fresh' => $other, 'new' => $other]);
+
+        expect($container->get('kept'))->toBe($kept)
+            ->and($container->get('defined'))->toBe($instance)
+            ->and($container->get('fresh'))->not->toBe($other)
+            ->and($container->get('new'))->toBe($other)
+            ->and($container->has('new'))->toBeTrue();
+    });
+
+    it('lets a binding made after a fallback replace it', function (): void {
+        $container = new Container();
+        $container->fallback([Contract::class => new class implements Contract {}]);
+        $replacement = new class implements Contract {};
+        $container->instance(Contract::class, $replacement);
+
+        expect($container->get(Contract::class))->toBe($replacement);
+
+        $container->fallback([Contract::class => new class implements Contract {}]);
+        $container->set(Contract::class, static fn(): Contract => new class implements Contract {});
+
+        expect($container->get(Contract::class))->not->toBe($replacement);
+    });
 });
