@@ -205,15 +205,21 @@ final class PathCompiler
      */
     private function flush(bool $closed = true): void
     {
-        $split = $closed && $this->splittable ? SplitSegment::of($this->tokens) : null;
-        [$regex, $pattern, $captures] = $split?->compile(count($this->captures), $this->names) ?? [
-            $this->segmentRegex,
-            $this->segmentPattern,
-            $this->segmentCaptures,
-        ];
-        $this->regex .= $regex;
-        $this->pattern .= $pattern;
-        array_push($this->captures, ...$captures);
+        // A segment with fewer than two placeholders has nothing to split: its text goes in as it is.
+        $split =
+            $closed && $this->splittable && count($this->segmentCaptures) >= 2 ? SplitSegment::of($this->tokens) : null;
+        if ($split === null) {
+            $this->regex .= $this->segmentRegex;
+            $this->pattern .= $this->segmentPattern;
+            if ($this->segmentCaptures !== []) {
+                array_push($this->captures, ...$this->segmentCaptures);
+            }
+        } else {
+            [$regex, $pattern, $captures] = $split->compile(count($this->captures), $this->names);
+            $this->regex .= $regex;
+            $this->pattern .= $pattern;
+            array_push($this->captures, ...$captures);
+        }
 
         $this->segmentRegex = '';
         $this->segmentPattern = '';
