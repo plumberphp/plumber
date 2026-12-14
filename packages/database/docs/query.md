@@ -427,6 +427,11 @@ final class TimedDatabase implements DatabaseInterface
         $this->db->disconnect();
     }
 
+    public function reset(): void
+    {
+        $this->db->reset();
+    }
+
     /**
      * @template T
      * @param Closure(): T $run

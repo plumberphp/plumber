@@ -62,7 +62,7 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
 - The password is a `SensitiveParameterValue`: never readable from the driver, dumps or logs.
 - `DB_SSLMODE` is one of `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full`; an empty
   `DB_SSL_CA` or `DB_SSLMODE` counts as unset.
-- The connection opens on the first query. `connect()`, `disconnect()` and `isConnected` are on the
+- The connection opens on the first query. `connect()`, `disconnect()`, `reset()` and `isConnected` are on the
   interface too. `disconnect()` throws `LogicException` inside `transaction()` or `lock()`: the rest of the
   work would run on a new connection, outside the transaction or without the lock.
 
@@ -452,6 +452,15 @@ are kept, keyed by SQL text, dropped with the connection; inside a transaction a
 prepared anew): a connection that dies within those 5 seconds fails the
 one statement that finds it, and the next query reconnects.
 
+A worker keeps the session too: a `SET search_path`, a temp table or a raw `BEGIN` of one request is still there for
+the next. Call `$db->reset()` after each request, e.g. in an outermost middleware (`try { return
+$handler->handle($request); } finally { $db->reset(); }`, as `docs/production.md` shows). It rolls back a stray
+transaction, then PostgreSQL runs `RESET SESSION AUTHORIZATION; RESET ALL`, drops advisory locks, `LISTEN`s and
+cursors in one round trip, keeping the prepared statements; SQLite and MySQL only roll back. Left in place:
+PostgreSQL temp tables and `PREPARE`d statements; MySQL user variables, `SET SESSION` and temp tables (PDO has no
+`COM_RESET_CONNECTION`); SQLite temp tables and `PRAGMA`s: `disconnect()` for those. A lost connection or a failed
+reset drops the connection instead of throwing; inside `transaction()` or `lock()` it throws `LogicException`.
+
 Slow-query logging: no hook on `Database`. Write a decorator implementing `DatabaseInterface` that times
 `execute`/`query`/`fetchOne`/`fetchAll` and passes **itself** to the work: `transaction(fn() => $work($this))`,
 `lock($name, fn() => $work($this), $timeout)`, so statements inside them are timed too (`TimedDatabase` in the
@@ -476,4 +485,6 @@ standard `HY093` and throws `InvalidArgumentException`, so report only the serve
 return `false`), and
 `tryLock(PDO $pdo, string $name): bool` / `unlock(PDO $pdo, string $name): void` for `lock()` (a
 session-level advisory lock that ends with the connection; `tryLock()` doesn't wait, `Database` polls;
-derive the server lock key so untrusted names can't collide). Without locks, `tryLock()` may throw.
+derive the server lock key so untrusted names can't collide). Without locks, `tryLock()` may throw. To make
+`Database::reset()` clear the session, implement `Contract\ResettableDriverInterface` (`reset(PDO $pdo): void`,
+one round trip, keep the prepared statements); without it `reset()` only rolls back.

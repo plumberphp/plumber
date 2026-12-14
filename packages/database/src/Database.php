@@ -11,6 +11,7 @@ use PDOException;
 use PDOStatement;
 use Plumber\Database\Contract\DatabaseInterface;
 use Plumber\Database\Contract\DriverInterface;
+use Plumber\Database\Contract\ResettableDriverInterface;
 use Plumber\Database\Contract\RowsInterface;
 use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\LockNotAcquired;
@@ -30,6 +31,8 @@ use function Plumber\Result\ok;
  */
 // One facade over query, transaction, savepoint, lock and retry paths: splitting it would only move the branches.
 // @mago-expect lint:cyclomatic-complexity
+// @mago-expect lint:too-many-methods
+// @mago-expect lint:kan-defect
 final class Database implements DatabaseInterface
 {
     /** Drivers merge their options over these: native prepares, typed fetches. */
@@ -105,6 +108,34 @@ final class Database implements DatabaseInterface
             } catch (PDOException) { // @mago-expect lint:no-empty-catch-clause
                 // The server rolls back what the closed connection left open.
             }
+        }
+    }
+
+    #[\Override]
+    public function reset(): void
+    {
+        if ($this->pinned) {
+            throw new LogicException(
+                "Can't reset inside a transaction or a lock: it would end the transaction, or release the lock.",
+            );
+        }
+
+        $pdo = $this->pdo;
+        if ($pdo === null) {
+            return;
+        }
+
+        try {
+            if ($pdo->inTransaction()) {
+                $pdo->rollBack(); // a raw BEGIN of the app: transaction() leaves none open
+            }
+
+            if ($this->driver instanceof ResettableDriverInterface) {
+                $this->driver->reset($pdo);
+            }
+        } catch (PDOException) {
+            // A dead connection or a failed reset: either way a new connection is a clean session.
+            $this->forgetConnection();
         }
     }
 

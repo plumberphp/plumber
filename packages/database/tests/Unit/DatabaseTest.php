@@ -141,6 +141,112 @@ describe('connection lifecycle', function (): void {
     });
 });
 
+describe('reset', function (): void {
+    it('does nothing without a connection', function (): void {
+        $driver = new ScriptedDriver();
+        $db = new Database($driver);
+
+        $db->reset();
+
+        expect($db->isConnected)->toBeFalse()
+            ->and($driver->connects)->toBe(0)
+            ->and($driver->resets)->toBe([]);
+    });
+
+    it('rolls back a transaction the app began itself, and keeps the connection and its statements', function (): void {
+        $db = databaseMemoryDb();
+        $sql = 'SELECT COUNT(*) AS n FROM users';
+        expect($db->fetchOne($sql)->unwrap()->int('n'))->toBe(0); // the statement is kept now
+        $pdo = databaseCurrentPdo($db);
+        (void) $db->execute('BEGIN');
+        (void) $db->execute('INSERT INTO users (email) VALUES (?)', ['a@b.c']);
+
+        $db->reset();
+
+        expect($pdo->inTransaction())->toBeFalse()
+            ->and(databaseCurrentPdo($db))->toBe($pdo)
+            ->and($db->fetchOne($sql)->unwrap()->int('n'))->toBe(0);
+    });
+
+    it('lets a driver without a reset of its own be: only the rollback applies', function (): void {
+        $db = databaseMemoryDb();
+        $db->reset();
+
+        expect($db->isConnected)->toBeTrue();
+    });
+
+    it('asks a resettable driver to reset the connection it has, once', function (): void {
+        $driver = new ScriptedDriver();
+        $db = new Database($driver);
+        $db->connect();
+        $pdo = databaseCurrentPdo($db);
+
+        $db->reset();
+
+        expect($driver->resets)->toBe([$pdo])
+            ->and(databaseCurrentPdo($db))->toBe($pdo)
+            ->and($driver->connects)->toBe(1);
+    });
+
+    it('drops the connection instead of throwing when the reset fails', function (PDOException $failure): void {
+        $driver = new ScriptedDriver();
+        $driver->resetFailure = $failure;
+        $db = new Database($driver);
+        $db->connect();
+
+        $db->reset();
+
+        expect($db->isConnected)->toBeFalse();
+        $driver->resetFailure = null;
+        expect($db->fetchAll('SELECT 1 AS one'))->toHaveCount(1)
+            ->and($driver->connects)->toBe(2);
+    })->with([
+        'connection lost' => [ScriptedPdo::lost()],
+        'other failure' => [new PDOException('the reset failed')],
+    ]);
+
+    it('drops the connection when the rollback of a stray transaction fails', function (): void {
+        $driver = new ScriptedDriver();
+        $db = new Database($driver);
+        $pdo = new ScriptedPdo();
+        databaseInjectPdo($db, $pdo);
+        $pdo->beginTransaction();
+        $pdo->rollBackFailure = ScriptedPdo::lost();
+
+        $db->reset();
+
+        expect($db->isConnected)->toBeFalse()
+            ->and($driver->resets)->toBe([]); // the session is gone with the connection: nothing to reset
+    });
+
+    it('lets a defect propagate, and keeps the connection', function (): void {
+        $driver = new ScriptedDriver();
+        $driver->resetFailure = new RuntimeException('a bug');
+        $db = new Database($driver);
+        $db->connect();
+
+        expect(fn() => $db->reset())->toThrow(RuntimeException::class, 'a bug')
+            ->and($db->isConnected)->toBeTrue();
+    });
+
+    it('refuses inside transaction() and lock(): it would end the work', function (): void {
+        $driver = new ScriptedDriver();
+        $db = new Database($driver);
+
+        expect(fn() => $db->transaction(function (Database $db): Result {
+            $db->reset();
+
+            return ok(1);
+        }))->toThrow(LogicException::class, "Can't reset inside a transaction or a lock")
+            ->and(fn() => $db->lock('job', function (Database $db): Result {
+                $db->reset();
+
+                return ok(1);
+            }))->toThrow(LogicException::class, "Can't reset inside a transaction or a lock")
+            ->and($driver->resets)->toBe([]);
+    });
+});
+
 describe('queries', function (): void {
     it('executes statements and reports the affected rows', function (): void {
         $db = databaseMemoryDb();
@@ -271,6 +377,21 @@ describe('queries', function (): void {
 
         expect($rows->all())->toHaveCount(1)
             ->and(fn() => $rows->next())->toThrow(LogicException::class);
+    });
+
+    it('reports a failed close of the cursor once, and does not throw it again from the destructor', function (): void {
+        $pdo = new ScriptedPdo();
+        $failures = 0;
+        $rows = new Rows($pdo->query('SELECT 1'), onFailure: function () use (&$failures): void {
+            ++$failures;
+        });
+        $pdo->closeFailure = new PDOException('the cursor could not be closed');
+
+        expect(fn() => $rows->close())->toThrow(PDOException::class, 'could not be closed');
+        $rows->close();
+        unset($rows); // the destructor
+
+        expect($failures)->toBe(1);
     });
 
     it('Rows closes the cursor when it is destroyed, once', function (): void {

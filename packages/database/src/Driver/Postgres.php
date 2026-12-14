@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use Override;
 use PDO;
 use PDOException;
-use Plumber\Database\Contract\DriverInterface;
+use Plumber\Database\Contract\ResettableDriverInterface;
 use Plumber\Database\Database;
 use Plumber\Database\Enum\SslMode;
 use Plumber\Database\Error\InvalidSetting;
@@ -23,7 +23,7 @@ use function Plumber\Result\ok;
  * PostgreSQL, through pdo_pgsql. lastInsertId() needs no sequence name: it returns LASTVAL(). The password is kept
  * in a SensitiveParameterValue, so dumping, logging or serializing the driver never shows it.
  */
-final class Postgres implements DriverInterface
+final class Postgres implements ResettableDriverInterface
 {
     // libpq's connect_timeout in seconds, unless $options sets PDO::ATTR_TIMEOUT: without one libpq waits forever.
     private const int CONNECT_TIMEOUT = 10;
@@ -204,6 +204,18 @@ final class Postgres implements DriverInterface
     public function unlock(PDO $pdo, string $name): void
     {
         $pdo->prepare('SELECT pg_advisory_unlock(hashtextextended(?, 0))')->execute([$name]);
+    }
+
+    /**
+     * One round trip: RESET SESSION AUTHORIZATION (also the role: RESET ALL leaves both), RESET ALL (search_path,
+     * time zone, lc_messages and every other SET, custom settings too), the session's advisory locks, LISTEN and open
+     * cursors. Not reset: temporary tables and sequences, and the prepared statements (Database keeps using
+     * them). DISCARD ALL would reset those too, and drop the statements Database caches.
+     */
+    #[Override]
+    public function reset(PDO $pdo): void
+    {
+        $pdo->exec('RESET SESSION AUTHORIZATION; RESET ALL; SELECT pg_advisory_unlock_all(); UNLISTEN *; CLOSE ALL');
     }
 
     /**

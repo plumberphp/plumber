@@ -19,7 +19,7 @@ broken environment: it throws, and nothing local can fix it.
 | the SQL is wrong, a table is missing, the server is unreachable | `PDOException` |
 | a parameter can't be bound as given | `InvalidArgumentException`, before anything is sent |
 | a getter asks a column for the wrong type, or for a column the row lacks | `LogicException` |
-| `transaction()` is nested, or the work of `transaction()` or `lock()` calls `disconnect()` | `LogicException` |
+| `transaction()` is nested, or the work of `transaction()` or `lock()` calls `disconnect()` or `reset()` | `LogicException` |
 
 A constraint violation is a value only through `execute()`. The same violation raised by `query()`,
 `fetchOne()` or `fetchAll()` (an `INSERT … RETURNING` read through them) throws.

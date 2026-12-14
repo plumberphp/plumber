@@ -230,6 +230,10 @@ The connection opens lazily, on the first query. `$db->isConnected` says whether
 `transaction()` or `lock()` it throws `LogicException`: the rest of the work would run on a new connection,
 outside the transaction or without the lock.
 
+`reset()` is for the end of a request in a worker: it rolls back a transaction the app left open and clears the
+session state the driver can (PostgreSQL's `SET`s, for one). See
+[resetting between requests](/database/production#resetting-between-requests).
+
 ### Your own driver
 
 Any PDO driver works. Implement the five methods of `DriverInterface`:
@@ -242,6 +246,10 @@ Any PDO driver works. Implement the five methods of `DriverInterface`:
   recognised, so report only the server-specific variant (PostgreSQL's `08P01`, SQLite's `SQLITE_RANGE`);
   return `false` if the server has none;
 - `tryLock()` and `unlock()`: the advisory lock behind [`lock()`](/database/transactions#locks), which ends with the connection.
+
+Optionally, implement `ResettableDriverInterface` as well: its `reset(PDO $pdo)` is what `Database::reset()` runs
+after it rolls back, in as few round trips as the server allows, without dropping the prepared statements. A
+driver without it only gets the rollback.
 
 The last step of the example above is a complete SQL Server driver. It has no locks, so its `tryLock()`
 throws. It is not tested against pdo_sqlsrv: check it against your server.

@@ -58,7 +58,8 @@ propagate, and the request fails once instead of half-writing.
 ### Session state outlives the request
 
 The connection is shared by every request the worker serves, so what a request leaves on it is still there
-for the next one: temporary tables, user variables (`SET @n = 1`), `SET search_path`, `SET time_zone`.
+for the next one: temporary tables, user variables (`SET @n = 1`), `SET search_path`, `SET time_zone`. Without
+a reset, that is the state the next request starts from.
 
 ```php
 $db = new Database(new Sqlite()); // built once at boot, as in a worker
@@ -96,9 +97,71 @@ $db->fetchAll(<<<'SQL'
 // PDOException: SQLSTATE[HY000]: General error: 1 no such table: cart
 ```
 
-Two rules follow:
+### Resetting between requests
 
-- Per-request state (a temp table, a setting) is created and removed by the same request, or not used.
+`reset()` is what a worker calls after each request, so the next one starts on a clean session:
+
+```php
+$db->reset(); // after the response is built, before the worker takes the next request
+```
+
+It rolls back a transaction the app opened itself (a raw `BEGIN`: `transaction()` never leaves one), then asks the
+driver to reset the session. It keeps the connection, and with it the [prepared statements](#long-lived-workers)
+`Database` holds, and costs nothing when there is no connection. PostgreSQL pays one round trip; SQLite and MySQL
+send nothing unless a transaction was left open.
+
+A connection the server has dropped, or a reset that fails, is dropped instead: the next query reconnects to a
+clean session, so `reset()` never throws for either, and cannot fail a request that already has its response. Any
+other exception is a defect and propagates. Inside `transaction()` or `lock()` it throws a `LogicException`: it
+would end the transaction or release the lock.
+
+What a reset clears depends on the server:
+
+| Driver | Reset | Left in place |
+| --- | --- | --- |
+| PostgreSQL | every `SET` (`search_path`, time zone, `lc_messages`, `statement_timeout`), settings made with `set_config()`, `SET ROLE` and `SET SESSION AUTHORIZATION`, session advisory locks, `LISTEN`, cursors left open | temporary tables and sequences, statements made with `PREPARE` |
+| MySQL, MariaDB | a transaction left open | user variables (`SET @n = 1`), `SET SESSION`, temporary tables: PDO has no `COM_RESET_CONNECTION` |
+| SQLite | a transaction left open | temporary tables, `PRAGMA` settings |
+
+PostgreSQL's own `RESET ALL` leaves `SET ROLE` and `SET SESSION AUTHORIZATION` as they are, so the driver resets
+both first. It doesn't send `DISCARD ALL`: that drops the server-side statements `Database` reuses, and every
+request would prepare its queries again.
+
+For what is left in place (temporary tables, MySQL variables, anything that needs `DISCARD ALL` isolation),
+`disconnect()` is the answer: the next query opens a new session, at the price of the connect and a fresh
+statement cache.
+
+Call it from app code, since the database package doesn't depend on a framework. As a middleware, outermost,
+so it also runs when a later one throws:
+
+```php
+final readonly class ResetDatabase implements MiddlewareInterface
+{
+    public function __construct(
+        private DatabaseInterface $db,
+    ) {}
+
+    #[\Override]
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    {
+        try {
+            return $handler->handle($request);
+        } finally {
+            $this->db->reset();
+        }
+    }
+}
+```
+
+The `finally` runs when `handle()` returns, before the emitter sends the response. That is safe with the bodies
+Plumber's `Responder` builds (`json()`, `text()`, `from()`): they are complete strings by then. A body you build
+as a lazy stream that reads `Rows` while it is emitted would read after the reset. PostgreSQL and MySQL's
+default buffered results are fetched when the query runs, so a reset doesn't cut those rows, but read them into
+the body before returning all the same.
+
+The other rule stands for what no reset reaches:
+
+- Per-request state (a temp table, a user variable) is created and removed by the same request, or not used.
 - Per-connection state belongs in the driver, so every new connection gets it. For MySQL, put
   `Pdo\Mysql::ATTR_INIT_COMMAND => "SET time_zone = '+00:00'"` in `options`; for PostgreSQL, set it on the
   role (`ALTER ROLE app SET timezone = 'UTC'`).

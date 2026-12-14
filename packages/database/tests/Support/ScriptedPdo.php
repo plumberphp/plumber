@@ -44,6 +44,9 @@ final class ScriptedPdo extends PDO
     /** Thrown by lastInsertId(), like currval() before any nextval() */
     public ?PDOException $lastInsertIdFailure = null;
 
+    /** Thrown by every closeCursor() */
+    public ?PDOException $closeFailure = null;
+
     public ?PDOException $bindFailure = null;
 
     public ?PDOException $commitFailure = null;

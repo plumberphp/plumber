@@ -265,6 +265,78 @@ describe('Against a real server', function (): void {
         )->toBe(['dup']);
     })->with(['fetchOne', 'fetchAll', 'Rows::all', 'Rows::next', 'Rows iteration', 'lastInsertId']);
 
+    it('resets the session of a PostgreSQL worker between requests, and says what it leaves', function (): void {
+        $db = databaseTlsPostgres(SslMode::VerifyFull, databaseTlsCert('ca'));
+        $admin = databaseTlsPostgres(SslMode::VerifyFull, databaseTlsCert('ca'));
+        $role = 'reset_' . bin2hex(random_bytes(4));
+        $admin->execute("CREATE ROLE {$role} SUPERUSER")->unwrap();
+        $show = fn(string $sql): string => $db->fetchOne($sql)->unwrap()->string('v');
+        $backend = fn(): int => databaseTlsBackend($db, 'postgres');
+        $held = fn(): bool => $admin->lock('reset-job', fn(): Result => ok(1))->isErr();
+
+        try {
+            // what request 1 leaves behind
+            (void) $db->execute('SET search_path = pg_catalog');
+            (void) $db->execute("SET TIME ZONE 'Asia/Tokyo'");
+            (void) $db->execute("SET lc_messages = 'C'");
+            (void) $db->execute("SELECT set_config('app.tenant', '7', false)");
+            (void) $db->execute('CREATE TEMPORARY TABLE cart (item TEXT)');
+            (void) $db->execute("SET SESSION AUTHORIZATION {$role}");
+            (void) $db->execute('PREPARE leftover AS SELECT 1');
+            (void) $db->execute("SELECT pg_advisory_lock(hashtextextended('reset-job', 0))");
+            (void) $db->execute('LISTEN reset_channel');
+            (void) $db->execute('BEGIN');
+            (void) $db->execute('DECLARE kept CURSOR WITH HOLD FOR SELECT 1');
+            (void) $db->execute('COMMIT');
+            $sql = 'SELECT 1 + ? AS v';
+            expect($db->fetchOne($sql, [1])->unwrap()->int('v'))->toBe(2); // kept as a prepared statement
+            $before = $backend();
+            expect($held())->toBeTrue();
+
+            $db->reset();
+
+            // reset
+            expect($show("SELECT current_setting('search_path') AS v"))->toBe('"$user", public')
+                ->and($show("SELECT current_setting('timezone') AS v"))->toBe('UTC')
+                ->and($show("SELECT current_setting('lc_messages') AS v"))->not->toBe('C')
+                ->and($show("SELECT current_setting('app.tenant', true) AS v"))->toBe('')
+                ->and($show('SELECT session_user AS v'))->toBe('app')
+                ->and($show('SELECT current_user AS v'))->toBe('app')
+                ->and($show('SELECT COUNT(*)::text AS v FROM pg_cursors WHERE name = \'kept\''))->toBe('0')
+                ->and($show('SELECT COUNT(*)::text AS v FROM pg_listening_channels()'))->toBe('0')
+                ->and($held())->toBeFalse();
+
+            // not reset: the same connection, so the temp table and the prepared statements are still there
+            expect($backend())->toBe($before)
+                ->and($show("SELECT COUNT(*)::text AS v FROM pg_prepared_statements WHERE name = 'leftover'"))->toBe('1')
+                ->and($db->fetchAll('SELECT * FROM cart'))->toBe([])
+                ->and($db->fetchOne($sql, [2])->unwrap()->int('v'))->toBe(3);
+        } finally {
+            $db->disconnect(); // the temporary table it made as the role goes with the session
+            $admin->execute("DROP ROLE {$role}")->unwrap();
+        }
+    });
+
+    it('rolls back a transaction the app began with a raw BEGIN (MySQL refuses to prepare one)', function (): void {
+        $server = 'postgres';
+        $db = databaseTlsServer($server);
+        $db->execute('CREATE TABLE IF NOT EXISTS reset_raw (id INT)')->unwrap();
+        $db->execute('DELETE FROM reset_raw')->unwrap();
+
+        try {
+            (void) $db->execute('BEGIN');
+            (void) $db->execute('INSERT INTO reset_raw (id) VALUES (1)');
+            $before = databaseTlsBackend($db, $server);
+
+            $db->reset();
+
+            expect(databaseTlsBackend($db, $server))->toBe($before) // the connection is kept
+                ->and($db->fetchAll('SELECT * FROM reset_raw'))->toBe([]); // and the insert is gone
+        } finally {
+            $db->execute('DROP TABLE reset_raw')->unwrap();
+        }
+    });
+
     it('commits a recovered failure that a savepoint undid', function (string $server): void {
         $db = databaseTlsServer($server);
         $db->execute('CREATE TEMPORARY TABLE members (email VARCHAR(50) NOT NULL UNIQUE)')->unwrap();

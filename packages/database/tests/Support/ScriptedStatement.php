@@ -95,6 +95,9 @@ final class ScriptedStatement extends PDOStatement
     public function closeCursor(): bool
     {
         ++$this->pdo->closes;
+        if ($this->pdo->closeFailure !== null) {
+            throw $this->pdo->closeFailure;
+        }
 
         return parent::closeCursor();
     }

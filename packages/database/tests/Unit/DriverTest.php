@@ -344,6 +344,30 @@ describe('Postgres', function (): void {
     ]);
 });
 
+describe('Postgres reset', function (): void {
+    it('resets the session in one round trip, and leaves the prepared statements alone', function (): void {
+        $pdo = new class('sqlite::memory:') extends PDO {
+            /** @var list<string> */
+            public array $executed = [];
+
+            #[\Override]
+            public function exec(string $statement): int|false
+            {
+                $this->executed[] = $statement;
+
+                return 0;
+            }
+        };
+
+        new Postgres('app', 'app', 'secret')->reset($pdo);
+
+        expect($pdo->executed)->toHaveCount(1)
+            ->and($pdo->executed[0])->toContain('RESET SESSION AUTHORIZATION', 'RESET ALL', 'pg_advisory_unlock_all()')
+            ->toContain('UNLISTEN *', 'CLOSE ALL')
+            ->not->toContain('DISCARD', 'DEALLOCATE');
+    });
+});
+
 describe('Sqlite', function (): void {
     it('connects in memory with the defaults and enforces foreign keys', function (): void {
         $pdo = new Sqlite()->connect();
