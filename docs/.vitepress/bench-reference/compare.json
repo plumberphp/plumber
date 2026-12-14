@@ -7199,5 +7199,882 @@
             }
         ],
         "at": "2026-12-14T16:24:58+00:00"
+    },
+    "instructions": {
+        "method": "valgrind --tool=cachegrind --cache-sim=no (guest instructions, Ir), PHP with opcache.enable_cli=1 and the JIT off, in Linux (aarch64). (Ir_1000 - Ir_0) / 1000: worker is one request on a booted app, classic is the app built plus one request.",
+        "image": "plumber-bench-valgrind (dunglas/frankenphp:1-php8.5 + valgrind valgrind-3.24.0)",
+        "php": "8.5.13",
+        "n": 1000,
+        "repeat": 3,
+        "runs": 486,
+        "seconds": 560,
+        "maxSpreadPct": 0.0084,
+        "at": "2026-12-14T23:20:07+00:00",
+        "rows": [
+            {
+                "fw": "plumber",
+                "scenario": "empty",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 137111,
+                "spreadPct": 0.0003
+            },
+            {
+                "fw": "plumber",
+                "scenario": "empty",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 203580,
+                "spreadPct": 0
+            },
+            {
+                "fw": "plumber",
+                "scenario": "empty",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 137111,
+                "spreadPct": 0.0025
+            },
+            {
+                "fw": "plumber",
+                "scenario": "empty",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 203681,
+                "spreadPct": 0.0004
+            },
+            {
+                "fw": "plumber",
+                "scenario": "hello",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 119363,
+                "spreadPct": 0.0028
+            },
+            {
+                "fw": "plumber",
+                "scenario": "hello",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 198781,
+                "spreadPct": 0.0005
+            },
+            {
+                "fw": "plumber",
+                "scenario": "hello",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 119364,
+                "spreadPct": 0.0005
+            },
+            {
+                "fw": "plumber",
+                "scenario": "hello",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 198881,
+                "spreadPct": 0.0009
+            },
+            {
+                "fw": "plumber",
+                "scenario": "param",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 133844,
+                "spreadPct": 0.0006
+            },
+            {
+                "fw": "plumber",
+                "scenario": "param",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 288256,
+                "spreadPct": 0.0008
+            },
+            {
+                "fw": "plumber",
+                "scenario": "param",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 133847,
+                "spreadPct": 0.0012
+            },
+            {
+                "fw": "plumber",
+                "scenario": "param",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 288358,
+                "spreadPct": 0.0011
+            },
+            {
+                "fw": "plumber",
+                "scenario": "routes20",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 119526,
+                "spreadPct": 0.0013
+            },
+            {
+                "fw": "plumber",
+                "scenario": "routes20",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 391393,
+                "spreadPct": 0.0002
+            },
+            {
+                "fw": "plumber",
+                "scenario": "routes20",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 119525,
+                "spreadPct": 0.0006
+            },
+            {
+                "fw": "plumber",
+                "scenario": "routes20",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 391494,
+                "spreadPct": 0.0003
+            },
+            {
+                "fw": "plumber",
+                "scenario": "routes200",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 119551,
+                "spreadPct": 0.0006
+            },
+            {
+                "fw": "plumber",
+                "scenario": "routes200",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 2216079,
+                "spreadPct": 0.0001
+            },
+            {
+                "fw": "plumber",
+                "scenario": "routes200",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 119552,
+                "spreadPct": 0.0054
+            },
+            {
+                "fw": "plumber",
+                "scenario": "routes200",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 2216180,
+                "spreadPct": 0.0002
+            },
+            {
+                "fw": "plumber",
+                "scenario": "miss20",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 137117,
+                "spreadPct": 0.0006
+            },
+            {
+                "fw": "plumber",
+                "scenario": "miss20",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 406413,
+                "spreadPct": 0.0029
+            },
+            {
+                "fw": "plumber",
+                "scenario": "miss20",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 137114,
+                "spreadPct": 0.0001
+            },
+            {
+                "fw": "plumber",
+                "scenario": "miss20",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 406520,
+                "spreadPct": 0.0002
+            },
+            {
+                "fw": "plumber",
+                "scenario": "controller",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 146459,
+                "spreadPct": 0.0001
+            },
+            {
+                "fw": "plumber",
+                "scenario": "controller",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 310859,
+                "spreadPct": 0.0005
+            },
+            {
+                "fw": "plumber",
+                "scenario": "controller",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 137966,
+                "spreadPct": 0.0004
+            },
+            {
+                "fw": "plumber",
+                "scenario": "controller",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 315788,
+                "spreadPct": 0.0007
+            },
+            {
+                "fw": "plumber",
+                "scenario": "middleware",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 155506,
+                "spreadPct": 0.0018
+            },
+            {
+                "fw": "plumber",
+                "scenario": "middleware",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 254747,
+                "spreadPct": 0.001
+            },
+            {
+                "fw": "plumber",
+                "scenario": "middleware",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 155507,
+                "spreadPct": 0.0003
+            },
+            {
+                "fw": "plumber",
+                "scenario": "middleware",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 254881,
+                "spreadPct": 0.0008
+            },
+            {
+                "fw": "plumber",
+                "scenario": "list",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 182104,
+                "spreadPct": 0.001
+            },
+            {
+                "fw": "plumber",
+                "scenario": "list",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 336164,
+                "spreadPct": 0.0027
+            },
+            {
+                "fw": "plumber",
+                "scenario": "list",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 182103,
+                "spreadPct": 0.0004
+            },
+            {
+                "fw": "plumber",
+                "scenario": "list",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 336295,
+                "spreadPct": 0.0007
+            },
+            {
+                "fw": "slim",
+                "scenario": "empty",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 319399,
+                "spreadPct": 0.0001
+            },
+            {
+                "fw": "slim",
+                "scenario": "empty",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 432183,
+                "spreadPct": 0.0001
+            },
+            {
+                "fw": "slim",
+                "scenario": "empty",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 258101,
+                "spreadPct": 0.0006
+            },
+            {
+                "fw": "slim",
+                "scenario": "empty",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 419327,
+                "spreadPct": 0.0004
+            },
+            {
+                "fw": "slim",
+                "scenario": "hello",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 300421,
+                "spreadPct": 0.0004
+            },
+            {
+                "fw": "slim",
+                "scenario": "hello",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 400461,
+                "spreadPct": 0.0002
+            },
+            {
+                "fw": "slim",
+                "scenario": "hello",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 236705,
+                "spreadPct": 0.0014
+            },
+            {
+                "fw": "slim",
+                "scenario": "hello",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 376341,
+                "spreadPct": 0.0008
+            },
+            {
+                "fw": "slim",
+                "scenario": "param",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 309501,
+                "spreadPct": 0.0003
+            },
+            {
+                "fw": "slim",
+                "scenario": "param",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 426381,
+                "spreadPct": 0.0004
+            },
+            {
+                "fw": "slim",
+                "scenario": "param",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 243955,
+                "spreadPct": 0.0012
+            },
+            {
+                "fw": "slim",
+                "scenario": "param",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 403917,
+                "spreadPct": 0.001
+            },
+            {
+                "fw": "slim",
+                "scenario": "routes20",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 300877,
+                "spreadPct": 0.0003
+            },
+            {
+                "fw": "slim",
+                "scenario": "routes20",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 781598,
+                "spreadPct": 0.0008
+            },
+            {
+                "fw": "slim",
+                "scenario": "routes20",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 237115,
+                "spreadPct": 0.0012
+            },
+            {
+                "fw": "slim",
+                "scenario": "routes20",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 662549,
+                "spreadPct": 0.0001
+            },
+            {
+                "fw": "slim",
+                "scenario": "routes200",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 300930,
+                "spreadPct": 0.0004
+            },
+            {
+                "fw": "slim",
+                "scenario": "routes200",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 4462845,
+                "spreadPct": 0.0001
+            },
+            {
+                "fw": "slim",
+                "scenario": "routes200",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 237155,
+                "spreadPct": 0.0013
+            },
+            {
+                "fw": "slim",
+                "scenario": "routes200",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 3385698,
+                "spreadPct": 0.0001
+            },
+            {
+                "fw": "slim",
+                "scenario": "miss20",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 319583,
+                "spreadPct": 0.0013
+            },
+            {
+                "fw": "slim",
+                "scenario": "miss20",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 845391,
+                "spreadPct": 0.0007
+            },
+            {
+                "fw": "slim",
+                "scenario": "miss20",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 258237,
+                "spreadPct": 0.0009
+            },
+            {
+                "fw": "slim",
+                "scenario": "miss20",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 723076,
+                "spreadPct": 0.0001
+            },
+            {
+                "fw": "slim",
+                "scenario": "controller",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 320655,
+                "spreadPct": 0.0003
+            },
+            {
+                "fw": "slim",
+                "scenario": "controller",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 497941,
+                "spreadPct": 0.0002
+            },
+            {
+                "fw": "slim",
+                "scenario": "controller",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 254951,
+                "spreadPct": 0.0003
+            },
+            {
+                "fw": "slim",
+                "scenario": "controller",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 420302,
+                "spreadPct": 0.0007
+            },
+            {
+                "fw": "slim",
+                "scenario": "middleware",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 345922,
+                "spreadPct": 0.0006
+            },
+            {
+                "fw": "slim",
+                "scenario": "middleware",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 460706,
+                "spreadPct": 0.0006
+            },
+            {
+                "fw": "slim",
+                "scenario": "middleware",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 260357,
+                "spreadPct": 0.0006
+            },
+            {
+                "fw": "slim",
+                "scenario": "middleware",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 420991,
+                "spreadPct": 0.0004
+            },
+            {
+                "fw": "slim",
+                "scenario": "list",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 357606,
+                "spreadPct": 0.0001
+            },
+            {
+                "fw": "slim",
+                "scenario": "list",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 474174,
+                "spreadPct": 0.0001
+            },
+            {
+                "fw": "slim",
+                "scenario": "list",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 292059,
+                "spreadPct": 0.0004
+            },
+            {
+                "fw": "slim",
+                "scenario": "list",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 451418,
+                "spreadPct": 0.0007
+            },
+            {
+                "fw": "flight",
+                "scenario": "empty",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 120307,
+                "spreadPct": 0.0084
+            },
+            {
+                "fw": "flight",
+                "scenario": "empty",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 321275,
+                "spreadPct": 0.0032
+            },
+            {
+                "fw": "flight",
+                "scenario": "empty",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 120287,
+                "spreadPct": 0.0001
+            },
+            {
+                "fw": "flight",
+                "scenario": "empty",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 342761,
+                "spreadPct": 0.0002
+            },
+            {
+                "fw": "flight",
+                "scenario": "hello",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 161546,
+                "spreadPct": 0.0005
+            },
+            {
+                "fw": "flight",
+                "scenario": "hello",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 385111,
+                "spreadPct": 0.0003
+            },
+            {
+                "fw": "flight",
+                "scenario": "hello",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 161541,
+                "spreadPct": 0.001
+            },
+            {
+                "fw": "flight",
+                "scenario": "hello",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 413763,
+                "spreadPct": 0.0004
+            },
+            {
+                "fw": "flight",
+                "scenario": "param",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 181265,
+                "spreadPct": 0.002
+            },
+            {
+                "fw": "flight",
+                "scenario": "param",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 405308,
+                "spreadPct": 0.0009
+            },
+            {
+                "fw": "flight",
+                "scenario": "param",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 181137,
+                "spreadPct": 0.001
+            },
+            {
+                "fw": "flight",
+                "scenario": "param",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 433862,
+                "spreadPct": 0.0002
+            },
+            {
+                "fw": "flight",
+                "scenario": "routes20",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 369184,
+                "spreadPct": 0.0031
+            },
+            {
+                "fw": "flight",
+                "scenario": "routes20",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 997633,
+                "spreadPct": 0.0081
+            },
+            {
+                "fw": "flight",
+                "scenario": "routes20",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 366837,
+                "spreadPct": 0.0003
+            },
+            {
+                "fw": "flight",
+                "scenario": "routes20",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 1023833,
+                "spreadPct": 0.0002
+            },
+            {
+                "fw": "flight",
+                "scenario": "routes200",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 2372361,
+                "spreadPct": 0.0001
+            },
+            {
+                "fw": "flight",
+                "scenario": "routes200",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 6831437,
+                "spreadPct": 0
+            },
+            {
+                "fw": "flight",
+                "scenario": "routes200",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 2346561,
+                "spreadPct": 0.0001
+            },
+            {
+                "fw": "flight",
+                "scenario": "routes200",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 6834286,
+                "spreadPct": 0.0004
+            },
+            {
+                "fw": "flight",
+                "scenario": "miss20",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 551063,
+                "spreadPct": 0.0021
+            },
+            {
+                "fw": "flight",
+                "scenario": "miss20",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 1177392,
+                "spreadPct": 0.0006
+            },
+            {
+                "fw": "flight",
+                "scenario": "miss20",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 546337,
+                "spreadPct": 0.0005
+            },
+            {
+                "fw": "flight",
+                "scenario": "miss20",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 1201299,
+                "spreadPct": 0.0004
+            },
+            {
+                "fw": "flight",
+                "scenario": "controller",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 188467,
+                "spreadPct": 0.0007
+            },
+            {
+                "fw": "flight",
+                "scenario": "controller",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 477105,
+                "spreadPct": 0.0001
+            },
+            {
+                "fw": "flight",
+                "scenario": "controller",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 188259,
+                "spreadPct": 0.0024
+            },
+            {
+                "fw": "flight",
+                "scenario": "controller",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 446794,
+                "spreadPct": 0.0002
+            },
+            {
+                "fw": "flight",
+                "scenario": "middleware",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 277633,
+                "spreadPct": 0.0009
+            },
+            {
+                "fw": "flight",
+                "scenario": "middleware",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 512192,
+                "spreadPct": 0.0003
+            },
+            {
+                "fw": "flight",
+                "scenario": "middleware",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 277623,
+                "spreadPct": 0.0011
+            },
+            {
+                "fw": "flight",
+                "scenario": "middleware",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 533706,
+                "spreadPct": 0.0005
+            },
+            {
+                "fw": "flight",
+                "scenario": "list",
+                "mode": "worker",
+                "tuned": false,
+                "ir": 228789,
+                "spreadPct": 0.0048
+            },
+            {
+                "fw": "flight",
+                "scenario": "list",
+                "mode": "classic",
+                "tuned": false,
+                "ir": 452860,
+                "spreadPct": 0.0034
+            },
+            {
+                "fw": "flight",
+                "scenario": "list",
+                "mode": "worker",
+                "tuned": true,
+                "ir": 228659,
+                "spreadPct": 0.0016
+            },
+            {
+                "fw": "flight",
+                "scenario": "list",
+                "mode": "classic",
+                "tuned": true,
+                "ir": 481457,
+                "spreadPct": 0.0007
+            }
+        ]
     }
 }
