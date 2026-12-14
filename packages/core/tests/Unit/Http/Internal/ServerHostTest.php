@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Plumber\Http\Internal\ServerHost;
+use Plumber\Http\Internal\UriSyntax;
 
 describe('ServerHost::from', function (): void {
     it('picks a well-formed HTTP_HOST', function (array $server, array $expected): void {
@@ -82,5 +83,63 @@ describe('ServerHost::from', function (): void {
     it('does not use an invalid port from a Host that fell back to SERVER_NAME', function (): void {
         expect(ServerHost::from(['HTTP_HOST' => 'evil@x:99', 'SERVER_NAME' => 'b.test', 'SERVER_PORT' => '81']))
             ->toBe(['b.test', 81]);
+    });
+});
+
+describe('ServerHost::from, reg-name fast path', function (): void {
+    /** The check as it was before the single regex: split with a loose regex, then ask the Uri parser. */
+    $reference = static function (string $value): array {
+        $loose = '/^(?<host>\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._~%!$&\'()*+,;=-]+)(?::(?<port>[0-9]{1,5}))?$/D';
+
+        if (preg_match($loose, $value, $m) !== 1 || !UriSyntax::isHost($m['host'])) {
+            return ['localhost', null];
+        }
+
+        $port = ($m['port'] ?? '') !== '' ? (int) $m['port'] : null;
+
+        return [$m['host'], $port !== null && $port >= 1 && $port <= UriSyntax::MAX_PORT ? $port : null];
+    };
+
+    it('accepts and rejects exactly what the Uri parser does, for random Host values', function () use ($reference): void {
+        mt_srand(20_261_214);
+        $alphabet = str_split("abcXYZ019.-_~%!\$&'()*+,;=:[]@/?# \t\r\n\x00\xC3\xA9aAfF");
+        $count = count($alphabet) - 1;
+
+        for ($i = 0; $i < 30_000; $i++) {
+            $value = '';
+            for ($n = mt_rand(0, 12); $n > 0; $n--) {
+                $value .= $alphabet[mt_rand(0, $count)];
+            }
+
+            expect(ServerHost::from(['HTTP_HOST' => $value]))->toBe($reference($value), json_encode($value, JSON_INVALID_UTF8_SUBSTITUTE));
+        }
+    });
+
+    it('judges bracketed literals and escapes exactly as the Uri parser does', function () use ($reference): void {
+        mt_srand(20_261_215);
+        $alphabet = str_split('0123456789abcdefABCDEF:.%[]');
+        $count = count($alphabet) - 1;
+
+        for ($i = 0; $i < 20_000; $i++) {
+            $body = '';
+            for ($n = mt_rand(0, 14); $n > 0; $n--) {
+                $body .= $alphabet[mt_rand(0, $count)];
+            }
+            $value = mt_rand(0, 1) === 1 ? "[{$body}]" . (mt_rand(0, 1) === 1 ? ':8080' : '') : $body;
+
+            expect(ServerHost::from(['HTTP_HOST' => $value]))->toBe($reference($value), $value);
+        }
+    });
+
+    it('checks every percent escape in a reg-name', function (string $value) use ($reference): void {
+        expect(ServerHost::from(['HTTP_HOST' => $value]))->toBe($reference($value));
+    })->with(['a%41b', 'a%4', 'a%', '%', '%zz', '%41%', 'a%2fb:81', '%00', '%0a', '%FF']);
+
+    it('keeps every single byte out of the host unless it is a reg-name character', function () use ($reference): void {
+        for ($byte = 0; $byte < 256; $byte++) {
+            $value = 'a' . chr($byte) . 'b';
+
+            expect(ServerHost::from(['HTTP_HOST' => $value]))->toBe($reference($value), "byte {$byte}");
+        }
     });
 });
