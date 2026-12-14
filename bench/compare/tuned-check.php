@@ -1,0 +1,99 @@
+<?php
+
+/**
+ * Proves the tuned PHP setup is live under FrankenPHP: per framework and server shape (worker, classic), starts the
+ * server the way measure.php does for a tuned sample (same image, ini, CPUs, preload), serves 2,000 `hello` requests,
+ * then asks the same server for opcache's own account of itself: preload statistics, JIT and the ini that took effect.
+ * The status script lives in a throwaway directory next to the app, so nothing in the measured path changes.
+ *
+ *   php bench/compare/tuned-check.php [plumber|slim|flight ...]
+ */
+
+declare(strict_types=1);
+
+use Bench\Plan;
+
+require __DIR__ . '/vendor/autoload.php';
+
+const IMAGE = 'dunglas/frankenphp:1-php8.5';
+const NAME = 'bench-check';
+const PORT = 29_601;
+
+$dir = sys_get_temp_dir() . '/bench-check-' . getmypid();
+mkdir($dir);
+file_put_contents("{$dir}/status.php", <<<'PHP'
+    <?php
+    $s = opcache_get_status(false);
+    $ini = array_map('ini_get', array_combine($k = ['opcache.jit', 'opcache.jit_buffer_size', 'opcache.preload', 'opcache.save_comments', 'zend.assertions', 'opcache.memory_consumption', 'opcache.interned_strings_buffer', 'opcache.max_accelerated_files', 'opcache.enable_file_override', 'realpath_cache_size', 'realpath_cache_ttl'], $k));
+    header('Content-Type: application/json');
+    echo json_encode(['sapi' => PHP_SAPI, 'php' => PHP_VERSION, 'ini' => $ini, 'preload' => $s['preload_statistics'] ?? null, 'jit' => $s['jit'], 'cached' => $s['opcache_statistics']['num_cached_scripts'], 'hits' => $s['opcache_statistics']['hits'], 'memory' => $s['memory_usage']]);
+    PHP);
+file_put_contents("{$dir}/Caddyfile", <<<'CADDY'
+    {
+    	admin off
+    	auto_https off
+    	frankenphp {
+    		num_threads 6
+    	}
+    }
+
+    :8080 {
+    	root * /app/frankenphp/public
+    	log {
+    		output discard
+    	}
+    	handle /__status {
+    		rewrite * /status.php
+    		php_server {
+    			root /smoke
+    		}
+    	}
+    	import /app/frankenphp/{$BENCH_MODE}.caddy
+    }
+    CADDY);
+
+$cases = Plan::httpCases();
+$hello = $cases['hello'];
+$status = 0;
+foreach (array_slice($argv, 1) ?: Plan::FRAMEWORKS as $fw) {
+    foreach (['worker', 'classic'] as $shape) {
+        passthru('docker rm -f ' . NAME . ' >/dev/null 2>&1');
+        $cmd = sprintf(
+            'docker run -d --rm --name %s --cpus=4 -p 127.0.0.1:%d:8080 -e BENCH_MODE=%s -e BENCH_TUNED=1 -e BENCH_FW=%s -e BENCH_SCENARIO=hello -v %s:/app:ro -v %s:/smoke:ro -v %s:/usr/local/etc/php/conf.d/zz-bench.ini:ro %s frankenphp run --config /smoke/Caddyfile 2>&1',
+            NAME, PORT, $shape, $fw, escapeshellarg(__DIR__), escapeshellarg($dir), escapeshellarg(__DIR__ . '/frankenphp/opcache-tuned.ini'), IMAGE,
+        );
+        exec($cmd, $out, $code);
+        $body = false;
+        for ($i = 0; $i < 60 && $body === false; $i++) {
+            usleep(250_000);
+            $body = @file_get_contents('http://127.0.0.1:' . PORT . '/hello');
+        }
+
+        $ok = $body !== false && json_decode($body, true) === $hello['json'];
+        for ($i = 0; $ok && $i < 2_000; $i++) {
+            $ok = @file_get_contents('http://127.0.0.1:' . PORT . '/hello') === $body;
+        }
+
+        $report = @file_get_contents('http://127.0.0.1:' . PORT . '/__status');
+        echo "== {$fw} / {$shape}: hello " . ($ok ? 'answers right' : 'WRONG') . "\n";
+        if ($report === false) {
+            echo shell_exec('docker logs --tail 15 ' . NAME . ' 2>&1'), "\n";
+            $status = 1;
+            continue;
+        }
+
+        $r = json_decode($report, true);
+        $p = $r['preload'] ?? [];
+        printf(
+            "   %s PHP %s, preload: %d functions, %d classes, %d scripts, %.1f MB; JIT enabled=%s on=%s buffer %.1f of %.0f MB used; %d scripts cached, %d hits\n",
+            $r['sapi'], $r['php'], count($p['functions'] ?? []), count($p['classes'] ?? []), count($p['scripts'] ?? []), ($p['memory_consumption'] ?? 0) / 1_048_576,
+            var_export($r['jit']['enabled'], true), var_export($r['jit']['on'], true), ($r['jit']['buffer_size'] - $r['jit']['buffer_free']) / 1_048_576, $r['jit']['buffer_size'] / 1_048_576, $r['cached'], $r['hits'],
+        );
+        echo '   ini: ', json_encode($r['ini'], JSON_UNESCAPED_SLASHES), "\n";
+        $status |= $ok && $p !== [] && $r['jit']['on'] ? 0 : 1;
+    }
+}
+
+passthru('docker rm -f ' . NAME . ' >/dev/null 2>&1');
+exec('rm -rf ' . escapeshellarg($dir));
+exit($status);

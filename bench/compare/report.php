@@ -11,6 +11,7 @@
 declare(strict_types=1);
 
 use Bench\Plan;
+use Bench\Tuning;
 
 require __DIR__ . '/vendor/autoload.php';
 require __DIR__ . '/../support.php';
@@ -94,9 +95,13 @@ foreach (byKey($results, 'inproc') as $runs) {
 
 $http = [];
 $byCase = byKey($results, 'http');
-foreach (Plan::RUNTIMES as $runtime) {
+foreach ([...Plan::RUNTIMES, ...Plan::TUNED_RUNTIMES] as $runtime) {
     foreach (Plan::groups() as $group => $labels) {
         foreach ($labels as $label => $key) {
+            if (Plan::isTuned($runtime) && !in_array($key, Plan::TUNED_CASES, true)) {
+                continue;
+            }
+
             foreach (Plan::frameworksFor(Plan::httpCases()[$key]) as $fw) {
                 $runs = $byCase["{$runtime}|{$key}|{$fw}"] ?? [];
                 if ($runs === []) {
@@ -138,11 +143,18 @@ $report = [
         'versions' => [
             'plumber' => 'plumberphp/core @ ' . trim((string) shell_exec('git -C ' . escapeshellarg(__DIR__) . ' rev-parse --short HEAD'))
                 . (shell_exec('git -C ' . escapeshellarg(__DIR__) . ' status --porcelain -- ../../packages/core/src') ? ' with uncommitted changes' : ''),
-            'slim' => "slim/slim {$version('slim/slim')}, slim/psr7 {$version('slim/psr7')}, php-di/php-di {$version('php-di/php-di')}",
+            'slim' => "slim/slim {$version('slim/slim')}, slim/psr7 {$version('slim/psr7')} (tuned: nyholm/psr7 {$version('nyholm/psr7')}), php-di/php-di {$version('php-di/php-di')}",
             'flight' => "flightphp/core {$version('flightphp/core')}, php-di/php-di {$version('php-di/php-di')}",
         ],
         'inproc' => 'PHPBench 1.4 (tools/phpbench): 10 iterations of 2,000 requests, each iteration in a fresh process',
         'passes' => Plan::PASSES,
+        // The "best setup" (runtimes worker-tuned and classic-tuned, cases Plan::TUNED_CASES): the same server shape,
+        // the knobs of every framework in src/Tuning.php.
+        'tuning' => [
+            'knobs' => Tuning::all(),
+            'notes' => Tuning::notes(),
+            'cases' => Plan::TUNED_CASES,
+        ],
         'http' => [
             'server' => 'FrankenPHP (dunglas/frankenphp:1-php8.5) in Docker, 4 CPUs, 4 threads/workers',
             'php' => $server,

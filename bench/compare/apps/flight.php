@@ -8,13 +8,34 @@ use Bench\Items;
 use Bench\Greeter;
 use Bench\Scenarios;
 use DI\Container;
+use DI\ContainerBuilder;
 use flight\Engine;
+
+use function DI\autowire;
 
 return [
     'name' => 'flight',
-    'build' => static function (string $scenario): Engine {
+    'build' => static function (string $scenario, bool $tuned = false): Engine {
         $app = new Engine();
-        $container = new Container();
+        if ($tuned) {
+            // Flight's recommended production configuration, https://docs.flightphp.com/en/v3/learn/security (the first
+            // four) and https://docs.flightphp.com/en/v3/learn/configuration (case_sensitive: skips the
+            // case-insensitive regex flag and strtolower() of the router, and matches the other two frameworks).
+            $app->set('flight.debug', false);
+            $app->set('flight.allow_method_override', false);
+            $app->set('flight.log_errors', true);
+            $app->set('flight.views.restrict_to_path', true);
+            $app->set('flight.case_sensitive', true);
+            // https://php-di.org/doc/performances.html, as for Slim.
+            $builder = new ContainerBuilder();
+            $builder->enableCompilation('/tmp/bench-di-flight');
+            $builder->writeProxiesToFile(true, '/tmp/bench-di-flight/proxies');
+            $builder->addDefinitions([FlightController::class => autowire(), Greeter::class => autowire()]);
+            $container = $builder->build();
+        } else {
+            $container = new Container();
+        }
+
         $container->set(Engine::class, $app);
         $app->registerContainerHandler($container);
 

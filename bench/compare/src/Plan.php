@@ -24,6 +24,19 @@ final class Plan
     public const array RUNTIMES = ['worker', 'classic'];
 
     /**
+     * The same two shapes with the "best setup" of every framework (see Tuning): runtime ids end in -tuned, and only
+     * TUNED_CASES run in them. The id of a tuned sample is a new id, so the untuned samples and their results are
+     * untouched.
+     */
+    public const array TUNED_RUNTIMES = ['worker-tuned', 'classic-tuned'];
+
+    /** The core subset measured tuned: every scenario, a big response and a mid-size request body. */
+    public const array TUNED_CASES = [
+        'empty', 'hello', 'param', 'routes20', 'routes200', 'miss20', 'controller', 'middleware', 'json', 'full',
+        'list-1000', 'post-16k',
+    ];
+
+    /**
      * HTTP groups, in page order: group => label => case key. A case measured once can appear in several groups.
      *
      * @return array<string, array<string, string>>
@@ -173,8 +186,12 @@ final class Plan
                 }
             }
 
-            foreach (self::RUNTIMES as $runtime) {
+            foreach ([...self::RUNTIMES, ...self::TUNED_RUNTIMES] as $runtime) {
                 foreach (self::httpCases() as $key => $case) {
+                    if (self::isTuned($runtime) && !in_array($key, self::TUNED_CASES, true)) {
+                        continue;
+                    }
+
                     foreach (self::frameworksFor($case) as $fw) {
                         $samples[] = self::sample('http', $pass, $fw, $runtime, $key);
                     }
@@ -193,6 +210,17 @@ final class Plan
     public static function frameworksFor(array $case): array
     {
         return ($case['raw'] ?? false) ? [...self::FRAMEWORKS, 'raw'] : self::FRAMEWORKS;
+    }
+
+    public static function isTuned(string $runtime): bool
+    {
+        return str_ends_with($runtime, '-tuned');
+    }
+
+    /** The server shape of a runtime id: worker or classic. */
+    public static function shape(string $runtime): string
+    {
+        return explode('-', $runtime, 2)[0];
     }
 
     public static function resultFile(string $id): string

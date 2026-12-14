@@ -16,8 +16,9 @@ require __DIR__ . '/vendor/autoload.php';
 
 const IMAGE = 'dunglas/frankenphp:1-php8.5';
 const OHA = 'ghcr.io/hatoo/oha:1.17.0';
-const CONTAINER = 'bench-compare';
-const PROBE_PORT = 29_600;
+// A second run beside a measurement (a smoke test) sets its own: BENCH_CONTAINER and BENCH_PORT.
+define('CONTAINER', getenv('BENCH_CONTAINER') ?: 'bench-compare');
+define('PROBE_PORT', (int) (getenv('BENCH_PORT') ?: 29_600));
 const TEMPFAIL = 75;
 
 $id = $argv[1] ?? '';
@@ -155,15 +156,16 @@ function http(array $sample): array
     $case = Plan::httpCases()[$sample['case']];
     docker('rm -f ' . CONTAINER);
     $started = docker(sprintf(
-        'run -d --rm --name %s %s -p 127.0.0.1:%d:8080 -e BENCH_MODE=%s -e BENCH_FW=%s -e BENCH_SCENARIO=%s -v %s:/app:ro -v %s:/usr/local/etc/php/conf.d/zz-bench.ini:ro %s frankenphp run --config /app/frankenphp/Caddyfile',
+        'run -d --rm --name %s %s -p 127.0.0.1:%d:8080 -e BENCH_MODE=%s -e BENCH_TUNED=%d -e BENCH_FW=%s -e BENCH_SCENARIO=%s -v %s:/app:ro -v %s:/usr/local/etc/php/conf.d/zz-bench.ini:ro %s frankenphp run --config /app/frankenphp/Caddyfile',
         CONTAINER,
         ($case['pinned'] ?? false) ? '--cpuset-cpus=0-3' : '--cpus=4',
         PROBE_PORT,
-        $sample['mode'],
+        Plan::shape($sample['mode']),
+        (int) Plan::isTuned($sample['mode']),
         $sample['fw'],
         escapeshellarg($case['scenario']),
         escapeshellarg(__DIR__),
-        escapeshellarg(__DIR__ . '/frankenphp/opcache.ini'),
+        escapeshellarg(__DIR__ . '/frankenphp/' . (Plan::isTuned($sample['mode']) ? 'opcache-tuned.ini' : 'opcache.ini')),
         IMAGE,
     ), $ok);
     if (!$ok) {
