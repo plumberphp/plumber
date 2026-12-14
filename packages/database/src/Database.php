@@ -16,7 +16,10 @@ use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\LockNotAcquired;
 use Plumber\Database\Error\RowNotFound;
 use Plumber\Database\Internal\Parameters;
+use Plumber\Database\Internal\Prepared;
 use Plumber\Database\Internal\Rows;
+use Plumber\Database\Internal\SqlState;
+use Plumber\Database\Internal\Statements;
 use Plumber\Result\Result;
 
 use function Plumber\Result\err;
@@ -40,6 +43,8 @@ final class Database implements DatabaseInterface
     private const int LOCK_POLL_MICROSECONDS = 50_000;
 
     private ?PDO $pdo = null;
+
+    private readonly Statements $statements;
 
     /** @var array<string, true> names of the locks lock() holds */
     private array $locks = [];
@@ -72,7 +77,9 @@ final class Database implements DatabaseInterface
 
     public function __construct(
         private readonly DriverInterface $driver,
-    ) {}
+    ) {
+        $this->statements = new Statements();
+    }
 
     #[\Override]
     public function connect(): void
@@ -91,7 +98,7 @@ final class Database implements DatabaseInterface
         }
 
         $pdo = $this->pdo;
-        $this->pdo = null;
+        $this->forgetConnection();
         if ($pdo?->inTransaction() === true) {
             try {
                 $pdo->rollBack();
@@ -106,7 +113,11 @@ final class Database implements DatabaseInterface
     public function execute(string $sql, array $params = []): Result
     {
         try {
-            return ok($this->run($sql, $params)->rowCount());
+            $prepared = $this->run($sql, $params);
+            $count = $prepared->statement->rowCount();
+            $prepared->release();
+
+            return ok($count);
         } catch (PDOException $e) {
             $violation = ConstraintViolation::from($e);
 
@@ -118,7 +129,9 @@ final class Database implements DatabaseInterface
     #[\NoDiscard]
     public function query(string $sql, array $params = []): RowsInterface
     {
-        return new Rows($this->run($sql, $params));
+        $prepared = $this->run($sql, $params);
+
+        return new Rows($prepared->statement, $prepared);
     }
 
     #[\Override]
@@ -269,8 +282,14 @@ final class Database implements DatabaseInterface
     {
         if ($this->dropConnection && !$this->pinned) {
             $this->dropConnection = false;
-            $this->pdo = null;
+            $this->forgetConnection();
         }
+    }
+
+    private function forgetConnection(): void
+    {
+        $this->pdo = null;
+        $this->statements->clear(); // its statements keep the connection open
     }
 
     private function pdo(): PDO
@@ -295,17 +314,13 @@ final class Database implements DatabaseInterface
      *
      * @throws InvalidArgumentException when the parameters can't be bound as given
      */
-    private function run(string $sql, array $params): PDOStatement
+    private function run(string $sql, array $params): Prepared
     {
         try {
-            $statement = $this->reconnecting(function () use ($sql): PDOStatement {
-                $statement = $this->pdo()->prepare($sql);
+            $normalized = Parameters::normalize($params);
+            $shape = array_keys($normalized);
 
-                // false only without ERRMODE_EXCEPTION
-                return $statement === false ? throw new LogicException("Can't prepare: {$sql}") : $statement;
-            });
-
-            Parameters::execute($this->driver, $statement, $sql, $params);
+            return $this->reuse($sql, $normalized, $shape) ?? $this->prepareAndExecute($sql, $normalized, $shape);
         } catch (PDOException|InvalidArgumentException $e) {
             // A failed prepare or a bad bind aborts a PostgreSQL transaction too.
             ++$this->failedStatements;
@@ -316,8 +331,62 @@ final class Database implements DatabaseInterface
 
             throw $e;
         }
+    }
 
-        return $statement;
+    /**
+     * Runs the statement kept for $sql, if there is one that is free. A statement that fails is dropped, and when
+     * PostgreSQL says a schema change outdated its plan (a migration under a running worker) it is prepared anew,
+     * unless a transaction is open: the error aborted it.
+     *
+     * @param array<int|non-empty-string, mixed> $normalized
+     * @param list<int|string> $shape
+     */
+    private function reuse(string $sql, array $normalized, array $shape): ?Prepared
+    {
+        $pdo = $this->pdo;
+        if ($pdo === null) {
+            return null;
+        }
+
+        $prepared = $this->statements->take($pdo, $sql, $shape);
+        if ($prepared === null) {
+            return null;
+        }
+
+        try {
+            Parameters::execute($this->driver, $prepared->statement, $sql, $normalized);
+
+            return $prepared;
+        } catch (PDOException $e) {
+            $this->statements->evict($sql, $prepared);
+            $replanned = ($e->errorInfo[0] ?? null) === SqlState::FEATURE_NOT_SUPPORTED && !$pdo->inTransaction();
+
+            return $replanned ? null : throw $e;
+        } catch (InvalidArgumentException $e) {
+            $this->statements->evict($sql, $prepared);
+
+            throw $e;
+        }
+    }
+
+    /**
+     * @param array<int|non-empty-string, mixed> $normalized
+     * @param list<int|string> $shape
+     */
+    private function prepareAndExecute(string $sql, array $normalized, array $shape): Prepared
+    {
+        $statement = $this->reconnecting(function () use ($sql): PDOStatement {
+            $statement = $this->pdo()->prepare($sql);
+
+            // false only without ERRMODE_EXCEPTION
+            return $statement === false ? throw new LogicException("Can't prepare: {$sql}") : $statement;
+        });
+
+        Parameters::execute($this->driver, $statement, $sql, $normalized);
+        $prepared = new Prepared($statement, $shape);
+        $this->statements->keep($this->pdo(), $sql, $prepared);
+
+        return $prepared;
     }
 
     /**
@@ -359,7 +428,7 @@ final class Database implements DatabaseInterface
             return false;
         }
 
-        $this->pdo = null;
+        $this->forgetConnection();
 
         return true;
     }

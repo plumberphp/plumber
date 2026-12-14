@@ -24,5 +24,8 @@ final class SqlState
     /** SQLite native (errorInfo[1]): a bound value has no matching placeholder (SQLITE_RANGE). */
     public const int SQLITE_RANGE = 25;
 
+    /** PostgreSQL: among others, "cached plan must not change result type", a prepared statement a migration outdated. */
+    public const string FEATURE_NOT_SUPPORTED = '0A000';
+
     private function __construct() {}
 }

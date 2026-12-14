@@ -31,19 +31,21 @@ final class Parameters
     private function __construct() {}
 
     /**
-     * Binds `$params` to `$statement` and executes it. $driver tells a parameter/placeholder mismatch apart from
+     * Binds the normalized parameters to `$statement` and executes it. $driver tells a parameter/placeholder mismatch apart from
      * any other execution error, since the SQLSTATE for it differs by database.
      *
-     * @param array<array-key, mixed> $params
+     * @param array<int|non-empty-string, mixed> $normalized from normalize()
      *
      * @throws InvalidArgumentException when the parameters can't be bound as given, or don't match the statement's
      * placeholders
      * @throws PDOException when the execution fails for another reason
      */
-    public static function execute(DriverInterface $driver, PDOStatement $statement, string $sql, array $params): void
-    {
-        $normalized = self::normalize($params);
-
+    public static function execute(
+        DriverInterface $driver,
+        PDOStatement $statement,
+        string $sql,
+        array $normalized,
+    ): void {
         try {
             // @mago-expect analysis:mixed-assignment
             foreach ($normalized as $key => $value) {
@@ -75,8 +77,10 @@ final class Parameters
      * @param array<array-key, mixed> $params
      *
      * @return array<int|non-empty-string, mixed> 1-based positions, or names with their colon
+     *
+     * @throws InvalidArgumentException when the parameters can't be bound as given
      */
-    private static function normalize(array $params): array
+    public static function normalize(array $params): array
     {
         if (array_is_list($params)) {
             return $params === [] ? [] : array_combine(range(1, count($params)), $params);
