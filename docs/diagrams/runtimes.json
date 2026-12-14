@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     },
     "legend": {
       "entries": {
@@ -65,12 +65,12 @@
       "sources": [
         {
           "path": "examples/app/public/index.php",
-          "line": 9,
-          "end_line": 17
+          "line": 8,
+          "end_line": 16
         },
         {
           "path": "examples/app/bootstrap.php",
-          "line": 160
+          "line": 191
         }
       ]
     },
@@ -90,8 +90,8 @@
         },
         {
           "path": "packages/core/src/App.php",
-          "line": 120,
-          "end_line": 134
+          "line": 117,
+          "end_line": 131
         }
       ],
       "explanation": "Same guard as the worker: LastResort (packages/core/src/Runtime/LastResort.php, public API) logs a Throwable that escapes the app and answers a bare 500."
@@ -106,8 +106,8 @@
       "sources": [
         {
           "path": "packages/core/src/Runtime/SapiEmitter.php",
-          "line": 36,
-          "end_line": 97
+          "line": 46,
+          "end_line": 121
         }
       ]
     },
@@ -130,8 +130,8 @@
       "sources": [
         {
           "path": "examples/app/worker.php",
-          "line": 9,
-          "end_line": 18
+          "line": 8,
+          "end_line": 17
         },
         {
           "path": "examples/app/docker/caddy/worker.caddyfile",
@@ -151,8 +151,8 @@
       "sources": [
         {
           "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
-          "line": 48,
-          "end_line": 71
+          "line": 51,
+          "end_line": 74
         }
       ]
     },
@@ -183,8 +183,8 @@
       "sources": [
         {
           "path": "packages/core/src/Runtime/SapiEmitter.php",
-          "line": 36,
-          "end_line": 97
+          "line": 46,
+          "end_line": 121
         }
       ]
     },

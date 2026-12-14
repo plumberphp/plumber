@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     }
   },
   "participants": [
@@ -21,8 +21,8 @@
       "sources": [
         {
           "path": "examples/app/src/User/UseCase/RegisterUser.php",
-          "line": 34,
-          "end_line": 40
+          "line": 29,
+          "end_line": 34
         }
       ]
     },
@@ -44,17 +44,17 @@
       "type": "database",
       "label": "ListenerProvider",
       "sublabel": "listen() registrations",
-      "explanation": "Listeners are matched by instanceof, so a listener for a parent class or an interface hears every subtype. The result is cached per event class.",
+      "explanation": "Listeners are matched by instanceof, so a listener for a parent class or an interface hears every subtype. The result is cached per event class, except for an anonymous class: each instance is its own class, so caching would grow without bound in a worker.",
       "sources": [
         {
           "path": "packages/events/src/ListenerProvider.php",
-          "line": 61,
-          "end_line": 67
+          "line": 62,
+          "end_line": 70
         },
         {
           "path": "packages/events/src/ListenerProvider.php",
-          "line": 72,
-          "end_line": 84
+          "line": 75,
+          "end_line": 87
         }
       ]
     },
@@ -66,8 +66,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 95,
-          "end_line": 129
+          "line": 143,
+          "end_line": 184
         }
       ]
     },
@@ -79,8 +79,8 @@
       "sources": [
         {
           "path": "packages/events/src/ListenerProvider.php",
-          "line": 91,
-          "end_line": 126
+          "line": 94,
+          "end_line": 136
         },
         {
           "path": "examples/app/src/User/Listener/SendUserWebhook.php",

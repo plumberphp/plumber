@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     },
     "legend": {
       "entries": {
@@ -77,8 +77,8 @@
       "sources": [
         {
           "path": "packages/core/src/App.php",
-          "line": 120,
-          "end_line": 134
+          "line": 117,
+          "end_line": 131
         }
       ]
     },
@@ -101,8 +101,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 53,
-          "end_line": 57
+          "line": 52,
+          "end_line": 56
         }
       ]
     },
@@ -116,8 +116,8 @@
       "sources": [
         {
           "path": "packages/core/src/Http/ServerRequestCreator.php",
-          "line": 30,
-          "end_line": 56
+          "line": 28,
+          "end_line": 71
         }
       ]
     },
@@ -169,8 +169,8 @@
       "sources": [
         {
           "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
-          "line": 48,
-          "end_line": 71
+          "line": 51,
+          "end_line": 74
         }
       ]
     },
@@ -184,8 +184,8 @@
       "sources": [
         {
           "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
-          "line": 48,
-          "end_line": 71
+          "line": 51,
+          "end_line": 74
         }
       ]
     },
@@ -199,8 +199,8 @@
       "sources": [
         {
           "path": "packages/core/src/Runtime/SapiEmitter.php",
-          "line": 36,
-          "end_line": 97
+          "line": 46,
+          "end_line": 121
         }
       ]
     },

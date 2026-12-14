@@ -3,7 +3,7 @@ name: plumber-events
 description: Adds PSR-14 events to a Plumber PHP app with plumberphp/events. Use when registering the Events extension or listeners in bootstrap.php, dispatching an event from a use case or handler, writing a listener, or keeping side effects (emails, audit entries, cache purges) out of the code that causes them.
 metadata:
   author: Nandor Dudas
-  version: '2026.12.09'
+  version: '2026.12.14'
 ---
 
 # plumber-events
@@ -155,7 +155,8 @@ assert($provider instanceof ListenerProvider); // the one `Events` registered
 $seen = [];
 $provider->listen(UserRegistered::class, function (UserRegistered $e) use (&$seen): void { $seen[] = $e->id; });
 
-$app->container->make(RegisterUser::class)(['name' => 'Ada', 'email' => 'ada@example.com']);
+NewUser::fromInput(['name' => 'Ada', 'email' => 'ada@example.com'])
+    ->andThen($app->container->make(RegisterUser::class));
 
 expect($seen)->toBe([1]);
 ```

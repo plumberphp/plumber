@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     }
   },
   "participants": [
@@ -33,8 +33,8 @@
         },
         {
           "path": "examples/app/Dockerfile",
-          "line": 49,
-          "end_line": 51
+          "line": 55,
+          "end_line": 57
         }
       ]
     },
@@ -47,8 +47,8 @@
       "sources": [
         {
           "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
-          "line": 48,
-          "end_line": 71
+          "line": 51,
+          "end_line": 74
         },
         {
           "path": "packages/core/src/Runtime/LastResort.php",
@@ -71,8 +71,8 @@
         },
         {
           "path": "packages/core/src/App.php",
-          "line": 238,
-          "end_line": 242
+          "line": 233,
+          "end_line": 233
         }
       ]
     },
@@ -85,12 +85,12 @@
       "sources": [
         {
           "path": "examples/app/bootstrap.php",
-          "line": 105
+          "line": 122
         },
         {
           "path": "packages/core/src/Middleware/JsonBodyParser.php",
-          "line": 21,
-          "end_line": 38
+          "line": 25,
+          "end_line": 41
         }
       ]
     },
@@ -108,8 +108,8 @@
         },
         {
           "path": "packages/core/src/Routing/Router.php",
-          "line": 149,
-          "end_line": 170
+          "line": 168,
+          "end_line": 189
         }
       ]
     },
@@ -122,13 +122,13 @@
       "sources": [
         {
           "path": "packages/core/src/Middleware/RouteHandler.php",
-          "line": 26,
-          "end_line": 43
+          "line": 33,
+          "end_line": 83
         },
         {
           "path": "packages/core/src/Routing/HandlerInvoker.php",
-          "line": 41,
-          "end_line": 94
+          "line": 54,
+          "end_line": 122
         }
       ]
     },
@@ -141,13 +141,13 @@
       "sources": [
         {
           "path": "examples/app/src/Http/Controller/UserController.php",
-          "line": 59,
-          "end_line": 67
+          "line": 58,
+          "end_line": 66
         },
         {
           "path": "packages/core/src/Http/Responder.php",
-          "line": 74,
-          "end_line": 97
+          "line": 77,
+          "end_line": 100
         }
       ]
     }

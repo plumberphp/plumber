@@ -70,7 +70,7 @@ atomic across workers. Then:
 | The retry finds | Answer |
 | --- | --- |
 | the first response | that response again, with `Idempotent-Replayed: true` |
-| the first request still running | 409 with `Retry-After` |
+| the first request still running | 409 with `Retry-After`; after a 60 s lease the claim counts as abandoned (a crashed worker) and the retry takes it over |
 | the key used with another body | 422 |
 | the first request failed (threw or 5xx) | runs again: a failure frees the key |
 
@@ -80,7 +80,9 @@ Keys are per API key and expire after a day. Without the header, requests pass t
 
 ## Rate limits
 
-`Throttle` counts requests per API key in fixed windows, one row per key in `rate_limits`:
+`Throttle` counts requests per caller in fixed windows, one row per caller in `rate_limits`: the API key behind
+`Authenticate`, the client's address (`REMOTE_ADDR`) in front of it, so requests with a wrong key are limited too. The
+order webhook is throttled by address the same way.
 
 ```sql
 UPDATE

@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     },
     "legend": {
       "entries": {
@@ -67,10 +67,11 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 273,
-          "end_line": 302
+          "line": 317,
+          "end_line": 333
         }
-      ]
+      ],
+      "explanation": "run() executes a statement kept from an earlier call for the same SQL when it is free, without a new prepare; otherwise it prepares (inside reconnecting()) and executes once. Any PDOException is counted as a failed statement and may drop the connection."
     },
     {
       "id": "connect",
@@ -83,13 +84,13 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 261,
-          "end_line": 271
+          "line": 295,
+          "end_line": 303
         },
         {
           "path": "packages/database/src/Database.php",
-          "line": 75,
-          "end_line": 79
+          "line": 84,
+          "end_line": 88
         },
         {
           "path": "packages/database/src/Contract/DriverInterface.php",
@@ -110,13 +111,13 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 285,
-          "end_line": 290
+          "line": 378,
+          "end_line": 383
         },
         {
           "path": "packages/database/src/Database.php",
-          "line": 316,
-          "end_line": 327
+          "line": 404,
+          "end_line": 415
         }
       ]
     },
@@ -130,8 +131,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 292,
-          "end_line": 299
+          "line": 385,
+          "end_line": 389
         }
       ]
     },
@@ -145,7 +146,7 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 301
+          "line": 389
         }
       ]
     },
@@ -160,13 +161,13 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 337,
-          "end_line": 346
+          "line": 425,
+          "end_line": 434
         },
         {
           "path": "packages/database/src/Database.php",
-          "line": 316,
-          "end_line": 327
+          "line": 404,
+          "end_line": 415
         },
         {
           "path": "packages/database/src/Contract/DriverInterface.php",
@@ -186,13 +187,13 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 316,
-          "end_line": 327
+          "line": 404,
+          "end_line": 415
         },
         {
           "path": "packages/database/src/Database.php",
-          "line": 319,
-          "end_line": 325
+          "line": 407,
+          "end_line": 413
         }
       ]
     },
@@ -207,13 +208,13 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 294,
-          "end_line": 299
+          "line": 324,
+          "end_line": 331
         },
         {
           "path": "packages/database/src/Database.php",
-          "line": 337,
-          "end_line": 346
+          "line": 425,
+          "end_line": 434
         }
       ]
     },
@@ -228,13 +229,13 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 321,
-          "end_line": 323
+          "line": 409,
+          "end_line": 411
         },
         {
           "path": "packages/database/src/Database.php",
-          "line": 296,
-          "end_line": 298
+          "line": 324,
+          "end_line": 333
         }
       ]
     }
