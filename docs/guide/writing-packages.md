@@ -16,7 +16,7 @@ and [frankenphp](https://github.com/plumberphp/plumber/tree/main/packages/franke
   first-party packages use Mago and Pest, run by `composer check` in CI.
 
 A package's `composer.json` needs little: its own name and namespace, PHP 8.5 and the narrowest
-`plumberphp/*` constraint. Use `^0.7`, the same minor as your core, because every first-party package
+`plumberphp/*` constraint. Use `^0.8`, the same minor as your core, because every first-party package
 shares one version.
 
 ```json
@@ -27,7 +27,7 @@ shares one version.
   "type": "library",
   "require": {
     "php": "^8.5",
-    "plumberphp/core": "^0.7"
+    "plumberphp/core": "^0.8"
   },
   "autoload": {
     "psr-4": { "Acme\\Health\\": "src/" }

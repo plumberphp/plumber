@@ -1,8 +1,27 @@
 ---
-description: "Upgrade notes for every Plumber PHP release, newest first: 0.7, 0.6, 0.5, 0.4 and the move to plumberphp/*."
+description: "Upgrade notes for every Plumber PHP release, newest first: 0.8, 0.7, 0.6, 0.5, 0.4 and the move to plumberphp/*."
 ---
 
 # Upgrading
+
+## Upgrading to 0.8
+
+Two new packages, [Redis](/redis/) and [RabbitMQ](/rabbitmq/), and `plumberphp/codegen` now generates route
+constants. Core spends less memory per request and per route, and a few inputs it used to accept are refused
+earlier. Require every `plumberphp/*` package at `^0.8`.
+
+| 0.7 | 0.8 |
+| --- | --- |
+| `JsonBodyParser` read up to `maxBytes` before answering 413 to a larger body | a `Content-Length` over `maxBytes` is a 413 before anything is read |
+| `Stream::fromString()` was backed by `php://temp`; `eof()` turned true after a read hit the end | the content stays a string up to 2 MiB; `eof()` is true as soon as the position reaches the end |
+| `new SapiEmitter()` wrote every body 8 KiB at a time | a body of known size up to 1 MiB goes in one write; `chunkSize:` still forces one size |
+| a controller's protected or private method could be a route handler | only public methods resolve |
+| without `REQUEST_URI`, the request path came from `SCRIPT_NAME` | from `PATH_INFO` |
+| `$events->listen(Foo::class)` with no `__invoke` failed on the first dispatch | throws at `listen()` |
+| `plumberphp/frankenphp` relied on `psr/log` being installed | requires it |
+
+An `App` and its container no longer reference each other strongly: dropping the app frees both without the
+cycle collector. `$container->get(App::class)` still returns the app while it is alive.
 
 ## Upgrading to 0.7
 

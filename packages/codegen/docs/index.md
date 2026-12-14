@@ -51,7 +51,7 @@ Run it whenever the controllers change. Three layers:
 
 ```json
 {
-  "require-dev": { "plumberphp/codegen": "^0.7" },
+  "require-dev": { "plumberphp/codegen": "^0.8" },
   "scripts": {
     "post-autoload-dump": "[ ! -x vendor/bin/plumber-codegen ] || vendor/bin/plumber-codegen actions src/Http/Controller src/Generated 'App\\Generated'"
   }

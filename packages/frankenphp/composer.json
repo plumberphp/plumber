@@ -17,7 +17,7 @@
   ],
   "require": {
     "php": "^8.5",
-    "plumberphp/core": "^0.7",
+    "plumberphp/core": "^0.8",
     "psr/http-server-handler": "^1.0",
     "psr/log": "^3.0"
   },
@@ -33,7 +33,7 @@
   },
   "extra": {
     "branch-alias": {
-      "dev-main": "0.7.x-dev"
+      "dev-main": "0.8.x-dev"
     }
   },
   "homepage": "https://plumberphp.dev",
