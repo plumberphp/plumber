@@ -52,7 +52,25 @@ final readonly class CompiledPath
      */
     public function namedValues(array $groups): array
     {
-        return $this->values(array_map(static fn(array $capture): ?string => $groups[$capture[0]], $this->captures));
+        $values = [];
+        foreach ($this->captures as [$name, $split]) {
+            $value = $groups[$name];
+            if ($value === null) {
+                continue;
+            }
+
+            if ($split === null) {
+                $values[$name] = rawurldecode($value);
+
+                continue;
+            }
+
+            foreach ($split->split($value) as $parameter => $raw) {
+                $values[$parameter] = rawurldecode($raw);
+            }
+        }
+
+        return $values;
     }
 
     /**
@@ -62,27 +80,20 @@ final readonly class CompiledPath
      */
     public function positionalValues(array $groups): array
     {
-        return $this->values(array_map(
-            static fn(int $position): ?string => $groups[$position + 1],
-            array_keys($this->captures),
-        ));
-    }
-
-    /**
-     * @param list<?string> $groups the captured text of each capture, in order
-     *
-     * @return array<string, string>
-     */
-    private function values(array $groups): array
-    {
         $values = [];
         foreach ($this->captures as $position => [$name, $split]) {
-            $value = $groups[$position];
+            $value = $groups[$position + 1];
             if ($value === null) {
                 continue;
             }
 
-            foreach ($split === null ? [$name => $value] : $split->split($value) as $parameter => $raw) {
+            if ($split === null) {
+                $values[$name] = rawurldecode($value);
+
+                continue;
+            }
+
+            foreach ($split->split($value) as $parameter => $raw) {
                 $values[$parameter] = rawurldecode($raw);
             }
         }

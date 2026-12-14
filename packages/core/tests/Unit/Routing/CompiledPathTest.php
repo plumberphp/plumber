@@ -24,3 +24,16 @@ describe('PathCompiler::compile() segments', function (): void {
             ->and($two->positionalValues([1 => '/x.y']))->toBe(['name' => 'x', 'ext' => 'y']);
     });
 });
+
+describe('CompiledPath values', function (): void {
+    it('decodes the groups, skips the unmatched ones and agrees between the named and positional forms', function (): void {
+        $path = PathCompiler::compile('/u/{id}/{tag?}');
+        $named = [];
+        $positional = [];
+        preg_match($path->regex, '/u/a%20b', $named, PREG_UNMATCHED_AS_NULL);
+        preg_match("\x01^" . $path->pattern . "$\x01D", '/u/a%20b', $positional, PREG_UNMATCHED_AS_NULL);
+
+        expect($path->namedValues($named))->toBe(['id' => 'a b'])
+            ->and($path->positionalValues($positional))->toBe(['id' => 'a b']);
+    });
+});
