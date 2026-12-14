@@ -30,6 +30,16 @@ On PostgreSQL the prepare costs no round trip (pdo_pgsql sends it with the first
 statement that finds the connection dead throws, and the one after it reconnects. Keep the server's idle
 timeouts (`idle_session_timeout`, a pooler's) above the worker's quietest stretch.
 
+A query that ran in the last 5 seconds skips the prepare: `Database` keeps up to 32 prepared statements, by
+SQL text alone (never a value, never longer than 4 096 bytes), and runs them again instead of preparing the
+same SQL on every call. Preparing is a round trip of its own (PostgreSQL's pdo_pgsql also deallocates the
+statement in another), so a repeated query saves it. The cache goes with the
+connection, and after 5 seconds without a query, which is where a server's idle timeout drops a connection and
+the prepare reconnects as above. The price: a connection that dies *within* those 5 seconds (a server killed
+mid-burst) fails the one statement that finds it, as it does on PostgreSQL, and the next query reconnects.
+A statement that fails is forgotten, and PostgreSQL's "cached plan must not change result type" (a migration
+changed a table under a running worker) is prepared again outside a transaction.
+
 ### Nothing is replaced inside a transaction or a lock
 
 **Nothing is retried inside a transaction**, whose earlier statements died with the connection. Inside

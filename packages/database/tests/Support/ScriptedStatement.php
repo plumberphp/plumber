@@ -30,6 +30,13 @@ final class ScriptedStatement extends PDOStatement
         $this->pdo->refuseWhenAborted();
 
         try {
+            if ($this->pdo->nextExecuteFailure !== null) {
+                $failure = $this->pdo->nextExecuteFailure;
+                $this->pdo->nextExecuteFailure = null;
+
+                throw $failure;
+            }
+
             if ($this->pdo->executeFailure !== null) {
                 throw $this->pdo->executeFailure;
             }

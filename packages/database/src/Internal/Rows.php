@@ -20,9 +20,17 @@ final class Rows implements RowsInterface
 {
     private bool $closed = false;
 
+    private readonly Prepared $prepared;
+
+    /**
+     * @param Prepared|null $prepared the statement's entry in Statements, made ready to run again by close()
+     */
     public function __construct(
         private readonly PDOStatement $statement,
-    ) {}
+        ?Prepared $prepared = null,
+    ) {
+        $this->prepared = $prepared ?? new Prepared($statement, []);
+    }
 
     #[\Override]
     #[\NoDiscard]
@@ -73,7 +81,7 @@ final class Rows implements RowsInterface
     public function close(): void
     {
         if (!$this->closed) {
-            $this->statement->closeCursor();
+            $this->prepared->release();
             $this->closed = true;
         }
     }
