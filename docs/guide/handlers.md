@@ -83,7 +83,7 @@ $app->get('/greet/{name}', Greet::class);
 A controller gets constructor injection, and its methods get the per-call injection above:
 
 ```php
-use App\User\Contract\UserRepositoryInterface;
+use App\User\Contract\UserRepositoryInterface as UserRepository;
 use App\User\Entity\User;
 use App\User\Error\{EmailTaken, InvalidInput, UserNotFound};
 use App\User\UseCase\RegisterUser;
@@ -97,7 +97,7 @@ use Psr\{Http\Message\ResponseInterface as Response, Http\Message\ServerRequestI
 final readonly class UserController
 {
     public function __construct(
-        private UserRepositoryInterface $users,
+        private UserRepository $users,
         private Responder $respond,
         private RouterInterface $router,
     ) {}

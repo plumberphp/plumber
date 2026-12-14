@@ -2,7 +2,7 @@
 final readonly class RegisterUser
 {
     public function __construct(
-        private UserRepositoryInterface $users,
+        private UserRepository $users,
         private ClockInterface $clock,
         private EventDispatcherInterface $events,
     ) {}

@@ -2,7 +2,7 @@
 final readonly class UserController
 {
     public function __construct(
-        private UserRepositoryInterface $users,
+        private UserRepository $users,
     ) {}
 
     #[Route(Method::Get, '/users/{id:\d+}', name: 'users.show')]
