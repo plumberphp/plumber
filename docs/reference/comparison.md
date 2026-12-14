@@ -175,10 +175,11 @@ and JIT {{ env.jit ? 'on' : 'off' }} in-process; {{ env.http.server }}, {{ env.h
 - **Noise.** Plumber is measured twice in the same pass (an A/A pair) for the scenario cases, one large response
   and one large request body, in both runtimes, and the difference between the two is how much measuring alone
   moves a number. A gap in "Plumber vs best" inside that floor is shown as a tie. The bars stay as measured.
-- **PHP time.** In worker mode each worker also records how long it spent on every request, from FrankenPHP
-  handing it over to the end of the response, and the harness reads that after the load
+- **Server time.** In worker mode each worker also records, for every request, the time from FrankenPHP
+  receiving it to the end of the response, and the harness reads the median after the load
   ([`Stats.php`](https://github.com/plumberphp/plumber/blob/main/bench/compare/src/Stats.php)). It leaves out the
-  network and the load generator, so it is the steadiest figure of a cell: the median of the per-request times.
+  network and the load generator, but it includes any wait for a free PHP thread: a framework that is the bottleneck
+  at a given number of connections shows its queue in this figure too. With one connection it is processing time alone.
 - **HTTP** is {{ env.http.server }}, loaded by {{ env.http.client }}. *Classic* runs the entry script per request,
   as php-fpm does; *worker* boots the app once per worker.
 
@@ -281,8 +282,8 @@ enough to collect.
 <p v-if="env.noise && Object.keys(env.noise.cases).length"><small><strong>tie</strong>: the gap in "Plumber vs best" is inside the noise floor, which is how far two runs of the <em>same</em> Plumber app differ
   in this setup (the A/A pairs of {{ Object.keys(env.noise.cases).length }} cases, the median over the passes: typically ±{{ env.noise.global.worker }}% in worker mode and
   ±{{ env.noise.global.classic }}% in classic, the 75th percentile of the cases' own floors, used for a case without a pair); the tuned rows use the same floor.
-  In the worker tables <strong>PHP x µs</strong> is the median time the worker spent on a request, from FrankenPHP handing it over to the end of the response: no network, no load generator, the same
-  for all three, and the steadiest figure of the cell.</small></p>
+  In the worker tables <strong>server x µs</strong> is the median time from FrankenPHP receiving the request to the end of the response, inside the server: no network, no load generator, the same
+  span for all three, but it includes any wait for a free PHP thread, so a framework that is the bottleneck shows its queue too; with one connection it is processing time alone.</small></p>
 
 <p>
   Runtime:
@@ -306,7 +307,7 @@ enough to collect.
       <td>{{ row.key }}</td>
       <td v-for="fw in fws" :key="fw" style="text-align: right" :style="{ fontWeight: best(row, 'rps', false) === fw ? 700 : 400 }" :title="row.by[fw]?.error">
         <template v-if="row.by[fw]?.error">failed · {{ row.by[fw].successPct }}% ok</template>
-        <template v-else-if="row.by[fw]">{{ fmt(row.by[fw].rps) }}<br><small>p99 {{ row.by[fw].p99ms }} ms</small><template v-if="row.by[fw].serverUs != null"><br><small title="Median time the worker spent on a request, from FrankenPHP handing it over to the end of the response">PHP {{ row.by[fw].serverUs }} µs</small></template></template>
+        <template v-else-if="row.by[fw]">{{ fmt(row.by[fw].rps) }}<br><small>p99 {{ row.by[fw].p99ms }} ms</small><template v-if="row.by[fw].serverUs != null"><br><small title="Median time from FrankenPHP receiving the request to the end of the response, including any wait for a free PHP thread">server {{ row.by[fw].serverUs }} µs</small></template></template>
         <template v-else>…</template>
         <template v-if="row.tuned[fw]">
           <br v-if="row.by[fw] && !row.by[fw].error">
@@ -314,7 +315,7 @@ enough to collect.
             <template v-if="row.tuned[fw].error">failed · {{ row.tuned[fw].successPct }}% ok</template>
             <template v-else><span style="font-weight: 600">{{ fmt(row.tuned[fw].rps) }}</span> <span class="gain">{{ gain(row, fw) }}</span></template>
           </small>
-          <template v-if="row.tuned[fw].serverUs != null"><br><small class="tuned" title="Median time the worker spent on a request, tuned setup"><i class="swatch" :style="hatchStyle(fw)" />PHP {{ row.tuned[fw].serverUs }} µs</small></template>
+          <template v-if="row.tuned[fw].serverUs != null"><br><small class="tuned" title="Median time from FrankenPHP receiving the request to the end of the response, tuned setup, including any wait for a free PHP thread"><i class="swatch" :style="hatchStyle(fw)" />server {{ row.tuned[fw].serverUs }} µs</small></template>
         </template>
       </td>
       <td v-if="hasRaw(group)" style="text-align: right; opacity: .7" :title="row.raw?.error">

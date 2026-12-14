@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Bench;
 
 /**
- * Server-side time per request, in worker mode: how long the worker spent on a request, from the moment FrankenPHP
- * handed it over ($_SERVER['REQUEST_TIME_FLOAT']) to the end of the emitted response, so request creation, the
- * framework and the emitter all count and the network, oha and the queue in front of a busy worker do not. The same
- * start and end for all three frameworks (worker.php records; Plumber's tuned loop, which owns its request loop, does
- * the same through a handler and an emitter decorator, see apps/plumber.php).
+ * Server-side time per request, in worker mode: the time from FrankenPHP receiving the request
+ * ($_SERVER['REQUEST_TIME_FLOAT']) to the end of the emitted response, so request creation, the framework and the
+ * emitter count, and the network and oha do not. It does include the wait for a free PHP thread: a framework that is
+ * the bottleneck queues, and the queue shows in its figure (at one connection there is none). The same start and end
+ * for all three frameworks (worker.php records; Plumber's tuned loop, which owns its request loop, does the same
+ * through a handler and an emitter decorator, see apps/plumber.php).
  *
  * A worker thread keeps its own histogram, in quarter-microsecond buckets, and GET /__bench_stats answers with it:
  * measure.php reads every thread before and after the load, and the difference is the load's. The stats request is

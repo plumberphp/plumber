@@ -190,7 +190,7 @@ function http(array $sample): array
         }
 
         oha($case, min(2_000, $case['n']), min($case['c'], 16)); // warm opcache and every worker or thread
-        // Worker mode: the time the workers spent per request during the run itself (src/Stats.php), not the warm-up.
+        // Worker mode: the server-side time per request during the run itself (src/Stats.php, queueing included), not the warm-up.
         $worker = Plan::shape($sample['mode']) === 'worker';
         $before = $worker ? threadStats() : null;
         $run = oha($case, $case['n'], $case['c']);
