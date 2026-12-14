@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     },
     "legend": {
       "entries": {
@@ -61,8 +61,8 @@
       "sources": [
         {
           "path": "examples/app/worker.php",
-          "line": 9,
-          "end_line": 18
+          "line": 8,
+          "end_line": 17
         }
       ]
     },
@@ -77,13 +77,13 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 53,
-          "end_line": 57
+          "line": 52,
+          "end_line": 56
         },
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 70,
-          "end_line": 74
+          "line": 101,
+          "end_line": 105
         }
       ]
     },
@@ -98,18 +98,18 @@
       "sources": [
         {
           "path": "packages/core/src/App.php",
-          "line": 120,
-          "end_line": 134
+          "line": 117,
+          "end_line": 131
         },
         {
           "path": "packages/core/src/Routing/Router.php",
-          "line": 149,
-          "end_line": 170
+          "line": 168,
+          "end_line": 189
         },
         {
           "path": "packages/database/src/Database.php",
-          "line": 261,
-          "end_line": 271
+          "line": 296,
+          "end_line": 306
         }
       ]
     },
@@ -123,8 +123,8 @@
       "sources": [
         {
           "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
-          "line": 66,
-          "end_line": 70
+          "line": 69,
+          "end_line": 73
         }
       ]
     },
@@ -138,8 +138,8 @@
       "sources": [
         {
           "path": "packages/core/src/Http/ServerRequestCreator.php",
-          "line": 30,
-          "end_line": 56
+          "line": 28,
+          "end_line": 71
         }
       ]
     },
@@ -153,13 +153,13 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 156,
-          "end_line": 185
+          "line": 211,
+          "end_line": 246
         },
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 64,
-          "end_line": 68
+          "line": 63,
+          "end_line": 67
         }
       ]
     },
@@ -178,8 +178,8 @@
         },
         {
           "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
-          "line": 66,
-          "end_line": 70
+          "line": 69,
+          "end_line": 73
         }
       ]
     }

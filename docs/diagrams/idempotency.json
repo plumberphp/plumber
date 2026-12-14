@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     },
     "legend": {
       "entries": {
@@ -93,7 +93,7 @@
       "type": "database",
       "label": "Claim the key",
       "sublabel": "INSERT: the primary key makes it atomic",
-      "explanation": "Keys are per API key and expire after a day.",
+      "explanation": "Keys are per API key and expire after a day. A claim nobody finished within the 60 s lease (a worker that died) is free again, so a retry takes it over.",
       "sources": [
         {
           "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
@@ -103,7 +103,7 @@
         {
           "path": "examples/app/src/Extension/Idempotency/Store/PdoIdempotencyStore.php",
           "line": 29,
-          "end_line": 83
+          "end_line": 87
         }
       ]
     },
@@ -137,8 +137,8 @@
         },
         {
           "path": "examples/app/src/Extension/Idempotency/Store/PdoIdempotencyStore.php",
-          "line": 85,
-          "end_line": 110
+          "line": 89,
+          "end_line": 114
         }
       ]
     },

@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     },
     "legend": {
       "entries": {
@@ -67,8 +67,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 181,
-          "end_line": 220
+          "line": 206,
+          "end_line": 245
         }
       ]
     },
@@ -83,8 +83,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 149,
-          "end_line": 179
+          "line": 174,
+          "end_line": 204
         }
       ]
     },
@@ -117,8 +117,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 242,
-          "end_line": 251
+          "line": 267,
+          "end_line": 279
         }
       ]
     },
@@ -142,8 +142,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 194,
-          "end_line": 198
+          "line": 219,
+          "end_line": 223
         }
       ]
     },
@@ -185,8 +185,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 163,
-          "end_line": 178
+          "line": 188,
+          "end_line": 203
         }
       ]
     }

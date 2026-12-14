@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     },
     "legend": {
       "entries": {
@@ -61,8 +61,8 @@
       "sources": [
         {
           "path": "examples/app/src/User/UseCase/RegisterUser.php",
-          "line": 34,
-          "end_line": 40
+          "line": 29,
+          "end_line": 34
         }
       ]
     },
@@ -107,8 +107,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Webhooks/ValueObject/WebhookSecret.php",
-          "line": 38,
-          "end_line": 41
+          "line": 37,
+          "end_line": 40
         }
       ]
     },
@@ -122,8 +122,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Webhooks/Transport/StreamTransport.php",
-          "line": 24,
-          "end_line": 61
+          "line": 25,
+          "end_line": 62
         }
       ]
     },
@@ -141,14 +141,15 @@
       "col": 1,
       "type": "security",
       "label": "VerifyWebhook",
-      "sublabel": "group middleware",
+      "sublabel": "group middleware, once per message",
       "sources": [
         {
           "path": "examples/app/src/Extension/Webhooks/Middleware/VerifyWebhook.php",
-          "line": 28,
-          "end_line": 42
+          "line": 35,
+          "end_line": 56
         }
-      ]
+      ],
+      "explanation": "Verifies the signature first. A message it has passed already (same webhook-id and timestamp, which the signature covers) is acknowledged with 204 and not handled again; the rate limit store's hit counter, one bucket per message, is the seen-set."
     },
     {
       "id": "i3",
@@ -161,8 +162,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Webhooks/ValueObject/WebhookSecret.php",
-          "line": 50,
-          "end_line": 75
+          "line": 49,
+          "end_line": 74
         }
       ]
     },
@@ -176,8 +177,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Webhooks/Webhooks.php",
-          "line": 61,
-          "end_line": 78
+          "line": 57,
+          "end_line": 74
         }
       ]
     },
@@ -207,8 +208,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Webhooks/Middleware/VerifyWebhook.php",
-          "line": 31,
-          "end_line": 39
+          "line": 38,
+          "end_line": 46
         }
       ]
     }

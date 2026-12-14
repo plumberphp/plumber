@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     },
     "legend": {
       "entries": {
@@ -34,6 +34,10 @@
       "label": "Group middleware, outermost first"
     },
     {
+      "id": "handler",
+      "label": "Then the handler"
+    },
+    {
       "id": "exits",
       "label": "Answered before the handler",
       "variant": "exception"
@@ -41,6 +45,7 @@
   ],
   "mainPath": [
     "jsonapi",
+    "ip",
     "auth",
     "throttle",
     "scope",
@@ -59,35 +64,51 @@
       "sources": [
         {
           "path": "examples/app/src/JsonApi/JsonApiMiddleware.php",
-          "line": 25,
-          "end_line": 47
+          "line": 23,
+          "end_line": 45
         },
         {
           "path": "examples/app/bootstrap.php",
-          "line": 146,
-          "end_line": 158
+          "line": 177,
+          "end_line": 189
+        }
+      ]
+    },
+    {
+      "id": "ip",
+      "lane": "chain",
+      "col": 1,
+      "type": "backend",
+      "label": "Throttle",
+      "sublabel": "counts per client address",
+      "explanation": "In front of Authenticate, so the bucket is the client's address and the requests Authenticate rejects count too: guessing keys is rate limited.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
+          "line": 32,
+          "end_line": 58
         }
       ]
     },
     {
       "id": "auth",
       "lane": "chain",
-      "col": 1,
+      "col": 2,
       "type": "security",
       "label": "Authenticate",
       "sublabel": "Bearer key → Principal",
       "sources": [
         {
           "path": "examples/app/src/Extension/ApiAuth/Middleware/Authenticate.php",
-          "line": 25,
-          "end_line": 41
+          "line": 22,
+          "end_line": 38
         }
       ]
     },
     {
       "id": "throttle",
       "lane": "chain",
-      "col": 2,
+      "col": 3,
       "type": "backend",
       "label": "Throttle",
       "sublabel": "counts per API key",
@@ -95,30 +116,30 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
-          "line": 34,
-          "end_line": 60
+          "line": 32,
+          "end_line": 58
         }
       ]
     },
     {
       "id": "scope",
       "lane": "chain",
-      "col": 3,
+      "col": 4,
       "type": "security",
       "label": "RequireScope",
       "sublabel": "read for GET, write otherwise",
       "sources": [
         {
           "path": "examples/app/src/Extension/ApiAuth/Middleware/RequireScope.php",
-          "line": 33,
-          "end_line": 50
+          "line": 31,
+          "end_line": 48
         }
       ]
     },
     {
       "id": "idem",
       "lane": "chain",
-      "col": 4,
+      "col": 5,
       "type": "backend",
       "label": "Idempotent",
       "sublabel": "Idempotency-Key on POST, PATCH",
@@ -133,7 +154,7 @@
     },
     {
       "id": "ctrl",
-      "lane": "chain",
+      "lane": "handler",
       "col": 5,
       "type": "frontend",
       "label": "UserResourceController",
@@ -141,8 +162,8 @@
       "sources": [
         {
           "path": "examples/app/src/Http/Controller/UserResourceController.php",
-          "line": 44,
-          "end_line": 169
+          "line": 38,
+          "end_line": 152
         }
       ]
     },
@@ -156,60 +177,60 @@
       "sources": [
         {
           "path": "examples/app/src/JsonApi/JsonApiMiddleware.php",
-          "line": 30,
-          "end_line": 39
+          "line": 28,
+          "end_line": 37
         }
       ]
     },
     {
       "id": "x401",
       "lane": "exits",
-      "col": 1,
+      "col": 2,
       "type": "external",
       "label": "401",
       "sublabel": "missing or wrong key",
       "sources": [
         {
           "path": "examples/app/src/Extension/ApiAuth/Middleware/Authenticate.php",
-          "line": 33,
-          "end_line": 38
+          "line": 30,
+          "end_line": 35
         }
       ]
     },
     {
       "id": "x429",
       "lane": "exits",
-      "col": 2,
+      "col": 3,
       "type": "external",
       "label": "429",
       "sublabel": "past the limit, with Retry-After",
       "sources": [
         {
           "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
-          "line": 47,
-          "end_line": 52
+          "line": 45,
+          "end_line": 50
         }
       ]
     },
     {
       "id": "x403",
       "lane": "exits",
-      "col": 3,
+      "col": 4,
       "type": "external",
       "label": "403",
       "sublabel": "key lacks the scope",
       "sources": [
         {
           "path": "examples/app/src/Extension/ApiAuth/Middleware/RequireScope.php",
-          "line": 42,
-          "end_line": 47
+          "line": 40,
+          "end_line": 45
         }
       ]
     },
     {
       "id": "xidem",
       "lane": "exits",
-      "col": 4,
+      "col": 5,
       "type": "external",
       "label": "Replay, 409 or 422",
       "sublabel": "same key seen before",
@@ -220,12 +241,33 @@
           "end_line": 82
         }
       ]
+    },
+    {
+      "id": "x429ip",
+      "lane": "exits",
+      "col": 1,
+      "type": "external",
+      "label": "429",
+      "sublabel": "past the limit, per address",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
+          "line": 45,
+          "end_line": 50
+        }
+      ]
     }
   ],
   "edges": [
     {
-      "id": "a1",
+      "id": "a0",
       "from": "jsonapi",
+      "to": "ip",
+      "variant": "emphasis"
+    },
+    {
+      "id": "a1",
+      "from": "ip",
       "to": "auth",
       "variant": "emphasis"
     },
@@ -292,6 +334,14 @@
       "label": "retry",
       "role": "branch",
       "variant": "security"
+    },
+    {
+      "id": "b5",
+      "from": "ip",
+      "to": "x429ip",
+      "label": "too many",
+      "role": "error",
+      "variant": "security"
     }
   ],
   "cards": [
@@ -300,7 +350,8 @@
       "title": "Order is the design",
       "items": [
         "JsonApiMiddleware is outermost, so it renders every error below it",
-        "Throttle and Idempotent sit behind Authenticate: they count and store per API key"
+        "Throttle runs twice: by client address in front of Authenticate, so rejected keys count, and by API key behind it",
+        "Idempotent sits behind Authenticate too: it stores per API key"
       ]
     },
     {

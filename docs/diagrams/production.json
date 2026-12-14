@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     }
   },
   "components": [
@@ -68,8 +68,8 @@
         },
         {
           "path": "examples/app/Dockerfile",
-          "line": 47,
-          "end_line": 71
+          "line": 52,
+          "end_line": 76
         }
       ],
       "pos": [
@@ -111,8 +111,8 @@
       "sources": [
         {
           "path": "examples/app/compose.yaml",
-          "line": 38,
-          "end_line": 53
+          "line": 104,
+          "end_line": 119
         },
         {
           "path": "examples/app/compose.production.yaml",

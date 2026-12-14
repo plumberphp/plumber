@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     },
     "legend": {
       "entries": {
@@ -70,8 +70,8 @@
       "sources": [
         {
           "path": "examples/app/src/User/UseCase/RegisterUser.php",
-          "line": 34,
-          "end_line": 40
+          "line": 29,
+          "end_line": 34
         }
       ]
     },
@@ -85,8 +85,8 @@
       "sources": [
         {
           "path": "examples/app/src/Http/Controller/UserController.php",
-          "line": 72,
-          "end_line": 86
+          "line": 71,
+          "end_line": 87
         }
       ]
     },
@@ -223,8 +223,8 @@
         },
         {
           "path": "packages/core/src/App.php",
-          "line": 59,
-          "end_line": 85
+          "line": 61,
+          "end_line": 82
         }
       ]
     },

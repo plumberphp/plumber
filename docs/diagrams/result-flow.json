@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     },
     "legend": {
       "entries": {
@@ -53,8 +53,8 @@
   "mainPath": [
     "parse",
     "store",
-    "invoke",
     "validate",
+    "invoke",
     "add",
     "ok",
     "created"
@@ -70,8 +70,8 @@
       "sources": [
         {
           "path": "packages/core/src/Middleware/JsonBodyParser.php",
-          "line": 40,
-          "end_line": 84
+          "line": 43,
+          "end_line": 79
         }
       ]
     },
@@ -81,42 +81,42 @@
       "col": 1,
       "type": "backend",
       "label": "UserController::store",
-      "sublabel": "use case injected per call",
+      "sublabel": "validates, then the use case",
       "sources": [
         {
           "path": "examples/app/src/Http/Controller/UserController.php",
-          "line": 72,
-          "end_line": 86
+          "line": 71,
+          "end_line": 87
         }
       ]
     },
     {
       "id": "invoke",
       "lane": "req",
-      "col": 2,
+      "col": 3,
       "type": "backend",
       "label": "RegisterUser",
-      "sublabel": "__invoke(input)",
+      "sublabel": "__invoke(NewUser)",
       "sources": [
         {
           "path": "examples/app/src/User/UseCase/RegisterUser.php",
-          "line": 34,
-          "end_line": 40
+          "line": 29,
+          "end_line": 34
         }
       ]
     },
     {
       "id": "validate",
       "lane": "req",
-      "col": 3,
+      "col": 2,
       "type": "backend",
       "label": "NewUser::fromInput",
       "sublabel": "Ok(NewUser) or Err",
       "sources": [
         {
           "path": "examples/app/src/User/Dto/NewUser.php",
-          "line": 28,
-          "end_line": 37
+          "line": 26,
+          "end_line": 35
         }
       ]
     },
@@ -130,8 +130,8 @@
       "sources": [
         {
           "path": "examples/app/src/User/Repository/PdoUserRepository.php",
-          "line": 106,
-          "end_line": 126
+          "line": 102,
+          "end_line": 122
         }
       ]
     },
@@ -161,8 +161,8 @@
       "sources": [
         {
           "path": "examples/app/src/User/Repository/PdoUserRepository.php",
-          "line": 106,
-          "end_line": 126
+          "line": 102,
+          "end_line": 122
         }
       ]
     },
@@ -176,8 +176,8 @@
       "sources": [
         {
           "path": "examples/app/src/User/UseCase/RegisterUser.php",
-          "line": 37,
-          "end_line": 39
+          "line": 32,
+          "end_line": 33
         }
       ]
     },
@@ -191,8 +191,8 @@
       "sources": [
         {
           "path": "examples/app/src/Http/Controller/UserController.php",
-          "line": 81,
-          "end_line": 83
+          "line": 80,
+          "end_line": 82
         }
       ]
     },
@@ -206,8 +206,8 @@
       "sources": [
         {
           "path": "examples/app/src/Http/Controller/UserController.php",
-          "line": 81,
-          "end_line": 84
+          "line": 80,
+          "end_line": 83
         }
       ]
     },
@@ -221,8 +221,8 @@
       "sources": [
         {
           "path": "examples/app/src/Http/Controller/UserController.php",
-          "line": 77,
-          "end_line": 80
+          "line": 76,
+          "end_line": 79
         }
       ]
     },
@@ -236,8 +236,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 283,
-          "end_line": 302
+          "line": 317,
+          "end_line": 390
         }
       ]
     },
@@ -267,20 +267,20 @@
     {
       "id": "f2",
       "from": "store",
-      "to": "invoke",
-      "variant": "emphasis"
-    },
-    {
-      "id": "f3",
-      "from": "invoke",
       "to": "validate",
       "variant": "emphasis"
     },
     {
-      "id": "f4",
+      "id": "f3",
       "from": "validate",
+      "to": "invoke",
+      "variant": "emphasis",
+      "label": "valid"
+    },
+    {
+      "id": "f4",
+      "from": "invoke",
       "to": "add",
-      "label": "valid",
       "variant": "emphasis"
     },
     {

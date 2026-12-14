@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     }
   },
   "participants": [
@@ -26,8 +26,8 @@
         },
         {
           "path": "packages/core/src/App.php",
-          "line": 120,
-          "end_line": 134
+          "line": 117,
+          "end_line": 131
         }
       ]
     },
@@ -40,13 +40,13 @@
       "sources": [
         {
           "path": "packages/core/src/App.php",
-          "line": 154,
-          "end_line": 160
+          "line": 151,
+          "end_line": 157
         },
         {
           "path": "packages/core/src/Middleware/Pipeline.php",
-          "line": 51,
-          "end_line": 61
+          "line": 59,
+          "end_line": 65
         }
       ]
     },
@@ -63,8 +63,8 @@
         },
         {
           "path": "packages/core/src/App.php",
-          "line": 238,
-          "end_line": 242
+          "line": 233,
+          "end_line": 233
         }
       ]
     },
@@ -76,8 +76,8 @@
       "sources": [
         {
           "path": "packages/core/src/App.php",
-          "line": 139,
-          "end_line": 145
+          "line": 136,
+          "end_line": 142
         }
       ]
     },
@@ -103,8 +103,8 @@
       "sources": [
         {
           "path": "packages/core/src/Middleware/RouteHandler.php",
-          "line": 26,
-          "end_line": 43
+          "line": 33,
+          "end_line": 83
         }
       ]
     },
@@ -116,8 +116,8 @@
       "sources": [
         {
           "path": "packages/core/src/Routing/HandlerInvoker.php",
-          "line": 41,
-          "end_line": 49
+          "line": 54,
+          "end_line": 95
         }
       ]
     }

@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     }
   },
   "layout": {
@@ -39,8 +39,8 @@
       "sources": [
         {
           "path": "packages/core/src/App.php",
-          "line": 40,
-          "end_line": 49
+          "line": 42,
+          "end_line": 51
         }
       ],
       "row": 1,
@@ -63,8 +63,8 @@
         },
         {
           "path": "packages/core/src/App.php",
-          "line": 87,
-          "end_line": 98
+          "line": 84,
+          "end_line": 95
         }
       ],
       "row": 1,
@@ -82,8 +82,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 21,
-          "end_line": 24
+          "line": 24,
+          "end_line": 27
         },
         {
           "path": "packages/core/src/Log/ErrorLogger.php",
@@ -144,13 +144,13 @@
       "sources": [
         {
           "path": "packages/core/src/Http/ServerRequestCreator.php",
-          "line": 24,
-          "end_line": 28
+          "line": 22,
+          "end_line": 26
         },
         {
           "path": "packages/core/src/Runtime/SapiEmitter.php",
-          "line": 14,
-          "end_line": 16
+          "line": 16,
+          "end_line": 20
         },
         {
           "path": "packages/core/src/Runtime/LastResort.php",
@@ -197,8 +197,8 @@
         },
         {
           "path": "packages/events/src/ListenerProvider.php",
-          "line": 61,
-          "end_line": 67
+          "line": 62,
+          "end_line": 70
         }
       ],
       "row": 2,
@@ -216,8 +216,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 24,
-          "end_line": 28
+          "line": 28,
+          "end_line": 34
         }
       ],
       "row": 5,
@@ -286,7 +286,7 @@
         {
           "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
           "line": 19,
-          "end_line": 72
+          "end_line": 75
         }
       ],
       "row": 3,
@@ -322,7 +322,7 @@
         {
           "path": "packages/mcp/src/AppTools.php",
           "line": 30,
-          "end_line": 49
+          "end_line": 52
         }
       ],
       "row": 1,
@@ -351,6 +351,63 @@
       "sublabel": "plumberphp/result-php ^2.0",
       "row": 6,
       "col": 0,
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "redis",
+      "type": "backend",
+      "label": "Redis",
+      "sublabel": "cache, queue: Predis",
+      "sources": [
+        {
+          "path": "packages/redis/src/Redis.php",
+          "line": 26,
+          "end_line": 66
+        }
+      ],
+      "row": 2,
+      "col": 3,
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "rabbitmq",
+      "type": "backend",
+      "label": "RabbitMq",
+      "sublabel": "jobs, events: AMQP",
+      "sources": [
+        {
+          "path": "packages/rabbitmq/src/RabbitMq.php",
+          "line": 25,
+          "end_line": 55
+        }
+      ],
+      "row": 0,
+      "col": 2,
+      "size": [
+        190,
+        64
+      ]
+    },
+    {
+      "id": "codegen",
+      "type": "backend",
+      "label": "Routes::generate",
+      "sublabel": "route constants, run in CI",
+      "sources": [
+        {
+          "path": "packages/codegen/src/Routes.php",
+          "line": 24,
+          "end_line": 60
+        }
+      ],
+      "row": 6,
+      "col": 2,
       "size": [
         190,
         64
@@ -399,6 +456,27 @@
       "label": "plumberphp/mcp",
       "wraps": [
         "mcp"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "plumberphp/redis",
+      "wraps": [
+        "redis"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "plumberphp/rabbitmq",
+      "wraps": [
+        "rabbitmq"
+      ]
+    },
+    {
+      "kind": "region",
+      "label": "plumberphp/codegen",
+      "wraps": [
+        "codegen"
       ]
     }
   ],
@@ -504,6 +582,24 @@
       "from": "mcp",
       "to": "app",
       "label": "loads, matches, handles"
+    },
+    {
+      "id": "redis-ext",
+      "from": "redis",
+      "to": "ext",
+      "label": "implements"
+    },
+    {
+      "id": "rabbitmq-ext",
+      "from": "rabbitmq",
+      "to": "ext",
+      "label": "implements"
+    },
+    {
+      "id": "codegen-result",
+      "from": "codegen",
+      "to": "result",
+      "label": "returns Result"
     }
   ],
   "cards": [
@@ -511,8 +607,8 @@
       "dot": "cyan",
       "title": "Dependency direction",
       "items": [
-        "events, frankenphp and mcp require core ^0.8",
-        "database knows no core: PDO and result-php only",
+        "events, redis, rabbitmq, frankenphp and mcp require core ^0.8",
+        "database and codegen know no core: PDO and result-php only",
         "core requires result-php and PSR interfaces, no extensions beyond ext-uri"
       ]
     },

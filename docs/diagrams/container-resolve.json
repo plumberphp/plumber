@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
     },
     "legend": {
       "entries": {
@@ -63,13 +63,13 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 95,
-          "end_line": 129
+          "line": 144,
+          "end_line": 185
         },
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 141,
-          "end_line": 149
+          "line": 195,
+          "end_line": 203
         }
       ]
     },
@@ -80,22 +80,22 @@
       "type": "cloud",
       "label": "Instance stored?",
       "sublabel": "instance(), or set() built",
-      "explanation": "The constructor stores the container itself under Container and ContainerInterface. App stores its router, a logger and the PSR-17 and PSR-14 defaults the same way, unless you registered them first.",
+      "explanation": "The container answers Container and ContainerInterface with itself, unless you bound something else to them: it holds no reference to itself, so it is freed with its last reference. App always registers its router and a lazy App factory (a weak reference, for the same reason), and defaults for a logger and the PSR-17 factories that give way to anything you registered first.",
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 42,
-          "end_line": 46
+          "line": 45,
+          "end_line": 45
         },
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 98,
-          "end_line": 100
+          "line": 152,
+          "end_line": 154
         },
         {
           "path": "packages/core/src/App.php",
-          "line": 59,
-          "end_line": 85
+          "line": 61,
+          "end_line": 84
         }
       ]
     },
@@ -110,13 +110,13 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 102,
-          "end_line": 110
+          "line": 156,
+          "end_line": 164
         },
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 126,
-          "end_line": 128
+          "line": 180,
+          "end_line": 182
         }
       ]
     },
@@ -130,8 +130,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 113,
-          "end_line": 114
+          "line": 167,
+          "end_line": 168
         }
       ]
     },
@@ -145,18 +145,18 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 114,
-          "end_line": 116
+          "line": 168,
+          "end_line": 170
         },
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 118,
-          "end_line": 122
+          "line": 172,
+          "end_line": 176
         },
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 48,
-          "end_line": 68
+          "line": 47,
+          "end_line": 67
         }
       ],
       "explanation": "A set() value lives as long as the container: in worker mode, as long as the worker. Never keep per-request state in one."
@@ -180,13 +180,13 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 159,
-          "end_line": 159
+          "line": 213,
+          "end_line": 213
         },
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 193,
-          "end_line": 223
+          "line": 253,
+          "end_line": 283
         }
       ]
     },
@@ -201,8 +201,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 156,
-          "end_line": 185
+          "line": 210,
+          "end_line": 238
         }
       ]
     },
@@ -217,8 +217,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 182,
-          "end_line": 185
+          "line": 242,
+          "end_line": 245
         }
       ]
     },
@@ -232,8 +232,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 102,
-          "end_line": 108
+          "line": 156,
+          "end_line": 162
         }
       ]
     },
@@ -248,8 +248,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 195,
-          "end_line": 203
+          "line": 255,
+          "end_line": 263
         }
       ]
     },
@@ -263,8 +263,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 169,
-          "end_line": 179
+          "line": 229,
+          "end_line": 239
         }
       ]
     }
@@ -383,9 +383,9 @@
       "dot": "rose",
       "title": "Registered for you",
       "items": [
-        "Container, ContainerInterface: the container",
-        "App: Router, RouterInterface, LoggerInterface",
-        "App: PSR-17 factories, PSR-14 provider and dispatcher, unless already registered"
+        "Container, ContainerInterface: the container itself",
+        "App: Router, RouterInterface, App",
+        "App: LoggerInterface and the PSR-17 factories, unless already registered"
       ]
     }
   ]
