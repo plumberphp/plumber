@@ -9,6 +9,7 @@ includes = ["vendor", "packages/frankenphp/stubs"]
 
 [formatter]
 print-width = 120
+expand-use-groups = false
 preserve-breaking-member-access-chain = true
 
 [linter.rules]
