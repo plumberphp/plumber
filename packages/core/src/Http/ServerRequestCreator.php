@@ -37,7 +37,7 @@ final readonly class ServerRequestCreator
             $method,
             new ServerUri($this->factory)->from($server),
             $server,
-            Headers::valid(ServerHeaders::from($server)), // invalid header bytes are dropped, never thrown
+            ServerHeaders::from($server), // invalid header bytes are dropped, never thrown
             new InputStream(), // opened when read: a GET never opens php://input
             $this->protocol($server),
         );

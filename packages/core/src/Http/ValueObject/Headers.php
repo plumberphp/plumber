@@ -80,9 +80,29 @@ final readonly class Headers
         return new self($entries);
     }
 
+    /**
+     * Entries already normalized by the caller (a lowercase key, the original name, a list of trimmed valid values).
+     *
+     * @internal
+     *
+     * @param array<string, array{0: string, 1: list<string>}> $entries
+     */
+    public static function fromEntries(array $entries): self
+    {
+        return new self($entries);
+    }
+
     public static function isToken(string $name): bool
     {
         return $name !== '' && strspn($name, self::TCHAR) === strlen($name);
+    }
+
+    /**
+     * Whether a header value holds no control character other than tab.
+     */
+    public static function isValue(string $value): bool
+    {
+        return strcspn($value, self::CONTROL) === strlen($value);
     }
 
     /**

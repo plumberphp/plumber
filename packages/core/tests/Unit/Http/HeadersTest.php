@@ -195,3 +195,21 @@ describe('Header name and value checks', function (): void {
         }
     });
 });
+
+describe('Headers::isValue()', function (): void {
+    it('accepts text and tab and refuses other control characters', function (): void {
+        expect(Headers::isValue(''))->toBeTrue()
+            ->and(Headers::isValue("a\tb c"))->toBeTrue()
+            ->and(Headers::isValue("a\r\nb"))->toBeFalse()
+            ->and(Headers::isValue("a\0"))->toBeFalse()
+            ->and(Headers::isValue("a\x7F"))->toBeFalse();
+    });
+});
+
+describe('Headers::fromEntries()', function (): void {
+    it('wraps entries a caller has already normalized', function (): void {
+        $headers = Headers::fromEntries(['accept' => ['Accept', ['a', 'b']]]);
+
+        expect($headers->all())->toBe(['Accept' => ['a', 'b']])->and($headers->line('ACCEPT'))->toBe('a, b');
+    });
+});
