@@ -131,6 +131,13 @@ const pctOf = (rt, other) => {
   const ratios = tallied(rt).filter(r => r.by.plumber?.rps && r.by[other]?.rps).map(r => r.by.plumber.rps / r.by[other].rps).sort((a, b) => a - b)
   return ratios.length ? `${Math.round(ratios[Math.floor(ratios.length / 2)] * 100)}%` : '…'
 }
+// Instructions per request (bench/compare/instructions/run.php): rows shaped like inprocRows, the tuned setup beside them.
+const insn = data?.instructions ?? null
+const insnRows = mode => [...new Set((insn?.rows ?? []).filter(r => r.mode === mode).map(r => r.scenario))].map(key => {
+  const find = (fw, tuned) => insn.rows.find(r => r.mode === mode && r.scenario === key && r.fw === fw && r.tuned === tuned)
+  return { key, by: Object.fromEntries(fws.map(fw => [fw, find(fw, false)])), tuned: Object.fromEntries(fws.map(fw => [fw, find(fw, true)])) }
+})
+const insnCell = r => r?.error ? 'failed' : r?.ir != null ? fmt(r.ir) : '…'
 const failures = computed(() => [...inproc, ...http].filter(r => r.error))
 const hello = (fw, mode = 'worker') => inproc.find(r => r.fw === fw && r.scenario === 'hello' && r.mode === mode)
 const security = data?.security
@@ -233,6 +240,32 @@ again).
     <tr><td>PHP files loaded</td><td v-for="fw in fws" :key="fw" style="text-align: right">{{ hello(fw)?.files ?? '…' }}</td></tr>
   </tbody>
 </table>
+
+<template v-if="insn">
+
+## Instructions per request
+
+CPU instructions executed for one request, counted with valgrind in Linux ([`bench/compare/instructions/`](https://github.com/plumberphp/plumber/tree/main/bench/compare/instructions)): the same apps, scenarios and checked answers as above, with opcache on and the JIT off (it emits code at run time, which an instruction count cannot hold steady, so the tuned setup's JIT is not in these figures). The same case counted again differs by under {{ Math.max(0.01, Math.ceil(insn.maxSpreadPct * 100) / 100) }}%, far steadier than any time on this machine, but it is not time: cache and memory stalls and branch misses cost cycles that an instruction does not show. *Worker* is one request on a booted app; *classic* is the app built plus one request. Lower is better; the hatched figure is the tuned setup.
+
+<table v-for="mode in ['worker', 'classic']" :key="mode" class="cmp">
+  <caption style="caption-side: top; text-align: left; font-weight: 600">{{ mode === 'worker' ? 'Worker' : 'Classic' }}</caption>
+  <thead><tr><th>Scenario</th><th v-for="fw in fws" :key="fw" style="text-align: right">{{ names[fw] }}</th><th style="text-align: right">Plumber vs best</th></tr></thead>
+  <tbody>
+    <tr v-for="row in insnRows(mode)" :key="row.key">
+      <td>{{ row.key }}</td>
+      <td v-for="fw in fws" :key="fw" style="text-align: right" :title="row.by[fw]?.error">
+        <span :style="{ fontWeight: best(row, 'ir', true) === fw ? 700 : 400 }">{{ insnCell(row.by[fw]) }}</span>
+        <template v-if="row.tuned[fw]"><br><small class="tuned" :title="row.tuned[fw].error ?? 'tuned'"><i class="swatch" :style="hatchStyle(fw)" />{{ insnCell(row.tuned[fw]) }}</small></template>
+      </td>
+      <td style="text-align: right">
+        {{ ratio(row, 'ir', true) || (best(row, 'ir', true) === 'plumber' ? 'best' : '') }}
+        <br><small class="tuned"><i class="swatch" style="background: #6366f1" />{{ ratio({ by: row.tuned }, 'ir', true) || (best({ by: row.tuned }, 'ir', true) === 'plumber' ? 'best' : '') }}</small>
+      </td>
+    </tr>
+  </tbody>
+</table>
+
+</template>
 
 ## Memory
 
@@ -493,12 +526,19 @@ Counted from the tables above, on this machine:
 cd bench/compare && composer install && composer install -d tools/phpbench && cd ../..
 docker pull dunglas/frankenphp:1-php8.5 && docker pull ghcr.io/hatoo/oha:1.17.0
 pnpm bench:compare     # resumable; runs security.php once, then every sample; refreshes the page after each
+pnpm bench:instructions # instructions per request, a few minutes; builds a local image (the one above plus valgrind) first
 ```
 
 `bench/compare/` is its own Composer project: Slim, Flight and PHP-DI next to Plumber from `packages/core`.
 PHPBench sits in `tools/phpbench/`, outside the apps' autoloader, so the HTTP runs load nothing extra. Each
 sample's raw result lands in `bench/compare/results/`; stop and start again at will, it resumes. Compare the three on
 one machine, never across machines, and turn off macOS Low Power Mode first (the runner waits while it is on).
+
+The instruction counts need Linux, so `bench/compare/instructions/run.php` runs them in Docker: the first run builds
+the local image `plumber-bench-valgrind` (the FrankenPHP image above plus valgrind, about 30 MB of packages) and
+writes `results/instructions.json`; `report.php` folds it into the page's data. Counts do not depend on load, so
+the runs go in parallel (`--jobs`), but not beside a timing run: they would take its CPUs. `--repeat` counts each
+case several times; the page's spread comes from that.
 
 <style scoped>
 .legend .chip { margin-right: 12px; white-space: nowrap; }

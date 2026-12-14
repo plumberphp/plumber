@@ -59,6 +59,29 @@ export interface SecurityResult {
   excerpt: string
 }
 
+/** Instructions per request (bench/compare/instructions/run.php): one row per framework, scenario, mode and setup. */
+export interface InstructionRow {
+  fw: Framework
+  scenario: string
+  mode: 'worker' | 'classic'
+  tuned: boolean
+  ir: number | null
+  /** How far apart the repeats of this figure lie, in percent. */
+  spreadPct?: number
+  error?: string
+}
+
+export interface Instructions {
+  method: string
+  image: string
+  php: string
+  n: number
+  repeat: number
+  maxSpreadPct: number
+  at: string
+  rows: InstructionRow[]
+}
+
 export interface Compare {
   environment: {
     php: string
@@ -86,6 +109,8 @@ export interface Compare {
   inproc: InprocRow[]
   http: HttpRow[]
   security: { checks: Record<string, SecurityCheck>; results: SecurityResult[]; at: string } | null
+  /** Absent until `pnpm bench:instructions` has run. */
+  instructions?: Instructions | null
 }
 
 declare const data: Compare | null
