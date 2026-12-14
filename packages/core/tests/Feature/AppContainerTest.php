@@ -47,6 +47,19 @@ describe('App construction', function (): void {
         expect($weak->get())->toBeNull()->and($container->get())->toBeNull();
     });
 
+    it('is freed after serving a route with middleware, without the cycle collector', function (): void {
+        $app = new App();
+        $app->get('/', static fn(): array => [])->middleware(
+            static fn(ServerRequestInterface $request, RequestHandlerInterface $next): ResponseInterface => $next->handle($request),
+        );
+        $app->handle(Requests::make('GET', '/'));
+        $app->handle(Requests::make('GET', '/'));
+        $weak = WeakReference::create($app);
+        unset($app);
+
+        expect($weak->get())->toBeNull();
+    });
+
     it('binds the logger and the six PSR-17 factories by default', function (): void {
         $container = new App()->container;
 
