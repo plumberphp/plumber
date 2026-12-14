@@ -31,8 +31,10 @@ final class ServerHeaders
      * valid HTTP is dropped, never thrown: this is client input. Name, casing and value are settled in this one pass.
      *
      * @param array<array-key, mixed> $server
+     * @param string $host the Host header, taken from the request URI and put first: the request then has no copy of
+     *                     its headers to make for it
      */
-    public static function from(array $server): Headers
+    public static function from(array $server, string $host = ''): Headers
     {
         $entries = [];
         $authorized = false;
@@ -71,6 +73,10 @@ final class ServerHeaders
         if ($first !== null) {
             unset($entries['authorization']);
             $entries = ['authorization' => $first] + $entries;
+        }
+
+        if ($host !== '') {
+            $entries = ['host' => ['Host', [$host]]] + $entries;
         }
 
         return Headers::fromEntries($entries);

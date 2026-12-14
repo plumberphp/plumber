@@ -85,6 +85,13 @@ describe('ServerHeaders::from', function (): void {
         expect(coreServerHeaderValues(['HTTP_X_A' => ' 1 ', 'HTTP_X-A' => "\t2"]))->toBe(['X-A' => '2']);
     });
 
+    it('puts the given Host first, before an Authorization, and never takes it from HTTP_HOST', function (): void {
+        $headers = ServerHeaders::from(['HTTP_HOST' => 'evil', 'HTTP_ACCEPT' => 'x', 'HTTP_AUTHORIZATION' => 't'], 'example.com:8080');
+
+        expect($headers->all())->toBe(['Host' => ['example.com:8080'], 'Authorization' => ['t'], 'Accept' => ['x']])
+            ->and(ServerHeaders::from(['HTTP_HOST' => 'evil'])->has('Host'))->toBeFalse();
+    });
+
     describe('Authorization', function (): void {
         it('does not recover credentials when the sent Authorization header is invalid', function (): void {
             expect(coreServerHeaderValues(['HTTP_AUTHORIZATION' => "Bearer a\r\nb", 'PHP_AUTH_USER' => 'u']))->toBe([])
