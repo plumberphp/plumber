@@ -90,6 +90,43 @@ describe('Pipeline', function (): void {
         expect($events)->toBe(['a:in', 'a:out', 'a:in', 'a:out']);
     });
 
+    it('is freed with its last reference, without the cycle collector', function (): void {
+        gc_disable();
+
+        try {
+            $events = [];
+            $pipeline = Pipeline::of(
+                new ArrayContainer(),
+                [plumberTracing($events, 'a'), plumberTracing($events, 'b')],
+                plumberOkFinal(),
+            );
+            $pipeline->handle(Requests::make('GET', '/'));
+            $reference = WeakReference::create($pipeline);
+
+            unset($pipeline);
+
+            expect($reference->get())->toBeNull();
+        } finally {
+            gc_enable();
+        }
+    });
+
+    it('stays flat across requests: handling builds nothing that outlives it', function (): void {
+        $noop = new CallableMiddleware(static fn($r, $h) => $h->handle($r));
+        $pipeline = Pipeline::of(new ArrayContainer(), [$noop, $noop, $noop], plumberOkFinal());
+        $request = Requests::make('GET', '/');
+        for ($i = 0; $i < 10; $i++) {
+            $pipeline->handle($request);
+        }
+
+        $before = memory_get_usage();
+        for ($i = 0; $i < 1_000; $i++) {
+            $pipeline->handle($request);
+        }
+
+        expect(memory_get_usage() - $before)->toBeLessThan(1_024);
+    });
+
     describe('specs', function (): void {
         it('wraps closures', function (): void {
             $pipeline = Pipeline::of(
