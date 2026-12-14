@@ -110,7 +110,9 @@ statement.
 
 So return the `Err` (or `mapErr()` it into your own) to roll back, and don't recover from it with `catch()`
 or `ok()` to carry on. If the work does, `transaction()` throws the `PDOException` (SQLSTATE `25P02`,
-"current transaction is aborted") instead of returning an `Ok` for data that was not stored.
+"current transaction is aborted") instead of returning an `Ok` for data that was not stored. Any failed
+statement counts: `execute()`, a query, a fetch (`fetchOne()`, `fetchAll()`, a `Rows` loop), `lastInsertId()`
+with a sequence, a `lock()`.
 
 To carry on after a statement that may fail, avoid the failure (`INSERT … ON CONFLICT DO NOTHING`), or
 wrap the statement in a savepoint and roll back to it when it fails, which undoes only that statement:

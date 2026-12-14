@@ -440,6 +440,104 @@ describe('transactions', function (): void {
             ->and($pdo->queries)->toBe(1); // the failure of the first transaction is not held against the next
     });
 
+    it('throws instead of an Ok that stored nothing when a recovered fetch aborted the transaction', function (Closure $fail): void {
+        [$db, $pdo] = databaseUsersDb(abortsTransaction: true);
+        $pdo->nextFetchFailure = new PDOException('the fetch failed');
+
+        $result = fn() => $db->transaction(function (Database $db) use ($fail): Result {
+            try {
+                $fail($db);
+            } catch (PDOException) { // @mago-expect lint:no-empty-catch-clause
+                // recovered from: the work still returns an Ok
+            }
+
+            return ok('recovered');
+        });
+
+        expect($result)->toThrow(PDOException::class, 'current transaction is aborted')
+            ->and($pdo->inTransaction())->toBeFalse();
+    })->with([
+        'fetchOne()' => [fn(Database $db) => $db->fetchOne('SELECT email FROM users')],
+        'fetchAll()' => [fn(Database $db) => $db->fetchAll('SELECT email FROM users')],
+        'Rows::all()' => [fn(Database $db) => $db->query('SELECT email FROM users')->all()],
+        'Rows::next()' => [fn(Database $db) => $db->query('SELECT email FROM users')->next()],
+        'iterating Rows' => [static function (Database $db): void {
+            foreach ($db->query('SELECT email FROM users') as $_) {
+                // the first fetch fails
+            }
+        }],
+    ]);
+
+    it('throws instead of an Ok when a failure while iterating Rows aborted the transaction', function (): void {
+        // SQLite steps to the next row on fetch: abs() of the smallest integer overflows on the second row
+        [$db, $pdo] = databaseUsersDb(abortsTransaction: true);
+        $db->execute('CREATE TABLE numbers (n INTEGER)')->unwrap();
+        $db->execute('INSERT INTO numbers (n) VALUES (1), (?)', [PHP_INT_MIN])->unwrap();
+
+        $seen = new ArrayObject();
+        $result = fn() => $db->transaction(function (Database $db) use ($seen): Result {
+            try {
+                foreach ($db->query('SELECT abs(n) AS n FROM numbers') as $_) {
+                    $seen[] = $_;
+                }
+            } catch (PDOException) { // @mago-expect lint:no-empty-catch-clause
+                // recovered from
+            }
+
+            return ok('recovered');
+        });
+
+        expect($result)->toThrow(PDOException::class, 'current transaction is aborted')
+            ->and($seen)->toHaveCount(1)
+            ->and($pdo->inTransaction())->toBeFalse();
+    });
+
+    it('throws instead of an Ok when a recovered lastInsertId() aborted the transaction', function (): void {
+        [$db, $pdo] = databaseUsersDb(abortsTransaction: true);
+        $pdo->lastInsertIdFailure = new PDOException('currval of sequence is not yet defined in this session');
+
+        $result = fn() => $db->transaction(function (Database $db): Result {
+            try {
+                (void) $db->lastInsertId('users_id_seq');
+            } catch (PDOException) { // @mago-expect lint:no-empty-catch-clause
+                // recovered from
+            }
+
+            return ok('recovered');
+        });
+
+        expect($result)->toThrow(PDOException::class, 'current transaction is aborted');
+    });
+
+    it('throws instead of an Ok when a recovered lock() or unlock failure aborted the transaction', function (bool $inUnlock): void {
+        $driver = new ScriptedDriver();
+        $db = new Database($driver);
+        $pdo = new ScriptedPdo();
+        $pdo->abortsTransactionOnFailure = true;
+        databaseInjectPdo($db, $pdo);
+        if ($inUnlock) {
+            $driver->unlockFailures = ['job' => new PDOException('the unlock failed')];
+        } else {
+            $driver->answers = [new PDOException('the lock query failed')];
+        }
+
+        $result = fn() => $db->transaction(function (Database $db): Result {
+            try {
+                (void) $db->lock('job', fn(): Result => ok(1));
+            } catch (PDOException) { // @mago-expect lint:no-empty-catch-clause
+                // recovered from
+            }
+
+            return ok('recovered');
+        });
+
+        // a failed unlock is swallowed by lock(), so the work never sees it: only the commit does
+        expect($result)->toThrow(PDOException::class, 'current transaction is aborted');
+    })->with([
+        'tryLock' => false,
+        'unlock' => true,
+    ]);
+
     it('commits a recovered failure where the server only undoes the failed statement (MySQL, SQLite)', function (): void {
         [$db, $pdo] = databaseUsersDb(abortsTransaction: false);
 

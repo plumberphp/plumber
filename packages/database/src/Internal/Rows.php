@@ -7,6 +7,7 @@ namespace Plumber\Database\Internal;
 use Generator;
 use LogicException;
 use PDO;
+use PDOException;
 use PDOStatement;
 use Plumber\Database\Contract\RowsInterface;
 use Plumber\Database\ValueObject\Row;
@@ -24,10 +25,13 @@ final class Rows implements RowsInterface
 
     /**
      * @param Prepared|null $prepared the statement's entry in Statements, made ready to run again by close()
+     * @param \Closure(): mixed|null $onFailure called when a fetch, or the close of the cursor, fails: PostgreSQL
+     * aborts an open transaction then, which Database::transaction() has to know
      */
     public function __construct(
         private readonly PDOStatement $statement,
         ?Prepared $prepared = null,
+        private readonly ?\Closure $onFailure = null,
     ) {
         $this->prepared = $prepared ?? new Prepared($statement, []);
     }
@@ -37,8 +41,12 @@ final class Rows implements RowsInterface
     public function next(): ?Row
     {
         $this->ensureOpen();
-        /** @var array<string, mixed>|false $columns */
-        $columns = $this->statement->fetch(PDO::FETCH_ASSOC);
+        try {
+            /** @var array<string, mixed>|false $columns */
+            $columns = $this->statement->fetch(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            $this->fail($e);
+        }
 
         return $columns === false ? null : new Row($columns);
     }
@@ -48,8 +56,13 @@ final class Rows implements RowsInterface
     public function all(): array
     {
         $this->ensureOpen();
-        /** @var list<array<string, mixed>> $rows */
-        $rows = $this->statement->fetchAll(PDO::FETCH_ASSOC);
+        try {
+            /** @var list<array<string, mixed>> $rows */
+            $rows = $this->statement->fetchAll(PDO::FETCH_ASSOC);
+        } catch (PDOException $e) {
+            $this->fail($e);
+        }
+
         $this->close();
 
         return array_map(
@@ -67,8 +80,18 @@ final class Rows implements RowsInterface
     {
         try {
             $this->ensureOpen();
-            /** @var array<string, mixed>|false $columns */
-            while (($columns = $this->statement->fetch(PDO::FETCH_ASSOC)) !== false) {
+            while (true) {
+                try {
+                    /** @var array<string, mixed>|false $columns */
+                    $columns = $this->statement->fetch(PDO::FETCH_ASSOC);
+                } catch (PDOException $e) {
+                    $this->fail($e);
+                }
+
+                if ($columns === false) {
+                    break;
+                }
+
                 yield new Row($columns);
                 $this->ensureOpen(); // a close() inside the loop ends it with the error next() gives
             }
@@ -81,14 +104,27 @@ final class Rows implements RowsInterface
     public function close(): void
     {
         if (!$this->closed) {
-            $this->prepared->release();
-            $this->closed = true;
+            $this->closed = true; // also when the release fails: the destructor must not throw it again
+            try {
+                $this->prepared->release();
+            } catch (PDOException $e) {
+                $this->fail($e);
+            }
         }
     }
 
     public function __destruct()
     {
         $this->close();
+    }
+
+    private function fail(PDOException $e): never
+    {
+        if ($this->onFailure !== null) {
+            ($this->onFailure)();
+        }
+
+        throw $e;
     }
 
     private function ensureOpen(): void

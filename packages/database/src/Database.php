@@ -115,7 +115,7 @@ final class Database implements DatabaseInterface
         try {
             $prepared = $this->run($sql, $params);
             $count = $prepared->statement->rowCount();
-            $prepared->release();
+            $this->counted($prepared->release(...));
 
             return ok($count);
         } catch (PDOException $e) {
@@ -131,25 +131,20 @@ final class Database implements DatabaseInterface
     {
         $prepared = $this->run($sql, $params);
 
-        return new Rows($prepared->statement, $prepared);
+        return new Rows($prepared->statement, $prepared, fn(): int => ++$this->failedStatements);
     }
 
     #[\Override]
     #[\NoDiscard]
     public function fetchOne(string $sql, array $params = []): Result
     {
+        // Only execute() returns a violation, as documented: a failed query or fetch throws, counted on its way.
+        $rows = $this->query($sql, $params);
+
         try {
-            $rows = $this->query($sql, $params);
-
-            try {
-                $row = $rows->next();
-            } finally {
-                $rows->close();
-            }
-        } catch (PDOException $e) {
-            ++$this->failedStatements; // a failed fetch aborts a PostgreSQL transaction like any statement
-
-            throw $e; // only execute() returns a violation, as documented
+            $row = $rows->next();
+        } finally {
+            $rows->close();
         }
 
         return $row === null ? err(new RowNotFound($sql, $params)) : ok($row);
@@ -166,7 +161,8 @@ final class Database implements DatabaseInterface
     #[\NoDiscard]
     public function lastInsertId(?string $sequence = null): string
     {
-        $id = $this->pdo()->lastInsertId($sequence);
+        // A sequence name makes pdo_pgsql run currval(), which fails (and aborts a transaction) before any nextval().
+        $id = $this->counted($this->pdo()->lastInsertId(...), $sequence);
 
         return $id === false ? throw new LogicException('The driver reported no insert ID.') : $id;
     }
@@ -216,7 +212,7 @@ final class Database implements DatabaseInterface
         }
 
         $deadline = hrtime(true) + ($timeout * 1_000_000_000);
-        while (!$this->reconnecting(fn(): bool => $this->driver->tryLock($this->pdo(), $name))) {
+        while (!$this->reconnecting(fn(): bool => $this->counted($this->driver->tryLock(...), $this->pdo(), $name))) {
             $remaining = $deadline - hrtime(true);
             if ($remaining <= 0) {
                 return err(new LockNotAcquired($name, $timeout));
@@ -234,7 +230,7 @@ final class Database implements DatabaseInterface
             unset($this->locks[$name]);
             // The connection can't change while a lock is held: nothing drops it then, and disconnect() refuses.
             try {
-                $this->driver->unlock($pdo, $name);
+                $this->counted($this->driver->unlock(...), $pdo, $name);
             } catch (PDOException) {
                 // Dropping the connection releases the lock, and keeps the work's own exception (if any).
                 $this->dropConnection = true;
@@ -276,6 +272,27 @@ final class Database implements DatabaseInterface
                 $pdo->commit();
             }
         });
+    }
+
+    /**
+     * Runs a statement that is not a run(), and counts it when it fails: PostgreSQL aborts the open transaction on
+     * any failed statement, a lock, an unlock or a currval() too.
+     *
+     * @template T
+     *
+     * @param \Closure(mixed...): T $statement
+     *
+     * @return T
+     */
+    private function counted(\Closure $statement, mixed ...$args): mixed
+    {
+        try {
+            return $statement(...$args);
+        } catch (PDOException $e) {
+            ++$this->failedStatements;
+
+            throw $e;
+        }
     }
 
     private function dropWhenUnpinned(): void

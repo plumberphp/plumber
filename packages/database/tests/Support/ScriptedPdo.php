@@ -38,6 +38,12 @@ final class ScriptedPdo extends PDO
     /** Thrown by the next execute() only */
     public ?PDOException $nextExecuteFailure = null;
 
+    /** Thrown by the next fetch() or fetchAll() only */
+    public ?PDOException $nextFetchFailure = null;
+
+    /** Thrown by lastInsertId(), like currval() before any nextval() */
+    public ?PDOException $lastInsertIdFailure = null;
+
     public ?PDOException $bindFailure = null;
 
     public ?PDOException $commitFailure = null;
@@ -207,6 +213,11 @@ final class ScriptedPdo extends PDO
     public function lastInsertId(?string $name = null): string|false
     {
         $this->lastInsertIdName = $name;
+        if ($this->lastInsertIdFailure !== null) {
+            $this->statementFailed();
+
+            throw $this->lastInsertIdFailure;
+        }
 
         return $this->lastInsertIdReturnsFalse ? false : parent::lastInsertId($name);
     }

@@ -226,6 +226,45 @@ describe('Against a real server', function (): void {
         'postgres' => ['postgres', true],
     ]);
 
+    it('rolls back instead of returning an Ok when a recovered failure of any path aborted the transaction', function (
+        string $path,
+    ): void {
+        $db = databaseTlsPostgres(SslMode::VerifyFull, databaseTlsCert('ca'));
+        $db->execute('CREATE TEMPORARY TABLE members (email VARCHAR(50) NOT NULL UNIQUE)')->unwrap();
+        $db->execute('INSERT INTO members (email) VALUES (?)', ['dup'])->unwrap();
+        $db->execute('CREATE TEMPORARY SEQUENCE ticket')->unwrap();
+        $failing = 'SELECT 1 / (? - ?) AS n';
+        $fail = match ($path) {
+            'fetchOne' => fn() => $db->fetchOne($failing, [1, 1]),
+            'fetchAll' => fn() => $db->fetchAll($failing, [1, 1]),
+            'Rows::all' => fn() => $db->query($failing, [1, 1])->all(),
+            'Rows::next' => fn() => $db->query($failing, [1, 1])->next(),
+            'Rows iteration' => function () use ($db, $failing): void {
+                foreach ($db->query($failing, [1, 1]) as $_) {
+                    // never reached
+                }
+            },
+            'lastInsertId' => fn() => $db->lastInsertId('ticket'), // currval() before any nextval()
+        };
+
+        $recover = function (Database $db) use ($fail): Result {
+            $db->execute('INSERT INTO members (email) VALUES (?)', ['first'])->unwrap();
+
+            try {
+                $fail();
+            } catch (PDOException) { // @mago-expect lint:no-empty-catch-clause
+                // recovered from: the work still returns an Ok
+            }
+
+            return ok('recovered');
+        };
+
+        expect(fn() => $db->transaction($recover))->toThrow(PDOException::class, 'current transaction is aborted');
+        expect(
+            array_map(fn($row): string => $row->string('email'), $db->fetchAll('SELECT email FROM members')),
+        )->toBe(['dup']);
+    })->with(['fetchOne', 'fetchAll', 'Rows::all', 'Rows::next', 'Rows iteration', 'lastInsertId']);
+
     it('commits a recovered failure that a savepoint undid', function (string $server): void {
         $db = databaseTlsServer($server);
         $db->execute('CREATE TEMPORARY TABLE members (email VARCHAR(50) NOT NULL UNIQUE)')->unwrap();

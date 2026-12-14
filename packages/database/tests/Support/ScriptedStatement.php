@@ -50,6 +50,48 @@ final class ScriptedStatement extends PDOStatement
     }
 
     #[\Override]
+    public function fetch(int $mode = \PDO::FETCH_DEFAULT, int $cursorOrientation = \PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed
+    {
+        return $this->fetching(fn(): mixed => parent::fetch($mode, $cursorOrientation, $cursorOffset));
+    }
+
+    #[\Override]
+    public function fetchAll(int $mode = \PDO::FETCH_DEFAULT, mixed ...$args): array
+    {
+        return $this->fetching(fn(): array => parent::fetchAll($mode, ...$args));
+    }
+
+    /**
+     * A fetch that fails (scripted, or a real SQLite error raised while stepping to a later row) aborts the transaction
+     * like a failed execute().
+     *
+     * @template T
+     *
+     * @param \Closure(): T $fetch
+     *
+     * @return T
+     */
+    private function fetching(\Closure $fetch): mixed
+    {
+        $this->pdo->refuseWhenAborted();
+
+        try {
+            if ($this->pdo->nextFetchFailure !== null) {
+                $failure = $this->pdo->nextFetchFailure;
+                $this->pdo->nextFetchFailure = null;
+
+                throw $failure;
+            }
+
+            return $fetch();
+        } catch (PDOException $e) {
+            $this->pdo->statementFailed();
+
+            throw $e;
+        }
+    }
+
+    #[\Override]
     public function closeCursor(): bool
     {
         ++$this->pdo->closes;

@@ -64,7 +64,13 @@ final class ScriptedDriver implements DriverInterface
         ++$this->tryLocks;
         $answer = array_shift($this->answers) ?? true;
 
-        return $answer instanceof PDOException ? throw $answer : $answer;
+        if ($answer instanceof PDOException) {
+            $pdo instanceof ScriptedPdo && $pdo->statementFailed();
+
+            throw $answer;
+        }
+
+        return $answer;
     }
 
     #[Override]
@@ -72,6 +78,8 @@ final class ScriptedDriver implements DriverInterface
     {
         $this->unlocked[] = $pdo;
         if (array_key_exists($name, $this->unlockFailures)) {
+            $pdo instanceof ScriptedPdo && $pdo->statementFailed();
+
             throw $this->unlockFailures[$name];
         }
     }
