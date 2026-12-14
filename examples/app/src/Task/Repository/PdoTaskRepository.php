@@ -6,18 +6,14 @@ namespace App\Task\Repository;
 
 use App\Task\Contract\TaskRepositoryInterface;
 use App\Task\Dto\TaskDraft;
-use App\Task\Entity\Change;
-use App\Task\Entity\Task;
+use App\Task\Entity\{Change, Task};
 use App\Task\Enum\ChangeKind;
 use App\Task\Error\TaskConflict;
 use DateTimeImmutable;
 use DateTimeZone;
-use Plumber\Database\Contract\DatabaseInterface;
-use Plumber\Database\ValueObject\Row;
-use Plumber\Result\Result;
+use Plumber\{Database\Contract\DatabaseInterface, Database\ValueObject\Row, Result\Result};
 
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use function Plumber\{Result\err, Result\ok};
 
 final readonly class PdoTaskRepository implements TaskRepositoryInterface
 {

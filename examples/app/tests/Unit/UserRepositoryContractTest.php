@@ -6,13 +6,9 @@ use App\User\Contract\UserRepositoryInterface;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Enum\UserStatus;
-use App\User\Error\EmailTaken;
-use App\User\Error\UserNotFound;
-use App\User\Error\VersionMismatch;
-use App\User\Repository\InMemoryUserRepository;
-use App\User\Repository\PdoUserRepository;
-use Plumber\Database\Database;
-use Plumber\Database\Driver\Sqlite;
+use App\User\Error\{EmailTaken, UserNotFound, VersionMismatch};
+use App\User\Repository\{InMemoryUserRepository, PdoUserRepository};
+use Plumber\{Database\Database, Database\Driver\Sqlite};
 
 /**
  * What /v1/users relies on, pinned for both implementations: paging in both directions and the compare-and-set

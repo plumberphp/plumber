@@ -3,9 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\RequireApiKey;
-use Plumber\Http\Exception\HttpException;
-use Plumber\Tests\Support\CallbackHandler;
-use Plumber\Tests\Support\Requests;
+use Plumber\{Http\Exception\HttpException, Tests\Support\CallbackHandler, Tests\Support\Requests};
 
 /**
  * @param array<string, string> $headers

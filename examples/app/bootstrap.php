@@ -3,63 +3,52 @@
 declare(strict_types=1);
 
 use App\Extension\ApiAuth\ApiAuth;
-use App\Extension\ApiAuth\Middleware\Authenticate;
-use App\Extension\ApiAuth\Middleware\RequireScope;
+use App\Extension\ApiAuth\Middleware\{Authenticate, RequireScope};
 use App\Extension\ApiAuth\ValueObject\ApiKeys;
 use App\Extension\Health\Check\DatabaseCheck;
 use App\Extension\Health\Health;
 use App\Extension\Idempotency\Idempotency;
 use App\Extension\Idempotency\Middleware\Idempotent;
-use App\Extension\Idempotency\Store\InMemoryIdempotencyStore;
-use App\Extension\Idempotency\Store\PdoIdempotencyStore;
+use App\Extension\Idempotency\Store\{InMemoryIdempotencyStore, PdoIdempotencyStore};
 use App\Extension\RateLimit\Middleware\Throttle;
 use App\Extension\RateLimit\RateLimiting;
-use App\Extension\RateLimit\Store\InMemoryRateLimitStore;
-use App\Extension\RateLimit\Store\PdoRateLimitStore;
-use App\Extension\RateLimit\Store\RedisRateLimitStore;
+use App\Extension\RateLimit\Store\{InMemoryRateLimitStore, PdoRateLimitStore, RedisRateLimitStore};
 use App\Extension\Tracing\Tracing;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use App\Extension\Webhooks\Webhooks;
 use App\Generated\User;
-use App\Http\Controller\EventController;
-use App\Http\Controller\HomeController;
-use App\Http\Controller\OrderController;
-use App\Http\Controller\PageController;
-use App\Http\Controller\TaskController;
-use App\Http\Controller\UserController;
-use App\Http\Controller\UserResourceController;
-use App\Http\Middleware\RequestId;
-use App\Http\Middleware\RequireApiKey;
+use App\Http\Controller\{
+    EventController,
+    HomeController,
+    OrderController,
+    PageController,
+    TaskController,
+    UserController,
+    UserResourceController
+};
+use App\Http\Middleware\{RequestId, RequireApiKey};
 use App\JsonApi\JsonApiMiddleware;
-use App\Order\Contract\OrderIntakeInterface;
-use App\Order\Contract\OrderRepositoryInterface;
+use App\Order\Contract\{OrderIntakeInterface, OrderRepositoryInterface};
 use App\Order\Event\OrderAccepted;
-use App\Order\Intake\InlineOrderIntake;
-use App\Order\Intake\QueuedOrderIntake;
-use App\Order\Repository\InMemoryOrderRepository;
-use App\Order\Repository\RedisOrderRepository;
+use App\Order\Intake\{InlineOrderIntake, QueuedOrderIntake};
+use App\Order\Repository\{InMemoryOrderRepository, RedisOrderRepository};
 use App\Shared\Contract\ClockInterface;
 use App\Shared\SystemClock;
 use App\Task\Contract\TaskRepositoryInterface;
 use App\Task\Repository\PdoTaskRepository;
 use App\User\Contract\UserRepositoryInterface;
 use App\User\Event\UserRegistered;
-use App\User\Listener\LogRegistration;
-use App\User\Listener\SendUserWebhook;
-use App\User\Repository\CachedUserRepository;
-use App\User\Repository\InMemoryUserRepository;
-use App\User\Repository\PdoUserRepository;
+use App\User\Listener\{LogRegistration, SendUserWebhook};
+use App\User\Repository\{CachedUserRepository, InMemoryUserRepository, PdoUserRepository};
 use Plumber\App;
 use Plumber\Container\Container;
 use Plumber\Database\Contract\DatabaseInterface;
 use Plumber\Database\Database;
 use Plumber\Database\Driver\MySql;
-use Plumber\Database\Error\InvalidSetting;
-use Plumber\Database\Error\MissingSetting;
+use Plumber\Database\Error\{InvalidSetting, MissingSetting};
 use Plumber\Events\Events;
 use Plumber\Middleware\JsonBodyParser;
-use Plumber\RabbitMq\EventPublisher;
-use Plumber\RabbitMq\RabbitMq;
+use Plumber\RabbitMq\{EventPublisher, RabbitMq};
 use Plumber\Redis\Redis;
 use Plumber\Routing\Router;
 use Predis\ClientInterface;

@@ -4,14 +4,9 @@ declare(strict_types=1);
 
 namespace App\Task\Contract;
 
-use App\Task\Dto\TaskDraft;
-use App\Task\Entity\Change;
-use App\Task\Entity\Task;
-use App\Task\Error\TaskConflict;
+use App\{Task\Dto\TaskDraft, Task\Entity\Change, Task\Entity\Task, Task\Error\TaskConflict};
 use DateTimeImmutable;
-use Plumber\Database\Error\LockNotAcquired;
-use Plumber\Database\Error\RowNotFound;
-use Plumber\Result\Result;
+use Plumber\{Database\Error\LockNotAcquired, Database\Error\RowNotFound, Result\Result};
 
 interface TaskRepositoryInterface
 {

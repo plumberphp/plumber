@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-use App\User\Dto\NewUser;
-use App\User\Error\EmailTaken;
-use App\User\Repository\InMemoryUserRepository;
+use App\{User\Dto\NewUser, User\Error\EmailTaken, User\Repository\InMemoryUserRepository};
 
 function exampleNewUser(string $name, string $email): NewUser
 {

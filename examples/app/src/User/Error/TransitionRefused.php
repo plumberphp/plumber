@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\User\Error;
 
-use App\User\Enum\UserAction;
-use App\User\Enum\UserStatus;
+use App\{User\Enum\UserAction, User\Enum\UserStatus};
 use Dudas\StateMachine\Blocker;
 
 /**

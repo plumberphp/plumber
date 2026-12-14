@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Realtime\Cbor;
-use App\Realtime\WebSocket\Frame;
-use App\Realtime\WebSocket\Opcode;
+use App\{Realtime\Cbor, Realtime\WebSocket\Frame, Realtime\WebSocket\Opcode};
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 

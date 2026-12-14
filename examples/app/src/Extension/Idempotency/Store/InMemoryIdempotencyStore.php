@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace App\Extension\Idempotency\Store;
 
 use App\Extension\Idempotency\Contract\IdempotencyStoreInterface;
-use App\Extension\Idempotency\Error\KeyReused;
-use App\Extension\Idempotency\Error\RequestInProgress;
+use App\Extension\Idempotency\Error\{KeyReused, RequestInProgress};
 use App\Extension\Idempotency\ValueObject\StoredResponse;
 use Plumber\Result\Result;
 
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use function Plumber\{Result\err, Result\ok};
 
 /**
  * One worker's keys, for tests and USER_STORAGE=memory. Workers don't share them: use PdoIdempotencyStore when more

@@ -5,16 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Controller;
 
 use App\Extension\RateLimit\Middleware\Throttle;
-use App\Order\Contract\OrderIntakeInterface;
-use App\Order\Contract\OrderRepositoryInterface;
+use App\Order\Contract\{OrderIntakeInterface, OrderRepositoryInterface};
 use App\Order\Enum\Marketplace;
 use InvalidArgumentException;
-use Plumber\Http\Enum\Method;
-use Plumber\Http\Exception\HttpException;
-use Plumber\Http\Responder;
-use Plumber\Routing\Attribute\Route;
-use Psr\Http\Message\ResponseInterface as Response;
-use Psr\Http\Message\ServerRequestInterface as Request;
+use Plumber\{Http\Enum\Method, Http\Exception\HttpException, Http\Responder, Routing\Attribute\Route};
+use Psr\{Http\Message\ResponseInterface as Response, Http\Message\ServerRequestInterface as Request};
 
 /**
  * Orders from marketplaces. The webhook only takes the payload off the request path and answers 202; intake and

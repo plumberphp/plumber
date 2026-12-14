@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 use App\Extension\RateLimit\Store\RedisRateLimitStore;
 use App\Order\Entity\Order;
-use App\Order\Enum\Marketplace;
-use App\Order\Enum\OrderStatus;
+use App\Order\Enum\{Marketplace, OrderStatus};
 use App\Order\Repository\RedisOrderRepository;
-use Plumber\RabbitMq\Worker;
-use Plumber\Tests\Support\Requests;
+use Plumber\{RabbitMq\Worker, Tests\Support\Requests};
 use Predis\Client;
 
 require_once __DIR__ . '/ExampleAppTest.php';

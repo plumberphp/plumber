@@ -4,28 +4,17 @@ declare(strict_types=1);
 
 namespace App\Http\Controller;
 
-use App\Http\Presenter\UserPresenter;
-use App\Http\Presenter\UserProblems;
-use App\JsonApi\ApiProblem;
-use App\JsonApi\CursorLinks;
-use App\JsonApi\JsonApiResponder;
-use App\JsonApi\PageQuery;
-use App\JsonApi\ResourceDocument;
+use App\Http\Presenter\{UserPresenter, UserProblems};
+use App\JsonApi\{ApiProblem, CursorLinks, JsonApiResponder, PageQuery, ResourceDocument};
 use App\Shared\Error\InvalidInput;
 use App\Shared\Validation\Validation;
 use App\User\Entity\User;
 use App\User\Enum\UserAction;
 use App\User\Error\VersionMismatch;
 use App\User\Lifecycle\UserLifecycle;
-use App\User\UseCase\GetUser;
-use App\User\UseCase\ListUsers;
-use App\User\UseCase\RegisterUser;
-use App\User\UseCase\UpdateUser;
-use Plumber\Http\Enum\Method;
-use Plumber\Routing\Attribute\Route;
-use Psr\Http\Message\ResponseFactoryInterface;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
+use App\User\UseCase\{GetUser, ListUsers, RegisterUser, UpdateUser};
+use Plumber\{Http\Enum\Method, Routing\Attribute\Route};
+use Psr\{Http\Message\ResponseFactoryInterface, Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
 use Respect\Validation\ValidatorBuilder as v;
 
 /**

@@ -6,12 +6,9 @@ namespace App\Extension\ApiAuth\Middleware;
 
 use App\Extension\ApiAuth\ValueObject\Principal;
 use LogicException;
-use Plumber\Http\Enum\Method;
-use Plumber\Http\Exception\HttpException;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\MiddlewareInterface;
-use Psr\Http\Server\RequestHandlerInterface;
+use Plumber\{Http\Enum\Method, Http\Exception\HttpException};
+use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
+use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
 
 /**
  * Group or route middleware: the authenticated principal must hold the scope for the request's method, or the answer

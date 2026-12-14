@@ -5,8 +5,7 @@ declare(strict_types=1);
 namespace App\Extension\ApiAuth;
 
 use App\Extension\ApiAuth\ValueObject\ApiKeys;
-use Plumber\App;
-use Plumber\Contract\ExtensionInterface;
+use Plumber\{App, Contract\ExtensionInterface};
 
 /**
  * API keys with scopes. Binds the keys; the app then puts Authenticate on a group and RequireScope on its routes:

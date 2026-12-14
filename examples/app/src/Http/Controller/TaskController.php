@@ -9,8 +9,7 @@ use App\Shared\Contract\ClockInterface;
 use App\Task\Contract\TaskRepositoryInterface;
 use App\Task\Dto\TaskDraft;
 use App\Task\Entity\Task;
-use App\Task\Error\InvalidTask;
-use App\Task\Error\TaskConflict;
+use App\Task\Error\{InvalidTask, TaskConflict};
 use Generator;
 use Plumber\Database\Error\LockNotAcquired;
 use Plumber\Http\Enum\Method;
@@ -18,8 +17,7 @@ use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Message\Response;
 use Plumber\Http\Responder;
 use Plumber\Routing\Attribute\Route;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
 
 /**
  * A realtime collection, Firebase style: read a snapshot with its cursor, write through REST, and tail the change

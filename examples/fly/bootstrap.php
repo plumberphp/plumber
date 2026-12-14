@@ -11,8 +11,7 @@ use Plumber\Database\ValueObject\Row;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Responder;
 use Plumber\Middleware\JsonBodyParser;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
 
 require __DIR__ . '/vendor/autoload.php';
 

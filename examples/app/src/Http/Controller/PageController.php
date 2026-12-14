@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controller;
 
-use Plumber\Http\Enum\Method;
-use Plumber\Http\Exception\HttpException;
-use Plumber\Http\Responder;
-use Plumber\Routing\Attribute\Route;
+use Plumber\{Http\Enum\Method, Http\Exception\HttpException, Http\Responder, Routing\Attribute\Route};
 use Psr\Http\Message\ResponseInterface;
 
 /**

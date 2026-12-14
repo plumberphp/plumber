@@ -8,10 +8,8 @@ use App\Extension\ApiAuth\ValueObject\Principal;
 use App\Extension\RateLimit\Contract\RateLimitStoreInterface;
 use App\Shared\Contract\ClockInterface;
 use Plumber\Http\Exception\HttpException;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\MiddlewareInterface;
-use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
+use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
 
 /**
  * At most $limit requests per caller in each $window seconds (a fixed window). Every answer carries the IETF

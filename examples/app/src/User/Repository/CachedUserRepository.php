@@ -16,8 +16,7 @@ use Plumber\Result\Result;
 use Psr\SimpleCache\CacheInterface;
 use Throwable;
 
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use function Plumber\{Result\err, Result\ok};
 
 /**
  * Read-through cache around any UserRepositoryInterface, on a PSR-16 cache (Redis in production: it is shared by

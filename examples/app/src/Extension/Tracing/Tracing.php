@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Extension\Tracing;
 
 use App\Extension\Tracing\Middleware\TraceRequests;
-use Plumber\App;
-use Plumber\Container\Container;
-use Plumber\Contract\ExtensionInterface;
+use Plumber\{App, Container\Container, Contract\ExtensionInterface};
 use Psr\Log\LoggerInterface;
 
 /**

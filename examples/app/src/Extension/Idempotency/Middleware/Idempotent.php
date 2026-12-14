@@ -6,17 +6,12 @@ namespace App\Extension\Idempotency\Middleware;
 
 use App\Extension\ApiAuth\ValueObject\Principal;
 use App\Extension\Idempotency\Contract\IdempotencyStoreInterface;
-use App\Extension\Idempotency\Error\KeyReused;
-use App\Extension\Idempotency\Error\RequestInProgress;
+use App\Extension\Idempotency\Error\{KeyReused, RequestInProgress};
 use App\Extension\Idempotency\ValueObject\StoredResponse;
 use App\Shared\Contract\ClockInterface;
 use Plumber\Http\Exception\HttpException;
-use Psr\Http\Message\ResponseFactoryInterface;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Message\StreamFactoryInterface;
-use Psr\Http\Server\MiddlewareInterface;
-use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Http\Message\{ResponseFactoryInterface, ResponseInterface, ServerRequestInterface, StreamFactoryInterface};
+use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
 use Throwable;
 
 /**

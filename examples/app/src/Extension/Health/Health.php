@@ -5,9 +5,7 @@ declare(strict_types=1);
 namespace App\Extension\Health;
 
 use App\Extension\Health\Contract\HealthCheckInterface;
-use Plumber\App;
-use Plumber\Contract\ExtensionInterface;
-use Plumber\Http\Responder;
+use Plumber\{App, Contract\ExtensionInterface, Http\Responder};
 use Psr\Http\Message\ResponseInterface;
 
 /**

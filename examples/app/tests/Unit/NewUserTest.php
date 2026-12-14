@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-use App\User\Dto\NewUser;
-use App\Shared\Error\InvalidInput;
+use App\{Shared\Error\InvalidInput, User\Dto\NewUser};
 
 /**
  * @param array<array-key, mixed> $input

@@ -6,10 +6,7 @@ namespace App\Http\Presenter;
 
 use App\JsonApi\ApiProblem;
 use App\Shared\Error\InvalidInput;
-use App\User\Error\EmailTaken;
-use App\User\Error\TransitionRefused;
-use App\User\Error\UserNotFound;
-use App\User\Error\VersionMismatch;
+use App\User\Error\{EmailTaken, TransitionRefused, UserNotFound, VersionMismatch};
 use Dudas\StateMachine\Blocker;
 use LogicException;
 

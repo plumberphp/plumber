@@ -4,15 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controller;
 
-use App\Realtime\Sse\EventStream;
-use App\Shared\Contract\ClockInterface;
-use App\Shared\Enum\TimeFormat;
+use App\{Realtime\Sse\EventStream, Shared\Contract\ClockInterface, Shared\Enum\TimeFormat};
 use Generator;
-use Plumber\Http\Enum\Method;
-use Plumber\Http\Message\Response;
-use Plumber\Routing\Attribute\Route;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
+use Plumber\{Http\Enum\Method, Http\Message\Response, Routing\Attribute\Route};
+use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
 
 final readonly class EventController
 {

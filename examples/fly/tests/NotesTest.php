@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-use Plumber\App;
-use Plumber\Tests\Support\Requests;
+use Plumber\{App, Tests\Support\Requests};
 use Psr\Http\Message\ResponseInterface;
 
 /**

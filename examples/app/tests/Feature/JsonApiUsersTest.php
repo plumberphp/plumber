@@ -2,10 +2,8 @@
 
 declare(strict_types=1);
 
-use Plumber\App;
-use Plumber\Tests\Support\Requests;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
+use Plumber\{App, Tests\Support\Requests};
+use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
 
 /**
  * /v1/users through the real bootstrap.php (exampleApp(), in-memory storage): the JSON:API document shapes, cursor

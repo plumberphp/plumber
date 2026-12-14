@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controller;
 
-use App\Http\Middleware\RequestId;
-use App\Shared\Contract\ClockInterface;
-use App\Shared\Enum\TimeFormat;
-use Plumber\Http\Enum\Method;
-use Plumber\Routing\Attribute\Route;
+use App\{Http\Middleware\RequestId, Shared\Contract\ClockInterface, Shared\Enum\TimeFormat};
+use Plumber\{Http\Enum\Method, Routing\Attribute\Route};
 use Psr\Http\Message\ServerRequestInterface;
 
 final readonly class HomeController

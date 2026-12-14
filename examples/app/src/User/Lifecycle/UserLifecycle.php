@@ -6,22 +6,15 @@ namespace App\User\Lifecycle;
 
 use App\User\Contract\UserRepositoryInterface;
 use App\User\Entity\User;
-use App\User\Enum\UserAction as A;
-use App\User\Enum\UserStatus as S;
-use App\User\Error\TransitionRefused;
-use App\User\Error\UserNotFound;
-use App\User\Error\VersionMismatch;
-use Dudas\StateMachine\Definition;
-use Dudas\StateMachine\Exception\ConcurrentTransitionException;
-use Dudas\StateMachine\Exception\GuardRejectedException;
-use Dudas\StateMachine\Machine;
+use App\User\Enum\{UserAction as A, UserStatus as S};
+use App\User\Error\{TransitionRefused, UserNotFound, VersionMismatch};
+use Dudas\StateMachine\{Definition, Machine, TransitionContext};
+use Dudas\StateMachine\Exception\{ConcurrentTransitionException, GuardRejectedException};
 use Dudas\StateMachine\Store\AtomicCallbackStore;
-use Dudas\StateMachine\TransitionContext;
 use LogicException;
 use Plumber\Result\Result;
 
-use function Dudas\StateMachine\because;
-use function Dudas\StateMachine\on;
+use function Dudas\{StateMachine\because, StateMachine\on};
 use function Plumber\Result\err;
 
 /**

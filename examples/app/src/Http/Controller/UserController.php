@@ -7,16 +7,14 @@ namespace App\Http\Controller;
 use App\Shared\Error\InvalidInput;
 use App\User\Contract\UserRepositoryInterface;
 use App\User\Entity\User;
-use App\User\Error\EmailTaken;
-use App\User\Error\UserNotFound;
+use App\User\Error\{EmailTaken, UserNotFound};
 use App\User\UseCase\RegisterUser;
 use Plumber\Http\Enum\Method;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Responder;
 use Plumber\Routing\Attribute\Route;
 use Plumber\Routing\Contract\RouterInterface;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
 
 /**
  * Constructor injection of interfaces (UserRepositoryInterface, RouterInterface) and services (Responder,

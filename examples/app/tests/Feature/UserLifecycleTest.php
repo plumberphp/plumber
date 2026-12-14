@@ -3,14 +3,11 @@
 declare(strict_types=1);
 
 use App\User\Entity\User;
-use App\User\Enum\UserAction;
-use App\User\Enum\UserStatus;
-use App\User\Error\TransitionRefused;
-use App\User\Error\VersionMismatch;
+use App\User\Enum\{UserAction, UserStatus};
+use App\User\Error\{TransitionRefused, VersionMismatch};
 use App\User\Lifecycle\UserLifecycle;
 use App\User\Repository\InMemoryUserRepository;
-use Plumber\App;
-use Plumber\Tests\Support\Requests;
+use Plumber\{App, Tests\Support\Requests};
 use Psr\Http\Message\ResponseInterface;
 
 /**

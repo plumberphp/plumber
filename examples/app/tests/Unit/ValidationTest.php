@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Shared\Error\InvalidInput;
-use App\Shared\Validation\Validation;
+use App\{Shared\Error\InvalidInput, Shared\Validation\Validation};
 use Respect\Validation\ValidatorBuilder as v;
 
 describe('Validation', function (): void {

@@ -8,9 +8,7 @@ use App\Shared\Error\InvalidInput;
 use App\User\Contract\UserRepositoryInterface;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
-use App\User\Error\EmailTaken;
-use App\User\Error\UserNotFound;
-use App\User\Error\VersionMismatch;
+use App\User\Error\{EmailTaken, UserNotFound, VersionMismatch};
 use Plumber\Result\Result;
 
 /**

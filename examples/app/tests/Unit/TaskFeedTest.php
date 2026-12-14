@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Http\Controller\PageController;
-use App\Http\Controller\TaskController;
+use App\Http\Controller\{PageController, TaskController};
 use App\Shared\Contract\ClockInterface;
 use App\Task\Contract\TaskRepositoryInterface;
 use App\Task\Dto\TaskDraft;

@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Order\Repository;
 
-use App\Order\Contract\OrderRepositoryInterface;
-use App\Order\Entity\Order;
-use App\Order\Enum\Marketplace;
+use App\{Order\Contract\OrderRepositoryInterface, Order\Entity\Order, Order\Enum\Marketplace};
 use Override;
 
 /** Orders live in the worker: fine for a quick try and the tests, not across processes (the queue worker is one). */

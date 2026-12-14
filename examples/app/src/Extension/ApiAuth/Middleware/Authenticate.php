@@ -4,13 +4,10 @@ declare(strict_types=1);
 
 namespace App\Extension\ApiAuth\Middleware;
 
-use App\Extension\ApiAuth\ValueObject\ApiKeys;
-use App\Extension\ApiAuth\ValueObject\Principal;
+use App\{Extension\ApiAuth\ValueObject\ApiKeys, Extension\ApiAuth\ValueObject\Principal};
 use Plumber\Http\Exception\HttpException;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\MiddlewareInterface;
-use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
+use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
 
 /**
  * Bearer authentication (RFC 6750) against ApiKeys: a known key puts its Principal on the request, anything else is

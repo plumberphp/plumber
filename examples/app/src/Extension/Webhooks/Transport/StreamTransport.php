@@ -4,12 +4,10 @@ declare(strict_types=1);
 
 namespace App\Extension\Webhooks\Transport;
 
-use App\Extension\Webhooks\Contract\WebhookTransportInterface;
-use App\Extension\Webhooks\Error\DeliveryFailed;
+use App\{Extension\Webhooks\Contract\WebhookTransportInterface, Extension\Webhooks\Error\DeliveryFailed};
 use Plumber\Result\Result;
 
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use function Plumber\{Result\err, Result\ok};
 
 /**
  * PHP's HTTP stream wrapper: no dependency, a short timeout, no redirects (a receiver that moves should say so in

@@ -8,13 +8,8 @@ use App\Extension\Webhooks\Contract\WebhookTransportInterface;
 use App\Extension\Webhooks\Middleware\VerifyWebhook;
 use App\Extension\Webhooks\Transport\StreamTransport;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
-use Plumber\App;
-use Plumber\Container\Container;
-use Plumber\Contract\ExtensionInterface;
-use Plumber\Routing\Router;
-use Psr\Http\Message\ResponseFactoryInterface;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
+use Plumber\{App, Container\Container, Contract\ExtensionInterface, Routing\Router};
+use Psr\Http\Message\{ResponseFactoryInterface, ResponseInterface, ServerRequestInterface};
 use Psr\Log\LoggerInterface;
 
 /**

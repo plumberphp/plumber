@@ -2,9 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Http\Controller\EventController;
-use App\Realtime\Sse\EventStream;
-use App\Shared\Contract\ClockInterface;
+use App\{Http\Controller\EventController, Realtime\Sse\EventStream, Shared\Contract\ClockInterface};
 use Plumber\Http\Factory\HttpFactory;
 
 describe('EventStream', function (): void {

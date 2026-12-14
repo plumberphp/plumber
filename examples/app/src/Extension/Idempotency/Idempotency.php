@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace App\Extension\Idempotency;
 
-use App\Extension\Idempotency\Contract\IdempotencyStoreInterface;
-use App\Extension\Idempotency\Store\PdoIdempotencyStore;
-use Plumber\App;
-use Plumber\Container\Container;
-use Plumber\Contract\ExtensionInterface;
+use App\{Extension\Idempotency\Contract\IdempotencyStoreInterface, Extension\Idempotency\Store\PdoIdempotencyStore};
+use Plumber\{App, Container\Container, Contract\ExtensionInterface};
 
 /**
  * Binds the store the Idempotent middleware keeps its keys in; add the middleware to the routes that need it:

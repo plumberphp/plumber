@@ -8,8 +8,7 @@ use App\Extension\Webhooks\Error\InvalidSignature;
 use InvalidArgumentException;
 use Plumber\Result\Result;
 
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use function Plumber\{Result\err, Result\ok};
 
 /**
  * A Standard Webhooks secret (https://www.standardwebhooks.com): "whsec_" and base64 key bytes. A message is

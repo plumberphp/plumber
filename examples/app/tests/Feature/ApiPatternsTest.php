@@ -3,30 +3,21 @@
 declare(strict_types=1);
 
 use App\Extension\Idempotency\Contract\IdempotencyStoreInterface;
-use App\Extension\Idempotency\Error\KeyReused;
-use App\Extension\Idempotency\Error\RequestInProgress;
-use App\Extension\Idempotency\Store\InMemoryIdempotencyStore;
-use App\Extension\Idempotency\Store\PdoIdempotencyStore;
+use App\Extension\Idempotency\Error\{KeyReused, RequestInProgress};
+use App\Extension\Idempotency\Store\{InMemoryIdempotencyStore, PdoIdempotencyStore};
 use App\Extension\Idempotency\ValueObject\StoredResponse;
 use App\Extension\RateLimit\Contract\RateLimitStoreInterface;
-use App\Extension\RateLimit\Store\InMemoryRateLimitStore;
-use App\Extension\RateLimit\Store\PdoRateLimitStore;
+use App\Extension\RateLimit\Store\{InMemoryRateLimitStore, PdoRateLimitStore};
 use App\Extension\Webhooks\Contract\WebhookTransportInterface;
-use App\Extension\Webhooks\Error\DeliveryFailed;
-use App\Extension\Webhooks\Error\InvalidSignature;
+use App\Extension\Webhooks\Error\{DeliveryFailed, InvalidSignature};
 use App\Extension\Webhooks\Transport\StreamTransport;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use App\Extension\Webhooks\WebhookSender;
 use App\Shared\Contract\ClockInterface;
-use Plumber\App;
-use Plumber\Database\Database;
-use Plumber\Database\Driver\Sqlite;
-use Plumber\Result\Result;
-use Plumber\Tests\Support\Requests;
+use Plumber\{App, Database\Database, Database\Driver\Sqlite, Result\Result, Tests\Support\Requests};
 use Psr\Http\Message\ResponseInterface;
 
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use function Plumber\{Result\err, Result\ok};
 
 /**
  * Idempotency-Key, rate limits and signed webhooks: through bootstrap.php for what a client sees, on the stores

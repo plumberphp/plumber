@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\JsonApi;
 
-use App\Shared\Error\InvalidInput;
-use App\Shared\Validation\Validation;
+use App\{Shared\Error\InvalidInput, Shared\Validation\Validation};
 use Psr\Http\Message\ServerRequestInterface;
 use Respect\Validation\ValidatorBuilder as v;
 

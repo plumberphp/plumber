@@ -8,14 +8,11 @@ use App\User\Contract\UserRepositoryInterface;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Enum\UserStatus;
-use App\User\Error\EmailTaken;
-use App\User\Error\UserNotFound;
-use App\User\Error\VersionMismatch;
+use App\User\Error\{EmailTaken, UserNotFound, VersionMismatch};
 use DateTimeImmutable;
 use Plumber\Result\Result;
 
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use function Plumber\{Result\err, Result\ok};
 
 /**
  * A drop-in UserRepositoryInterface without a database (USER_STORAGE=memory). Its state lives as long

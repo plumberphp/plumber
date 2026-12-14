@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\User\UseCase;
 
-use App\User\Contract\UserRepositoryInterface;
-use App\User\Entity\User;
-use App\User\Error\UserNotFound;
+use App\{User\Contract\UserRepositoryInterface, User\Entity\User, User\Error\UserNotFound};
 use Plumber\Result\Result;
 
 /**

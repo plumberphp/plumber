@@ -2,10 +2,7 @@
 
 declare(strict_types=1);
 
-use App\Realtime\Cbor;
-use App\Realtime\WebSocket\Frame;
-use App\Realtime\WebSocket\Opcode;
-use App\Realtime\WebSocket\Server;
+use App\{Realtime\Cbor, Realtime\WebSocket\Frame, Realtime\WebSocket\Opcode, Realtime\WebSocket\Server};
 
 /**
  * A client on a real socket against the Server in the same process: the test pumps server->tick() between its

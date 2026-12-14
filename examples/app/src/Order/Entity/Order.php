@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Order\Entity;
 
-use App\Order\Enum\Marketplace;
-use App\Order\Enum\OrderStatus;
+use App\{Order\Enum\Marketplace, Order\Enum\OrderStatus};
 
 final readonly class Order
 {

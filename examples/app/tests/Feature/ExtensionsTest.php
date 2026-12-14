@@ -2,21 +2,16 @@
 
 declare(strict_types=1);
 
-use App\Extension\ApiAuth\ValueObject\ApiKeys;
-use App\Extension\ApiAuth\ValueObject\Principal;
+use App\Extension\ApiAuth\ValueObject\{ApiKeys, Principal};
 use App\Extension\Health\Contract\HealthCheckInterface;
 use App\Extension\Health\Error\CheckFailed;
 use App\Extension\Health\Health;
 use App\Extension\Tracing\Tracing;
 use App\Extension\Tracing\ValueObject\TraceContext;
-use Plumber\App;
-use Plumber\Result\Result;
-use Plumber\Tests\Support\ErrorLog;
-use Plumber\Tests\Support\Requests;
+use Plumber\{App, Result\Result, Tests\Support\ErrorLog, Tests\Support\Requests};
 use Psr\Http\Message\ServerRequestInterface;
 
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use function Plumber\{Result\err, Result\ok};
 
 /**
  * The example's extensions, each on an App of its own: what they register, and what a client sees.

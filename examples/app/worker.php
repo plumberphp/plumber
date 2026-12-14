@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-use Plumber\App;
-use Plumber\FrankenPhp\FrankenPhpWorkerRuntime;
+use Plumber\{App, FrankenPhp\FrankenPhpWorkerRuntime};
 use Psr\Log\LoggerInterface;
 
 // FrankenPHP worker entry: loaded once per worker (see docker/caddy/worker.caddyfile), never by a browser.

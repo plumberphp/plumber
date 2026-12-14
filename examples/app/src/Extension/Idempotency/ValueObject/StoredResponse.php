@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Extension\Idempotency\ValueObject;
 
-use Psr\Http\Message\ResponseFactoryInterface;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\StreamFactoryInterface;
+use Psr\{Http\Message\ResponseFactoryInterface, Http\Message\ResponseInterface, Http\Message\StreamFactoryInterface};
 
 /**
  * A response as it was first sent, kept to send again to a retry.

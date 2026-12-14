@@ -2,8 +2,7 @@
 
 declare(strict_types=1);
 
-use Plumber\App;
-use Plumber\Runtime\SapiRuntime;
+use Plumber\{App, Runtime\SapiRuntime};
 use Psr\Log\LoggerInterface;
 
 /** @var App $app */

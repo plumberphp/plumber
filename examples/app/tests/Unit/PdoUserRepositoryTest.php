@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
-use App\User\Error\EmailTaken;
-use App\User\Error\UserNotFound;
+use App\User\Error\{EmailTaken, UserNotFound};
 use App\User\Repository\PdoUserRepository;
-use Plumber\Database\Database;
-use Plumber\Database\Driver\Sqlite;
+use Plumber\{Database\Database, Database\Driver\Sqlite};
 
 /**
  * The repository on a private in-memory SQLite database, so no server is needed. This pins the SQL and the mapping

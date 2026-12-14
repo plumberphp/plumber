@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Order\Intake;
 
-use App\Order\Contract\OrderIntakeInterface;
-use App\Order\Enum\Marketplace;
-use App\Order\Job\IntakeOrder;
+use App\{Order\Contract\OrderIntakeInterface, Order\Enum\Marketplace, Order\Job\IntakeOrder};
 use Override;
 use Plumber\RabbitMq\Jobs;
 

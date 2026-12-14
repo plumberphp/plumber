@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Order\Contract;
 
-use App\Order\Entity\Order;
-use App\Order\Enum\Marketplace;
+use App\{Order\Entity\Order, Order\Enum\Marketplace};
 
 interface OrderRepositoryInterface
 {

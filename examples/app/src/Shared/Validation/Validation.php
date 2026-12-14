@@ -6,11 +6,9 @@ namespace App\Shared\Validation;
 
 use App\Shared\Error\InvalidInput;
 use Plumber\Result\Result;
-use Respect\Validation\Validator;
-use Respect\Validation\ValidatorBuilder;
+use Respect\{Validation\Validator, Validation\ValidatorBuilder};
 
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use function Plumber\{Result\err, Result\ok};
 
 /**
  * Respect\Validation wired into Result: Ok with the input when every rule passes, Err(InvalidInput) with one message

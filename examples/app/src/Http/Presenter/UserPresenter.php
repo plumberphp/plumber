@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Presenter;
 
-use App\JsonApi\ResourceObject;
-use App\User\Entity\User;
+use App\{JsonApi\ResourceObject, User\Entity\User};
 use DateTimeInterface;
 use Plumber\Routing\Router;
 

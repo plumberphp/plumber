@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace App\Order\Job;
 
-use App\Order\Contract\OrderRepositoryInterface;
-use App\Order\Enum\Marketplace;
-use App\Order\Event\OrderAccepted;
+use App\{Order\Contract\OrderRepositoryInterface, Order\Enum\Marketplace, Order\Event\OrderAccepted};
 use Psr\EventDispatcher\EventDispatcherInterface as Events;
 
 /**

@@ -2,11 +2,8 @@
 
 declare(strict_types=1);
 
-use Plumber\App;
-use Plumber\Tests\Support\ErrorLog;
-use Plumber\Tests\Support\Requests;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
+use Plumber\{App, Tests\Support\ErrorLog, Tests\Support\Requests};
+use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
 
 /**
  * examples/app/bootstrap.php is the composition root the docs show: its route table, middleware order and bindings only

@@ -5,16 +5,11 @@ declare(strict_types=1);
 namespace App\Extension\Idempotency\Store;
 
 use App\Extension\Idempotency\Contract\IdempotencyStoreInterface;
-use App\Extension\Idempotency\Error\KeyReused;
-use App\Extension\Idempotency\Error\RequestInProgress;
+use App\Extension\Idempotency\Error\{KeyReused, RequestInProgress};
 use App\Extension\Idempotency\ValueObject\StoredResponse;
-use Plumber\Database\Contract\DatabaseInterface;
-use Plumber\Database\Error\RowNotFound;
-use Plumber\Database\ValueObject\Row;
-use Plumber\Result\Result;
+use Plumber\{Database\Contract\DatabaseInterface, Database\Error\RowNotFound, Database\ValueObject\Row, Result\Result};
 
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use function Plumber\{Result\err, Result\ok};
 
 /**
  * Keys in the idempotency_keys table (database/004_api_patterns.sql), shared by every worker. The primary key makes

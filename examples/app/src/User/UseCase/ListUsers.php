@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace App\User\UseCase;
 
-use App\JsonApi\Page;
-use App\JsonApi\PageQuery;
-use App\User\Contract\UserRepositoryInterface;
-use App\User\Entity\User;
+use App\{JsonApi\Page, JsonApi\PageQuery, User\Contract\UserRepositoryInterface, User\Entity\User};
 
 /**
  * One page of users. Asks the repository for one row more than the page: the extra row says whether another page lies

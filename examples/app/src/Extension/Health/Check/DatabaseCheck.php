@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace App\Extension\Health\Check;
 
-use App\Extension\Health\Contract\HealthCheckInterface;
-use App\Extension\Health\Error\CheckFailed;
+use App\{Extension\Health\Contract\HealthCheckInterface, Extension\Health\Error\CheckFailed};
 use PDOException;
-use Plumber\Database\Contract\DatabaseInterface;
-use Plumber\Result\Result;
+use Plumber\{Database\Contract\DatabaseInterface, Result\Result};
 
 use function Plumber\Result\err;
 

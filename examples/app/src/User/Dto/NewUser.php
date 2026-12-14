@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace App\User\Dto;
 
-use App\Shared\Error\InvalidInput;
-use App\Shared\Validation\Validation;
+use App\{Shared\Error\InvalidInput, Shared\Validation\Validation};
 use Plumber\Result\Result;
-use Respect\Validation\Validator;
-use Respect\Validation\ValidatorBuilder as v;
+use Respect\{Validation\Validator, Validation\ValidatorBuilder as v};
 
 final readonly class NewUser
 {

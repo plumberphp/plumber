@@ -7,8 +7,7 @@ namespace App\Task\Dto;
 use App\Task\Error\InvalidTask;
 use Plumber\Result\Result;
 
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use function Plumber\{Result\err, Result\ok};
 
 /**
  * A validated write: the new title and state, and the revision it is based on (0: create).

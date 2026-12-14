@@ -6,10 +6,8 @@ namespace App\JsonApi;
 
 use Override;
 use Plumber\Http\Exception\HttpException;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
-use Psr\Http\Server\MiddlewareInterface;
-use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
+use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
 
 /**
  * The JSON:API edge of a route group: refuses a request body in another media type (415), and renders every

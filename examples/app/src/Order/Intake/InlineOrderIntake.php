@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace App\Order\Intake;
 
-use App\Order\Contract\OrderIntakeInterface;
-use App\Order\Contract\OrderRepositoryInterface;
+use App\Order\Contract\{OrderIntakeInterface, OrderRepositoryInterface};
 use App\Order\Entity\Order;
-use App\Order\Enum\Marketplace;
-use App\Order\Enum\OrderStatus;
+use App\Order\Enum\{Marketplace, OrderStatus};
 use App\Order\Event\OrderAccepted;
 use Override;
 use Psr\EventDispatcher\EventDispatcherInterface as Events;

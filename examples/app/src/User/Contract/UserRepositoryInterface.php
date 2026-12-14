@@ -7,9 +7,7 @@ namespace App\User\Contract;
 use App\User\Dto\NewUser;
 use App\User\Entity\User;
 use App\User\Enum\UserStatus;
-use App\User\Error\EmailTaken;
-use App\User\Error\UserNotFound;
-use App\User\Error\VersionMismatch;
+use App\User\Error\{EmailTaken, UserNotFound, VersionMismatch};
 use DateTimeImmutable;
 use Plumber\Result\Result;
 

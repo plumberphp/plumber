@@ -8,9 +8,7 @@ use App\Extension\RateLimit\Contract\RateLimitStoreInterface;
 use App\Extension\RateLimit\Middleware\Throttle;
 use App\Extension\RateLimit\Store\PdoRateLimitStore;
 use App\Shared\Contract\ClockInterface;
-use Plumber\App;
-use Plumber\Container\Container;
-use Plumber\Contract\ExtensionInterface;
+use Plumber\{App, Container\Container, Contract\ExtensionInterface};
 
 /**
  * Binds the Throttle middleware with its limit, and the store it counts in; add Throttle to the routes it limits:
