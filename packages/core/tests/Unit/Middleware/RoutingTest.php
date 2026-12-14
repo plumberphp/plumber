@@ -17,6 +17,8 @@ use Plumber\Tests\Support\CallbackHandler;
 use Plumber\Tests\Support\Requests;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 
 describe('RoutingMiddleware', function (): void {
     it('stores the RouteMatch as a request attribute', function (): void {
@@ -123,5 +125,102 @@ describe('RouteHandler', function (): void {
 
         expect(plumberRouteHandler()->handle($request)->getStatusCode())->toBe(403)
             ->and($called)->toBeFalse();
+    });
+
+    it('builds the pipeline of a route once, however many requests it serves', function (): void {
+        $handler = plumberRouteHandler();
+        $route = new Route([Method::Get], '/x/{id}', static fn(int $id): string => "id={$id}");
+        $route->middleware(static fn(ServerRequestInterface $r, $h): ResponseInterface => $h->handle($r));
+        $pipelines = static fn(): WeakMap => new ReflectionProperty($handler, 'pipelines')->getValue($handler);
+
+        foreach (['1', '2', '3'] as $id) {
+            $request = Requests::make('GET', "/x/{$id}")
+                ->withAttribute(RouteMatch::class, new RouteMatch($route, ['id' => $id]));
+
+            expect((string) $handler->handle($request)->getBody())->toBe("id={$id}");
+        }
+
+        $first = $pipelines()[$route][1];
+        $handler->handle(Requests::make('GET', '/x/4')->withAttribute(RouteMatch::class, new RouteMatch($route, ['id' => '4'])));
+
+        expect($pipelines())->toHaveCount(1)->and($pipelines()[$route][1])->toBe($first);
+    });
+
+    it('keeps no pipeline for a route without middleware', function (): void {
+        $handler = plumberRouteHandler();
+        $route = new Route([Method::Get], '/x', static fn(): string => 'x');
+        $handler->handle(Requests::make('GET', '/x')->withAttribute(RouteMatch::class, new RouteMatch($route, [])));
+
+        expect(new ReflectionProperty($handler, 'pipelines')->getValue($handler))->toHaveCount(0);
+    });
+
+    it('is freed with its pipelines, without a gc run', function (): void {
+        $handler = plumberRouteHandler();
+        $route = new Route([Method::Get], '/x', static fn(): string => 'x');
+        $route->middleware(static fn(ServerRequestInterface $r, $h): ResponseInterface => $h->handle($r));
+        $handler->handle(Requests::make('GET', '/x')->withAttribute(RouteMatch::class, new RouteMatch($route, [])));
+        $weak = WeakReference::create($handler);
+        $pipelines = new ReflectionProperty($handler, 'pipelines')->getValue($handler);
+        $weakPipelines = WeakReference::create($pipelines);
+        unset($handler, $pipelines);
+
+        expect($weak->get())->toBeNull()->and($weakPipelines->get())->toBeNull();
+    });
+
+    it('hands the handler the match of the request the middleware passes on', function (): void {
+        $route = new Route([Method::Get], '/x/{id}', static fn(int $id): string => "id={$id}");
+        $route->middleware(
+            static fn(ServerRequestInterface $r, $h): ResponseInterface => $h->handle(
+                $r->withAttribute(RouteMatch::class, new RouteMatch($r->getAttribute(RouteMatch::class)->route, ['id' => '9']))
+                    ->withAttribute('seen', true),
+            ),
+        );
+        $request = Requests::make('GET', '/x/5')->withAttribute(RouteMatch::class, new RouteMatch($route, ['id' => '5']));
+
+        expect((string) plumberRouteHandler()->handle($request)->getBody())->toBe('id=9');
+    });
+
+    it('refuses a RouteMatch swapped for another route by a middleware, and does not run its handler', function (): void {
+        $other = new Route([Method::Get], '/admin', static fn(): string => 'admin');
+        $route = new Route([Method::Get], '/x', static fn(): string => 'x');
+        $route->middleware(
+            static fn(ServerRequestInterface $r, $h): ResponseInterface => $h->handle(
+                $r->withAttribute(RouteMatch::class, new RouteMatch($other, [])),
+            ),
+        );
+        $request = Requests::make('GET', '/x')->withAttribute(RouteMatch::class, new RouteMatch($route, []));
+
+        expect(fn() => plumberRouteHandler()->handle($request))
+            ->toThrow(LogicException::class, 'The RouteMatch was replaced by a middleware');
+    });
+
+    it('resolves class-name middleware from the container on every request', function (): void {
+        $middleware = new class implements MiddlewareInterface {
+            public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+            {
+                return $handler->handle($request);
+            }
+        };
+        $container = new ArrayContainer(['mw' => $middleware]);
+        $route = new Route([Method::Get], '/x', static fn(): string => 'x');
+        $route->middleware('mw');
+        $handler = new RouteHandler($container, new HandlerInvoker($container, new Responder()));
+
+        foreach ([1, 2, 3] as $_) {
+            $handler->handle(Requests::make('GET', '/x')->withAttribute(RouteMatch::class, new RouteMatch($route, [])));
+        }
+
+        expect($container->gets)->toBe(3);
+    });
+
+    it('rebuilds the pipeline when the route gets more middleware', function (): void {
+        $handler = plumberRouteHandler();
+        $route = new Route([Method::Get], '/x', static fn(): string => 'x');
+        $route->middleware(static fn(ServerRequestInterface $r, $h): ResponseInterface => $h->handle($r));
+        $request = Requests::make('GET', '/x')->withAttribute(RouteMatch::class, new RouteMatch($route, []));
+        $handler->handle($request);
+        $route->middleware(static fn(ServerRequestInterface $r, $h): ResponseInterface => $h->handle($r)->withHeader('X-Late', '1'));
+
+        expect($handler->handle($request)->getHeaderLine('X-Late'))->toBe('1');
     });
 });
