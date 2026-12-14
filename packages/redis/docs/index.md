@@ -15,7 +15,7 @@ composer require plumberphp/redis
 ```php
 use Plumber\Redis\Redis;
 
-$app->extend(new Redis('redis://:secret@redis:6379/0', maxAttempts: 5, backoffMs: 2_000));
+$app->extend(new Redis('redis://:secret@redis:6379/0', maxAttempts: 5, backoffMs: 2_000, maxBackoffMs: 600_000));
 ```
 
 Bound unless you bound it first: `Predis\ClientInterface` and `Psr\SimpleCache\CacheInterface` (a `Cache`). Always
@@ -35,6 +35,7 @@ $cache->getMultiple(['a', 'b'], default: null);
 
 Values are stored as **JSON**: null, scalars and arrays (an object comes back as an array, or as its
 `jsonSerialize()`). Nothing is ever `unserialize()`d from Redis, so a poisoned key cannot instantiate classes.
+A stored value that is not valid JSON (written by something else) reads as a miss: `get()` returns the default.
 Keys follow PSR-16 (no `{}()/\@:`; use `.` or `_` as separators). Everything lives under the prefix
 `plumber:cache:`, and `clear()` removes only that prefix, never the rest of the database.
 
@@ -59,8 +60,12 @@ The handler is an invokable class (`__invoke(array $payload)`) built by the cont
 
 - **At least once.** A crash after the handler and before removal runs the job again: make handlers idempotent.
 - After a crash, call `$queue->recover('q')` once at start-up to put the half-done job back. Only do that with one
-  worker per queue: it cannot tell a dead worker's job from a live one's.
-- A failing job is retried after `backoffMs << attempt`, up to `maxAttempts` runs, then moved to `failed`.
+  worker per queue: it cannot tell a dead worker's job from a live one's. The crash counts as an attempt, so a job
+  that kills its worker every time ends in `failed` after `maxAttempts` runs instead of blocking the queue; the
+  return value is the jobs put back (those out of attempts are not counted).
+- A failing job is retried after `backoffMs << (attempt - 1)` (1 s, 2 s, 4 s … by default; the shift stops at 20),
+  capped at `maxBackoffMs` (an hour by default), up to `maxAttempts` runs, then moved to `failed`.
+- An entry that is not a job envelope is logged and parked in `failed` as `{raw, error}`; `recover()` hands it back to the worker, which parks it, so it never loops.
 
 Choose RabbitMQ over this when you need several consumers per message (events fan-out), routing, per-message
 acknowledgements across many workers, or broker-side persistence guarantees; Redis when you already run it and the
