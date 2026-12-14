@@ -35,6 +35,9 @@ final class ScriptedPdo extends PDO
 
     public ?PDOException $executeFailure = null;
 
+    /** Thrown by the next execute() only */
+    public ?PDOException $nextExecuteFailure = null;
+
     public ?PDOException $bindFailure = null;
 
     public ?PDOException $commitFailure = null;
@@ -70,6 +73,17 @@ final class ScriptedPdo extends PDO
     {
         $e = new PDOException('MySQL server has gone away');
         $e->errorInfo = [$sqlState, $driverCode, 'MySQL server has gone away'];
+
+        return $e;
+    }
+
+    /** What pdo_pgsql throws from execute() when a migration changed the columns a prepared statement returns. */
+    public static function cachedPlanChanged(): PDOException
+    {
+        $detail = 'ERROR:  cached plan must not change result type';
+        $e = new PDOException("SQLSTATE[0A000]: Feature not supported: 7 {$detail}");
+        $e->errorInfo = ['0A000', 7, $detail];
+        new \ReflectionProperty(\Exception::class, 'code')->setValue($e, '0A000');
 
         return $e;
     }
