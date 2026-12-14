@@ -29,10 +29,10 @@ final class CompiledMatcher
     {
         if (!isset($this->tables[$method->value])) {
             $routes = array_filter($this->routes, static fn(Route $route): bool => $route->allows($method));
-            // Every route allows it (an API of GETs, say): keep the one list rather than a copy of it.
-            $this->tables[$method->value] = MethodTable::of(
-                count($routes) === count($this->routes) ? $this->routes : $routes,
-            );
+            // Every route allows it (an API of GETs, say): its table is the one of all routes, shared, not rebuilt.
+            $this->tables[$method->value] = count($routes) === count($this->routes)
+                ? $this->all()
+                : MethodTable::of($routes);
         }
 
         return $this->tables[$method->value]->find($path);
@@ -44,8 +44,11 @@ final class CompiledMatcher
      */
     public function any(string $path): bool
     {
-        $this->tables['*'] ??= MethodTable::of($this->routes);
+        return $this->all()->find($path) !== null;
+    }
 
-        return $this->tables['*']->find($path) !== null;
+    private function all(): MethodTable
+    {
+        return $this->tables['*'] ??= MethodTable::of($this->routes);
     }
 }

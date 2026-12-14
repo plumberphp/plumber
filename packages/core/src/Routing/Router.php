@@ -56,7 +56,9 @@ final class Router implements RouterInterface
      */
     public function map(Method|array $methods, string $path, Closure|array|string $handler): Route
     {
-        $path = '/' . trim($this->prefix . '/' . trim($path, characters: '/'), characters: '/');
+        $path = $this->prefix === ''
+            ? '/' . trim($path, characters: '/')
+            : '/' . trim($this->prefix . '/' . trim($path, characters: '/'), characters: '/');
         // One shared list per method instead of a new array per route.
         $route = new Route(
             is_array($methods) ? $methods : self::ONE[$methods->value],
