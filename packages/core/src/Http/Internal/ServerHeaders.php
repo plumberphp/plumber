@@ -10,9 +10,7 @@ use function array_keys;
 use function base64_encode;
 use function is_string;
 use function preg_grep;
-use function str_replace;
-use function str_starts_with;
-use function strtolower;
+use function strtr;
 use function substr;
 use function trim;
 use function ucwords;
@@ -24,6 +22,10 @@ use function ucwords;
  */
 final class ServerHeaders
 {
+    private const string UPPER_SNAKE = '_ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+
+    private const string LOWER_KEBAB = '-abcdefghijklmnopqrstuvwxyz';
+
     private const string HEADER_KEY = '/^(?:HTTP_|CONTENT_(?:TYPE|LENGTH)\z)/';
 
     /**
@@ -36,12 +38,15 @@ final class ServerHeaders
      */
     public static function from(array $server, string $host = ''): Headers
     {
-        $entries = [];
+        // Host first, then Authorization's slot (dropped below if nothing fills it), then the rest in $_SERVER order:
+        // the entries are never rebuilt to move one to the front.
+        $entries = $host === '' ? ['authorization' => null] : ['host' => ['Host', [$host]], 'authorization' => null];
         $authorized = false;
 
         // $_SERVER holds every environment variable too (50 entries and more under FrankenPHP), and few of them are
         // headers: preg_grep() picks those in C, a PHP loop over all of them cost a request about 3 µs.
-        // Keys can be ints ($_SERVER is writable): those never match.
+        // Keys can be ints ($_SERVER is writable): those never match, so a key here is a string.
+        /** @var list<string>|false $keys */
         $keys = preg_grep(self::HEADER_KEY, array_keys($server));
         foreach ($keys === false ? [] : $keys as $key) {
             $value = $server[$key];
@@ -49,36 +54,39 @@ final class ServerHeaders
                 continue;
             }
 
-            $name = str_starts_with((string) $key, 'HTTP_') ? substr((string) $key, offset: 5) : (string) $key;
-            if ($name === $key && $value === '') {
+            if ($key[0] === 'H') {
+                $name = substr($key, offset: 5); // HTTP_
+            } elseif ($value === '') {
                 continue; // an empty CONTENT_TYPE or CONTENT_LENGTH is the SAPI's default, not a header
+            } else {
+                $name = $key;
             }
 
-            $lower = strtolower(str_replace(search: '_', replace: '-', subject: $name));
+            $lower = strtr($name, self::UPPER_SNAKE, self::LOWER_KEBAB);
             $authorized = $authorized || $lower === 'authorization'; // even an invalid one: no other credentials then
             $value = trim($value, characters: " \t");
 
-            if (Headers::isToken($lower) && Headers::isValue($value)) {
+            // The Host entry is the URI's: a lookalike key ("HTTP_hOST") must not replace it.
+            if (($host === '' || $lower !== 'host') && Headers::isToken($lower) && Headers::isValue($value)) {
                 $entries[$lower] = [ucwords($lower, separators: '-'), [$value]];
             }
         }
 
-        // Authorization goes first; without one, it is recovered from what the web server made of it.
-        $recovered = $authorized ? null : self::authorization($server);
-        $recovered = $recovered === null ? null : trim($recovered, characters: " \t");
-        $first = $recovered !== null && Headers::isValue($recovered)
-            ? ['Authorization', [$recovered]]
-            : $entries['authorization'] ?? null;
+        // Without an Authorization header, it is recovered from what the web server made of it.
+        if (!$authorized) {
+            $recovered = self::authorization($server);
+            $recovered = $recovered === null ? null : trim($recovered, characters: " \t");
 
-        if ($first !== null) {
+            if ($recovered !== null && Headers::isValue($recovered)) {
+                $entries['authorization'] = ['Authorization', [$recovered]];
+            }
+        }
+
+        if ($entries['authorization'] === null) {
             unset($entries['authorization']);
-            $entries = ['authorization' => $first] + $entries;
         }
 
-        if ($host !== '') {
-            $entries = ['host' => ['Host', [$host]]] + $entries;
-        }
-
+        /** @var array<string, array{0: string, 1: list<string>}> $entries */
         return Headers::fromEntries($entries);
     }
 
