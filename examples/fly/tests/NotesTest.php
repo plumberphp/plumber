@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Plumber\{App, Tests\Support\Requests};
-use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ResponseInterface as Response;
 
 /**
  * The Fly example is its own Composer project (examples/fly/vendor), so here its bootstrap runs on the root
@@ -32,7 +32,7 @@ function flyApp(string $apiKey = 'ci-key'): App
 /**
  * @param array<array-key, mixed> $body
  */
-function flyPost(App $app, array $body, string $authorization = 'Bearer ci-key'): ResponseInterface
+function flyPost(App $app, array $body, string $authorization = 'Bearer ci-key'): Response
 {
     return $app->handle(
         Requests::json('POST', '/notes', $body)->withHeader('Authorization', $authorization),
@@ -205,7 +205,7 @@ describe('the Fly example notes', function (): void {
         $app = flyApp();
         $auth = ['Authorization' => 'Bearer ci-key'];
         $json = $auth + ['Content-Type' => 'application/json'];
-        $answer = static fn(ResponseInterface $response): array => [
+        $answer = static fn(Response $response): array => [
             $response->getStatusCode(),
             (string) $response->getBody(),
         ];

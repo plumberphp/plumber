@@ -52,14 +52,14 @@ composer require plumberphp/core
 
 ```php
 use Plumber\{App, Middleware\JsonBodyParser, Runtime\SapiRuntime};
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\ServerRequestInterface as Request;
 
 $app = new App();
 
 $app->middleware(JsonBodyParser::class);
 $app->get('/hello/{name?}', static fn(string $name = 'world'): array => ['message' => "Hello, {$name}!"]);
 $app->get('/users/{id:\d+}', static fn(int $id): array => ['id' => $id]);
-$app->post('/echo', static fn(ServerRequestInterface $request): array => (array) $request->getParsedBody());
+$app->post('/echo', static fn(Request $request): array => (array) $request->getParsedBody());
 
 new SapiRuntime()->run($app);
 ```

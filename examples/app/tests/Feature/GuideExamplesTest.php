@@ -63,7 +63,7 @@ namespace App\Tests\Feature\GuideExamples {
     use Plumber\Middleware\JsonBodyParser;
     use Plumber\Tests\Support\Requests;
     use Plumber\Tests\Support\TestApp;
-    use Psr\Http\Message\ServerRequestInterface;
+    use Psr\Http\Message\ServerRequestInterface as Request;
     use RuntimeException;
 
     /**
@@ -394,7 +394,7 @@ namespace App\Tests\Feature\GuideExamples {
             });
             $events->listen(\UserRegistered::class, \SendWelcomeEmail::class);
             $failing->post('/users', static function (
-                ServerRequestInterface $request,
+                Request $request,
                 UserRepository $users,
                 \Psr\EventDispatcher\EventDispatcherInterface $dispatcher,
             ): array {

@@ -23,8 +23,8 @@ use Plumber\Http\Responder;
 use Plumber\Middleware\JsonBodyParser;
 use Plumber\Routing\Router;
 use Psr\EventDispatcher\EventDispatcherInterface;
-use Psr\Http\Message\{ResponseFactoryInterface, ResponseInterface, ServerRequestInterface, UploadedFileInterface};
-use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
+use Psr\Http\Message\{ResponseFactoryInterface as ResponseFactory, ResponseInterface as Response, ServerRequestInterface as Request, UploadedFileInterface};
+use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface as Handler};
 ```
 
 Pick a topic:

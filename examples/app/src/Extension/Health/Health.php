@@ -6,7 +6,7 @@ namespace App\Extension\Health;
 
 use App\Extension\Health\Contract\HealthCheckInterface;
 use Plumber\{App, Contract\ExtensionInterface, Http\Responder};
-use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ResponseInterface as Response;
 
 /**
  * Liveness and readiness, in the Health Check Response Format (application/health+json, an IETF draft that
@@ -35,16 +35,13 @@ final readonly class Health implements ExtensionInterface
         $container = $app->container;
         $checks = $this->checks;
 
-        $app->get("{$this->prefix}/live", static fn(Responder $responder): ResponseInterface => self::respond(
+        $app->get("{$this->prefix}/live", static fn(Responder $responder): Response => self::respond(
             $responder,
             ['status' => 'pass'],
             200,
         ))->name('health.live');
 
-        $app->get("{$this->prefix}/ready", static function (Responder $responder) use (
-            $container,
-            $checks,
-        ): ResponseInterface {
+        $app->get("{$this->prefix}/ready", static function (Responder $responder) use ($container, $checks): Response {
             $results = [];
             $passed = true;
             foreach ($checks as $name => $class) {
@@ -74,7 +71,7 @@ final readonly class Health implements ExtensionInterface
     /**
      * @param array<string, mixed> $body
      */
-    private static function respond(Responder $responder, array $body, int $status): ResponseInterface
+    private static function respond(Responder $responder, array $body, int $status): Response
     {
         // Never cached: a probe must see the state now.
         return $responder

@@ -11,14 +11,14 @@ Who may call, who is calling, and which browsers may. The snippets go in `bootst
 ## Bearer token on a group of routes
 
 ```php
-final readonly class RequireBearerToken implements MiddlewareInterface
+final readonly class RequireBearerToken implements Middleware
 {
     public function __construct(
         #[\SensitiveParameter] private string $token,
     ) {}
 
     #[\Override]
-    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    public function process(Request $request, Handler $handler): Response
     {
         $given = preg_replace('/^Bearer\s+/i', '', $request->getHeaderLine('Authorization'), count: $count);
         if ($count !== 1 || $this->token === '' || !hash_equals($this->token, (string) $given)) {
@@ -49,7 +49,7 @@ With one token per client, the middleware can also tell the handler which client
 for this request only, so it travels on the request as an attribute.
 
 ```php
-final readonly class Authenticate implements MiddlewareInterface
+final readonly class Authenticate implements Middleware
 {
     public const string CLIENT = 'client';
 
@@ -59,7 +59,7 @@ final readonly class Authenticate implements MiddlewareInterface
     ) {}
 
     #[\Override]
-    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    public function process(Request $request, Handler $handler): Response
     {
         $given = preg_replace('/^Bearer\s+/i', '', $request->getHeaderLine('Authorization'), count: $count);
 
@@ -79,7 +79,7 @@ $app->container->set(Authenticate::class, static fn(): Authenticate => new Authe
 ]));
 
 $app->group('/v1', static function (Router $routes): void {
-    $routes->get('/whoami', static fn(ServerRequestInterface $request): array => [
+    $routes->get('/whoami', static fn(Request $request): array => [
         'client' => $request->getAttribute(Authenticate::CLIENT),
     ]);
 }, middleware: [Authenticate::class]);
@@ -98,16 +98,16 @@ request on the request.
 Global middleware, so it also answers the preflight `OPTIONS` before routing (no route needed):
 
 ```php
-final readonly class Cors implements MiddlewareInterface
+final readonly class Cors implements Middleware
 {
     /** @param list<string> $origins */
     public function __construct(
         private array $origins,
-        private ResponseFactoryInterface $responses,
+        private ResponseFactory $responses,
     ) {}
 
     #[\Override]
-    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    public function process(Request $request, Handler $handler): Response
     {
         $preflight = $request->getMethod() === 'OPTIONS' && $request->hasHeader('Access-Control-Request-Method');
         $response = $preflight
@@ -128,7 +128,7 @@ final readonly class Cors implements MiddlewareInterface
 
 $app->container->set(Cors::class, static fn(Container $c): Cors => new Cors(
     ['https://app.example.com'],
-    $c->make(ResponseFactoryInterface::class),
+    $c->make(ResponseFactory::class),
 ));
 $app->outerMiddleware(Cors::class);
 ```

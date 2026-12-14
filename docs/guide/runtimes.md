@@ -170,11 +170,11 @@ Core's building blocks are public, so a runtime for another server is a few line
 
 ```php
 use Plumber\{Http\ServerRequestCreator, Runtime\Contract\RuntimeInterface, Runtime\LastResort, Runtime\SapiEmitter};
-use Psr\Http\Server\RequestHandlerInterface;
+use Psr\Http\Server\RequestHandlerInterface as Handler;
 
 final readonly class LoopRuntime implements RuntimeInterface
 {
-    public function run(RequestHandlerInterface $handler): void
+    public function run(Handler $handler): void
     {
         while (next_request()) { // your server's "wait for the next request" call
             LastResort::serve(function () use ($handler): void {

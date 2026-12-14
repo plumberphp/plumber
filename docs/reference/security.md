@@ -82,10 +82,10 @@ Bad JSON is the client's mistake, so it is a `4xx` and nothing is logged:
 
 ```php
 use Plumber\Middleware\JsonBodyParser;
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\ServerRequestInterface as Request;
 
 $app->middleware(JsonBodyParser::class);
-$app->post('/echo', static fn(ServerRequestInterface $request): array => (array) $request->getParsedBody());
+$app->post('/echo', static fn(Request $request): array => (array) $request->getParsedBody());
 ```
 
 ```text

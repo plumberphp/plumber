@@ -14,7 +14,7 @@ This middleware stores the caller in a shared service, and only when a header is
 
 ```php
 use Plumber\{App, Container\Container};
-use Psr\{Http\Message\ServerRequestInterface, Http\Server\RequestHandlerInterface};
+use Psr\{Http\Message\ServerRequestInterface as Request, Http\Server\RequestHandlerInterface as Handler};
 
 final class CurrentUser
 {
@@ -25,7 +25,7 @@ $container = new Container();
 $container->set(CurrentUser::class, static fn(): CurrentUser => new CurrentUser());
 
 $app = new App($container);
-$app->middleware(static function (ServerRequestInterface $request, RequestHandlerInterface $next) use ($container) {
+$app->middleware(static function (Request $request, Handler $next) use ($container) {
     $name = $request->getHeaderLine('X-User');
     if ($name !== '') {
         $container->get(CurrentUser::class)->name = $name; // never cleared
@@ -46,12 +46,12 @@ can be served as the previous caller. Keep per-request data on the request inste
 
 ```php
 $app = new App();
-$app->middleware(static function (ServerRequestInterface $request, RequestHandlerInterface $next) {
+$app->middleware(static function (Request $request, Handler $next) {
     $name = $request->getHeaderLine('X-User');
 
     return $next->handle($request->withAttribute('user', $name === '' ? null : $name));
 });
-$app->get('/me', static fn(ServerRequestInterface $request): array => ['user' => $request->getAttribute('user')]);
+$app->get('/me', static fn(Request $request): array => ['user' => $request->getAttribute('user')]);
 ```
 
 ```

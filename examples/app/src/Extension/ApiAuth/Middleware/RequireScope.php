@@ -7,8 +7,8 @@ namespace App\Extension\ApiAuth\Middleware;
 use App\Extension\ApiAuth\ValueObject\Principal;
 use LogicException;
 use Plumber\{Http\Enum\Method, Http\Exception\HttpException};
-use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
-use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
+use Psr\Http\Message\{ResponseInterface as Response, ServerRequestInterface as Request};
+use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface as Handler};
 
 /**
  * Group or route middleware: the authenticated principal must hold the scope for the request's method, or the answer
@@ -19,7 +19,7 @@ use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
  *         new RequireScope(read: 'users:read', write: 'users:write'),
  *     ]);
  */
-final readonly class RequireScope implements MiddlewareInterface
+final readonly class RequireScope implements Middleware
 {
     private const array SAFE = [Method::Get->value, Method::Head->value, Method::Options->value];
 
@@ -29,7 +29,7 @@ final readonly class RequireScope implements MiddlewareInterface
     ) {}
 
     #[\Override]
-    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    public function process(Request $request, Handler $handler): Response
     {
         // @mago-expect analysis:mixed-assignment
         $principal = $request->getAttribute(Principal::class);

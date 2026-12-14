@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace App\Extension\Idempotency\ValueObject;
 
-use Psr\{Http\Message\ResponseFactoryInterface, Http\Message\ResponseInterface, Http\Message\StreamFactoryInterface};
+use Psr\{
+    Http\Message\ResponseFactoryInterface as ResponseFactory,
+    Http\Message\ResponseInterface as Response,
+    Http\Message\StreamFactoryInterface
+};
 
 /**
  * A response as it was first sent, kept to send again to a retry.
@@ -20,7 +24,7 @@ final readonly class StoredResponse
         public string $body,
     ) {}
 
-    public static function of(ResponseInterface $response): self
+    public static function of(Response $response): self
     {
         $stream = $response->getBody();
         $body = (string) $stream;
@@ -34,7 +38,7 @@ final readonly class StoredResponse
         return new self($response->getStatusCode(), $headers, $body);
     }
 
-    public function toResponse(ResponseFactoryInterface $responses, StreamFactoryInterface $streams): ResponseInterface
+    public function toResponse(ResponseFactory $responses, StreamFactoryInterface $streams): Response
     {
         $response = $responses->createResponse($this->status)->withBody($streams->createStream($this->body));
         foreach ($this->headers as $name => $values) {

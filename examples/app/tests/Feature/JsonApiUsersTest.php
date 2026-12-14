@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Plumber\{App, Tests\Support\Requests};
-use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
+use Psr\{Http\Message\ResponseInterface as Response, Http\Message\ServerRequestInterface as Request};
 
 /**
  * /v1/users through the real bootstrap.php (exampleApp(), in-memory storage): the JSON:API document shapes, cursor
@@ -14,7 +14,7 @@ const EXAMPLE_JSON_API = 'application/vnd.api+json';
 /**
  * exampleApp() boots with API_KEY=ci-key, which becomes one key with every scope.
  */
-function exampleV1(ServerRequestInterface $request, string $key = 'ci-key'): ServerRequestInterface
+function exampleV1(Request $request, string $key = 'ci-key'): Request
 {
     return $request->withHeader('Authorization', "Bearer {$key}");
 }
@@ -23,7 +23,7 @@ function exampleV1(ServerRequestInterface $request, string $key = 'ci-key'): Ser
  * @param array<string, mixed> $attributes
  * @param array<string, string> $headers
  */
-function exampleV1Write(App $app, string $method, string $uri, array $attributes, ?string $id = null, array $headers = []): ResponseInterface
+function exampleV1Write(App $app, string $method, string $uri, array $attributes, ?string $id = null, array $headers = []): Response
 {
     $data = ['type' => 'users', 'attributes' => $attributes, ...($id === null ? [] : ['id' => $id])];
     $request = exampleV1(Requests::json($method, $uri, ['data' => $data], EXAMPLE_JSON_API));
@@ -48,7 +48,7 @@ function exampleV1Seed(App $app, int $count): void
  * @param array<string, array<string, int>> $query
  * @param array<string, string> $headers
  */
-function exampleV1Get(App $app, string $path, array $query = [], array $headers = []): ResponseInterface
+function exampleV1Get(App $app, string $path, array $query = [], array $headers = []): Response
 {
     $uri = $query === [] ? $path : $path . '?' . http_build_query($query, encoding_type: PHP_QUERY_RFC3986);
 
@@ -58,7 +58,7 @@ function exampleV1Get(App $app, string $path, array $query = [], array $headers 
 /**
  * @return list<string>
  */
-function exampleV1Ids(ResponseInterface $response): array
+function exampleV1Ids(Response $response): array
 {
     /** @var array{data: list<array{id: string}>} $document */
     $document = Requests::decode($response);
@@ -193,7 +193,7 @@ describe('/v1/users', function (): void {
         putenv('API_KEYS=reader:read-key:users:read;writer:write-key:users:read users:write');
         $app = exampleApp();
         putenv('API_KEYS');
-        $create = static fn(string $key): ResponseInterface => exampleSend($app, exampleV1(
+        $create = static fn(string $key): Response => exampleSend($app, exampleV1(
             Requests::json('POST', '/v1/users', ['data' => ['type' => 'users', 'attributes' => ['name' => 'Ada', 'email' => 'ada@example.com']]], EXAMPLE_JSON_API),
             $key,
         ));

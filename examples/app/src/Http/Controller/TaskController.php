@@ -17,7 +17,7 @@ use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Message\Response;
 use Plumber\Http\Responder;
 use Plumber\Routing\Attribute\Route;
-use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
+use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface as Request};
 
 /**
  * A realtime collection, Firebase style: read a snapshot with its cursor, write through REST, and tail the change
@@ -60,7 +60,7 @@ final readonly class TaskController
      * so the client can show what won.
      */
     #[Route(Method::Put, '/api/tasks/{id:' . self::ID . '}', name: 'tasks.save')]
-    public function save(string $id, ServerRequestInterface $request): ResponseInterface
+    public function save(string $id, Request $request): ResponseInterface
     {
         $input = $request->getParsedBody();
 
@@ -103,7 +103,7 @@ final readonly class TaskController
      * Try: `curl -N 'localhost:8080/api/tasks/stream?cursor=0'`
      */
     #[Route(Method::Get, '/api/tasks/stream', name: 'tasks.stream')]
-    public function stream(ServerRequestInterface $request): ResponseInterface
+    public function stream(Request $request): ResponseInterface
     {
         $query = $request->getQueryParams();
         $header = $request->getHeaderLine('last-event-id');

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Extension\Tracing\Middleware;
 
 use App\Extension\Tracing\ValueObject\TraceContext;
-use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
-use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
-use Psr\Log\LoggerInterface;
+use Psr\Http\Message\{ResponseInterface as Response, ServerRequestInterface as Request};
+use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface as Handler};
+use Psr\Log\LoggerInterface as Logger;
 
 /**
  * Puts the TraceContext on the request (attribute TraceContext::class) for handlers and outgoing calls, answers with
@@ -16,15 +16,15 @@ use Psr\Log\LoggerInterface;
  *
  * Registered as outer middleware, so error responses are traced too; it must not throw.
  */
-final readonly class TraceRequests implements MiddlewareInterface
+final readonly class TraceRequests implements Middleware
 {
     public function __construct(
-        private LoggerInterface $logger,
+        private Logger $logger,
         private bool $log = true,
     ) {}
 
     #[\Override]
-    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    public function process(Request $request, Handler $handler): Response
     {
         $started = hrtime(true);
         $trace = TraceContext::fromHeader($request->getHeaderLine('traceparent'));

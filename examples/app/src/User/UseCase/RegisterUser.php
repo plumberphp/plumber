@@ -12,7 +12,7 @@ use App\User\Entity\User;
 use App\User\Error\EmailTaken;
 use App\User\Event\UserRegistered;
 use Plumber\Result\Result;
-use Psr\EventDispatcher\EventDispatcherInterface;
+use Psr\EventDispatcher\EventDispatcherInterface as Dispatcher;
 
 /**
  * Use case: validate the input, store the user, then announce it (UserRegistered). Depends only on interfaces,
@@ -23,7 +23,7 @@ final readonly class RegisterUser
     public function __construct(
         private UserRepositoryInterface $users,
         private ClockInterface $clock,
-        private EventDispatcherInterface $events,
+        private Dispatcher $events,
     ) {}
 
     /**

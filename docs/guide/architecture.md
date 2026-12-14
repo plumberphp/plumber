@@ -39,14 +39,14 @@ global middleware does not run for it.
 
 ```php
 use Plumber\{App, Routing\ValueObject\RouteMatch};
-use Psr\{Http\Message\ServerRequestInterface, Http\Server\RequestHandlerInterface};
+use Psr\{Http\Message\ServerRequestInterface as Request, Http\Server\RequestHandlerInterface as Handler};
 
 $app = new App();
 
 // One middleware, attached twice: it logs the route it can see and tags the response.
 $trace = static fn(string $name) => static function (
-    ServerRequestInterface $request,
-    RequestHandlerInterface $next,
+    Request $request,
+    Handler $next,
 ) use ($name) {
     $route = $request->getAttribute(RouteMatch::class)?->route->name ?? 'no route yet';
     error_log("{$name} sees {$route}");
@@ -124,14 +124,14 @@ logger or PSR-17 factory any time before then changes what the whole pipeline us
 
 ```php
 use Plumber\{App, Log\ErrorLogger};
-use Psr\{Log\AbstractLogger, Log\LoggerInterface};
+use Psr\{Log\AbstractLogger, Log\LoggerInterface as Logger};
 
 $app = new App();
 
 // Prefix every log line; ErrorLogger still fills the placeholders and escapes control characters.
-$app->container->instance(LoggerInterface::class, new class(new ErrorLogger()) extends AbstractLogger {
+$app->container->instance(Logger::class, new class(new ErrorLogger()) extends AbstractLogger {
     public function __construct(
-        private readonly LoggerInterface $inner,
+        private readonly Logger $inner,
     ) {}
 
     public function log($level, string|Stringable $message, array $context = []): void

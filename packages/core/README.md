@@ -22,7 +22,7 @@ script run (php-fpm, PHP's built-in server).
 declare(strict_types=1);
 
 use Plumber\{App, Http\Exception\HttpException, Middleware\JsonBodyParser, Runtime\SapiRuntime};
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\ServerRequestInterface as Request;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -34,7 +34,7 @@ $app->get('/hello/{name?}', static fn(string $name = 'world'): array => ['messag
 $orders = [1 => ['id' => 1, 'item' => 'tea']];
 $app->get('/orders/{id:\d+}', static fn(int $id): array => $orders[$id]
     ?? throw new HttpException(404, "Order {$id} does not exist."));
-$app->post('/echo', static fn(ServerRequestInterface $request): array => (array) $request->getParsedBody());
+$app->post('/echo', static fn(Request $request): array => (array) $request->getParsedBody());
 
 new SapiRuntime()->run($app);
 ```
@@ -65,7 +65,7 @@ to a status. Services are asked for by interface; the container injects what you
 
 ```php
 use Plumber\{App, Container\Container, Http\Responder, Middleware\JsonBodyParser, Result\Result};
-use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
+use Psr\{Http\Message\ResponseInterface as Response, Http\Message\ServerRequestInterface as Request};
 
 use function Plumber\{Result\err, Result\ok};
 
@@ -109,7 +109,7 @@ final readonly class NoteController
         private Responder $respond,
     ) {}
 
-    public function store(ServerRequestInterface $request): ResponseInterface
+    public function store(Request $request): Response
     {
         $input = $request->getParsedBody();
         $title = is_array($input) && is_string($input['title'] ?? null) ? trim($input['title']) : '';
@@ -171,7 +171,7 @@ data belongs on the request, never in a shared service.
 
 ```php
 use Plumber\App;
-use Psr\{Http\Message\ServerRequestInterface, Http\Server\RequestHandlerInterface};
+use Psr\{Http\Message\ServerRequestInterface as Request, Http\Server\RequestHandlerInterface as Handler};
 
 final class CurrentUser
 {
@@ -182,7 +182,7 @@ final class CurrentUser
 $app = new App();
 $container = $app->container;
 $container->set(CurrentUser::class, static fn(): CurrentUser => new CurrentUser());
-$app->middleware(static function (ServerRequestInterface $request, RequestHandlerInterface $next) use ($container) {
+$app->middleware(static function (Request $request, Handler $next) use ($container) {
     $token = $request->getHeaderLine('Authorization');
     if ($token !== '') {
         $container->get(CurrentUser::class)->id = $token;
@@ -195,16 +195,16 @@ $app->get('/me', static fn(CurrentUser $user): array => ['user' => $user->id]);
 
 ```php
 use Plumber\App;
-use Psr\{Http\Message\ServerRequestInterface, Http\Server\RequestHandlerInterface};
+use Psr\{Http\Message\ServerRequestInterface as Request, Http\Server\RequestHandlerInterface as Handler};
 
 // Right: put it on the request; it is gone when the request is.
 $app = new App();
-$app->middleware(static function (ServerRequestInterface $request, RequestHandlerInterface $next) {
+$app->middleware(static function (Request $request, Handler $next) {
     $token = $request->getHeaderLine('Authorization');
 
     return $next->handle($token === '' ? $request : $request->withAttribute('user', $token));
 });
-$app->get('/me', static fn(ServerRequestInterface $request): array => ['user' => $request->getAttribute('user')]);
+$app->get('/me', static fn(Request $request): array => ['user' => $request->getAttribute('user')]);
 ```
 
 Send two requests to `/me` in one process, the first with `Authorization: ada`, the second without. The wrong

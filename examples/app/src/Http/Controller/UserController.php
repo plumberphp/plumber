@@ -14,7 +14,7 @@ use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Responder;
 use Plumber\Routing\Attribute\Route;
 use Plumber\Routing\Contract\RouterInterface;
-use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
+use Psr\{Http\Message\ResponseInterface as Response, Http\Message\ServerRequestInterface as Request};
 
 /**
  * Constructor injection of interfaces (UserRepositoryInterface, RouterInterface) and services (Responder,
@@ -37,7 +37,7 @@ final readonly class UserController
      * @return array{data: list<User>, next: ?string} JsonSerializable entities, encoded by the framework
      */
     #[Route(Method::Get, '/users', name: 'users.index')]
-    public function index(ServerRequestInterface $request): array
+    public function index(Request $request): array
     {
         $after = $request->getQueryParams()['after'] ?? '0';
         $after = is_string($after) ? filter_var($after, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) : false;
@@ -68,15 +68,15 @@ final readonly class UserController
      * The use case is injected per call (method injection) next to the request.
      */
     #[Route(Method::Post, '/users', name: 'users.store')]
-    public function store(ServerRequestInterface $request, RegisterUser $register): ResponseInterface
+    public function store(Request $request, RegisterUser $register): Response
     {
         $input = $request->getParsedBody();
 
         return $register(is_array($input) ? $input : [])->match(
-            ok: fn(User $user): ResponseInterface => $this->respond->json($user, 201, [
+            ok: fn(User $user): Response => $this->respond->json($user, 201, [
                 'location' => $this->router->url('users.show', ['id' => $user->id]),
             ]),
-            err: fn(InvalidInput|EmailTaken $error): ResponseInterface => match (true) {
+            err: fn(InvalidInput|EmailTaken $error): Response => match (true) {
                 $error instanceof InvalidInput => $this->respond->json(['errors' => $error->errors], 422),
                 default => $this->respond->json(['error' => "{$error->email} is already registered."], 409),
             },
@@ -86,12 +86,12 @@ final readonly class UserController
     /**
      * Registered in bootstrap.php inside an API-key protected group, not by attribute.
      */
-    public function destroy(int $id): ResponseInterface
+    public function destroy(int $id): Response
     {
         return $this->users
             ->remove($id)
             ->match(
-                ok: fn(): ResponseInterface => $this->respond->noContent(),
+                ok: fn(): Response => $this->respond->noContent(),
                 err: static fn(UserNotFound $e): never => throw new HttpException(404, "User {$e->id} not found."),
             );
     }

@@ -10,8 +10,13 @@ use App\Extension\Idempotency\Error\{KeyReused, RequestInProgress};
 use App\Extension\Idempotency\ValueObject\StoredResponse;
 use App\Shared\Contract\ClockInterface;
 use Plumber\Http\Exception\HttpException;
-use Psr\Http\Message\{ResponseFactoryInterface, ResponseInterface, ServerRequestInterface, StreamFactoryInterface};
-use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
+use Psr\Http\Message\{
+    ResponseFactoryInterface as ResponseFactory,
+    ResponseInterface as Response,
+    ServerRequestInterface as Request,
+    StreamFactoryInterface
+};
+use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface as Handler};
 use Throwable;
 
 /**
@@ -26,7 +31,7 @@ use Throwable;
  * Errors are thrown inside the group, so only responses are kept: a fixed retry of a 422 can reuse its key.
  * Requests without the header pass through.
  */
-final readonly class Idempotent implements MiddlewareInterface
+final readonly class Idempotent implements Middleware
 {
     public const string HEADER = 'Idempotency-Key';
 
@@ -35,12 +40,12 @@ final readonly class Idempotent implements MiddlewareInterface
     public function __construct(
         private IdempotencyStoreInterface $store,
         private ClockInterface $clock,
-        private ResponseFactoryInterface $responses,
+        private ResponseFactory $responses,
         private StreamFactoryInterface $streams,
     ) {}
 
     #[\Override]
-    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    public function process(Request $request, Handler $handler): Response
     {
         $key = $request->getHeaderLine(self::HEADER);
         if ($key === '' || !in_array($request->getMethod(), ['POST', 'PATCH'], strict: true)) {

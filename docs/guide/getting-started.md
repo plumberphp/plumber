@@ -29,7 +29,7 @@ php-fpm and PHP's built-in server.
 declare(strict_types=1);
 
 use Plumber\{App, Middleware\JsonBodyParser, Runtime\SapiRuntime};
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\ServerRequestInterface as Request;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -39,7 +39,7 @@ $app->middleware(JsonBodyParser::class);
 
 $app->get('/up', static fn(): array => ['status' => 'ok']);
 $app->get('/hello/{name?}', static fn(string $name = 'world'): array => ['message' => "Hello, {$name}!"]);
-$app->post('/echo', static fn(ServerRequestInterface $request): array => (array) $request->getParsedBody());
+$app->post('/echo', static fn(Request $request): array => (array) $request->getParsedBody());
 
 new SapiRuntime()->run($app);
 ```
@@ -121,7 +121,7 @@ The container builds classes from their constructor types. Bind an interface to 
 
 ```php
 use Plumber\{App, Container\Container, Http\Responder, Middleware\JsonBodyParser, Result\Result};
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\ServerRequestInterface as Request;
 
 use function Plumber\{Result\err, Result\ok};
 
@@ -160,7 +160,7 @@ $container->set(NoteStore::class, static fn(): NoteStore => new MemoryNoteStore(
 $app = new App($container);
 $app->middleware(JsonBodyParser::class);
 
-$app->post('/notes', static function (ServerRequestInterface $request, NoteStore $notes, Responder $respond) {
+$app->post('/notes', static function (Request $request, NoteStore $notes, Responder $respond) {
     $title = ((array) $request->getParsedBody())['title'] ?? null;
 
     return $notes->add(is_string($title) ? $title : '')->match(

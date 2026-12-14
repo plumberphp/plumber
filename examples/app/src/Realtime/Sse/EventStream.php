@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Realtime\Sse;
 
 use Generator;
-use Psr\Http\Message\StreamInterface;
+use Psr\Http\Message\StreamInterface as Stream;
 use RuntimeException;
 
 /**
@@ -17,7 +17,7 @@ use RuntimeException;
  *
  * @phpstan-type Event array{data: mixed, event?: string, id?: string|int, retry?: int}
  */
-final class EventStream implements StreamInterface
+final class EventStream implements Stream
 {
     private bool $closed = false;
 

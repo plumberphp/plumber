@@ -7,7 +7,7 @@ namespace App\Http\Controller;
 use App\{Realtime\Sse\EventStream, Shared\Contract\ClockInterface, Shared\Enum\TimeFormat};
 use Generator;
 use Plumber\{Http\Enum\Method, Http\Message\Response, Routing\Attribute\Route};
-use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
+use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface as Request};
 
 final readonly class EventController
 {
@@ -18,7 +18,7 @@ final readonly class EventController
      * Try: `curl -N localhost:8080/events`
      */
     #[Route(Method::Get, '/events', name: 'events')]
-    public function stream(ServerRequestInterface $request, ClockInterface $clock): ResponseInterface
+    public function stream(Request $request, ClockInterface $clock): ResponseInterface
     {
         $query = $request->getQueryParams();
         $count = max(1, min(60, (int) ($query['count'] ?? 10)));

@@ -13,7 +13,7 @@ Response headers, cheaper repeat requests and files in a request body. The snipp
 A closure is middleware too; `Server-Timing` shows up in the browser's network panel.
 
 ```php
-$app->middleware(static function (ServerRequestInterface $request, RequestHandlerInterface $next): ResponseInterface {
+$app->middleware(static function (Request $request, Handler $next): Response {
     $start = hrtime(true);
     $response = $next->handle($request);
 
@@ -31,10 +31,10 @@ The client sends back the ETag it has; an unchanged resource is a body-less 304.
 ```php
 $app->get('/articles/{id:\d+}', static function (
     int $id,
-    ServerRequestInterface $request,
+    Request $request,
     ArticleRepository $articles,
     Responder $respond,
-): ResponseInterface {
+): Response {
     $article = $articles->find($id) ?? throw new HttpException(404);
     $etag = '"' . hash('xxh128', json_encode($article, JSON_THROW_ON_ERROR)) . '"';
 
@@ -65,7 +65,7 @@ whole body; a 304 repeats it, and the `ETag`, so a cache keeps both.
 Trust nothing the client says about the file: not its name, not its type.
 
 ```php
-$app->post('/avatars', static function (ServerRequestInterface $request, Responder $respond): ResponseInterface {
+$app->post('/avatars', static function (Request $request, Responder $respond): Response {
     $file = $request->getUploadedFiles()['avatar'] ?? null;
     if (!$file instanceof UploadedFileInterface || $file->getError() !== UPLOAD_ERR_OK) {
         throw new HttpException(400, 'Send one file as "avatar".');

@@ -34,7 +34,7 @@ $app->extend($events = new Events());
 $events->listen(UserRegistered::class, SendWelcomeEmail::class);
 
 $app->post('/users', static function (
-    ServerRequestInterface $request,
+    Request $request,
     UserRepository $users,
     EventDispatcherInterface $dispatcher,
 ): array {

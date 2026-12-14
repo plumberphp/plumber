@@ -52,7 +52,7 @@ use Plumber\RabbitMq\{EventPublisher, RabbitMq};
 use Plumber\Redis\Redis;
 use Plumber\Routing\Router;
 use Predis\ClientInterface;
-use Psr\SimpleCache\CacheInterface;
+use Psr\SimpleCache\CacheInterface as Cache;
 
 require __DIR__ . '/vendor/autoload.php';
 
@@ -84,7 +84,7 @@ $container->set(UserRepositoryInterface::class, static function (Container $c) u
     // With Redis, reads go through its PSR-16 cache (stale-if-error, see CachedUserRepository).
     return $redisUrl === ''
         ? $users
-        : new CachedUserRepository($users, $c->make(CacheInterface::class), $c->make(ClockInterface::class));
+        : new CachedUserRepository($users, $c->make(Cache::class), $c->make(ClockInterface::class));
 });
 // Tasks need the database: the realtime feed is shared by every worker, so there is no in-memory variant.
 $container->set(TaskRepositoryInterface::class, static fn(Container $c): TaskRepositoryInterface => $c->make(
@@ -139,7 +139,7 @@ $app->controllers(
 );
 
 if ($redisUrl !== '') {
-    $app->extend(new Redis($redisUrl)); // ClientInterface, a PSR-16 CacheInterface and Queue; connects on first use
+    $app->extend(new Redis($redisUrl)); // ClientInterface, a PSR-16 Cache and Queue; connects on first use
 }
 
 if ($rabbitUrl !== '') {

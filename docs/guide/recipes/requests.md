@@ -42,7 +42,7 @@ A probe for the load balancer: 200 when the database answers, 503 when it doesn'
 ```php
 use Plumber\Database\Contract\DatabaseInterface;
 
-$app->get('/health', static function (DatabaseInterface $db, Responder $respond): ResponseInterface {
+$app->get('/health', static function (DatabaseInterface $db, Responder $respond): Response {
     try {
         $db->fetchOne('SELECT 1')->unwrap();
     } catch (Throwable) {
@@ -67,7 +67,7 @@ Return the errors, don't throw them: a 422 is an answer, not a failure.
 ```php
 $app->middleware(JsonBodyParser::class);
 
-$app->post('/contact', static function (ServerRequestInterface $request, Responder $respond): ResponseInterface {
+$app->post('/contact', static function (Request $request, Responder $respond): Response {
     $input = (array) $request->getParsedBody();
     $email = is_string($input['email'] ?? null) ? trim($input['email']) : '';
     $message = is_string($input['message'] ?? null) ? trim($input['message']) : '';
@@ -121,10 +121,10 @@ final readonly class Contact
     }
 }
 
-$app->post('/contact', static fn(ServerRequestInterface $request, Responder $respond): ResponseInterface
+$app->post('/contact', static fn(Request $request, Responder $respond): Response
     => Contact::fromInput((array) $request->getParsedBody())->match(
-        ok: static fn(Contact $contact): ResponseInterface => $respond->json(['received' => true], 202),
-        err: static fn(array $errors): ResponseInterface => $respond->json(['errors' => $errors], 422),
+        ok: static fn(Contact $contact): Response => $respond->json(['received' => true], 202),
+        err: static fn(array $errors): Response => $respond->json(['errors' => $errors], 422),
     ));
 ```
 
@@ -137,10 +137,10 @@ A database constraint (a unique email) failing is an expected outcome, so `execu
 use Plumber\{Database\Contract\DatabaseInterface, Database\Error\ConstraintViolation};
 
 $app->post('/subscribers', static function (
-    ServerRequestInterface $request,
+    Request $request,
     DatabaseInterface $db,
     Responder $respond,
-): ResponseInterface {
+): Response {
     $email = ((array) $request->getParsedBody())['email'] ?? null;
     if (!is_string($email) || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
         return $respond->json(['errors' => ['email' => 'A valid email is required.']], 422);
@@ -155,8 +155,8 @@ $app->post('/subscribers', static function (
             SQL,
         ['email' => $email],
     )->match(
-        ok: static fn(): ResponseInterface => $respond->json(['id' => (int) $db->lastInsertId()], 201),
-        err: static fn(ConstraintViolation $_): ResponseInterface => $respond->json(
+        ok: static fn(): Response => $respond->json(['id' => (int) $db->lastInsertId()], 201),
+        err: static fn(ConstraintViolation $_): Response => $respond->json(
             ['error' => 'Already subscribed.'],
             409,
         ),

@@ -6,21 +6,21 @@ namespace App\Extension\ApiAuth\Middleware;
 
 use App\{Extension\ApiAuth\ValueObject\ApiKeys, Extension\ApiAuth\ValueObject\Principal};
 use Plumber\Http\Exception\HttpException;
-use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
-use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
+use Psr\Http\Message\{ResponseInterface as Response, ServerRequestInterface as Request};
+use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface as Handler};
 
 /**
  * Bearer authentication (RFC 6750) against ApiKeys: a known key puts its Principal on the request, anything else is
  * a 401 that says how to authenticate.
  */
-final readonly class Authenticate implements MiddlewareInterface
+final readonly class Authenticate implements Middleware
 {
     public function __construct(
         private ApiKeys $keys,
     ) {}
 
     #[\Override]
-    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    public function process(Request $request, Handler $handler): Response
     {
         $header = $request->getHeaderLine('Authorization');
         $m = [];

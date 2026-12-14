@@ -9,7 +9,7 @@ use App\Extension\Webhooks\WebhookSender;
 use App\Shared\Contract\ClockInterface;
 use App\User\Event\UserRegistered;
 use DateTimeInterface;
-use Psr\Log\LoggerInterface;
+use Psr\Log\LoggerInterface as Logger;
 
 /**
  * Tells the WEBHOOK_URL receiver about each new user, as a signed user.registered message. Delivery is in the
@@ -21,7 +21,7 @@ final readonly class SendUserWebhook
     public function __construct(
         private WebhookSender $sender,
         private ClockInterface $clock,
-        private LoggerInterface $logger,
+        private Logger $logger,
     ) {}
 
     public function __invoke(UserRegistered $event): void

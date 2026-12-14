@@ -14,7 +14,11 @@ use App\User\Error\VersionMismatch;
 use App\User\Lifecycle\UserLifecycle;
 use App\User\UseCase\{GetUser, ListUsers, RegisterUser, UpdateUser};
 use Plumber\{Http\Enum\Method, Routing\Attribute\Route};
-use Psr\{Http\Message\ResponseFactoryInterface, Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
+use Psr\{
+    Http\Message\ResponseFactoryInterface as ResponseFactory,
+    Http\Message\ResponseInterface as Response,
+    Http\Message\ServerRequestInterface as Request
+};
 use Respect\Validation\ValidatorBuilder as v;
 
 /**
@@ -38,7 +42,7 @@ final readonly class UserResourceController
     ) {}
 
     #[Route(Method::Get, '/users', name: 'v1.users.index')]
-    public function index(ServerRequestInterface $request, ListUsers $list, CursorLinks $links): ResponseInterface
+    public function index(Request $request, ListUsers $list, CursorLinks $links): Response
     {
         $query = PageQuery::fromQuery($request->getQueryParams());
         $page = $list($query);
@@ -51,12 +55,8 @@ final readonly class UserResourceController
     }
 
     #[Route(Method::Get, '/users/{id:\d+}', name: 'v1.users.show')]
-    public function show(
-        int $id,
-        ServerRequestInterface $request,
-        ResponseFactoryInterface $responses,
-        GetUser $get,
-    ): ResponseInterface {
+    public function show(int $id, Request $request, ResponseFactory $responses, GetUser $get): Response
+    {
         $user = $get($id)->unwrapOrElse(UserProblems::raise(...));
         $etag = UserPresenter::etag($user);
 
@@ -69,7 +69,7 @@ final readonly class UserResourceController
     }
 
     #[Route(Method::Post, '/users', name: 'v1.users.create')]
-    public function create(ServerRequestInterface $request, RegisterUser $register): ResponseInterface
+    public function create(Request $request, RegisterUser $register): Response
     {
         $attributes = ResourceDocument::attributes($request, UserPresenter::TYPE, id: null);
 
@@ -83,12 +83,8 @@ final readonly class UserResourceController
     }
 
     #[Route(Method::Patch, '/users/{id:\d+}', name: 'v1.users.update')]
-    public function update(
-        int $id,
-        ServerRequestInterface $request,
-        GetUser $get,
-        UpdateUser $update,
-    ): ResponseInterface {
+    public function update(int $id, Request $request, GetUser $get, UpdateUser $update): Response
+    {
         $current = self::unchanged($get($id)->unwrapOrElse(UserProblems::raise(...)), $request);
         $changes = ResourceDocument::attributes($request, UserPresenter::TYPE, id: (string) $id);
 
@@ -106,13 +102,8 @@ final readonly class UserResourceController
      * a 422 naming its reason, e.g. {"meta": {"reason": "..."}} missing from a suspension.
      */
     #[Route(Method::Post, '/users/{id:\d+}/{action:suspend|reactivate|close}', name: 'v1.users.action')]
-    public function act(
-        int $id,
-        string $action,
-        ServerRequestInterface $request,
-        GetUser $get,
-        UserLifecycle $lifecycle,
-    ): ResponseInterface {
+    public function act(int $id, string $action, Request $request, GetUser $get, UserLifecycle $lifecycle): Response
+    {
         $current = self::unchanged($get($id)->unwrapOrElse(UserProblems::raise(...)), $request);
 
         /** @var array{meta?: array<string, mixed>} $document */
@@ -133,7 +124,7 @@ final readonly class UserResourceController
     /**
      * The user, as long as the client's If-Match names its current version: 428 without one, 412 when stale.
      */
-    private static function unchanged(User $current, ServerRequestInterface $request): User
+    private static function unchanged(User $current, Request $request): User
     {
         $ifMatch = $request->getHeaderLine('If-Match');
         if ($ifMatch === '') {

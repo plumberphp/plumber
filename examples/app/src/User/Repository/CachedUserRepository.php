@@ -13,7 +13,7 @@ use App\User\Error\UserNotFound;
 use DateTimeImmutable;
 use Override;
 use Plumber\Result\Result;
-use Psr\SimpleCache\CacheInterface;
+use Psr\SimpleCache\CacheInterface as Cache;
 use Throwable;
 
 use function Plumber\{Result\err, Result\ok};
@@ -42,7 +42,7 @@ final readonly class CachedUserRepository implements UserRepositoryInterface
 
     public function __construct(
         private UserRepositoryInterface $inner,
-        private CacheInterface $cache,
+        private Cache $cache,
         private ClockInterface $clock,
         private int $ttl = 60,
         private int $stale = 600,

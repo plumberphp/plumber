@@ -11,7 +11,7 @@ composer require plumberphp/events
 
 ```php
 use Plumber\Events\Events;
-use Psr\EventDispatcher\EventDispatcherInterface;
+use Psr\EventDispatcher\EventDispatcherInterface as Dispatcher;
 
 final readonly class UserRegistered
 {
@@ -21,7 +21,7 @@ final readonly class UserRegistered
 $app->extend($events = new Events());
 $events->listen(UserRegistered::class, SendWelcomeEmail::class);
 
-$app->post('/users', static function (EventDispatcherInterface $dispatcher): array {
+$app->post('/users', static function (Dispatcher $dispatcher): array {
     $dispatcher->dispatch(new UserRegistered(1, 'ada@example.com'));
 
     return ['id' => 1];

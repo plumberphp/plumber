@@ -11,7 +11,7 @@ use Plumber\Database\ValueObject\Row;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Responder;
 use Plumber\Middleware\JsonBodyParser;
-use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
+use Psr\{Http\Message\ResponseInterface as Response, Http\Message\ServerRequestInterface as Request};
 
 require __DIR__ . '/vendor/autoload.php';
 
@@ -55,11 +55,7 @@ $app->get('/notes', static fn(DatabaseInterface $db): array => array_map(
 ));
 
 // Writing needs the API_KEY secret: `Authorization: Bearer <key>`.
-$app->post('/notes', static function (
-    ServerRequestInterface $request,
-    DatabaseInterface $db,
-    Responder $respond,
-): ResponseInterface {
+$app->post('/notes', static function (Request $request, DatabaseInterface $db, Responder $respond): Response {
     $key = (string) getenv('API_KEY');
     if ($key === '' || !hash_equals("Bearer {$key}", $request->getHeaderLine('authorization'))) {
         throw new HttpException(401, headers: ['www-authenticate' => 'Bearer']);

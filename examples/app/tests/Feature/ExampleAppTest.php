@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Plumber\{App, Tests\Support\ErrorLog, Tests\Support\Requests};
-use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
+use Psr\{Http\Message\ResponseInterface as Response, Http\Message\ServerRequestInterface as Request};
 
 /**
  * examples/app/bootstrap.php is the composition root the docs show: its route table, middleware order and bindings only
@@ -39,23 +39,23 @@ function exampleApp(string $apiKey = 'ci-key'): App
  *
  * @param-out string $log
  */
-function exampleSend(App $app, ServerRequestInterface $request, ?string &$log = null): ResponseInterface
+function exampleSend(App $app, Request $request, ?string &$log = null): Response
 {
     $response = null;
     $log = ErrorLog::capture(static function () use ($app, $request, &$response): void {
         $response = $app->handle($request);
     });
-    expect($response)->toBeInstanceOf(ResponseInterface::class);
+    expect($response)->toBeInstanceOf(Response::class);
 
     return $response;
 }
 
-function exampleRegister(App $app, string $name, string $email): ResponseInterface
+function exampleRegister(App $app, string $name, string $email): Response
 {
     return exampleSend($app, Requests::json('POST', '/users', ['name' => $name, 'email' => $email]));
 }
 
-function exampleDelete(App $app, int $id, string $authorization = ''): ResponseInterface
+function exampleDelete(App $app, int $id, string $authorization = ''): Response
 {
     $headers = $authorization === '' ? [] : ['Authorization' => $authorization];
 

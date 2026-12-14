@@ -9,8 +9,12 @@ use App\Extension\Webhooks\Error\InvalidSignature;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use App\Shared\Contract\ClockInterface;
 use Plumber\Http\Exception\HttpException;
-use Psr\Http\Message\{ResponseFactoryInterface, ResponseInterface, ServerRequestInterface};
-use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
+use Psr\Http\Message\{
+    ResponseFactoryInterface as ResponseFactory,
+    ResponseInterface as Response,
+    ServerRequestInterface as Request
+};
+use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface as Handler};
 
 /**
  * Lets through only messages the secret signed, within five minutes: 400 for anything else. It verifies the raw
@@ -18,18 +22,18 @@ use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
  * webhook-id and timestamp, which the signature covers) is acknowledged with 204 and not handled again: the
  * hit counter of the rate limit store, one bucket per message, is the seen-set.
  */
-final readonly class VerifyWebhook implements MiddlewareInterface
+final readonly class VerifyWebhook implements Middleware
 {
     public function __construct(
         #[\SensitiveParameter]
         private WebhookSecret $secret,
         private ClockInterface $clock,
         private RateLimitStoreInterface $seen,
-        private ResponseFactoryInterface $responses,
+        private ResponseFactory $responses,
     ) {}
 
     #[\Override]
-    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    public function process(Request $request, Handler $handler): Response
     {
         $this->secret
             ->verify(

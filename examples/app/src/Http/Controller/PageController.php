@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controller;
 
 use Plumber\{Http\Enum\Method, Http\Exception\HttpException, Http\Responder, Routing\Attribute\Route};
-use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ResponseInterface as Response;
 
 /**
  * HTML pages. The assets (`/live/js`, `/live/css`) are static files the web server hands out itself; only the
@@ -26,7 +26,7 @@ final readonly class PageController
      * The realtime task list: open it in two windows.
      */
     #[Route(Method::Get, '/live', name: 'live')]
-    public function live(): ResponseInterface
+    public function live(): Response
     {
         $html = file_get_contents("{$this->publicDirectory}/live/index.html");
 

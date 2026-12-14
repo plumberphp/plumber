@@ -10,13 +10,13 @@ use App\User\Enum\UserStatus;
 use App\User\Error\UserNotFound;
 use App\User\Repository\{CachedUserRepository, InMemoryUserRepository};
 use Plumber\Result\Result;
-use Psr\SimpleCache\CacheInterface;
+use Psr\SimpleCache\CacheInterface as Cache;
 
 /**
  * Array-backed PSR-16 cache (TTL ignored: the repository checks freshness itself) that can be told to fail, and
  * a repository wrapper that counts reads and can be told to fail.
  */
-final class CachedUserRepositoryTestCache implements CacheInterface
+final class CachedUserRepositoryTestCache implements Cache
 {
     /** @var array<string, mixed> */
     public array $data = [];

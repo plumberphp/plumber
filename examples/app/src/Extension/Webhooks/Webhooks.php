@@ -9,8 +9,12 @@ use App\Extension\Webhooks\Middleware\VerifyWebhook;
 use App\Extension\Webhooks\Transport\StreamTransport;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use Plumber\{App, Container\Container, Contract\ExtensionInterface, Routing\Router};
-use Psr\Http\Message\{ResponseFactoryInterface, ResponseInterface, ServerRequestInterface};
-use Psr\Log\LoggerInterface;
+use Psr\Http\Message\{
+    ResponseFactoryInterface as ResponseFactory,
+    ResponseInterface as Response,
+    ServerRequestInterface as Request
+};
+use Psr\Log\LoggerInterface as Logger;
 
 /**
  * Signed webhooks both ways, with one shared secret:
@@ -58,10 +62,10 @@ final readonly class Webhooks implements ExtensionInterface
             static function (Router $routes): void {
                 $routes
                     ->post('/inbound', static function (
-                        ServerRequestInterface $request,
-                        LoggerInterface $logger,
-                        ResponseFactoryInterface $responses,
-                    ): ResponseInterface {
+                        Request $request,
+                        Logger $logger,
+                        ResponseFactory $responses,
+                    ): Response {
                         // Verified by now. The webhook-id is the key to skip a message delivered twice.
                         $logger->info('Webhook {id} received.', ['id' => $request->getHeaderLine('webhook-id')]);
 

@@ -5,14 +5,14 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use Plumber\Http\Exception\HttpException;
-use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
-use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
+use Psr\Http\Message\{ResponseInterface as Response, ServerRequestInterface as Request};
+use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface as Handler};
 
 /**
  * Route/group middleware: requires `Authorization: Bearer <key>`. The key is configuration, so
  * bootstrap.php registers an explicit factory for this class instead of relying on autowiring.
  */
-final readonly class RequireApiKey implements MiddlewareInterface
+final readonly class RequireApiKey implements Middleware
 {
     public function __construct(
         #[\SensitiveParameter]
@@ -20,7 +20,7 @@ final readonly class RequireApiKey implements MiddlewareInterface
     ) {}
 
     #[\Override]
-    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    public function process(Request $request, Handler $handler): Response
     {
         $m = [];
         $presented = preg_match('/^Bearer +(\S+)$/iD', $request->getHeaderLine('authorization'), $m) === 1

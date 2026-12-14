@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\JsonApi;
 
 use App\{Shared\Error\InvalidInput, Shared\Validation\Validation};
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\ServerRequestInterface as Request;
 use Respect\Validation\ValidatorBuilder as v;
 
 /**
@@ -22,7 +22,7 @@ final class ResourceDocument
      *
      * @throws ApiProblem 422 for a malformed document, 409 for another type or another id, 403 for a client-made id
      */
-    public static function attributes(ServerRequestInterface $request, string $type, ?string $id): array
+    public static function attributes(Request $request, string $type, ?string $id): array
     {
         $rules = v::key('data', v::named('data', v::arrayType()
             ->key('type', v::named('type', v::stringType()))

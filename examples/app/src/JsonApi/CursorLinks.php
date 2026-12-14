@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\JsonApi;
 
 use Plumber\Routing\Router;
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\ServerRequestInterface as Request;
 
 /**
  * The links object of a cursor-paginated collection: self, first, prev and next, null past either end.
@@ -21,7 +21,7 @@ final readonly class CursorLinks
      *
      * @return array{self: string, first: string, prev: ?string, next: ?string}
      */
-    public function for(string $route, ServerRequestInterface $request, PageQuery $query, Page $page): array
+    public function for(string $route, Request $request, PageQuery $query, Page $page): array
     {
         $size = ['page[size]' => $query->size];
 

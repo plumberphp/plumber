@@ -8,15 +8,15 @@ use App\Extension\ApiAuth\ValueObject\Principal;
 use App\Extension\RateLimit\Contract\RateLimitStoreInterface;
 use App\Shared\Contract\ClockInterface;
 use Plumber\Http\Exception\HttpException;
-use Psr\Http\Message\{ResponseInterface, ServerRequestInterface};
-use Psr\Http\Server\{MiddlewareInterface, RequestHandlerInterface};
+use Psr\Http\Message\{ResponseInterface as Response, ServerRequestInterface as Request};
+use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface as Handler};
 
 /**
  * At most $limit requests per caller in each $window seconds (a fixed window). Every answer carries the IETF
  * RateLimit-Policy and RateLimit headers (quota, remaining, seconds to the reset); past the limit, 429 with
  * Retry-After. The caller is the API key's Principal behind Authenticate, the client's address in front of it.
  */
-final readonly class Throttle implements MiddlewareInterface
+final readonly class Throttle implements Middleware
 {
     /**
      * @param positive-int $limit
@@ -30,7 +30,7 @@ final readonly class Throttle implements MiddlewareInterface
     ) {}
 
     #[\Override]
-    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+    public function process(Request $request, Handler $handler): Response
     {
         $now = $this->clock->now()->getTimestamp();
         $start = $now - ($now % $this->window);
@@ -57,7 +57,7 @@ final readonly class Throttle implements MiddlewareInterface
         return $response;
     }
 
-    private static function bucket(ServerRequestInterface $request): string
+    private static function bucket(Request $request): string
     {
         // @mago-expect analysis:mixed-assignment
         $principal = $request->getAttribute(Principal::class);

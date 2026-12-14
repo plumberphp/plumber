@@ -9,7 +9,7 @@ use App\Extension\Health\Health;
 use App\Extension\Tracing\Tracing;
 use App\Extension\Tracing\ValueObject\TraceContext;
 use Plumber\{App, Result\Result, Tests\Support\ErrorLog, Tests\Support\Requests};
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\ServerRequestInterface as Request;
 
 use function Plumber\{Result\err, Result\ok};
 
@@ -63,7 +63,7 @@ describe('Health', function (): void {
 describe('Tracing', function (): void {
     $app = static function (?TraceContext &$seen): App {
         $app = new App()->extend(new Tracing());
-        $app->get('/work', static function (ServerRequestInterface $request) use (&$seen): string {
+        $app->get('/work', static function (Request $request) use (&$seen): string {
             $seen = $request->getAttribute(TraceContext::class);
 
             return 'done';

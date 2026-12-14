@@ -8,13 +8,13 @@ use App\User\Error\{TransitionRefused, VersionMismatch};
 use App\User\Lifecycle\UserLifecycle;
 use App\User\Repository\InMemoryUserRepository;
 use Plumber\{App, Tests\Support\Requests};
-use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ResponseInterface as Response;
 
 /**
  * The account lifecycle (a nandordudas/state-machine Definition) through POST /v1/users/{id}/{action}, and
  * UserLifecycle on its own for the race a client can't stage.
  */
-function exampleV1Act(App $app, int $id, string $action, string $etag, ?string $reason = null): ResponseInterface
+function exampleV1Act(App $app, int $id, string $action, string $etag, ?string $reason = null): Response
 {
     $request = $reason === null
         ? Requests::make('POST', "/v1/users/{$id}/{$action}")
@@ -26,7 +26,7 @@ function exampleV1Act(App $app, int $id, string $action, string $etag, ?string $
 /**
  * @return array{string, string} the status attribute and the ETag
  */
-function exampleV1Status(ResponseInterface $response): array
+function exampleV1Status(Response $response): array
 {
     expect($response->getStatusCode())->toBe(200);
 

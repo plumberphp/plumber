@@ -218,7 +218,7 @@ Keys that are not placeholders become the query string. Inside a service or a ha
 
 ```php
 use Plumber\{Http\Responder, Routing\Contract\RouterInterface};
-use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ResponseInterface as Response;
 
 final readonly class CreateUser
 {
@@ -227,7 +227,7 @@ final readonly class CreateUser
         private RouterInterface $router,
     ) {}
 
-    public function __invoke(): ResponseInterface
+    public function __invoke(): Response
     {
         $id = 7; // from your repository
 

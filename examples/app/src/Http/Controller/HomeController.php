@@ -6,7 +6,7 @@ namespace App\Http\Controller;
 
 use App\{Http\Middleware\RequestId, Shared\Contract\ClockInterface, Shared\Enum\TimeFormat};
 use Plumber\{Http\Enum\Method, Routing\Attribute\Route};
-use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Message\ServerRequestInterface as Request;
 
 final readonly class HomeController
 {
@@ -16,7 +16,7 @@ final readonly class HomeController
      * @return array{name: string, request_id: mixed}
      */
     #[Route(Method::Get, '/', name: 'home')]
-    public function index(ServerRequestInterface $request): array
+    public function index(Request $request): array
     {
         return [
             'name' => 'plumber',

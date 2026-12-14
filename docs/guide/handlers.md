@@ -92,7 +92,7 @@ use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Responder;
 use Plumber\Routing\Attribute\Route;
 use Plumber\Routing\Contract\RouterInterface;
-use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface};
+use Psr\{Http\Message\ResponseInterface as Response, Http\Message\ServerRequestInterface as Request};
 
 final readonly class UserController
 {
@@ -111,7 +111,7 @@ final readonly class UserController
     }
 
     #[Route(Method::Post, '/users', name: 'users.store')]
-    public function store(ServerRequestInterface $request, RegisterUser $register): ResponseInterface
+    public function store(Request $request, RegisterUser $register): Response
     {
         $input = $request->getParsedBody();
 
@@ -181,7 +181,7 @@ $respond->redirect('/login', 303);                      // 303, Location: /login
 ```
 
 ```php
-$app->post('/jobs', static fn(Responder $respond): ResponseInterface => $respond->json(['id' => 7], 202));
+$app->post('/jobs', static fn(Responder $respond): Response => $respond->json(['id' => 7], 202));
 ```
 
 JSON is encoded with unescaped slashes and Unicode, zero fractions preserved (`1.0` stays `1.0`), and

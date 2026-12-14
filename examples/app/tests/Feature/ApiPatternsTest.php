@@ -15,7 +15,7 @@ use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use App\Extension\Webhooks\WebhookSender;
 use App\Shared\Contract\ClockInterface;
 use Plumber\{App, Database\Database, Database\Driver\Sqlite, Result\Result, Tests\Support\Requests};
-use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ResponseInterface as Response;
 
 use function Plumber\{Result\err, Result\ok};
 
@@ -42,7 +42,7 @@ function exampleFixedClock(App $app, string $at = '2026-12-11 10:00:10'): void
 /**
  * @param array<string, string> $headers
  */
-function exampleCreateUser(App $app, string $email, array $headers = []): ResponseInterface
+function exampleCreateUser(App $app, string $email, array $headers = []): Response
 {
     return exampleV1Write($app, 'POST', '/v1/users', ['name' => 'Ada', 'email' => $email], headers: $headers);
 }
@@ -100,7 +100,7 @@ describe('Idempotency-Key', function (): void {
         putenv('API_KEYS=a:key-a:users:read users:write;b:key-b:users:read users:write');
         $app = exampleApp();
         putenv('API_KEYS');
-        $create = static fn(string $apiKey, string $email): ResponseInterface => exampleSend($app, exampleV1(
+        $create = static fn(string $apiKey, string $email): Response => exampleSend($app, exampleV1(
             Requests::json('POST', '/v1/users', ['data' => ['type' => 'users', 'attributes' => ['name' => 'Ada', 'email' => $email]]], EXAMPLE_JSON_API)
                 ->withHeader('Idempotency-Key', 'same'),
             $apiKey,
@@ -251,7 +251,7 @@ describe('webhooks', function (): void {
 
         // The message it sent is one this app accepts: the same secret on both ends.
         ['url' => $url, 'headers' => $headers, 'body' => $body] = $transport->sent[0];
-        $inbound = static fn(string $body): ResponseInterface => exampleSend($app, Requests::make('POST', '/webhooks/inbound', [
+        $inbound = static fn(string $body): Response => exampleSend($app, Requests::make('POST', '/webhooks/inbound', [
             'Content-Type' => 'application/json',
             'webhook-id' => $headers['webhook-id'],
             'webhook-timestamp' => $headers['webhook-timestamp'],

@@ -6,7 +6,7 @@ namespace App\Extension\Tracing;
 
 use App\Extension\Tracing\Middleware\TraceRequests;
 use Plumber\{App, Container\Container, Contract\ExtensionInterface};
-use Psr\Log\LoggerInterface;
+use Psr\Log\LoggerInterface as Logger;
 
 /**
  * W3C trace context for every request, error responses included:
@@ -26,12 +26,12 @@ final readonly class Tracing implements ExtensionInterface
     #[\Override]
     public function register(App $app): void
     {
-        // A factory, not an instance: the logger is resolved when the pipeline is built, so a LoggerInterface bound
+        // A factory, not an instance: the logger is resolved when the pipeline is built, so a Logger bound
         // after extend() is the one used.
         $log = $this->log;
         $app->container->set(
             TraceRequests::class,
-            static fn(Container $c): TraceRequests => new TraceRequests($c->make(LoggerInterface::class), $log),
+            static fn(Container $c): TraceRequests => new TraceRequests($c->make(Logger::class), $log),
         );
         $app->outerMiddleware(TraceRequests::class);
     }

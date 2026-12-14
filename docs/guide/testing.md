@@ -40,15 +40,15 @@ replace only the emitter (the one part that writes to the SAPI) and set the glob
 ```php
 use Override;
 use Plumber\{Runtime\Contract\EmitterInterface, Runtime\SapiRuntime};
-use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ResponseInterface as Response;
 
 final class RecordingEmitter implements EmitterInterface
 {
-    /** @var list<ResponseInterface> */
+    /** @var list<Response> */
     public array $sent = [];
 
     #[Override]
-    public function emit(ResponseInterface $response): void
+    public function emit(Response $response): void
     {
         $this->sent[] = $response;
     }
