@@ -1,0 +1,23 @@
+{
+  "name": "plumberphp/example-feed",
+  "description": "A Plumber PHP API that streams a product feed of any size as XML from a database, in flat memory, for as long as the slowest client takes",
+  "license": "MIT",
+  "type": "project",
+  "require": {
+    "php": "^8.5",
+    "ext-mbstring": "*",
+    "ext-pdo": "*",
+    "ext-xmlwriter": "*",
+    "plumberphp/core": "^0.8",
+    "plumberphp/database": "^0.8",
+    "plumberphp/frankenphp": "^0.8"
+  },
+  "autoload": {
+    "psr-4": {
+      "Feed\\": "src/"
+    }
+  },
+  "config": {
+    "sort-packages": true
+  }
+}

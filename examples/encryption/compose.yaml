@@ -1,0 +1,110 @@
+# One app per database, each on its own port; a profile starts it with its server:
+#
+#   cp .env.example .env                                  # then fill it in
+#   docker compose --profile sqlite up --build --wait     # http://127.0.0.1:8081
+#   docker compose --profile mysql up --build --wait      # :8082, MySQL 8.4
+#   docker compose --profile mariadb up --build --wait    # :8083, MariaDB 11.8
+#   docker compose --profile postgres up --build --wait   # :8084, PostgreSQL 17
+#   docker compose exec app-postgres php bin/rotate-keys.php
+#
+# tests/run.sh starts the three servers alone (profile `servers`). The database passwords are for this machine only.
+name: plumber-encryption
+
+x-app: &app
+  build: .
+  image: plumber-encryption-app # one image for the four apps
+  read_only: true # code baked in, nothing writable but the volume and scratch space
+  tmpfs: [/tmp, /config, /data]
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+
+x-env: &env
+  API_KEY: ${API_KEY:?set API_KEY in .env (cp .env.example .env, then fill it in)}
+  ENCRYPTION_KEYS: ${ENCRYPTION_KEYS:?set ENCRYPTION_KEYS in .env}
+  BLIND_INDEX_KEY: ${BLIND_INDEX_KEY:?set BLIND_INDEX_KEY in .env}
+  DB_DATABASE: app
+  DB_USERNAME: app
+  DB_PASSWORD: secret
+
+services:
+  app-sqlite:
+    <<: *app
+    profiles: [sqlite]
+    ports: ["127.0.0.1:8081:8080"]
+    environment:
+      <<: *env
+      DB_DRIVER: sqlite
+      DB_PATH: /storage/app.sqlite
+    volumes: [sqlite:/storage]
+
+  app-mysql:
+    <<: *app
+    profiles: [mysql]
+    ports: ["127.0.0.1:8082:8080"]
+    environment: { <<: *env, DB_DRIVER: mysql, DB_HOST: mysql }
+    depends_on: { mysql: { condition: service_healthy } }
+
+  app-mariadb:
+    <<: *app
+    profiles: [mariadb]
+    ports: ["127.0.0.1:8083:8080"]
+    environment: { <<: *env, DB_DRIVER: mysql, DB_HOST: mariadb } # MariaDB speaks MySQL's protocol: same driver
+    depends_on: { mariadb: { condition: service_healthy } }
+
+  app-postgres:
+    <<: *app
+    profiles: [postgres]
+    ports: ["127.0.0.1:8084:8080"]
+    environment: { <<: *env, DB_DRIVER: pgsql, DB_HOST: postgres }
+    depends_on: { postgres: { condition: service_healthy } }
+
+  mysql:
+    image: mysql:8.4
+    profiles: [mysql, servers]
+    environment:
+      MYSQL_DATABASE: app
+      MYSQL_USER: app
+      MYSQL_PASSWORD: secret
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    ports: ["127.0.0.1:23306:3306"]
+    volumes: [mysql:/var/lib/mysql]
+    healthcheck:
+      # TCP, so it only passes once the real server (not the init one, socket-only) is up
+      test: [CMD, mysqladmin, ping, -h, 127.0.0.1, -u, app, -psecret]
+      interval: 2s
+      retries: 60
+
+  mariadb:
+    image: mariadb:11.8
+    profiles: [mariadb, servers]
+    environment:
+      MARIADB_DATABASE: app
+      MARIADB_USER: app
+      MARIADB_PASSWORD: secret
+      MARIADB_RANDOM_ROOT_PASSWORD: "yes"
+    ports: ["127.0.0.1:23307:3306"]
+    volumes: [mariadb:/var/lib/mysql]
+    healthcheck:
+      test: [CMD, healthcheck.sh, --connect, --innodb_initialized]
+      interval: 2s
+      retries: 60
+
+  postgres:
+    image: postgres:17-alpine
+    profiles: [postgres, servers]
+    environment:
+      POSTGRES_DB: app
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: secret
+    ports: ["127.0.0.1:25432:5432"]
+    volumes: [postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, app, -d, app]
+      interval: 2s
+      retries: 60
+
+volumes:
+  sqlite:
+  mysql:
+  mariadb:
+  postgres:

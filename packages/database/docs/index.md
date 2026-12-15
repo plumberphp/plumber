@@ -21,7 +21,8 @@ composer require plumberphp/database
 
 Where to go next, after the quick start and configuration below:
 [Querying](/database/query), [Errors and defects](/database/errors),
-[Transactions and locks](/database/transactions), [a worked example](/database/example) and
+[Transactions and locks](/database/transactions), worked examples ([reserving stock](/database/example),
+[encrypting personal data](/database/encryption), [streaming a large feed](/database/feed)) and
 [workers and production](/database/production).
 
 ## Quick start

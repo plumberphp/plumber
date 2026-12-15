@@ -240,6 +240,8 @@ This is a monorepo. Each `packages/<name>` is published from a read-only split
 | `docs/` | the VitePress site: core guide, reference, and the package pages pulled in from `packages/*/docs` |
 | `examples/app/` | runnable API using the packages through a Composer path repository, with its Docker setup |
 | `examples/fly/` | standalone SQLite app that installs the packages from Packagist, [deployed to Fly.io](https://plumberphp.dev/guide/deployment) |
+| `examples/encryption/` | marketplace orders with the buyer encrypted, key rotation, on SQLite, MySQL, MariaDB or PostgreSQL ([walkthrough](https://plumberphp.dev/database/encryption)) |
+| `examples/feed/` | a product feed of any size streamed as XML from SQLite, in flat memory, resumable as a prebuilt file ([walkthrough](https://plumberphp.dev/database/feed)) |
 | `bench/` | benchmarks |
 
 ## Quality

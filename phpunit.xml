@@ -40,6 +40,8 @@
             <directory>examples/app/tests/Unit</directory>
             <directory>examples/app/tests/Feature</directory>
             <directory>examples/fly/tests</directory>
+            <directory>examples/encryption/tests</directory>
+            <directory>examples/feed/tests</directory>
         </testsuite>
     </testsuites>
     <source>

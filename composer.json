@@ -61,6 +61,8 @@
   "autoload-dev": {
     "psr-4": {
       "App\\": "examples/app/src/",
+      "Feed\\": "examples/feed/src/",
+      "Marketplace\\": "examples/encryption/src/",
       "Plumber\\Tests\\": "packages/core/tests/",
       "Plumber\\Codegen\\Tests\\": "packages/codegen/tests/",
       "Plumber\\Database\\Tests\\": "packages/database/tests/",

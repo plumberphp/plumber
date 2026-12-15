@@ -1,0 +1,23 @@
+{
+  "name": "plumberphp/example-encryption",
+  "description": "A Plumber PHP API that stores marketplace orders with the buyer's data encrypted, rotates its keys, and runs on SQLite, MySQL, MariaDB or PostgreSQL",
+  "license": "MIT",
+  "type": "project",
+  "require": {
+    "php": "^8.5",
+    "ext-mbstring": "*",
+    "ext-pdo": "*",
+    "ext-sodium": "*",
+    "plumberphp/core": "^0.8",
+    "plumberphp/database": "^0.8",
+    "plumberphp/frankenphp": "^0.8"
+  },
+  "autoload": {
+    "psr-4": {
+      "Marketplace\\": "src/"
+    }
+  },
+  "config": {
+    "sort-packages": true
+  }
+}

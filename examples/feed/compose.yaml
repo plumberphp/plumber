@@ -1,0 +1,28 @@
+# docker compose up --build --wait, then:
+#
+#   curl -OJ http://127.0.0.1:8080/feeds/products                      # streamed, saved as products.xml
+#   curl -o /dev/null --limit-rate 200k http://127.0.0.1:8080/feeds/products   # a slow line, minutes long
+#   docker compose exec app php bin/build-feed.php public/files/products.xml  # the same feed as a file
+#   curl -C - -O http://127.0.0.1:8080/files/products.xml   # served by Caddy: a broken download resumes
+#
+# The first start seeds SEED_ROWS fake products (about 400 bytes of XML each: 1,000,000 is a 400 MB feed).
+name: plumber-feed
+
+services:
+  app:
+    build: .
+    ports: ["127.0.0.1:${APP_PORT:-8080}:8080"]
+    environment:
+      SEED_ROWS: ${SEED_ROWS:-1000000}
+    volumes:
+      - storage:/storage
+      - files:/var/www/html/public/files
+    # Code baked in, nothing writable but the volumes and scratch space.
+    read_only: true
+    tmpfs: [/tmp, /config, /data]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+
+volumes:
+  storage:
+  files:

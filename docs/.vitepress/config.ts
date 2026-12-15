@@ -44,7 +44,7 @@ export default defineConfig({
   title: 'Plumber PHP',
   // The whole repository is the source: the site's own pages in docs/, each package's in packages/<id>/docs/.
   srcDir: '..',
-  srcExclude: ['**/vendor/**', '**/node_modules/**', '*.md', 'bench/**', 'examples/app/**', 'packages/*/*.md', 'packages/*/skills/**', 'packages/*/src/**', 'packages/*/tests/**', '.claude/**', '.github/**', 'docs/media-src/**'],
+  srcExclude: ['**/vendor/**', '**/node_modules/**', '*.md', 'bench/**', 'examples/**', 'packages/*/*.md', 'packages/*/skills/**', 'packages/*/src/**', 'packages/*/tests/**', '.claude/**', '.github/**', 'docs/media-src/**'],
   // A function, not a pattern map: vitepress-plugin-llms reads `:path*` patterns differently and drops the slashes.
   rewrites: (id: string) => id.replace(/^docs\//, '').replace(/^packages\/([^/]+)\/docs\//, '$1/'),
   description: 'A small, strictly typed PHP 8.5 micro-framework for JSON APIs: PSR-7/15/17/11/3, compiled routing, FrankenPHP worker mode.',
@@ -241,6 +241,8 @@ export default defineConfig({
                 { text: 'Errors and defects', link: '/database/errors' },
                 { text: 'Transactions and locks', link: '/database/transactions' },
                 { text: 'Example: reserving stock', link: '/database/example' },
+                { text: 'Example: encrypting personal data', link: '/database/encryption' },
+                { text: 'Example: streaming a large feed', link: '/database/feed' },
                 { text: 'Workers and production', link: '/database/production' },
               ],
             }),

@@ -92,3 +92,22 @@ jobs:
           tools: composer
       - run: composer install --no-interaction --no-progress --prefer-dist
       - run: packages/database/tests/Tls/run.sh
+
+  # The encryption example against MySQL, MariaDB and PostgreSQL (its compose.yaml, profile `servers`): the schema of
+  # each, the blind index and the key rotation. `composer test` covers SQLite only.
+  encryption-example:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          extensions: pdo_mysql, pdo_pgsql, sodium
+          tools: composer
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: examples/encryption/tests/run.sh
