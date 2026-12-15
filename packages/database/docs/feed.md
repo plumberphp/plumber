@@ -12,6 +12,8 @@ keeps going for as long as the slowest client takes.
 The whole app is [`examples/feed`](https://github.com/plumberphp/plumber/tree/main/examples/feed): SQLite seeded with
 fake products, the streamed route, a script that writes the same feed to a file, and its tests.
 
+<ArchifyDiagram name="database-feed" title="GET /feeds/products: a 304, or the feed batch by batch" :height="1040" />
+
 ## The XML: XMLWriter, flushed batch by batch
 
 Printing a header, echoing items from a loop and printing a footer works until a title holds a `&` or the loop

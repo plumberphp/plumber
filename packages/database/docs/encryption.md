@@ -25,6 +25,8 @@ on all four.
 Only what must be secret is encrypted: a ciphertext can't be summed, sorted or joined, so the columns that reports
 and the `UNIQUE` key need stay plain.
 
+<ArchifyDiagram name="database-encryption" title="An order in, a buyer's orders out: what is sealed and what is looked up" :height="780" />
+
 ## Why the app encrypts, not the database
 
 - **`AES_ENCRYPT()` (MySQL, MariaDB) or pgcrypto (PostgreSQL)** take the key as an SQL argument. It then travels to
@@ -90,6 +92,8 @@ bytes, base64-encoded: `php -r 'echo base64_encode(random_bytes(32)), PHP_EOL;'`
 
 4. **Drop the old key** (`2:new`) once it seals no order. Keep a copy of it for as long as you keep backups taken
    before the rotation: they were sealed with it.
+
+<ArchifyDiagram name="database-encryption-rotation" title="bin/rotate-keys.php: every order onto the current key" :height="620" />
 
 Rotate on a schedule, and at once when a key may have leaked; the rotation re-encrypts each value with a fresh
 nonce, so the old key opens nothing that is stored now.
