@@ -273,8 +273,10 @@ CPU instructions executed for one request, counted with valgrind in Linux ([`ben
 
 ## Memory
 
-Peak memory above PHPBench's own, lower is better. **Worker**: one app serving every request of a sample (22,000,
-warmup included), so memory a framework keeps per request shows up here. **Classic**: one build and one request,
+Peak memory above PHPBench's own, lower is better. **Worker**: one app serving every request of an iteration (one
+warm-up request, then 2,000; each iteration in a fresh process, the highest of the ten shown), so memory a framework
+keeps per request shows up here. Flight's worker figures grow with the number of requests: its `start()` adds its
+error and exception handlers to PHP's handler stacks on every call and never removes them. **Classic**: one build and one request,
 what a php-fpm request takes; a loop of builds would also count garbage that a php-fpm process never lives long
 enough to collect.
 
