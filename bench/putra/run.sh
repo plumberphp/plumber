@@ -8,11 +8,22 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 export TEST="${1:-get}"
-docker compose up -d db prometheus cadvisor grafana
+docker compose up -d db prometheus grafana
+# cAdvisor needs the Docker VM's own / mounted, which some Docker runtimes refuse: the run goes on without the app's
+# CPU and memory graphs then.
+docker compose up -d cadvisor || echo "cAdvisor did not start: no CPU and memory graphs for the app this run" >&2
 for fw in plumber slim flight; do
     export APP_FRAMEWORK="$fw"
-    docker compose up -d --force-recreate app
-    until docker compose exec -T app curl -fsS -o /dev/null http://localhost:8080/healthz; do sleep 1; done
+    docker compose up -d --build --force-recreate app
+    for _ in $(seq 60); do
+        docker compose exec -T app curl -fsS -o /dev/null http://localhost:8080/healthz 2>/dev/null && break
+        sleep 1
+    done
+    docker compose exec -T app curl -fsS -o /dev/null http://localhost:8080/healthz || {
+        echo "$fw: the app did not answer /healthz within 60 s" >&2
+        docker compose logs --tail 20 app >&2
+        exit 1
+    }
     echo "$(date '+%H:%M:%S') $fw: $TEST ramp"
     docker compose run --rm k6 || true # a framework that fails the thresholds is a result, not a stop
     sleep "${PAUSE_S:-60}"

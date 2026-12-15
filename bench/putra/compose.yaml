@@ -24,7 +24,8 @@ services:
 
   # APP_FRAMEWORK picks plumber, slim or flight; run.sh starts one at a time.
   app:
-    image: dunglas/frankenphp:1-php8.5
+    build: .
+    image: plumber-putra-app
     container_name: putra-app
     command: ['frankenphp', 'run', '--config', '/srv/Caddyfile']
     environment:
