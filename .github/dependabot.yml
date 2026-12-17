@@ -11,12 +11,42 @@ updates:
     commit-message:
       prefix: ci
 
-  # The root project and both examples. The app's lock pins the third-party packages its production image ships;
-  # its plumberphp/* come from packages/ through a path repository. The Fly example installs everything from Packagist.
+  # The root project and both examples, one entry each: a group spanning directories fails when a dependency
+  # lives in only some of them ("Previous version was not provided for: carthage-software/mago").
+  # plumberphp/* are this repository's own packages (replace at the root, a path repository in the app, ^<minor>
+  # in the Fly example): they move with a release (AGENTS.md), never through Dependabot.
   - package-ecosystem: composer
-    directories: [/, /examples/app, /examples/fly]
+    directory: /
     schedule:
       interval: weekly
+    ignore:
+      - dependency-name: plumberphp/*
+    groups:
+      dependencies:
+        patterns: ['*']
+    commit-message:
+      prefix: build
+
+  # The app's lock pins the third-party packages its production image ships.
+  - package-ecosystem: composer
+    directory: /examples/app
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: plumberphp/*
+    groups:
+      dependencies:
+        patterns: ['*']
+    commit-message:
+      prefix: build
+
+  # The Fly example installs everything from Packagist.
+  - package-ecosystem: composer
+    directory: /examples/fly
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: plumberphp/*
     groups:
       dependencies:
         patterns: ['*']
@@ -39,6 +69,11 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # TypeScript 7 is the native (Go) compiler with no JS API: vue-tsc 3 cannot load it
+      # (ERR_PACKAGE_PATH_NOT_EXPORTED './lib/tsc'). Drop this once vue-tsc supports 7.
+      - dependency-name: typescript
+        versions: ['>=7']
     groups:
       docs:
         patterns: ['*']

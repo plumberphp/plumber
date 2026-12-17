@@ -158,22 +158,23 @@ describe('WebSocket Server', function (): void {
         $server = wsServer();
         $c = new WsClient($server, '/json');
         $c->head();
-        $ping = Frame::encode(Opcode::Ping, str_repeat('p', 125), mask: true);
         $connections = new ReflectionProperty(Server::class, 'connections');
-        $peak = 0;
+        $max = new ReflectionClassConstant(Server::class, 'MAX_OUT')->getValue();
 
-        for ($i = 0; $i < 40_000 && $connections->getValue($server) !== []; $i++) {
-            fwrite($c->socket, $ping);
-            $server->tick(0.0);
+        // A client that never reads: the kernel's socket buffers fill first (Linux grows them to several MB),
+        // then the server's own queue. Hold the queue one pong short of its cap until the ping arrives: a tick
+        // reads (and answers) before it writes, so the pong crosses the cap.
+        $c->send(Frame::encode(Opcode::Ping, str_repeat('p', 125), mask: true));
 
+        for ($i = 0; $i < 100 && $connections->getValue($server) !== []; $i++) {
             foreach ($connections->getValue($server) as $connection) {
-                $peak = max($peak, strlen($connection->out));
+                $connection->out = str_repeat('x', $max - 64);
             }
+
+            $server->tick(0.01);
         }
 
-        // MAX_OUT (4 MiB) plus the one frame that crossed it
-        expect($peak)->toBeLessThanOrEqual(4_194_304 + 131)
-            ->and($connections->getValue($server))->toBe([]);
+        expect($connections->getValue($server))->toBe([]);
         $server->close();
     });
 
