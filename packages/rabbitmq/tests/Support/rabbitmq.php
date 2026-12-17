@@ -24,3 +24,11 @@ function rabbitmqQueueName(string $stem): string
 {
     return 'test.' . $stem . '.' . bin2hex(random_bytes(4));
 }
+
+/** Takes the next message off $queue and puts it back unacknowledged-then-nacked: its next delivery is a redelivery. */
+function rabbitmqRedeliver(Connection $connection, string $queue): void
+{
+    $channel = $connection->channel();
+    $message = $channel->basic_get($queue) ?? throw new RuntimeException("Nothing on {$queue}.");
+    $message->nack(true);
+}

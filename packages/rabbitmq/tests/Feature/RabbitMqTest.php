@@ -137,6 +137,49 @@ it('retries a failing job with backoff, then parks it in the failed queue', func
     $this->connection->channel()->queue_delete("{$queue}.delay.100");
 });
 
+it('counts a redelivered job as a crashed run: at the last attempt it is parked, the handler untouched', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('crash'), "{$queue}.failed"];
+    $this->jobs->publish([
+        'id' => 'j-1',
+        'job' => Explode::class,
+        'payload' => [],
+        'queue' => $queue,
+        'attempts' => 2,
+    ]);
+    rabbitmqRedeliver($this->connection, $queue);
+
+    expect($this->worker->run($queue, maxJobs: 1, idle: 3.0))
+        ->toBe(1)
+        ->and(Explode::$runs)
+        ->toBe(0)
+        ->and(json_decode($this->connection->channel()->basic_get("{$queue}.failed", true)?->getBody() ?? '', true))
+        ->toMatchArray(['id' => 'j-1', 'attempts' => 3]);
+});
+
+it('republishes a redelivered job with one more attempt, without running it', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('crash-retry'), "{$queue}.failed"];
+    $this->jobs->publish([
+        'id' => 'j-2',
+        'job' => Explode::class,
+        'payload' => [],
+        'queue' => $queue,
+        'attempts' => 0,
+    ]);
+    rabbitmqRedeliver($this->connection, $queue);
+
+    expect($this->worker->run($queue, maxJobs: 1, idle: 3.0))
+        ->toBe(1)
+        ->and(Explode::$runs)
+        ->toBe(0);
+
+    // Back through the 20 ms delay queue, one attempt heavier: now it runs.
+    expect($this->worker->run($queue, maxJobs: 1, idle: 3.0))
+        ->toBe(1)
+        ->and(Explode::$runs)
+        ->toBe(1);
+    $this->connection->channel()->queue_delete("{$queue}.delay.100");
+});
+
 it('fails a job whose class is not invokable', function (): void {
     $this->queues = [$queue = rabbitmqQueueName('bad'), "{$queue}.failed"];
     $this->app->container->instance(stdClass::class, new stdClass());

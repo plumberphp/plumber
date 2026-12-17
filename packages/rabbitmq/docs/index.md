@@ -51,6 +51,12 @@ $app->container->get(Worker::class)->run('mail', maxJobs: 1_000);   // restart i
   idempotent. One job is in flight per worker (prefetch 1); start more processes for more parallelism.
 - **Retries.** A job that throws is published again after `backoffMs << (attempt - 1)` (1 s, 2 s, 4 s, …; the shift stops at 20) up to
   `maxAttempts` runs in total, then lands in `<queue>.failed` with the error. The worker keeps going.
+- **Crashes count.** A job the broker redelivers (the worker died while running it: out of memory, `exit()`, a kill, a
+  deploy's SIGKILL) is not run again at once: it counts as one failed run, then is republished with the backoff or, at
+  `maxAttempts`, parked in `<queue>.failed`, so a job that crashes the worker cannot loop for ever. The price: a
+  deploy that kills a worker mid-job uses one of that job's attempts (as it does on Redis), and a job redelivered after
+  a lost connection waits one backoff. Events have no attempt counter: only a thrown error parks an event, so one
+  that kills the subscriber process is redelivered and handled again, without limit.
 - **Delays** wait in `<queue>.delay.<ms>`, a queue whose messages all expire together and are dead-lettered back
   to `<queue>`: per-queue TTL, so a long delay never blocks a short one behind it.
   A delay rounds up to 100 ms below a second and to the whole second from there, so computed delays cannot create queues without end.
