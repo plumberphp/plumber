@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Extension\Health;
 
 use App\Extension\Health\Contract\HealthCheckInterface as HealthCheck;
+use App\Extension\Health\Error\CheckFailed;
 use Plumber\{App, Contract\ExtensionInterface as Extension, Http\Responder};
 use Psr\Http\Message\ResponseInterface as Response;
 
@@ -46,15 +47,18 @@ final readonly class Health implements Extension
             $passed = true;
             foreach ($checks as $name => $class) {
                 $started = hrtime(true);
-                $outcome = $container->make($class)->check();
-                $passed = $passed && $outcome->isOk();
+                $failure = $container
+                    ->make($class)
+                    ->check()
+                    ->match(static fn(): null => null, static fn(CheckFailed $failed): string => $failed->output);
+                $passed = $passed && $failure === null;
                 $result = [
-                    'status' => $outcome->isOk() ? 'pass' : 'fail',
+                    'status' => $failure === null ? 'pass' : 'fail',
                     'observedValue' => round((hrtime(true) - $started) / 1e6, precision: 2),
                     'observedUnit' => 'ms',
                 ];
-                if ($outcome->isErr()) {
-                    $result['output'] = $outcome->unwrapErr()->output;
+                if ($failure !== null) {
+                    $result['output'] = $failure;
                 }
 
                 $results["{$name}:responseTime"] = [$result];
