@@ -18,6 +18,7 @@ constants are the handlers of its public methods: `User::store` is `[UserControl
 - A `PostToolUse` hook can regenerate after every controller edit (setup in the guide); without it, regenerate yourself
   before using a new method's constant.
 - `--check` writes nothing and exits 1 when the target is stale; use it in CI.
+- A target that cannot be created, written or cleaned fails the run: exit 1, path and reason on stderr.
 - Only public instance methods the class declares are generated; invokable controllers use `X::class`.
 - Routes declared with `#[Route]` need no constants. To avoid naming every class in bootstrap, run
   `plumber-codegen routes <source-dir> <target-file>` and use
