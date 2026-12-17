@@ -47,6 +47,7 @@ final class Output
      */
     public static function write(string $target, array $files): Result
     {
+        $reason = '';
         if (!is_dir($target) && !self::attempt(static fn(): bool => mkdir($target, 0o777, true), $reason)) {
             return err(new GenerationFailed("Cannot create {$target}: {$reason}"));
         }
