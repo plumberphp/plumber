@@ -287,8 +287,10 @@ final class Server
         }
 
         $endpoint = $connection->endpoint = $result->endpoint;
-        $connection->send($result->response());
-        $connection->send(Frame::encode($endpoint->opcode(), $endpoint->encode(['welcome' => $connection->id])));
+        $this->queue($connection, $result->response());
+        $this->queue($connection, Frame::encode($endpoint->opcode(), $endpoint->encode([
+            'welcome' => $connection->id,
+        ])));
 
         return true;
     }
@@ -297,14 +299,14 @@ final class Server
     {
         $connection->in = '';
         $connection->closing = true;
-        $connection->send("HTTP/1.1 {$status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
+        $this->queue($connection, "HTTP/1.1 {$status}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n");
     }
 
     private function handle(Connection $connection, Frame $frame): void
     {
         switch ($frame->opcode) {
             case Opcode::Ping:
-                $connection->send(Frame::encode(Opcode::Pong, $frame->payload));
+                $this->queue($connection, Frame::encode(Opcode::Pong, $frame->payload));
 
                 return;
             case Opcode::Pong:
@@ -360,11 +362,7 @@ final class Server
 
         foreach ($this->connections as $peer) {
             if ($peer->endpoint === $endpoint && !$peer->closing) {
-                $peer->send($frame);
-
-                if (strlen($peer->out) > self::MAX_OUT) {
-                    $this->drop($peer); // a peer that doesn't read must not grow the server without bound
-                }
+                $this->queue($peer, $frame);
             }
         }
     }
@@ -372,6 +370,20 @@ final class Server
     private function closeWith(Connection $connection, CloseCode $code): void
     {
         $connection->closing = true;
-        $connection->send(Frame::encode(Opcode::Close, pack('n', $code->value)));
+        $this->queue($connection, Frame::encode(Opcode::Close, pack('n', $code->value)));
+    }
+
+    /**
+     * Every byte the server sends goes through here: a peer that doesn't read (and keeps pinging, or being
+     * broadcast to) must not grow the server without bound, so past MAX_OUT it is dropped.
+     */
+    private function queue(Connection $connection, string $bytes): void
+    {
+        $connection->send($bytes);
+
+        if (strlen($connection->out) > self::MAX_OUT) {
+            $connection->closing = true; // receive() stops reading a dropped connection's buffered frames
+            $this->drop($connection);
+        }
     }
 }

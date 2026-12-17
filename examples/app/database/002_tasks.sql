@@ -7,7 +7,7 @@ CREATE TABLE tasks (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Append-only change feed: what the realtime stream tails. `seq` is the cursor a client resumes from.
--- Rows are never updated; prune old ones once every client is past them.
+-- Rows are never updated; PdoTaskRepository keeps the last 10,000 and deletes the rest on every write.
 CREATE TABLE changes (
     seq BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     kind VARCHAR(6) NOT NULL,

@@ -154,6 +154,29 @@ describe('WebSocket Server', function (): void {
         $server->close();
     });
 
+    it('drops a client that pings without ever reading its pongs', function (): void {
+        $server = wsServer();
+        $c = new WsClient($server, '/json');
+        $c->head();
+        $ping = Frame::encode(Opcode::Ping, str_repeat('p', 125), mask: true);
+        $connections = new ReflectionProperty(Server::class, 'connections');
+        $peak = 0;
+
+        for ($i = 0; $i < 40_000 && $connections->getValue($server) !== []; $i++) {
+            fwrite($c->socket, $ping);
+            $server->tick(0.0);
+
+            foreach ($connections->getValue($server) as $connection) {
+                $peak = max($peak, strlen($connection->out));
+            }
+        }
+
+        // MAX_OUT (4 MiB) plus the one frame that crossed it
+        expect($peak)->toBeLessThanOrEqual(4_194_304 + 131)
+            ->and($connections->getValue($server))->toBe([]);
+        $server->close();
+    });
+
     it('closes with the right code', function (string $path, string $frame, int $code): void {
         $server = wsServer(1_000);
         $c = new WsClient($server, $path);

@@ -122,6 +122,14 @@ It holds a worker per open stream, like the SSE example above, and polls the tab
 That is the right size for a demo and a modest number of viewers; past that, put a broker (Redis, Postgres
 `LISTEN`) behind the same feed or move it to the WebSocket process.
 
+::: warning Demo: no auth
+Anyone who can reach `/api/tasks` may write and delete tasks. What the example does limit, per client address:
+`Throttle` on every task route (and on `/events`), `StreamThrottle` on both streams (6 opens a minute, so
+about 6 held workers, not all of them), and `PdoTaskRepository` deletes `changes` rows older than the last 10,000 on
+every write (a client further behind than that has to reload the snapshot). Before this goes anywhere real, put
+`Authenticate` and a `RequireScope` in front of the writes, as `/v1` does.
+:::
+
 ## Background jobs and shared state
 
 When a request should only take work in and the work belongs elsewhere, queue it
