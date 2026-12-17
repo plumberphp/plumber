@@ -56,6 +56,12 @@ final readonly class SapiEmitter implements EmitterInterface
         $status = $response->getStatusCode();
         $bodiless = $status < 200 || $status === 204 || $status === 205 || $status === 304;
 
+        // Checked before the first header(): once the headers are out, a body that cannot be read would leave the
+        // handler's headers (a Set-Cookie) on a response that fails, and LastResort could no longer answer 500.
+        if (!$bodiless && !$response->getBody()->isReadable()) {
+            throw new RuntimeException('The response body is not readable (write-only, closed or detached).');
+        }
+
         $hasLength = false;
         foreach ($response->getHeaders() as $name => $values) {
             $name = (string) $name;

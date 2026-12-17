@@ -116,6 +116,14 @@ describe('LastResort', function (): void {
         expect($headers)->toContain('Status: 500 Internal Server Error')->and($body)->toBe('survived');
     });
 
+    it('answers a clean 500 when the emitter fails on an unreadable body, dropping the handler headers', function (): void {
+        [$headers, $body] = Cgi::run(dirname(__DIR__, 2) . '/Support/fail.php', ['WRITE_ONLY_BODY' => '1']);
+
+        expect($headers)->toContain('Status: 500 Internal Server Error')
+            ->and(implode("\n", $headers))->not->toContain('Set-Cookie')
+            ->and($body)->toBe('survived');
+    });
+
     it('keeps the status once the response has started', function (): void {
         [$headers, $body] = Cgi::run(dirname(__DIR__, 2) . '/Support/fail.php', ['EARLY_OUTPUT' => '1']);
 

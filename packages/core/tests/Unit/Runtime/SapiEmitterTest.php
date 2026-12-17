@@ -43,6 +43,28 @@ function plumberEmitUnderCgi(int $status, array $headers = [], string $body = ''
 }
 
 describe('SapiEmitter body', function (): void {
+    it('throws before sending anything when the body is not readable', function (string $kind): void {
+        $factory = new HttpFactory();
+        $body = $kind === 'write-only'
+            ? $factory->createStreamFromFile('php://output', 'w')
+            : $factory->createStream('hello');
+        match ($kind) {
+            'closed' => $body->close(),
+            'detached' => $body->detach(),
+            default => null,
+        };
+        $response = $factory->createResponse(200)->withHeader('Set-Cookie', 'sid=abc')->withBody($body);
+
+        expect(fn() => plumberEmitted($response))->toThrow(RuntimeException::class, 'not readable');
+    })->with(['write-only', 'closed', 'detached']);
+
+    it('does not read the body of a bodiless response', function (): void {
+        $factory = new HttpFactory();
+        $body = $factory->createStreamFromFile('php://output', 'w');
+
+        expect(plumberEmitted($factory->createResponse(204)->withBody($body)))->toBe('');
+    });
+
     it('echoes the body', function (): void {
         expect(plumberEmitted(plumberResponse(200, 'hello world')))->toBe('hello world');
     });

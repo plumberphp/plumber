@@ -51,7 +51,7 @@ unusable request target falls back to `/`; invalid header bytes and a malformed 
 The app turns every failure inside it into a JSON error response (`ErrorMiddleware`). What it cannot catch is
 a failure around it: a container that cannot build the pipeline, or an emitter that cannot send.
 Both runtimes wrap each request in `LastResort::serve()` for that case. It writes one line to the error log
-and answers with a bare 500, so one bad request does not take a worker down:
+and answers with a bare 500 (without the headers the failed request set), so one bad request does not take a worker down:
 
 ```
 [plumber] RuntimeException: Headers were already sent in /var/www/html/public/index.php:12. in /var/www/html/vendor/plumberphp/core/src/Runtime/SapiEmitter.php:43
@@ -129,7 +129,8 @@ It leaves message framing to the server, but tells it the body's length when it 
 - A bodiless response (1xx, 204, 205, 304) gets no body and, except 304, no `Content-Length`.
 
 If headers were already sent, `emit()` throws a `RuntimeException` naming the file and line that sent them,
-which `LastResort` logs (above).
+which `LastResort` logs (above). It also throws, before sending any header, when the body is not readable
+(write-only, closed or detached), so the handler's headers (a `Set-Cookie`) never go out with a failed response.
 
 An emitter is anything that implements `EmitterInterface`, one method. An emitter that keeps the response
 instead of sending it makes the whole runtime testable without a server. `SapiRuntime` reads the request
@@ -188,7 +189,7 @@ final readonly class LoopRuntime implements RuntimeInterface
 
 Wrap each request, not the loop: a guard around the loop would end it on the first failure.
 
-`LastResort` answers through `http_response_code()`, so it suits SAPI-based servers. A server that
+`LastResort` answers through `header()` (it first drops the headers the failed request set), so it suits SAPI-based servers. A server that
 hands you PSR-7 objects instead (no superglobals, no SAPI output) needs its own guard that sends a 500
 through the server's API. [`FrankenPhpWorkerRuntime`](https://github.com/plumberphp/plumber/blob/main/packages/frankenphp/src/FrankenPhpWorkerRuntime.php)
 is a complete example: a constructor check, one guarded closure and a loop. See [Packages](/guide/packages)

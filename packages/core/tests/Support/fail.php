@@ -11,6 +11,17 @@ if (getenv('EARLY_OUTPUT') !== false) {
     echo 'early|';
 }
 
-LastResort::serve(static fn() => throw new RuntimeException('late'));
+LastResort::serve(static function (): void {
+    if (getenv('WRITE_ONLY_BODY') !== false) {
+        // A handler's cookie, then a body the emitter cannot read: the response must become a clean 500.
+        $factory = new Plumber\Http\Factory\HttpFactory();
+        $response = $factory->createResponse(200)
+            ->withHeader('Set-Cookie', 'sid=abc')
+            ->withBody($factory->createStreamFromFile('php://output', 'w'));
+        new Plumber\Runtime\SapiEmitter()->emit($response);
+    }
+
+    throw new RuntimeException('late');
+});
 
 echo 'survived';
