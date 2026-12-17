@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
+      "revision": "30eeacb3af239214639f038cdc955322f6dd42e2"
     },
     "legend": {
       "entries": {
@@ -239,7 +239,7 @@
         {
           "path": "packages/core/src/Runtime/LastResort.php",
           "line": 24,
-          "end_line": 35
+          "end_line": 38
         }
       ]
     },
@@ -253,8 +253,8 @@
       "sources": [
         {
           "path": "packages/core/src/Runtime/LastResort.php",
-          "line": 37,
-          "end_line": 62
+          "line": 40,
+          "end_line": 65
         }
       ]
     }
