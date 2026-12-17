@@ -98,7 +98,8 @@ never see the lower one. One writer at a time makes commit order the `seq` order
 
 `GET /api/tasks/stream` is an SSE route that tails that table. The cursor is `Last-Event-ID` (a reconnecting
 `EventSource` sends it) or `?cursor=`; `GET /api/tasks` returns the snapshot together with the cursor to continue
-from. A client that asks for a cursor the database has never reached (it was wiped) gets a `reset` event and loads a
+from. A client that asks for a cursor the database has never reached (it was wiped), or one older than the oldest
+change still kept (the log is pruned, below), gets a `reset` event and loads a
 snapshot again. Each stream lives about a minute and the browser reconnects with the id of the last event, so a
 worker is never tied up for long and nothing is lost in the gap. Writes are `PUT /api/tasks/{id}` with the
 `rev` the client saw (0 creates): a stale one is a `409` that carries the current task.

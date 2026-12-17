@@ -206,7 +206,28 @@ describe('abuse limits', function (): void {
         $changes = $tasks->changesSince(0, 100);
         expect($tasks->head())->toBe(20)
             ->and(count($changes))->toBe(5)
-            ->and($changes[0]->seq)->toBe(16);
+            ->and($changes[0]->seq)->toBe(16)
+            ->and($tasks->oldest())->toBe(16);
+    });
+
+    it('resets a stream whose cursor is behind the pruned rows, and resumes one that is not', function (): void {
+        $tasks = taskRepository(keep: 5);
+        $app = taskApp($tasks);
+        $tasks->save(taskDraft('v0'), taskNow())->expect('Stored.');
+
+        foreach (range(1, 19) as $rev) {
+            $tasks->save(taskDraft("v{$rev}", false, $rev), taskNow())->expect('Stored.');
+        }
+
+        // rows 16..20 are kept: cursor 15 still has every change after it, cursor 14 lost row 15
+        $stale = $app->handle(Requests::make('GET', '/api/tasks/stream')->withQueryParams(['cursor' => '14']));
+        expect((string) $stale->getBody())->toBe("event: reset\nretry: 1000\ndata: {\"head\":20}\n\n");
+
+        $current = $app->handle(Requests::make('GET', '/api/tasks/stream')->withQueryParams(['cursor' => '15']));
+        $body = $current->getBody();
+        $hello = $body->read(8_192);
+        $body->close();
+        expect($hello)->toBe("event: hello\nretry: 1000\ndata: {\"head\":20}\n\n");
     });
 });
 

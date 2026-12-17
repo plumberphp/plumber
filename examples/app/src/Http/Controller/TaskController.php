@@ -132,15 +132,16 @@ final readonly class TaskController
     private function changes(int $cursor): Generator
     {
         // `hello` tells the client the stream is up (and to retry fast); `reset` that its cursor is from another
-        // life of the data (a wiped database), so it must load a snapshot again.
+        // life of the data (a wiped database) or behind the pruned rows, so it must load a snapshot again.
         $head = $this->tasks->head();
+        $stale = $cursor > $head || $cursor < ($this->tasks->oldest() - 1);
         yield [
-            'event' => $cursor > $head ? 'reset' : 'hello',
+            'event' => $stale ? 'reset' : 'hello',
             'retry' => self::RETRY_MILLISECONDS,
             'data' => ['head' => $head],
         ];
 
-        if ($cursor > $head) {
+        if ($stale) {
             return;
         }
 

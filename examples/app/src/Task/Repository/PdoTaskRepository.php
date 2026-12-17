@@ -48,6 +48,20 @@ final readonly class PdoTaskRepository implements TaskRepository
     }
 
     #[\Override]
+    public function oldest(): int
+    {
+        return $this->db
+            ->fetchOne(<<<'SQL'
+                SELECT
+                  MIN(seq) AS oldest
+                FROM
+                  changes
+                SQL)
+            ->map(static fn(Row $row): int => $row->isNull('oldest') ? 0 : $row->int('oldest'))
+            ->expect('An aggregate always returns a row.');
+    }
+
+    #[\Override]
     public function all(): array
     {
         return array_map(self::hydrate(...), $this->db->fetchAll(<<<'SQL'
