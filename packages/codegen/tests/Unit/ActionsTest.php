@@ -80,6 +80,38 @@ describe('Actions', function (): void {
         expect($actions->generate(codegenFixtures(), $target, 'App', check: true)->isOk())->toBeTrue();
     });
 
+    it('fails and names the path when the target cannot be written', function (): void {
+        $target = codegenTmp();
+        chmod($target, 0o555);
+
+        $result = new Actions()->generate(codegenFixtures(), $target, 'App');
+        chmod($target, 0o755);
+
+        expect($result->isErr())->toBeTrue()->and($result->unwrapErr()->message)->toContain("{$target}/User.php");
+    });
+
+    it('fails and names the path when the target directory cannot be created', function (): void {
+        $locked = codegenTmp();
+        chmod($locked, 0o555);
+        $target = "{$locked}/nested/Gen";
+
+        $result = new Actions()->generate(codegenFixtures(), $target, 'App');
+        chmod($locked, 0o755);
+
+        expect($result->isErr())->toBeTrue()->and($result->unwrapErr()->message)->toContain($target);
+    });
+
+    it('fails and names the path when a stale file cannot be removed', function (): void {
+        $target = codegenTmp();
+        file_put_contents("{$target}/Old.php", '<?php // ' . Actions::MARKER);
+        chmod($target, 0o555);
+
+        $result = new Actions()->generate(codegenFixtures(), $target, 'App');
+        chmod($target, 0o755);
+
+        expect($result->isErr())->toBeTrue()->and($result->unwrapErr()->message)->toContain("{$target}/Old.php");
+    });
+
     it('fails on a missing source directory', function (): void {
         $result = new Actions()->generate('/nope', codegenTmp(), 'App');
 
@@ -117,6 +149,16 @@ describe('Cli', function (): void {
         expect(Cli::main($args))->toBe(1);
         Cli::main(['plumber-codegen', 'actions', codegenFixtures(), $target, 'App']);
         expect(Cli::main($args))->toBe(0);
+    });
+
+    it('exits 1 when the target cannot be written', function (): void {
+        $target = codegenTmp();
+        chmod($target, 0o555);
+
+        $code = Cli::main(['plumber-codegen', 'actions', codegenFixtures(), $target, 'App']);
+        chmod($target, 0o755);
+
+        expect($code)->toBe(1);
     });
 
     it('exits 1 with the error', function (): void {

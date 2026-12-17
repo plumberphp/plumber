@@ -14,7 +14,7 @@ use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface 
 /**
  * At most $limit requests per caller in each $window seconds (a fixed window). Every answer carries the IETF
  * RateLimit-Policy and RateLimit headers (quota, remaining, seconds to the reset); past the limit, 429 with
- * Retry-After. The caller is the API key's Principal behind Authenticate, the client's address in front of it.
+ * Retry-After. A $scope keeps a second Throttle's counts apart from this one's. The caller is the API key's Principal behind Authenticate, the client's address in front of it.
  */
 final readonly class Throttle implements Middleware
 {
@@ -27,6 +27,7 @@ final readonly class Throttle implements Middleware
         private Clock $clock,
         private int $limit,
         private int $window,
+        private string $scope = '',
     ) {}
 
     #[\Override]
@@ -36,7 +37,7 @@ final readonly class Throttle implements Middleware
         $start = $now - ($now % $this->window);
         $reset = $start + $this->window - $now;
 
-        $hits = $this->store->hit(self::bucket($request), $start);
+        $hits = $this->store->hit($this->bucket($request), $start);
         $headers = [
             'RateLimit-Policy' => "\"default\";q={$this->limit};w={$this->window}",
             'RateLimit' => '"default";r=' . max(0, $this->limit - $hits) . ";t={$reset}",
@@ -57,16 +58,16 @@ final readonly class Throttle implements Middleware
         return $response;
     }
 
-    private static function bucket(Request $request): string
+    private function bucket(Request $request): string
     {
         // @mago-expect analysis:mixed-assignment
         $principal = $request->getAttribute(Principal::class);
         if ($principal instanceof Principal) {
-            return "key:{$principal->name}";
+            return "{$this->scope}key:{$principal->name}";
         }
 
         $server = $request->getServerParams();
 
-        return 'ip:' . (is_string($server['REMOTE_ADDR'] ?? null) ? $server['REMOTE_ADDR'] : '');
+        return "{$this->scope}ip:" . (is_string($server['REMOTE_ADDR'] ?? null) ? $server['REMOTE_ADDR'] : '');
     }
 }

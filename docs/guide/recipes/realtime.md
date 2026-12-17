@@ -98,7 +98,8 @@ never see the lower one. One writer at a time makes commit order the `seq` order
 
 `GET /api/tasks/stream` is an SSE route that tails that table. The cursor is `Last-Event-ID` (a reconnecting
 `EventSource` sends it) or `?cursor=`; `GET /api/tasks` returns the snapshot together with the cursor to continue
-from. A client that asks for a cursor the database has never reached (it was wiped) gets a `reset` event and loads a
+from. A client that asks for a cursor the database has never reached (it was wiped), or one older than the oldest
+change still kept (the log is pruned, below), gets a `reset` event and loads a
 snapshot again. Each stream lives about a minute and the browser reconnects with the id of the last event, so a
 worker is never tied up for long and nothing is lost in the gap. Writes are `PUT /api/tasks/{id}` with the
 `rev` the client saw (0 creates): a stale one is a `409` that carries the current task.
@@ -121,6 +122,14 @@ The client is plain ES modules, no build step and no framework (`examples/app/pu
 It holds a worker per open stream, like the SSE example above, and polls the table about five times a second.
 That is the right size for a demo and a modest number of viewers; past that, put a broker (Redis, Postgres
 `LISTEN`) behind the same feed or move it to the WebSocket process.
+
+::: warning Demo: no auth
+Anyone who can reach `/api/tasks` may write and delete tasks. What the example does limit, per client address:
+`Throttle` on every task route (and on `/events`), `StreamThrottle` on both streams (6 opens a minute, so
+about 6 held workers, not all of them), and `PdoTaskRepository` deletes `changes` rows older than the last 10,000 on
+every write (a client further behind than that has to reload the snapshot). Before this goes anywhere real, put
+`Authenticate` and a `RequireScope` in front of the writes, as `/v1` does.
+:::
 
 ## Background jobs and shared state
 

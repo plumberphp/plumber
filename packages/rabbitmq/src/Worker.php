@@ -14,7 +14,9 @@ use Throwable;
 /**
  * Runs jobs from a queue, one at a time. A job that throws is retried with exponential backoff
  * (`$backoffMs << (attempt - 1)`: 1 s, 2 s, 4 s, ... by default) up to `$maxAttempts` runs in total, then parked in `<queue>.failed`; the worker keeps
- * going. Handlers come from the container on every job, so they may take services as constructor arguments.
+ * going. A job the broker redelivers (the worker died mid-run: out of memory, a kill, a deploy) counts as one run
+ * that failed, and is retried or parked the same way instead of being run again at once. Handlers come from the
+ * container on every job, so they may take services as constructor arguments.
  *
  * @phpstan-import-type Envelope from Jobs
  */
@@ -61,6 +63,14 @@ final readonly class Worker
         if ($envelope === null) {
             $this->logger->error('Parked an unreadable job message.', ['queue' => $queue]);
             $this->jobs->fail(['queue' => $queue, 'raw' => base64_encode($message->getBody())], 'Not a job envelope.');
+
+            return;
+        }
+
+        // The broker hands a message back only when its consumer never acknowledged it: the last run died (out of
+        // memory, exit(), a kill) without reaching a catch. Count that run, or a poison job would crash the worker for ever.
+        if ($message->isRedelivered()) {
+            $this->failed($envelope, new \RuntimeException('Redelivered: the worker died while running it.'));
 
             return;
         }

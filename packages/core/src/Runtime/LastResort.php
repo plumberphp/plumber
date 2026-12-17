@@ -29,7 +29,10 @@ final class LastResort
             self::log($throwable, $logger);
 
             if (!headers_sent()) {
-                http_response_code(500);
+                // Drop what the failed request set (a Set-Cookie, a Content-Type): the 500 is not that response.
+                // http_response_code() would be ignored once a status line was sent with header().
+                header_remove();
+                header('HTTP/1.1 500 Internal Server Error', true, 500);
             }
         }
     }

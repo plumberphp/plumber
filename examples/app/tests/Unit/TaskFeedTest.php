@@ -2,7 +2,8 @@
 
 declare(strict_types=1);
 
-use App\Http\Controller\{PageController, TaskController};
+use App\Extension\RateLimit\{RateLimiting, Store\InMemoryRateLimitStore};
+use App\Http\Controller\{EventController, PageController, TaskController};
 use App\Shared\Contract\ClockInterface as Clock;
 use App\Task\Contract\TaskRepositoryInterface as TaskRepository;
 use App\Task\Dto\TaskDraft;
@@ -21,7 +22,7 @@ use Plumber\Tests\Support\Requests;
  * The task feed on a private in-memory SQLite database: examples/app/database/002_tasks.sql is MySQL, so the tables
  * below are its SQLite counterparts.
  */
-function taskRepository(): PdoTaskRepository
+function taskRepository(int $keep = 10_000): PdoTaskRepository
 {
     $db = new Database(new Sqlite());
     $db->execute(
@@ -31,7 +32,7 @@ function taskRepository(): PdoTaskRepository
         'CREATE TABLE changes (seq INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, task_id TEXT NOT NULL, rev INTEGER NOT NULL, task TEXT)',
     )->expect('A new database accepts the table.');
 
-    return new PdoTaskRepository($db);
+    return new PdoTaskRepository($db, $keep);
 }
 
 const TASK_A = '11111111-1111-4111-8111-111111111111';
@@ -46,7 +47,7 @@ function taskNow(): DateTimeImmutable
     return new DateTimeImmutable('2026-12-10T10:00:00.123+00:00');
 }
 
-function taskApp(?PdoTaskRepository $repository = null): App
+function taskApp(?PdoTaskRepository $repository = null, int $limit = 1_000, int $streams = 6): App
 {
     $repository ??= taskRepository();
     $container = new Container();
@@ -59,7 +60,8 @@ function taskApp(?PdoTaskRepository $repository = null): App
     });
     $app = new App($container);
     $app->middleware(JsonBodyParser::class);
-    $app->controllers(PageController::class, TaskController::class);
+    $app->extend(new RateLimiting(limit: $limit, window: 60, streams: $streams, store: InMemoryRateLimitStore::class));
+    $app->controllers(EventController::class, PageController::class, TaskController::class);
 
     return $app;
 }
@@ -165,6 +167,67 @@ describe('TaskController', function (): void {
 
         $reset = $app->handle(Requests::make('GET', '/api/tasks/stream')->withQueryParams(['cursor' => '99']));
         expect((string) $reset->getBody())->toBe("event: reset\nretry: 1000\ndata: {\"head\":2}\n\n");
+    });
+});
+
+describe('abuse limits', function (): void {
+    it('answers 429 to the writes of a caller past the rate limit', function (): void {
+        $app = taskApp(limit: 2);
+        $url = '/api/tasks/' . TASK_A;
+
+        expect($app->handle(Requests::json('PUT', $url, ['title' => 'One']))->getStatusCode())->toBe(201)
+            ->and($app->handle(Requests::json('PUT', $url, ['title' => 'One', 'rev' => 1]))->getStatusCode())->toBe(200);
+
+        $limited = $app->handle(Requests::json('PUT', $url, ['title' => 'One', 'rev' => 2]));
+        expect($limited->getStatusCode())->toBe(429)->and($limited->getHeaderLine('Retry-After'))->not->toBe('');
+        expect($app->handle(Requests::make('DELETE', $url))->getStatusCode())->toBe(429);
+    });
+
+    it('answers 429 to a caller opening more streams than the cap', function (string $path): void {
+        $app = taskApp(streams: 2);
+
+        foreach ([1, 2] as $_) {
+            $response = $app->handle(Requests::make('GET', $path));
+            expect($response->getStatusCode())->toBe(200);
+            $response->getBody()->close();
+        }
+
+        expect($app->handle(Requests::make('GET', $path))->getStatusCode())->toBe(429);
+    })->with(['/api/tasks/stream', '/events']);
+
+    it('keeps the change feed to the last rows', function (): void {
+        $tasks = taskRepository(keep: 5);
+        $tasks->save(taskDraft('v0'), taskNow())->expect('Stored.');
+
+        foreach (range(1, 19) as $rev) {
+            $tasks->save(taskDraft("v{$rev}", false, $rev), taskNow())->expect('Stored.');
+        }
+
+        $changes = $tasks->changesSince(0, 100);
+        expect($tasks->head())->toBe(20)
+            ->and(count($changes))->toBe(5)
+            ->and($changes[0]->seq)->toBe(16)
+            ->and($tasks->oldest())->toBe(16);
+    });
+
+    it('resets a stream whose cursor is behind the pruned rows, and resumes one that is not', function (): void {
+        $tasks = taskRepository(keep: 5);
+        $app = taskApp($tasks);
+        $tasks->save(taskDraft('v0'), taskNow())->expect('Stored.');
+
+        foreach (range(1, 19) as $rev) {
+            $tasks->save(taskDraft("v{$rev}", false, $rev), taskNow())->expect('Stored.');
+        }
+
+        // rows 16..20 are kept: cursor 15 still has every change after it, cursor 14 lost row 15
+        $stale = $app->handle(Requests::make('GET', '/api/tasks/stream')->withQueryParams(['cursor' => '14']));
+        expect((string) $stale->getBody())->toBe("event: reset\nretry: 1000\ndata: {\"head\":20}\n\n");
+
+        $current = $app->handle(Requests::make('GET', '/api/tasks/stream')->withQueryParams(['cursor' => '15']));
+        $body = $current->getBody();
+        $hello = $body->read(8_192);
+        $body->close();
+        expect($hello)->toBe("event: hello\nretry: 1000\ndata: {\"head\":20}\n\n");
     });
 });
 

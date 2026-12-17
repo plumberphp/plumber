@@ -67,6 +67,6 @@ final readonly class Actions
             $files[$target . '/' . $name . '.php'] = $code;
         }
 
-        return $check ? Output::stale($target, $files) : ok(Output::write($target, $files));
+        return $check ? Output::stale($target, $files) : Output::write($target, $files);
     }
 }

@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
+      "revision": "c1e8a1a25651e0ff047bfc0ab1bb9ad39571a8c3"
     },
     "legend": {
       "entries": {
@@ -85,8 +85,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
-          "line": 32,
-          "end_line": 58
+          "line": 33,
+          "end_line": 59
         }
       ]
     },
@@ -116,8 +116,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
-          "line": 32,
-          "end_line": 58
+          "line": 33,
+          "end_line": 59
         }
       ]
     },
@@ -207,8 +207,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
-          "line": 45,
-          "end_line": 50
+          "line": 46,
+          "end_line": 51
         }
       ]
     },
@@ -252,8 +252,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
-          "line": 45,
-          "end_line": 50
+          "line": 46,
+          "end_line": 51
         }
       ]
     }

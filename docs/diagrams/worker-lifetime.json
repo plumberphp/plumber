@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "7ef5ebae8e95ec489eadbe6e13c949c6e9bdc7c7"
+      "revision": "30eeacb3af239214639f038cdc955322f6dd42e2"
     },
     "legend": {
       "entries": {
@@ -174,7 +174,7 @@
         {
           "path": "packages/core/src/Runtime/LastResort.php",
           "line": 24,
-          "end_line": 35
+          "end_line": 38
         },
         {
           "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",

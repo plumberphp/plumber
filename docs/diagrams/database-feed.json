@@ -9,7 +9,7 @@
         "repository": {
             "url": "https://github.com/plumberphp/plumber",
             "provider": "github",
-            "revision": "8f852f1343b6dd9dd8bbde4e771561072c182879"
+            "revision": "30eeacb3af239214639f038cdc955322f6dd42e2"
         }
     },
     "participants": [
@@ -71,8 +71,8 @@
                 },
                 {
                     "path": "packages/core/src/Runtime/SapiEmitter.php",
-                    "line": 103,
-                    "end_line": 120
+                    "line": 109,
+                    "end_line": 126
                 }
             ]
         },

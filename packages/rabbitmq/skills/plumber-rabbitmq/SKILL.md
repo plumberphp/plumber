@@ -16,6 +16,8 @@ metadata:
    `__invoke(array $payload)` built by the container; the payload must be JSON.
 3. **Run**: a separate process, `$app->container->get(Worker::class)->run('q', maxJobs: 1_000)`. Never in the web worker.
 4. **Handlers are idempotent**: delivery is at least once. Failing jobs retry with backoff, then go to `<queue>.failed`.
+   A redelivered job (the worker died mid-run) counts as one failed run, so a deploy kill uses an attempt; a
+   `Subscriber` event that kills the process has no counter and is redelivered without limit.
 5. **Events**: `$events->listen(Event::class, EventPublisher::class)` publishes to topic exchange `plumber.events`
    (routing key = class name with dots); `$subscriber->listen('my.queue', '#.Event', fn(string $event, array $data) => …)`.
 6. **Webhooks** (Temu, Kaufland, WooCommerce): the endpoint verifies the signature, dispatches the raw payload to
