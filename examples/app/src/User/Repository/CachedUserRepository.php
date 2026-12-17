@@ -95,13 +95,14 @@ final readonly class CachedUserRepository implements UserRepository
             return $stale === null ? throw $e : ok($stale);
         }
 
+        $found = $result->unwrapOr(null);
         $this->write(
             $key,
             [
-                'user' => $result->isOk() ? UserCodec::toArray($result->unwrap()) : null,
-                'fresh' => $now + $this->jitter($result->isOk() ? $this->ttl : $this->missingTtl),
+                'user' => $found === null ? null : UserCodec::toArray($found),
+                'fresh' => $now + $this->jitter($found === null ? $this->missingTtl : $this->ttl),
             ],
-            $result->isOk() ? $this->ttl + $this->stale : $this->missingTtl,
+            $found === null ? $this->missingTtl : $this->ttl + $this->stale,
         );
 
         return $result;
@@ -111,7 +112,7 @@ final readonly class CachedUserRepository implements UserRepository
     public function add(NewUser $user, DateTimeImmutable $createdAt): Result
     {
         $result = $this->inner->add($user, $createdAt);
-        $this->invalidate($result->isOk() ? $result->unwrap()->id : null);
+        $this->invalidate($result->unwrapOr(null)?->id);
 
         return $result;
     }
