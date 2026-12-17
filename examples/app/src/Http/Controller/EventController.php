@@ -4,7 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Controller;
 
-use App\{Realtime\Sse\EventStream, Shared\Contract\ClockInterface as Clock, Shared\Enum\TimeFormat};
+use App\{
+    Extension\RateLimit\Middleware\StreamThrottle,
+    Extension\RateLimit\Middleware\Throttle,
+    Realtime\Sse\EventStream,
+    Shared\Contract\ClockInterface as Clock,
+    Shared\Enum\TimeFormat
+};
 use Generator;
 use Plumber\{Http\Enum\Method, Http\Message\Response, Routing\Attribute\Route};
 use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface as Request};
@@ -17,7 +23,7 @@ final readonly class EventController
      *
      * Try: `curl -N localhost:8080/events`
      */
-    #[Route(Method::Get, '/events', name: 'events')]
+    #[Route(Method::Get, '/events', name: 'events', middleware: [Throttle::class, StreamThrottle::class])]
     public function stream(Request $request, Clock $clock): ResponseInterface
     {
         $query = $request->getQueryParams();

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controller;
 
+use App\Extension\RateLimit\Middleware\{StreamThrottle, Throttle};
 use App\Realtime\Sse\EventStream;
 use App\Shared\Contract\ClockInterface as Clock;
 use App\Task\Contract\TaskRepositoryInterface as TaskRepository;
@@ -22,6 +23,10 @@ use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface as 
 /**
  * A realtime collection, Firebase style: read a snapshot with its cursor, write through REST, and tail the change
  * feed from that cursor. Every write is a change in a log, so a stream that drops resumes exactly where it was.
+ *
+ * DEMO, NO AUTH: anyone who can reach these routes may write and delete tasks. The abuse limits are per client
+ * address only (Throttle on every route, StreamThrottle on the stream, the change log pruned to its last rows).
+ * Before this goes anywhere real, put `Authenticate` (and a `RequireScope`) in front of the writes, as `/v1` does.
  */
 final readonly class TaskController
 {
@@ -47,7 +52,7 @@ final readonly class TaskController
     /**
      * @return array{cursor: int, items: list<Task>}
      */
-    #[Route(Method::Get, '/api/tasks', name: 'tasks.index')]
+    #[Route(Method::Get, '/api/tasks', name: 'tasks.index', middleware: [Throttle::class])]
     public function index(): array
     {
         $cursor = $this->tasks->head(); // before the list: see TaskRepository::all()
@@ -59,7 +64,7 @@ final readonly class TaskController
      * Body `{title, done, rev}`: `rev` is the revision the client saw (0 to create). 409 carries the current task
      * so the client can show what won.
      */
-    #[Route(Method::Put, '/api/tasks/{id:' . self::ID . '}', name: 'tasks.save')]
+    #[Route(Method::Put, '/api/tasks/{id:' . self::ID . '}', name: 'tasks.save', middleware: [Throttle::class])]
     public function save(string $id, Request $request): ResponseInterface
     {
         $input = $request->getParsedBody();
@@ -85,7 +90,7 @@ final readonly class TaskController
         );
     }
 
-    #[Route(Method::Delete, '/api/tasks/{id:' . self::ID . '}', name: 'tasks.delete')]
+    #[Route(Method::Delete, '/api/tasks/{id:' . self::ID . '}', name: 'tasks.delete', middleware: [Throttle::class])]
     public function delete(string $id): ResponseInterface
     {
         return $this->tasks
@@ -102,7 +107,12 @@ final readonly class TaskController
      *
      * Try: `curl -N 'localhost:8080/api/tasks/stream?cursor=0'`
      */
-    #[Route(Method::Get, '/api/tasks/stream', name: 'tasks.stream')]
+    #[Route(
+        Method::Get,
+        '/api/tasks/stream',
+        name: 'tasks.stream',
+        middleware: [Throttle::class, StreamThrottle::class],
+    )]
     public function stream(Request $request): ResponseInterface
     {
         $query = $request->getQueryParams();
@@ -122,15 +132,16 @@ final readonly class TaskController
     private function changes(int $cursor): Generator
     {
         // `hello` tells the client the stream is up (and to retry fast); `reset` that its cursor is from another
-        // life of the data (a wiped database), so it must load a snapshot again.
+        // life of the data (a wiped database) or behind the pruned rows, so it must load a snapshot again.
         $head = $this->tasks->head();
+        $stale = $cursor > $head || $cursor < ($this->tasks->oldest() - 1);
         yield [
-            'event' => $cursor > $head ? 'reset' : 'hello',
+            'event' => $stale ? 'reset' : 'hello',
             'retry' => self::RETRY_MILLISECONDS,
             'data' => ['head' => $head],
         ];
 
-        if ($cursor > $head) {
+        if ($stale) {
             return;
         }
 

@@ -26,8 +26,10 @@ final readonly class PdoTaskRepository implements TaskRepository
 
     private const int LOCK_TIMEOUT = 5;
 
+    /** @param positive-int $keep rows of the change feed kept: a client further behind than that reloads the snapshot */
     public function __construct(
         private Database $db,
+        private int $keep = 10_000,
     ) {}
 
     #[\Override]
@@ -42,6 +44,20 @@ final readonly class PdoTaskRepository implements TaskRepository
                   changes
                 SQL)
             ->map(static fn(Row $row): int => $row->isNull('head') ? 0 : $row->int('head'))
+            ->expect('An aggregate always returns a row.');
+    }
+
+    #[\Override]
+    public function oldest(): int
+    {
+        return $this->db
+            ->fetchOne(<<<'SQL'
+                SELECT
+                  MIN(seq) AS oldest
+                FROM
+                  changes
+                SQL)
+            ->map(static fn(Row $row): int => $row->isNull('oldest') ? 0 : $row->int('oldest'))
             ->expect('An aggregate always returns a row.');
     }
 
@@ -103,7 +119,7 @@ final readonly class PdoTaskRepository implements TaskRepository
     {
         return $this->db->lock(
             self::WRITE_LOCK,
-            static fn(Database $db): Result => $db->transaction(static function (Database $tx) use ($id): Result {
+            fn(Database $db): Result => $db->transaction(function (Database $tx) use ($id): Result {
                 $rev = $tx
                     ->fetchOne(
                         <<<'SQL'
@@ -131,7 +147,7 @@ final readonly class PdoTaskRepository implements TaskRepository
                             ['id' => $id],
                         )
                         ->expect('Nothing references a task.');
-                    self::record($tx, ChangeKind::Delete, $id, $rev + 1, null);
+                    $this->record($tx, ChangeKind::Delete, $id, $rev + 1, null);
                 }
 
                 return ok(null);
@@ -230,12 +246,12 @@ final readonly class PdoTaskRepository implements TaskRepository
             )
             ->map(self::hydrate(...))
             ->expect('The row was just written.');
-        self::record($db, ChangeKind::Upsert, $task->id, $task->rev, $task);
+        $this->record($db, ChangeKind::Upsert, $task->id, $task->rev, $task);
 
         return ok($task);
     }
 
-    private static function record(Database $db, ChangeKind $kind, string $id, int $rev, ?Task $task): void
+    private function record(Database $db, ChangeKind $kind, string $id, int $rev, ?Task $task): void
     {
         $db
             ->execute(
@@ -253,6 +269,19 @@ final readonly class PdoTaskRepository implements TaskRepository
                 ],
             )
             ->expect('The change feed has no constraints to violate.');
+
+        // Under the write lock, so this is the newest row: everything older than the last $keep goes.
+        $db
+            ->execute(
+                <<<'SQL'
+                    DELETE FROM
+                      changes
+                    WHERE 1=1
+                      AND seq <= :cutoff
+                    SQL,
+                ['cutoff' => (int) $db->lastInsertId() - $this->keep],
+            )
+            ->expect('Deleting rows has no constraints to violate.');
     }
 
     private static function hydrate(Row $row): Task

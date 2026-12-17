@@ -16,6 +16,12 @@ interface TaskRepositoryInterface
     public function head(): int;
 
     /**
+     * The oldest `seq` still in the feed (0: none yet). Older rows are pruned, so a stream whose cursor is below
+     * `oldest() - 1` has lost changes and must reload the snapshot.
+     */
+    public function oldest(): int;
+
+    /**
      * Every task, newest first. Read the head BEFORE this: a change that lands in between is then in both the
      * list and the feed, and applying it twice is harmless because changes are idempotent by revision.
      *
