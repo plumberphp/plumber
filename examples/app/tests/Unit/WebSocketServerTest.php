@@ -379,6 +379,27 @@ describe('WebSocket Server', function (): void {
         $server->close();
     });
 
+    it('lets one address have at most 16 connections waiting on their handshake', function (): void {
+        $server = wsServer();
+        $waiting = array_map(static fn(): WsClient => new WsClient($server, '', request: ''), range(1, 17));
+        for ($i = 0; $i < 40; $i++) {
+            $server->tick(0); // one accept a tick
+        }
+        $key = base64_encode(str_repeat('k', 16));
+
+        // The first finishes its handshake: its address has room for another.
+        $waiting[0]->send("GET /json HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+            . "Sec-WebSocket-Key: {$key}\r\nSec-WebSocket-Version: 13\r\nAuthorization: Bearer " . EXAMPLE_WS_TOKEN . "\r\n\r\n");
+        $first = $waiting[0]->head();
+        $late = new WsClient($server, '/json');
+
+        expect($waiting[16]->closed())->toBeTrue()
+            ->and($waiting[15]->closed())->toBeFalse()
+            ->and($first)->toContain('101 Switching Protocols')
+            ->and($late->head())->toContain('101 Switching Protocols');
+        $server->close();
+    });
+
     it('drops a client that has not finished its handshake in time, however it trickles bytes', function (): void {
         $server = new Server('tcp://127.0.0.1:0', EXAMPLE_WS_TOKEN, handshakeTimeout: 0.2);
         $slow = new WsClient($server, '', request: "GET /json HTTP/1.1\r\nHost: x\r\n");

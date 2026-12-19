@@ -34,6 +34,13 @@ final class Connection
     private string $fragments = '';
 
     /**
+     * The client's address, by which the server counts its connections waiting on a handshake: an IPv6 /64 is one
+     * address, since whoever has one of its addresses usually has them all, and an IPv4 address mapped into IPv6
+     * is that IPv4 address.
+     */
+    public readonly string $peer;
+
+    /**
      * @param resource $socket
      */
     public function __construct(
@@ -42,6 +49,14 @@ final class Connection
     ) {
         $this->seenAt = time();
         $this->openedAt = (int) hrtime(true);
+        $name = (string) stream_socket_get_name($socket, remote: true);
+        $host = trim(substr($name, 0, (int) strrpos($name, ':')), '[]');
+        $address = inet_pton($host);
+        $this->peer = match (true) {
+            $address === false || strlen($address) === 4 => $host,
+            str_starts_with($address, str_repeat("\0", 10) . "\xff\xff") => (string) inet_ntop(substr($address, 12)),
+            default => bin2hex(substr($address, 0, 8)) . '::/64',
+        };
     }
 
     /**
