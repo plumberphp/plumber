@@ -24,6 +24,7 @@ WORKDIR /var/www/html
 
 # Code and dependencies are root-owned: the app can read them, not rewrite them.
 USER root
+COPY examples/feed/docker/caddy/write-timeout.caddyfile /etc/frankenphp/caddyfile-global.d/write-timeout.caddyfile
 COPY examples/feed/docker/caddy/worker.caddyfile /etc/frankenphp/app/worker.caddyfile
 COPY examples/feed/docker/caddy/request-body.caddyfile /etc/frankenphp/caddyfile-server.d/request-body.caddyfile
 COPY --chmod=755 examples/feed/docker/entrypoint.d/ /etc/entrypoint.d/

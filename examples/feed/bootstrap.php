@@ -53,9 +53,11 @@ $app->get('/feeds/products', static function (Request $request, ProductFeed $fee
     }
 
     // The download takes as long as the client reads: under FrankenPHP, max_execution_time counts wall-clock time,
-    // and a slow line would hit it halfway through. So it gets 15 minutes, generous but a limit: a client that reads a
-    // byte a second can't hold the worker for ever. A feed that needs longer is a file (bin/build-feed.php). The limit
-    // is a setting of the worker, which keeps it for its next requests, so `finally` puts it back however it ends.
+    // and a slow line would hit it halfway through. So it gets 15 minutes, generous but a limit. PHP checks it only
+    // once a write returns, and a write to a client that reads slowly or not at all may never return: the image's
+    // Caddy stops writing at 15 minutes too (docker/caddy/write-timeout.caddyfile). A feed that needs longer is a file
+    // (bin/build-feed.php). The limit is a setting of the worker, which keeps it for its next requests, so `finally`
+    // puts it back however it ends.
     $limit = (int) ini_get('max_execution_time');
     /** @return Generator<int, string> */
     $chunks = static function () use ($feed, $limit): Generator {
