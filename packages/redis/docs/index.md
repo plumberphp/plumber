@@ -61,6 +61,9 @@ finishes), `:delayed` (a sorted set by due time) and `:failed` (jobs out of atte
   worker per queue only: it can't tell a dead worker's job from a live one's. The crash counts as an attempt.
 - **Retries.** A failing job is retried as the `RetryPolicy` says: after `backoffMs`, then twice as long each time,
   capped at `maxBackoffMs`, up to `maxAttempts` runs, then moved to `failed`. The default: 3 runs, 1 s then 2 s apart.
+- **Trust.** Whoever can write to the queue runs any job class with any payload: give producers and workers their
+  own Redis credentials. An entry the worker can't run or write back (not an envelope, a negative attempt count, a
+  number JSON can't hold) goes to `failed` as `{raw, error}`, unrun.
 
 Choose RabbitMQ for several consumers per message or routing; Redis when you already run it and one worker pool per
 queue is enough.
