@@ -28,9 +28,10 @@ services:
       # docker compose --profile services up   (see the README of the example: orders, rate limits)
       REDIS_URL: ${REDIS_URL:-}
       RABBITMQ_URL: ${RABBITMQ_URL:-}
-      # Optional: the browser origins allowed to read responses (comma separated), and where uploaded images go.
+      # Optional: the browser origins allowed to read responses (comma separated).
       CORS_ORIGINS: ${CORS_ORIGINS:-}
-      UPLOAD_DIR: ${UPLOAD_DIR:-}
+      # Where POST /images stores images: the container's /tmp in development (compose.production.yaml: a volume).
+      UPLOAD_DIR: ${UPLOAD_DIR:-/tmp}
     volumes:
       - ../..:/var/www/html
     depends_on:

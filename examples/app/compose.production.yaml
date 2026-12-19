@@ -4,11 +4,14 @@ services:
   app:
     build:
       target: production
-    volumes: !reset []
+    # Uploaded images go to a volume: /tmp is tmpfs below, which is memory, and goes with the container.
+    volumes: !override
+      - uploads:/var/www/uploads
     restart: unless-stopped
     environment:
       API_KEY: ${API_KEY:?set API_KEY to a long random secret}
       DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+      UPLOAD_DIR: /var/www/uploads
     # The code is baked in and root-owned; only Caddy's state and temp files need to be writable.
     read_only: true
     tmpfs:
@@ -21,3 +24,6 @@ services:
   db:
     environment:
       MARIADB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+
+volumes:
+  uploads:

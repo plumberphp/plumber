@@ -13,7 +13,10 @@ type from its first bytes, and store it under a random name:
   error code or as no file, and the first check answers both with a 400.
 - `moveTo()` moves a file PHP received with `move_uploaded_file()`, and refuses a path that PHP didn't receive for
   this request.
-- `UPLOAD_DIR` lies outside the web root, so a stored file is never run as PHP.
+- `UPLOAD_DIR` lies outside the web root, so a stored file is never run as PHP. It has no default: a temporary
+  directory is often tmpfs, which is memory. Point it at a volume.
+- A stored file stays until something deletes it, so only API key holders upload (`Authenticate`), each throttled.
+  Delete what no record points to any more, on a schedule, and watch the disk.
 
 Full code: [`ImageController.php`](https://github.com/plumberphp/plumber/blob/main/examples/app/src/Http/Controller/ImageController.php),
 [its test](https://github.com/plumberphp/plumber/blob/main/examples/app/tests/Feature/ImageUploadTest.php).

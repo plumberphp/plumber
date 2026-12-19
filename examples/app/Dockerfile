@@ -80,6 +80,8 @@ COPY examples/app ./examples/app
 RUN composer dump-autoload --working-dir=examples/app --no-dev --classmap-authoritative --no-interaction \
     && rm -f "$(command -v composer)" \
     && bin="$(command -v frankenphp)" && cp "$bin" /tmp/frankenphp && mv /tmp/frankenphp "$bin"
+# UPLOAD_DIR in compose.production.yaml: a new volume takes this directory's owner, so www-data can write to it.
+RUN install -d -o www-data -g www-data /var/www/uploads
 USER www-data
 # PHP reads a body before the app runs, so a slow upload holds a worker thread until its last byte arrives. FrankenPHP
 # then starts more threads, up to max_threads, instead of queueing every other request behind the slow ones: about

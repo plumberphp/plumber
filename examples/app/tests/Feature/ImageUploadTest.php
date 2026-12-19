@@ -16,13 +16,17 @@ describe('POST /images', function (): void {
         mkdir($this->directory);
         putenv("UPLOAD_DIR={$this->directory}");
         $this->app = exampleApp();
-        $this->upload = function (string $content, int $error = UPLOAD_ERR_OK, ?int $size = null): array {
+        $this->upload = function (string $content, int $error = UPLOAD_ERR_OK, ?int $size = null, string $key = 'ci-key'): array {
             $file = new UploadedFile(Stream::fromString($content), $size ?? strlen($content), $error, 'evil.php', 'image/png');
             $request = new HttpFactory()->createServerRequest('POST', '/images')->withUploadedFiles(['image' => $file]);
-            $response = exampleSend($this->app, $request);
+            $response = exampleSend($this->app, $key === '' ? $request : $request->withHeader('Authorization', "Bearer {$key}"));
 
             return [$response->getStatusCode(), (string) $response->getBody()];
         };
+        $this->png = (string) base64_decode(
+            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+            strict: true,
+        );
     });
 
     afterEach(function (): void {
@@ -32,10 +36,7 @@ describe('POST /images', function (): void {
     });
 
     it('stores a PNG under a random name, whatever the client called it', function (): void {
-        $png = (string) base64_decode(
-            'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
-            strict: true,
-        );
+        $png = $this->png;
 
         [$status, $body] = ($this->upload)($png);
         $stored = json_decode($body, associative: true, flags: JSON_THROW_ON_ERROR);
@@ -50,7 +51,31 @@ describe('POST /images', function (): void {
         expect(($this->upload)('<?php echo 1;'))->toBe([422, '{"error":"Send a PNG, JPEG or WebP image."}'])
             ->and(($this->upload)('x', size: 3 * 1_024 * 1_024))->toBe([413, '{"error":"The image must be at most 2 MiB."}'])
             ->and(($this->upload)('', UPLOAD_ERR_INI_SIZE))->toBe([400, '{"error":"Send one file as \"image\"."}'])
-            ->and(exampleSend($this->app, Requests::make('POST', '/images'))->getStatusCode())->toBe(400)
+            ->and(exampleSend($this->app, Requests::make('POST', '/images', ['Authorization' => 'Bearer ci-key']))->getStatusCode())->toBe(400)
             ->and(glob("{$this->directory}/*"))->toBe([]);
+    });
+
+    it('takes uploads only with an API key, and writes nothing for anyone else', function (): void {
+        [$anonymous] = ($this->upload)($this->png, key: '');
+        [$wrong] = ($this->upload)($this->png, key: 'not-a-key');
+
+        expect([$anonymous, $wrong])->toBe([401, 401])
+            ->and(glob("{$this->directory}/*"))->toBe([]);
+    });
+
+    it('stores nothing until UPLOAD_DIR is set: no temporary directory by default', function (): void {
+        putenv('UPLOAD_DIR');
+        $this->app = exampleApp();
+        $before = glob(sys_get_temp_dir() . '/*.png') ?: [];
+
+        $file = new UploadedFile(Stream::fromString($this->png), strlen($this->png), UPLOAD_ERR_OK, 'a.png', 'image/png');
+        $response = exampleSend($this->app, new HttpFactory()
+            ->createServerRequest('POST', '/images')
+            ->withHeader('Authorization', 'Bearer ci-key')
+            ->withUploadedFiles(['image' => $file]), $log);
+
+        expect($response->getStatusCode())->toBe(500)
+            ->and($log)->toContain('UPLOAD_DIR')
+            ->and(glob(sys_get_temp_dir() . '/*.png') ?: [])->toBe($before);
     });
 });
