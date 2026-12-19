@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controller;
 
+use App\Extension\ApiAuth\Middleware\Authenticate;
 use App\Extension\RateLimit\Middleware\Throttle;
+use App\Http\Middleware\VerifyOrderSignature;
 use App\Order\Contract\{OrderIntakeInterface as OrderIntake, OrderRepositoryInterface as OrderRepository};
 use App\Order\Enum\Marketplace;
 use InvalidArgumentException;
@@ -23,11 +25,15 @@ final readonly class OrderController
 
     // #region webhook
     /**
-     * Try: `curl -d '{"id":301,"total":"12.00"}' -H 'Content-Type: application/json' localhost:8080/webhooks/orders/woocommerce`
-     *
-     * A real endpoint verifies the marketplace's signature over the raw body first (each signs differently).
+     * Only orders their marketplace signed get here: VerifyOrderSignature checks the signature over the raw body
+     * first, so nobody else can place an order, or take an order id before the marketplace sends it.
      */
-    #[Route(Method::Post, '/webhooks/orders/{marketplace}', name: 'orders.webhook', middleware: [Throttle::class])]
+    #[Route(
+        Method::Post,
+        '/webhooks/orders/{marketplace}',
+        name: 'orders.webhook',
+        middleware: [Throttle::class, VerifyOrderSignature::class],
+    )]
     public function webhook(Request $request, Marketplace $marketplace, OrderIntake $intake): Response
     {
         $raw = $request->getParsedBody();
@@ -48,7 +54,12 @@ final readonly class OrderController
 
     // #endregion webhook
 
-    #[Route(Method::Get, '/orders/{marketplace}/{id}', name: 'orders.show')]
+    #[Route(
+        Method::Get,
+        '/orders/{marketplace}/{id}',
+        name: 'orders.show',
+        middleware: [Throttle::class, Authenticate::class, Throttle::class],
+    )]
     public function show(Marketplace $marketplace, string $id, OrderRepository $orders): Response
     {
         $order = $orders->find($marketplace, $id) ?? throw new HttpException(Status::NotFound, 'No such order.');

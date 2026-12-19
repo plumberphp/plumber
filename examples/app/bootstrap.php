@@ -28,9 +28,10 @@ use App\Http\Controller\{
     UserController,
     UserResourceController
 };
-use App\Http\Middleware\{Cors, RequestId, RequireApiKey, ResetDatabase};
+use App\Http\Middleware\{Cors, RequestId, RequireApiKey, ResetDatabase, VerifyOrderSignature};
 use App\JsonApi\JsonApiMiddleware;
 use App\Order\Contract\{OrderIntakeInterface as OrderIntake, OrderRepositoryInterface as OrderRepository};
+use App\Order\Enum\Marketplace;
 use App\Order\Event\OrderAccepted;
 use App\Order\Intake\{InlineOrderIntake, QueuedOrderIntake};
 use App\Order\Repository\{InMemoryOrderRepository, RedisOrderRepository};
@@ -89,6 +90,16 @@ $container->set(OrderRepository::class, static fn(Container $c): OrderRepository
 $container->set(OrderIntake::class, static fn(Container $c): OrderIntake => $rabbitUrl !== ''
     ? $c->make(QueuedOrderIntake::class)
     : $c->make(InlineOrderIntake::class));
+// Each marketplace signs its order webhooks with a secret of its own: WOOCOMMERCE_WEBHOOK_SECRET, TEMU_WEBHOOK_SECRET,
+// KAUFLAND_WEBHOOK_SECRET. A marketplace without one can't send orders (VerifyOrderSignature answers 401).
+$orderSecrets = [];
+foreach (Marketplace::cases() as $marketplace) {
+    $orderSecrets[$marketplace->value] = (string) getenv(strtoupper($marketplace->value) . '_WEBHOOK_SECRET');
+}
+$container->set(
+    VerifyOrderSignature::class,
+    static fn(): VerifyOrderSignature => new VerifyOrderSignature($orderSecrets),
+);
 // Configuration can't be autowired, so this middleware and this controller get explicit factories. UPLOAD_DIR is where
 // uploaded images go: outside the web root, on a disk that keeps them. Unset, POST /images fails, naming it.
 $container->set(RequireApiKey::class, static fn(): RequireApiKey => new RequireApiKey((string) getenv('API_KEY')));
