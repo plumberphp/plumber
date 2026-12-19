@@ -129,6 +129,12 @@ $row = $db->fetchOne(
   value as NULL. Give each place its own name (`:name` / `:nickname`).
 - One statement per `execute()`: SQLite silently runs only the first of two. A failing `script()` statement
   throws; MySQL and SQLite keep the ones before it, PostgreSQL rolls the script back.
+- A placeholder binds a value, never a column or a keyword. Map a client's sort key, direction included, with `match`
+  to an `ORDER BY` you wrote (an unknown key: your default, or a 400), and interpolate only that string, in a heredoc;
+  never the key.
+- A bound `LIKE` pattern still reads `%` and `_` as wildcards (`50%` finds `500`): bind
+  `'%' . strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%'` to `LIKE :pattern ESCAPE '!'`. Not
+  `ESCAPE '\'`: MySQL can't parse it.
 
 ## A repository
 

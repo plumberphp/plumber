@@ -76,7 +76,8 @@ function databaseDocsTypes(): void
         return;
     }
 
-    [$hydrate, $find, $add] = databaseDocsBlocks('query.md');
+    [$hydrate] = databaseDocsBlocks('query.md', 'Reading rows');
+    [$find, $add] = databaseDocsBlocks('query.md', 'Errors and defects');
     preg_match('/^(private static function hydrate.*?^})\n+(.*)$/ms', $hydrate, $parts);
 
     eval(strtr(
@@ -324,6 +325,36 @@ describe('the documented queries', function (): void {
 
         expect($tables($one))->toBe(['a'])
             ->and($tables($all))->toBe(['a', 'b']);
+    });
+
+    it('sorts by a key the client picks only through match, and finds %, _ and ! literally', function (): void {
+        [$sorted, $search] = databaseDocsBlocks('query.md', 'Writing SQL');
+        $db = new Database(new Sqlite());
+        $db->script(<<<'SQL'
+            CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL);
+            INSERT INTO products (name, created_at) VALUES
+              ('Model 500', '2026-01-03'), ('Discount 50%', '2026-01-01'), ('snake_case', '2026-01-02'),
+              ('snakeXcase', '2026-01-04'), ('Bang!', '2026-01-05');
+            SQL);
+        $sort = static fn(string $sort): array => array_map(
+            static fn(Row $row): string => $row->string('name'),
+            databaseDocsRun($sorted, ['db' => $db, 'sort' => $sort])['rows'],
+        );
+        $find = static fn(string $term): array => array_map(
+            static fn(Row $row): string => $row->string('name'),
+            databaseDocsRun($search, ['db' => $db, 'term' => $term])['rows'],
+        );
+
+        expect($sort('name'))->toBe(['Bang!', 'Discount 50%', 'Model 500', 'snakeXcase', 'snake_case'])
+            ->and($sort('newest'))->toBe(['Bang!', 'snakeXcase', 'Model 500', 'snake_case', 'Discount 50%'])
+            ->and($sort('name; DROP TABLE products'))->toBe(['Model 500', 'Discount 50%', 'snake_case', 'snakeXcase', 'Bang!'])
+            ->and($sort('id DESC'))->toBe($sort('anything'))
+            ->and($find('50%'))->toBe(['Discount 50%'])
+            ->and($find('_'))->toBe(['snake_case'])
+            ->and($find('%'))->toBe(['Discount 50%'])
+            ->and($find('!'))->toBe(['Bang!'])
+            ->and($find('!_'))->toBe([])
+            ->and($find('snake'))->toBe(['snake_case', 'snakeXcase']);
     });
 
     it('throws for an id to read before any INSERT', function (): void {

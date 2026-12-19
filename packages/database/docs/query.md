@@ -32,6 +32,48 @@ PostgreSQL and SQLite bind one value to every place a `:name` appears. MySQL thr
 the query passes on SQLite and fails in production: give each place its own name. SQLite also binds a placeholder left
 without a value as `NULL`.
 
+### Sort keys and search terms
+
+A placeholder binds a value, never a column name or a keyword. A sort order the client picks, direction
+included, goes through a `match` of your own, and the SQL interpolates only the string it returns, never the key:
+
+```php
+$orderBy = match ($sort) {
+    'name' => 'name, id',
+    'newest' => 'created_at DESC, id DESC',
+    default => 'id', // an unknown key: your default order, or answer 400
+};
+$rows = $db->fetchAll(<<<SQL
+    SELECT
+      *
+    FROM
+      products
+    ORDER BY
+      {$orderBy}
+    LIMIT
+      50
+    SQL);
+```
+
+A bound `LIKE` pattern can't inject SQL, but `%` and `_` in it are still wildcards: a search for `50%` finds `500`, and
+`%` alone finds every row. Escape both, and the escape character itself, then name it with `ESCAPE`. Use `!`, not
+`\`: MySQL reads `'\'` as a string that never ends.
+
+```php
+$pattern = '%' . strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+
+$rows = $db->fetchAll(<<<'SQL'
+    SELECT
+      *
+    FROM
+      products
+    WHERE 1=1
+      AND name LIKE :pattern ESCAPE '!'
+    LIMIT
+      50
+    SQL, ['pattern' => $pattern]);
+```
+
 ## Reading rows
 
 A `Row` is one row, keyed by column name, read with typed getters: `string()`, `int()`, `float()`, `bool()`,
