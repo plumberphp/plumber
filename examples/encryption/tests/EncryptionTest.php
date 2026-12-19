@@ -288,7 +288,7 @@ function encryptionApp(): App
 }
 
 describe('the API', function (): void {
-    it('stores a Temu order, answers a resend with the same id, and reads it back by id and by email', function (): void {
+    it('stores a Temu order, answers a resend with the same id, and reads it back by id', function (): void {
         $app = encryptionApp();
         $post = static fn(array $body): Psr\Http\Message\ResponseInterface => $app->handle(
             Requests::json('POST', '/temu/orders', $body)->withHeader('Authorization', 'Bearer ci-key'),
@@ -307,15 +307,33 @@ describe('the API', function (): void {
         );
         expect(Requests::decode($get("/orders/{$id}"))['buyer']['email'])->toBe('ada@example.com');
         expect($get('/orders/999')->getStatusCode())->toBe(404);
-        expect(Requests::decode($get('/orders?email=ADA@example.com')))->toHaveCount(1);
-        expect($get('/orders')->getStatusCode())->toBe(422);
         expect($post(['order_sn' => 'x'])->getStatusCode())->toBe(422);
+    });
+
+    it('finds a buyer\'s orders by an email in the body, never by one in the URL', function (): void {
+        $app = encryptionApp();
+        $send = static fn(Psr\Http\Message\ServerRequestInterface $request): Psr\Http\Message\ResponseInterface => $app->handle(
+            $request->withHeader('Authorization', 'Bearer ci-key'),
+        );
+        $search = static fn(array $body): Psr\Http\Message\ResponseInterface => $send(Requests::json('POST', '/orders/search', $body));
+        $send(Requests::json('POST', '/temu/orders', encryptionTemuOrder()));
+
+        $found = $search(['email' => ' ADA@example.com ']);
+        $none = $search(['email' => 'eve@example.com']);
+
+        expect([$found->getStatusCode(), $none->getStatusCode()])->toBe([200, 200])
+            ->and(array_map(static fn(array $order): string => $order['buyer']['email'], Requests::decode($found)))->toBe(['ada@example.com'])
+            ->and(Requests::decode($none))->toBe([])
+            ->and($search([])->getStatusCode())->toBe(422)
+            ->and($search(['email' => ['ada@example.com']])->getStatusCode())->toBe(422)
+            ->and($search(['email' => ' '])->getStatusCode())->toBe(422)
+            ->and($send(Requests::make('GET', '/orders?email=ada@example.com'))->getStatusCode())->toBe(404);
     });
 
     it('answers 401 without the API key, except on /up', function (): void {
         $app = encryptionApp();
 
-        expect($app->handle(Requests::make('GET', '/orders?email=a@b.c'))->getStatusCode())->toBe(401);
+        expect($app->handle(Requests::json('POST', '/orders/search', ['email' => 'a@b.c']))->getStatusCode())->toBe(401);
         expect($app->handle(Requests::json('POST', '/temu/orders', encryptionTemuOrder()))->getStatusCode())->toBe(401);
         expect($app->handle(Requests::make('GET', '/up'))->getStatusCode())->toBe(200);
     });
