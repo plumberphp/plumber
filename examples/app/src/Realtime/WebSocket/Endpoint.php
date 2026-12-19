@@ -17,6 +17,9 @@ enum Endpoint: string
     case Json = '/json';
     case Cbor = '/cbor';
 
+    /** json_decode()'s default depth: its arrays and objects nest one level less deep than this. */
+    private const int JSON_DEPTH = 512;
+
     public function opcode(): Opcode
     {
         return $this === self::Json ? Opcode::Text : Opcode::Binary;
@@ -32,16 +35,17 @@ enum Endpoint: string
 
     /**
      * Whether $payload is one value in this format. Checked, never decoded: decoded, a list of a list costs a PHP
-     * array per byte or two on the wire, and a message of them more memory than the server has.
+     * array per byte or two on the wire, and a message of them more memory than the server has. wrap() nests it one
+     * level deeper, so it must leave room for that level, or every client gets a message too deep to decode.
      */
     public function accepts(string $payload): bool
     {
         if ($this === self::Json) {
-            return json_validate($payload);
+            return json_validate($payload, self::JSON_DEPTH - 1);
         }
 
         try {
-            Cbor::validate($payload);
+            Cbor::validate($payload, Cbor::MAX_DEPTH - 1);
 
             return true;
         } catch (InvalidArgumentException) {
