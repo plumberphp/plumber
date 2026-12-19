@@ -1,0 +1,10 @@
+# Imported into the image's global options (caddyfile-global.d). Caddy must have written a response within 15
+# minutes of its request, or it stops: PHP's own time limit (bootstrap.php) is only checked once a write returns, and
+# a write to a client that reads slowly, or not at all, may never return. That would hold a worker for ever.
+# With TRUSTED_PROXY other than off the image adds a `servers` block of its own, and Caddy won't start with two:
+# behind a proxy, keep TRUSTED_PROXY=off and add its trusted_proxies here instead.
+servers {
+	timeouts {
+		write 15m
+	}
+}
