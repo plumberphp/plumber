@@ -91,4 +91,5 @@ claude mcp add --scope project plumber -e APP_DEBUG=1 -- php vendor/bin/plumber-
 `--scope project` writes `.mcp.json`; commit it. `plumber-mcp [--allow-production] [path]` defaults to
 `bootstrap.php` and fails with a message on stderr when the file does not return the `Plumber\App`, or returns one
 without `debug: true` (`APP_DEBUG=1` turns it on for a bootstrap that reads it; `--allow-production` serves it
-anyway). Guide: https://plumberphp.dev/mcp/
+anyway). The check looks at the debug flag, not at where the database points: it is no guard against a production
+`.env`. Guide: https://plumberphp.dev/mcp/

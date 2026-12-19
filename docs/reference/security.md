@@ -63,7 +63,9 @@ a log line.
 
 ## MCP server
 
-[`plumber-mcp`](/mcp/) serves the app over STDIO to the agent that started it; it opens no port.
+[`plumber-mcp`](/mcp/) serves the app over STDIO to the agent that started it; it opens no port. It refuses an app
+built without `debug: true` unless `--allow-production` is given. The check looks at the debug flag, not at where the
+database points: `send_request` writes wherever the app's settings say, so run it on a development database.
 
 Its answers mask the credentials in exception text as `***`, a URL's `user:password@` and a password key's value
 (`password=`, `DB_PASSWORD=`, `"password":`): in container errors and in 5xx bodies, where a debug app puts the

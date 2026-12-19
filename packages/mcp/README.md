@@ -38,7 +38,8 @@ does. If it does not, the server prints why on STDERR and exits with 1.
 The server refuses an app built without `debug: true`, which looks like production: `send_request` runs real
 requests against it. `APP_DEBUG=1` above turns debug on for a bootstrap that reads it, as the example's does
 (`debug: filter_var(getenv('APP_DEBUG'), FILTER_VALIDATE_BOOL)`). To serve an app that stays without debug, pass
-`--allow-production` before the path.
+`--allow-production` before the path. The check looks at the debug flag, not at where the database points: with a
+production `.env`, `send_request` writes to production, so start the server with a development one.
 
 If PHP or the database is only reachable inside Docker, run the server in the running container (`app` is the
 service in your `compose.yaml`; `-T` is required because the client's pipe is not a terminal):
