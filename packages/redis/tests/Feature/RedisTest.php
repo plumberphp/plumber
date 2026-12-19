@@ -116,6 +116,12 @@ it('takes a DSN that asks for no persistent connection', function (string $dsn):
     'redis://127.0.0.1:6379/0?timeout=0.5',
 ]);
 
+it('leaves a DSN Predis cannot parse to fail where it always has, when the client is built', function (): void {
+    $app = TestApp::make()->extend(new Redis('redis://:6379'));
+
+    expect(fn() => $app->container->get(ClientInterface::class))->toThrow(InvalidArgumentException::class);
+});
+
 it('never quotes the DSN when it refuses one', function (): void {
     try {
         new Redis('redis://:hunter2@redis:6379/0?persistent=1');
