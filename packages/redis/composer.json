@@ -24,8 +24,8 @@
   },
   "require": {
     "php": "^8.5",
-    "plumberphp/core": "^0.8",
-    "predis/predis": "^3.8",
+    "plumberphp/core": "^1.0",
+    "predis/predis": "^3.8.1",
     "psr/container": "^2.0",
     "psr/log": "^3.0",
     "psr/simple-cache": "^3.0",
@@ -43,7 +43,7 @@
   },
   "extra": {
     "branch-alias": {
-      "dev-main": "0.8.x-dev"
+      "dev-main": "1.0.x-dev"
     }
   },
   "provide": {

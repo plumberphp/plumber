@@ -25,7 +25,7 @@
   "require": {
     "php": "^8.5",
     "php-amqplib/php-amqplib": "^3.8",
-    "plumberphp/core": "^0.8",
+    "plumberphp/core": "^1.0",
     "psr/container": "^2.0",
     "psr/log": "^3.0",
     "symfony/uid": "^7.3 || ^8.0"
@@ -42,7 +42,7 @@
   },
   "extra": {
     "branch-alias": {
-      "dev-main": "0.8.x-dev"
+      "dev-main": "1.0.x-dev"
     }
   }
 }

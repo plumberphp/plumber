@@ -35,9 +35,13 @@
     "psr/log-implementation": "3.0"
   },
   "suggest": {
-    "plumberphp/events": "PSR-14 events: listeners resolved from the container",
+    "plumberphp/codegen": "Generates route-handler constants for controllers, and the route table of attribute routes",
     "plumberphp/database": "PDO database layer with Result values: MySQL, PostgreSQL and SQLite drivers",
-    "plumberphp/frankenphp": "FrankenPHP worker runtime: boot once, serve many requests"
+    "plumberphp/events": "PSR-14 events: listeners resolved from the container",
+    "plumberphp/frankenphp": "FrankenPHP worker runtime: boot once, serve many requests",
+    "plumberphp/mcp": "An MCP server that lets a coding agent inspect and call the running app",
+    "plumberphp/rabbitmq": "RabbitMQ: background jobs with retries, and events over a topic exchange",
+    "plumberphp/redis": "Redis: a PSR-16 cache, a job queue and the client"
   },
   "minimum-stability": "stable",
   "prefer-stable": true,
@@ -51,7 +55,7 @@
   },
   "extra": {
     "branch-alias": {
-      "dev-main": "0.8.x-dev"
+      "dev-main": "1.0.x-dev"
     }
   },
   "homepage": "https://plumberphp.dev",
