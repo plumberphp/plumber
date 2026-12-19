@@ -282,7 +282,7 @@ it('keeps the newest 10,000 entries in failed, whoever parks them', function ():
 it('resets the shared connection after every job: a MULTI or SELECT a job left derails neither the worker nor the next job', function (): void {
     $container = new Container();
     $container->instance(Predis\ClientInterface::class, $this->redis);
-    $queue = new Queue($this->redis, $container, $this->logger, maxAttempts: 1, prefix: $this->prefix);
+    $queue = new Queue($this->redis, $container, $this->logger, new RetryPolicy(maxAttempts: 1), prefix: $this->prefix);
     $database = (int) ($this->redis->getConnection()->getParameters()->database ?? 0);
     $queue->dispatch(RedisLeaveMulti::class, ['key' => "{$this->prefix}half-done"]);
     $queue->dispatch(RedisLeaveSelect::class, ['database' => ($database + 1) % 16]);
