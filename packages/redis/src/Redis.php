@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Plumber\Redis;
 
+use InvalidArgumentException;
 use Override;
 use Plumber\App;
 use Plumber\Container\Container;
@@ -11,6 +12,7 @@ use Plumber\Contract\ExtensionInterface;
 use Plumber\ValueObject\RetryPolicy;
 use Predis\Client;
 use Predis\ClientInterface;
+use Predis\Connection\Parameters;
 use Psr\Log\LoggerInterface;
 use Psr\SimpleCache\CacheInterface;
 
@@ -34,6 +36,8 @@ final readonly class Redis implements ExtensionInterface
      * @param string $dsn redis://[:password@]host[:port][/database] (rediss:// for TLS)
      * @param RetryPolicy $retry how the queue retries a job that throws: `new RetryPolicy(maxAttempts: 5)`
      * @param string $prefix of every key the cache and the queue write: two apps sharing a database need two
+     *
+     * @throws InvalidArgumentException when the DSN asks for a persistent connection.
      */
     public function __construct(
         #[\SensitiveParameter]
@@ -41,6 +45,13 @@ final readonly class Redis implements ExtensionInterface
         private RetryPolicy $retry = new RetryPolicy(),
         private string $prefix = 'plumber:',
     ) {
+        if (self::persistent($dsn)) {
+            throw new InvalidArgumentException(
+                'A persistent Redis connection outlives the request, and so does what a request that died left on it '
+                . '(an open MULTI, a WATCH): remove `persistent` from the DSN.',
+            );
+        }
+
         $this->dsn = new \SensitiveParameterValue($dsn);
     }
 
@@ -61,5 +72,22 @@ final readonly class Redis implements ExtensionInterface
                 "{$this->prefix}queue:",
             ),
         ]);
+    }
+
+    /**
+     * Read as Predis reads it: its own parser, then its socket factory's test, under which an id (`persistent=pool`)
+     * is persistent too.
+     */
+    private static function persistent(#[\SensitiveParameter] string $dsn): bool
+    {
+        try {
+            // Predis types it string, but it reads null when the DSN doesn't set it.
+            // @mago-expect analysis:redundant-condition-given-docblock-type
+            $persistent = Parameters::create($dsn)->persistent ?? false;
+        } catch (InvalidArgumentException) {
+            return false; // a DSN Predis can't parse fails when the client is built, as it always has
+        }
+
+        return filter_var($persistent, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) !== false;
     }
 }

@@ -92,3 +92,6 @@ The Redis user needs those four commands, or every request reconnects.
 
 It doesn't undo `AUTH`, `HELLO` or `CLIENT` commands. Open transactions with `$client->transaction(fn)`, which
 discards one whose callback throws; put the database in the DSN, never `select()`; give pub/sub a client of its own.
+
+A DSN asking for a persistent connection (`persistent=1`) throws: that socket outlives the request, under php-fpm
+too, and a request that ends in `exit()` or a fatal error never gets its reset.

@@ -57,6 +57,7 @@ Also since 0.8.2: `SapiEmitter` throws before the first header when the body can
 | keys started `plumber:cache:` and `plumber:queue:`, whatever the app | `new Redis(prefix: 'app1:')` sets both: `app1:cache:`, `app1:queue:` |
 | `new Redis($dsn, maxAttempts: 5, backoffMs: 2_000)`, and the same numbers for `new Queue(…)`, before its `$prefix` | one `RetryPolicy` instead: `new Redis($dsn, new RetryPolicy(maxAttempts: 5, backoffMs: 2_000))`, `new Queue($redis, $container, $logger, $retry, $prefix)` |
 | `extend()` always rebound `Queue`, so a custom one went after it | `Predis\ClientInterface`, the cache and `Queue` are bound only if you haven't: bind yours before `extend()` |
+| `persistent=1` in the DSN kept one socket per php-fpm process, with whatever each request left on it | `new Redis()` throws `InvalidArgumentException`: drop `persistent`. A FrankenPHP worker keeps its connection anyway |
 
 **RabbitMQ**
 

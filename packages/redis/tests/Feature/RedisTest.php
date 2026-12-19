@@ -92,6 +92,43 @@ it('never shows the DSN, which may hold the password, when dumped or serialized'
         ->and(fn() => serialize($redis))->toThrow(Exception::class);
 });
 
+it('refuses a persistent connection, which would hand what a dead request left on it to the next', function (string $dsn): void {
+    expect(fn() => new Redis($dsn))->toThrow(
+        InvalidArgumentException::class,
+        'A persistent Redis connection outlives the request',
+    );
+})->with([
+    'persistent=1' => ['redis://127.0.0.1:6379/0?persistent=1'],
+    'an id: persistent too' => ['redis://127.0.0.1:6379/0?persistent=pool'],
+    'an array: persistent too' => ['redis://127.0.0.1:6379/0?persistent[]=1'],
+    'TLS' => ['rediss://127.0.0.1:6380/0?persistent=on'],
+    'tcp://' => ['tcp://127.0.0.1:6379?persistent=yes'],
+    'a socket' => ['unix:///var/run/redis.sock?persistent=true'],
+]);
+
+it('takes a DSN that asks for no persistent connection', function (string $dsn): void {
+    expect(new Redis($dsn))->toBeInstanceOf(Redis::class);
+})->with([
+    'redis://127.0.0.1:6379/0',
+    'redis://127.0.0.1:6379/0?persistent=0',
+    'redis://127.0.0.1:6379/0?persistent=false',
+    'redis://127.0.0.1:6379/0?persistent=',
+    'redis://127.0.0.1:6379/0?timeout=0.5',
+]);
+
+it('never quotes the DSN when it refuses one', function (): void {
+    try {
+        new Redis('redis://:hunter2@redis:6379/0?persistent=1');
+    } catch (InvalidArgumentException $error) {
+        expect($error->getMessage())->not->toContain('hunter2')
+            ->and($error->getTraceAsString())->not->toContain('hunter2');
+
+        return;
+    }
+
+    throw new LogicException('Not refused.');
+});
+
 final class RedisPrefixJob implements Plumber\Contract\JobInterface
 {
     public function __invoke(array $payload): void {}
