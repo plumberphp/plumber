@@ -83,5 +83,11 @@ app.
 {"method": "GET", "uri": "/hits"}
 ```
 
+- **Credentials in exception text come back as `***`**: a URL's `user:password@` and a password key's value
+  (`password=`, `DB_PASSWORD=`, `"password":`), in a container error and in a 5xx body, where a debug app puts the
+  exception. Traces list no argument values. Only these shapes: keep other secrets out of exception messages.
+  Responses below 500 come back as the app sent them, and the app's STDERR (its log lines) is not masked: a client
+  may keep it.
 - **Edits are not picked up.** Reconnect after changing `bootstrap.php`.
-- **STDOUT carries the protocol**, so an `echo` is discarded. Log to STDERR. See [AI agents](/guide/ai-agents).
+- **STDOUT carries the protocol**, so an `echo` is discarded and PHP reports its errors on STDERR. Log to STDERR. See
+  [AI agents](/guide/ai-agents).

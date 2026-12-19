@@ -15,6 +15,7 @@ echo 'Output a bootstrap must not leak into the JSON-RPC stream.';
 
 $container = new Container();
 $container->set(Greeter::class, static fn(): Greeter => new PoliteGreeter());
+$container->set('broken.db', static fn(): never => throw new RuntimeException('No database at mysql://app:hunter2@db/x'));
 
 $app = new App($container, debug: true); // plumber-mcp refuses an app without it, unless --allow-production
 $app->middleware(JsonBodyParser::class);

@@ -3,6 +3,11 @@
 
 declare(strict_types=1);
 
+// STDOUT carries the protocol, so PHP reports its errors (a bootstrap that throws) on STDERR. A trace lists no
+// argument values: a password passed as one would reach the agent in a debug app's error body.
+ini_set('display_errors', 'stderr');
+ini_set('zend.exception_ignore_args', '1');
+
 // Composer's bin proxy sets $_composer_autoload_path to the project's autoloader; run from the monorepo,
 // its root autoloader is used.
 require $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__, 3) . '/vendor/autoload.php';

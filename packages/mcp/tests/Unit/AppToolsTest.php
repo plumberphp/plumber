@@ -10,6 +10,7 @@ use Plumber\Container\Container;
 use Plumber\Container\Exception\ContainerException;
 use Plumber\Container\Exception\NotFoundException;
 use Plumber\Http\Message\Response;
+use Plumber\Http\Message\Stream;
 use Plumber\Http\Responder;
 use Plumber\Mcp\Internal\AppTools;
 use Plumber\Mcp\Internal\Cli;
@@ -196,6 +197,99 @@ describe('resolve_service', function (): void {
         expect($result['has'])->toBeFalse()->and($result['error'] ?? null)->toBe(NotFoundException::class);
     });
 
+    // The answer lands in the model's context and in the client's logs: a factory's DSN must not.
+    it('masks the credentials a factory\'s message carries, and keeps the rest of it', function (): void {
+        $tools = mcpTools(static function (App $app): void {
+            $app->container->set('db', static fn(): never => throw new RuntimeException(
+                'Cannot connect with pgsql:host=db;dbname=shop;password=hunter2 or mysql://app:hunter2@db:3306/shop',
+            ));
+        });
+
+        expect($tools->resolveService('db'))->toBe([
+            'id' => 'db',
+            'has' => true,
+            'error' => RuntimeException::class,
+            'message' => 'Cannot connect with pgsql:host=db;dbname=shop;password=*** or mysql://***@db:3306/shop',
+        ]);
+    });
+
+    $failing = static fn(string $message): AppTools => mcpTools(static function (App $app) use ($message): void {
+        $app->container->set('db', static fn(): never => throw new RuntimeException($message));
+    });
+
+    it('masks a credential however the message writes it', function (string $message, string $masked) use ($failing): void {
+        expect($failing($message)->resolveService('db')['message'] ?? null)->toBe($masked);
+    })->with([
+        'a password alone' => ['redis://:hunter2@cache:6379', 'redis://***@cache:6379'],
+        'a token as the user' => ['https://hunter2@git.example.test/acme/app.git', 'https://***@git.example.test/acme/app.git'],
+        'an @ in the password' => ['mysql://app:hun@ter2@db/shop', 'mysql://***@db/shop'],
+        'a percent-encoded password' => ['pgsql://app:hun%40ter2@db/shop', 'pgsql://***@db/shop'],
+        'a / in the password, as base64 makes them' => [
+            'Not a valid URL: postgres://app:Zx9+q/Wk2@db:5432/app',
+            'Not a valid URL: postgres://***@db:5432/app',
+        ],
+        'a / in the password, slashes JSON-escaped' => [
+            '{"url":"postgres:\/\/app:Zx9+q\/Wk2@db\/app"}',
+            '{"url":"postgres:\/\/***@db\/app"}',
+        ],
+        'a / in a password alone' => ['redis://:Zx9/q+Wk2@cache:6379', 'redis://***@cache:6379'],
+        'a scheme-relative URL' => ['Cannot reach //root:hunter2@db/app', 'Cannot reach //***@db/app'],
+        'the repeated password' => [
+            '{"password_confirmation":"hunter2"} passwordConfirm=hunter2 password2=hunter2',
+            '{"password_confirmation":"***"} passwordConfirm=*** password2=***',
+        ],
+        'an upper-case scheme' => ['AMQP://guest:hunter2@broker/', 'AMQP://***@broker/'],
+        'JSON-escaped slashes' => ['{"dsn":"mysql:\/\/app:hunter2@db\/shop"}', '{"dsn":"mysql:\/\/***@db\/shop"}'],
+        'a trace argument PHP cut short' => ["#0 /app/db.php(3): connect('redis://:hunter...')", "#0 /app/db.php(3): connect('redis://***...')"],
+        'a query string' => ['redis://cache:6379?password=hunter2&database=1', 'redis://cache:6379?password=***&database=1'],
+        'an environment variable' => ['DB_PASSWORD=hunter2 is wrong', 'DB_PASSWORD=*** is wrong'],
+        'a camel-case key' => ['dbPass=hunter2', 'dbPass=***'],
+        'a pass key after a separator' => ['MAIL_PASS=hunter2 smtp-pass=hunter2 --pass=hunter2', 'MAIL_PASS=*** smtp-pass=*** --pass=***'],
+        'a pass key alone' => ['user=app pass=hunter2', 'user=app pass=***'],
+        'spaces around the sign' => ['passwd = hunter2', 'passwd = ***'],
+        'an ODBC PWD' => ['odbc:DSN=shop;UID=app;PWD=hunter2', 'odbc:DSN=shop;UID=app;PWD=***'],
+        'an ODBC value in braces' => ['odbc:DSN=shop;PWD={hun;ter2}', 'odbc:DSN=shop;PWD={***}'],
+        'a quoted libpq value' => ["host=db password='hunter 2' dbname=shop", "host=db password='***' dbname=shop"],
+        'a key file passphrase' => ['ssl_key_passphrase=hunter2', 'ssl_key_passphrase=***'],
+        'a header' => ['X-Db-Password: hunter2', 'X-Db-Password: ***'],
+        'JSON' => ['{"user":"app","password":"hun\"ter2"}', '{"user":"app","password":"***"}'],
+        'a JSON number' => ['{"password":12345678,"user":"app"}', '{"password":"***","user":"app"}'],
+        'JSON in JSON' => ['{"m":"{\"password\":\"hunter2\"}"}', '{"m":"{\"password\":\"***\"}"}'],
+        'a JSON-escaped line break before the key' => ['"line\npassword=hunter2"', '"line\npassword=***"'],
+        'var_export()' => ["['password' => 'hun\\'ter2']", "['password' => '***']"],
+        'print_r()' => ["[password] => hunter2\n", "[password] => ***\n"],
+        'print_r() of a protected property' => ["[password:protected] => hunter2\n", "[password:protected] => ***\n"],
+        'print_r() of a private property' => ["[password:App\\Db:private] => hunter2\n", "[password:App\\Db:private] => ***\n"],
+        'var_dump()' => ["[\"password\"]=>\n  string(7) \"hunter2\"", "[\"password\"]=>\n  string(7) \"***\""],
+    ]);
+
+    it('leaves a message without a credential as it is', function (string $message) use ($failing): void {
+        expect($failing($message)->resolveService('db')['message'] ?? null)->toBe($message);
+    })->with([
+        'a URL without userinfo' => ['http://localhost:8080/up'],
+        'an email address' => ['Mail to ada@example.test failed'],
+        'an @ in the path' => ['https://example.test/@ada'],
+        'a port, then an @ in the path' => ['GET https://api.example.test:8443/users/ada@example.test failed'],
+        'a trace argument without userinfo' => ["#0 /app/http.php(3): get('http://localho...')"],
+        'a sentence about a password' => ['The password is required; parameter $password (string) has no default value'],
+        'a class named after one' => ['Cannot autowire App\Auth\ResetPassword::__construct(): parameter $mailer (string) is not a class'],
+        'longer keys' => ['password_hint=birthday passenger=Ada passwords=2'],
+        'words that end in pass' => ['compass=north bypass=on {"trespass":"no","surpass":12}'],
+        'a JSON literal' => ['{"password":null,"has_password":true}'],
+    ]);
+
+    // A structured value is not masked, but it must not be cut open either: `"***""hunter2"]` is broken JSON that
+    // still carries the password.
+    it('keeps JSON valid when a password key holds an array or an object', function (string $json) use ($failing): void {
+        $message = $failing($json)->resolveService('db')['message'] ?? '';
+
+        expect(json_validate($message))->toBeTrue()->and($message)->not->toContain('***"');
+    })->with([
+        'an array' => ['{"password":["hunter2"],"user":"app"}'],
+        'an object' => ['{"password":{"value":"hunter2"},"user":"app"}'],
+        'in JSON in JSON' => ['{"m":"{\"password\":[\"hunter2\"]}"}'],
+    ]);
+
     it('drops what a factory prints, whether it returns or throws, so STDOUT stays JSON-RPC', function (): void {
         $tools = mcpTools(static function (App $app): void {
             $app->container->set('noisy', static function (): string {
@@ -358,6 +452,51 @@ describe('send_request', function (): void {
             ->toThrow(ToolCallException::class, RuntimeException::class . ': boom responder');
     });
 
+    it('masks the credentials in why the pipeline cannot be built', function (): void {
+        $tools = mcpTools(static function (App $app): void {
+            $app->container->set(Responder::class, static fn(): never => throw new RuntimeException('No log sink at amqp://app:hunter2@broker/'));
+        });
+
+        expect(static fn() => $tools->sendRequest('GET', '/up'))
+            ->toThrow(ToolCallException::class, RuntimeException::class . ': No log sink at amqp://***@broker/');
+    });
+
+    // The gate wants a debug app, and a debug app's 500 carries the exception's message and its trace.
+    it('masks the credentials in a debug error body, message and trace arguments alike', function (): void {
+        $tools = mcpTools(static function (App $app): void {
+            $connect = static fn(string $dsn): never => throw new RuntimeException("No cache at {$dsn}");
+            $app->get('/orders', static fn(): never => $connect('redis://:hunter2@cache:6379'));
+        });
+
+        $response = $tools->sendRequest('GET', '/orders');
+        $error = json_decode($response['body'], associative: true, flags: JSON_THROW_ON_ERROR);
+
+        expect($response['status'])->toBe(500)
+            ->and($error['exception']['message'] ?? null)->toBe('No cache at redis://***@cache:6379')
+            ->and($response['body'])->not->toContain('hunter');
+    });
+
+    // Below 500 the answer is what the app designed for its clients, which is what the agent is there to test.
+    it('returns a response below 500 as the app sent it, password fields and all', function (int $status, string $body): void {
+        $tools = mcpTools(static function (App $app) use ($status, $body): void {
+            $app->post('/accounts', static fn(): Response => new Response(
+                $status,
+                ['Location' => 'https://app:Tmp-1234@example.test/'],
+                Stream::fromString($body),
+            ));
+        });
+
+        $response = $tools->sendRequest('POST', '/accounts');
+
+        expect($response['status'])->toBe($status)
+            ->and($response['body'])->toBe($body)
+            ->and($response['headers']['Location'] ?? null)->toBe(['https://app:Tmp-1234@example.test/']);
+    })->with([
+        'a temporary password' => [201, '{"login":"ada","password":"Tmp-1234"}'],
+        'counts named pass' => [200, '{"pass":12,"fail":0,"compass":"north"}'],
+        'a validation error' => [422, '{"errors":{"password":"is too short","pass":"is required"}}'],
+    ]);
+
     it('reports repeated response headers one by one, so two cookies stay two', function (): void {
         $tools = mcpTools(static function (App $app): void {
             $app->get('/login', static fn(): Response => new Response(headers: [
@@ -436,6 +575,33 @@ describe('send_request', function (): void {
                 ->and($response['encoding'])->toBe('base64')
                 ->and($response['truncated'])->toBeTrue();
         })->with(['an invalid byte' => ["\xff"], 'continuation bytes' => ["\x80"]]);
+
+        // A 5xx carries the exception a debug app answers with: its credentials are masked.
+        $failure = static fn(string $content): array => mcpTools(static function (App $app) use ($content): void {
+            $app->get('/body', static fn(): Response => new Response(503, body: Stream::fromString($content)));
+        })->sendRequest('GET', '/body');
+
+        // Cut first, the limit would leave `mysql://app:hunter2` with no `@` to recognise it by.
+        it('of a 5xx is masked before it is cut, so the limit never splits a credential open', function () use ($failure): void {
+            $filler = str_repeat('x', AppTools::MAX_BODY - 20);
+            $response = $failure("{$filler} mysql://app:hunter2@db/shop");
+
+            expect($response['body'])->toBe("{$filler} mysql://***@db/shop")->and($response['truncated'])->toBeFalse();
+        });
+
+        it('of a 5xx is masked before it becomes base64, when it is not UTF-8 text', function () use ($failure): void {
+            $response = $failure("caf\xe9 at mysql://app:hunter2@db/shop");
+
+            expect($response['encoding'])->toBe('base64')
+                ->and(base64_decode($response['body'], strict: true))->toBe("caf\xe9 at mysql://***@db/shop");
+        });
+
+        it('of a 5xx is masked in one pass however long, never hidden whole', function () use ($failure): void {
+            $words = str_repeat('pass', 250_000);
+
+            expect($failure($words)['body'])->toBe(substr($words, offset: 0, length: AppTools::MAX_BODY))
+                ->and($failure('password=' . str_repeat('x', 1_000_000))['body'])->toBe('password=***');
+        });
     });
 
     it('drops what a handler prints, so STDOUT stays JSON-RPC', function (): void {

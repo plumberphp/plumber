@@ -3,7 +3,7 @@ name: plumber-mcp
 description: Uses the plumber MCP server (plumberphp/mcp) to ask a running Plumber PHP app about itself. Use when the plumber MCP tools (app_info, list_routes, match_route, route_url, resolve_service, send_request) are available and the task adds or changes a route, debugs a 404/405 or a container error, or tries an endpoint; also when setting the server up.
 metadata:
   author: Nandor Dudas
-  version: '2026.12.18'
+  version: '2026.12.19'
 ---
 
 # plumber-mcp
@@ -76,6 +76,9 @@ interface gives `{"id": "Nope\\Thing", "has": false, "error": "Plumber\\Containe
   base64 and `encoding` says so. A header with several values is a list.
 - **An exception name and message from `send_request`** means the app can't be built (a failing `Responder` or
   logger binding): fix it; `resolve_service` shows the container's view.
+- **`***` in a container error or a 5xx body is the server's mask, not the app's output**: the exception carried a
+  credential there, a URL's `user:password@` or a password key's value (`password=`, `"password":`). Traces list
+  calls without their arguments. Read settings from the environment, never from an answer.
 - **After editing `bootstrap.php` or a route, reconnect** before trusting any answer.
 
 ## Set it up
