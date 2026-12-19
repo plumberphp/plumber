@@ -14,7 +14,8 @@ use InvalidArgumentException;
 // @mago-expect lint:kan-defect
 final class Cbor
 {
-    private const int MAX_DEPTH = 32;
+    /** The deepest an item may be nested: the outermost is at 0. */
+    public const int MAX_DEPTH = 32;
 
     /**
      * @throws InvalidArgumentException for a value CBOR has no type for here (an object, a resource)
@@ -47,18 +48,21 @@ final class Cbor
      * Checks that $data is one item decode() takes, without building it: decoded, a list of a list takes a PHP array
      * of some 184 bytes for each byte on the wire.
      *
+     * @param int $maxDepth the deepest an item may be nested (decode() takes MAX_DEPTH): less leaves room to nest
+     *                      $data in another item that decode() still takes
+     *
      * @throws InvalidArgumentException as decode() does
      */
-    public static function validate(string $data): void
+    public static function validate(string $data, int $maxDepth = self::MAX_DEPTH): void
     {
-        self::item($data, build: false);
+        self::item($data, build: false, depth: self::MAX_DEPTH - $maxDepth);
     }
 
-    private static function item(string $data, bool $build): mixed
+    private static function item(string $data, bool $build, int $depth = 0): mixed
     {
         $offset = 0;
         // @mago-expect analysis:mixed-assignment
-        $value = self::read($data, $offset, 0, $build);
+        $value = self::read($data, $offset, $depth, $build);
 
         if ($offset !== strlen($data)) {
             throw new InvalidArgumentException('Trailing bytes after the CBOR item.');

@@ -260,6 +260,26 @@ describe('WebSocket Server', function (): void {
         'CBOR with bytes after the item' => ['/cbor', "\x01\x02"],
         'a CBOR map keyed by a list' => ['/cbor', "\xa1\x80\x01"],
         'CBOR of indefinite length' => ['/cbor', "\x9f\xff"],
+        // {from, data} nests a message one level deeper: these would reach every client too deep to decode.
+        'JSON 511 deep' => ['/json', str_repeat('[', 511) . str_repeat(']', 511)],
+        'CBOR 32 deep' => ['/cbor', str_repeat("\x81", 32) . "\x00"],
+    ]);
+
+    it('passes on a message as deep as its clients can still decode it, wrapped', function (string $path, string $payload): void {
+        $server = wsServer();
+        $client = new WsClient($server, $path);
+        $client->head();
+        $client->frame();
+
+        $client->send(Frame::encode($path === '/json' ? Opcode::Text : Opcode::Binary, $payload, mask: true));
+        [, $wrapped] = $client->frame();
+
+        expect($path === '/json' ? json_decode($wrapped, associative: true) : Cbor::decode($wrapped))
+            ->toHaveKey('data');
+        $server->close();
+    })->with([
+        'JSON 510 deep' => ['/json', str_repeat('[', 510) . str_repeat(']', 510)],
+        'CBOR 31 deep' => ['/cbor', str_repeat("\x81", 31) . "\x00"],
     ]);
 
     it('stays near a quarter of memory_limit when clients flood it, and still lets a new one in', function (string $flood): void {
