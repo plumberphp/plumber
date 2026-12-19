@@ -92,6 +92,28 @@ describe('PhpErrors', function (): void {
             ->toBe('Out of memory');
     });
 
+    it('leaves a response that has started alone', function (string $failure, string $logged): void {
+        // Without the headers_sent() check, header_remove() warns, and the error handler throws that warning from
+        // inside PHP's handler: one more fatal error in the output.
+        $script = dirname(__DIR__, 2) . '/Support/started.php';
+        $process = proc_open(
+            [PHP_BINARY, '-d', 'output_buffering=0', '-d', 'display_errors=1', '-d', 'log_errors=0', $script, $failure],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        $out = (string) stream_get_contents($pipes[1]);
+        $err = (string) stream_get_contents($pipes[2]);
+        proc_close($process);
+
+        expect($out)->toStartWith('early|')
+            ->not->toContain('Cannot modify header information')
+            ->not->toContain('ErrorException')
+            ->and($err)->toContain($logged);
+    })->with([
+        'an uncaught exception' => ['uncaught', '[critical] Uncaught RuntimeException: late'],
+        'a fatal error' => ['fatal', '[critical] Fatal error: Allowed memory size'],
+    ]);
+
     it('installs through App::run() and a warning becomes a logged 500', function (): void {
         $logger = new RecordingLogger();
         $app = TestApp::make($logger);

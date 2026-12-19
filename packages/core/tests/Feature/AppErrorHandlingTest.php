@@ -6,6 +6,7 @@ use Plumber\App;
 use Plumber\Container\Container;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Factory\HttpFactory;
+use Plumber\Tests\Support\Cgi;
 use Plumber\Tests\Support\ErrorLog;
 use Plumber\Tests\Support\RecordingLogger;
 use Plumber\Tests\Support\Requests;
@@ -160,4 +161,45 @@ describe('a misconfigured container', function (): void {
 
         expect(fn() => $app->handle(Requests::make('GET', '/')))->toThrow(LogicException::class, 'no logger');
     });
+});
+
+/**
+ * Serves GET / under php-cgi through Support/raw-headers.php: headers set with header() and setcookie(), then the
+ * failure named.
+ *
+ * @return array{list<string>, string} the response headers and body
+ */
+function plumberFailAfterRawHeaders(string $failure): array
+{
+    $script = dirname(__DIR__) . '/Support/raw-headers.php';
+
+    return Cgi::run($script, [
+        'REQUEST_METHOD' => 'GET',
+        'REQUEST_URI' => '/',
+        'HTTP_HOST' => 'example.test',
+        'SERVER_PROTOCOL' => 'HTTP/1.1',
+        // php-cgi runs the script of the environment, not the one of its arguments, once there is a request.
+        'SCRIPT_FILENAME' => $script,
+        'REDIRECT_STATUS' => '200',
+        'FAILURE' => $failure,
+    ]);
+}
+
+describe('headers set through header() or setcookie() (under php-cgi)', function (): void {
+    it('stay off the answer to a failure', function (string $failure, string $status, array $kept): void {
+        [$headers] = plumberFailAfterRawHeaders($failure);
+        $sent = implode("\n", $headers);
+
+        expect($headers)->toContain($status, ...$kept)
+            ->and($sent)->not->toContain('X-Leak')
+            ->and($sent)->not->toContain('Set-Cookie')
+            ->and($sent)->not->toContain('Location');
+    })->with([
+        'an exception' => ['exception', 'Status: 500 Internal Server Error', []],
+        'an HttpException, which keeps its own headers' => ['http', 'Status: 403 Forbidden', ['X-Own: kept']],
+        'a PHP warning' => ['warning', 'Status: 500 Internal Server Error', []],
+        'an outer middleware that throws' => ['outer', 'Status: 500 Internal Server Error', []],
+        'an exception that escapes the runtime' => ['uncaught', 'Status: 500 Internal Server Error', []],
+        'a fatal error' => ['fatal', 'Status: 500 Internal Server Error', []],
+    ]);
 });

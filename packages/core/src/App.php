@@ -105,8 +105,8 @@ final class App implements RequestHandlerInterface
      *
      * Before the first request it sends what PHP reports outside the exception system to the app's logger (a
      * warning or notice becomes a logged 500, a deprecation a log line, an uncaught exception or a fatal error a
-     * critical one), then builds the pipeline and checks the route table, so a misconfigured container or a
-     * duplicate route fails here, at boot. The runtime logs what escapes the app through the same logger.
+     * critical one and a bare 500), then builds the pipeline and checks the route table, so a misconfigured container
+     * or a duplicate route fails here, at boot. The runtime logs what escapes the app through the same logger.
      *
      * PHP's error handlers are process-global: call it once, at the end of the entry script. To serve without
      * them, call the runtime yourself: `new SapiRuntime()->run($app)`.

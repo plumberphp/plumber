@@ -17,7 +17,7 @@ Plumber separates two kinds of failure:
 | Any other exception | `ErrorMiddleware` | JSON 500, logged with trace and causes |
 | PHP warning or notice | `run()`'s error handler, as an `ErrorException` | JSON 500, logged |
 | PHP deprecation | `run()`'s error handler | a `warning` log line, the request goes on |
-| Fatal error, uncaught exception outside a request | `run()`'s handlers | a `critical` log line |
+| Fatal error, uncaught exception outside a request | `run()`'s handlers | a `critical` log line; a bare 500 with `display_errors` off |
 | The pipeline can't be built, the emitter fails | `LastResort` | an error log line, a bare 500 |
 
 <ArchifyDiagram name="error-routing" title="Where each kind of failure goes" :height="620" />
@@ -56,7 +56,10 @@ throw new HttpException(Status::Unauthorized, headers: ['www-authenticate' => 'B
 
 Any other exception is a 500 with the fixed message `Internal Server Error`, and its message and trace go to the
 log. An app built with `debug: true` also puts the exception in the response: never on a public server. Error
-responses carry none of your global middleware's headers ([Middleware](/guide/middleware#order)).
+responses carry none of your global middleware's headers ([Middleware](/guide/middleware#order)), and none set
+with `header()` or `setcookie()`, by the failed request, the entry script or PHP itself: a half-done login never
+sets its cookie. Once a handler has echoed something the headers are out, so put headers and cookies on the response
+(`withHeader()`, `withAddedHeader('Set-Cookie', …)`), never through `header()`, and return output, never echo it.
 
 ## PHP errors
 
