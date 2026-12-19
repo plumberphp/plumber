@@ -25,6 +25,7 @@ x-env: &env
   DB_DATABASE: app
   DB_USERNAME: app
   DB_PASSWORD: secret
+  DB_SSLMODE: disable # the servers are on this Compose network; one elsewhere needs DB_SSL_CA instead
 
 services:
   app-sqlite:

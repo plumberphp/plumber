@@ -35,6 +35,7 @@ Also since 0.8.2: `SapiEmitter` throws before the first header when the body can
 | 0.8 | 1.0 |
 | --- | --- |
 | `MySql::fromEnvironment()` and `Postgres::fromEnvironment()` returned `Result<self, MissingSetting\|InvalidSetting>` | return the driver or throw `Exception\InvalidConfiguration` (an `InvalidArgumentException` naming the variable), as the constructors now do. `Error\MissingSetting` and `Error\InvalidSetting` are gone. New: `Sqlite::fromEnvironment()` reads `DB_PATH` |
+| `fromEnvironment()` connected to any `DB_HOST` without `DB_SSL_CA`: MySQL in plain text, PostgreSQL with libpq's `prefer`, which accepts any certificate | throws `InvalidConfiguration` naming `DB_SSL_CA` unless the host is `localhost`, a loopback address or a PostgreSQL socket directory, with no `PGHOSTADDR` elsewhere and no `PGSERVICE`. Set `DB_SSL_CA`, or `DB_SSLMODE=disable` on a network you trust (MySQL reads `DB_SSLMODE` now: `disable` or `verify`); libpq's own `PGSSLMODE` doesn't count, and `DB_SSLMODE=disable` next to `DB_SSL_CA` throws |
 | `lastInsertId(): string` | `lastInsertId(): int`, positive; `LogicException` when there is no generated id. Drop the `(int)` casts |
 | multi-statement SQL (schema, migrations) needed a raw PDO next to the `Database` | `$db->script($sql)`: unprepared, never given request data |
 | a `DatabaseInterface` of your own | implements `script()` and the `int` `lastInsertId()` |

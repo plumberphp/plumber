@@ -82,9 +82,10 @@ $db = new Database(Postgres::fromEnvironment());
 - **Drivers**: `MySql` (MySQL, MariaDB), `Postgres`, `Sqlite`. Any other PDO driver is one
   `DriverInterface` away: `connect(): PDO`, `isConnectionLost(PDOException): bool`, `tryLock()` and
   `unlock()`.
-- **Production settings**: TLS with a verified server certificate when `DB_SSL_CA` is set (unset: no TLS
-  on MySQL, libpq's default on PostgreSQL), a 10-second connect timeout, and a password no dump, log or
-  serialization shows.
+- **Production settings**: TLS with a verified server certificate when `DB_SSL_CA` is set. Without it,
+  `fromEnvironment()` connects only to this machine (`localhost`, a loopback address, a PostgreSQL socket)
+  and throws for any other host, unless `DB_SSLMODE=disable` names a network you trust. A 10-second
+  connect timeout, and a password no dump, log or serialization shows.
 - **Long-lived workers**: a lost connection (server restart, idle timeout) is dropped, so the next
   query reconnects instead of failing until the worker restarts. A statement that may have run is
   never sent twice. Session state (temporary tables, `SET` variables) stays on the connection between

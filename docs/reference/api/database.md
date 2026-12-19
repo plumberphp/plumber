@@ -272,6 +272,7 @@ final class InvalidConfiguration extends \InvalidArgumentException
     public protected(set) readonly string $setting;
     public static function missingVariable(string $name): Plumber\Database\Exception\InvalidConfiguration;
     public static function invalidVariable(string $name, string $reason): Plumber\Database\Exception\InvalidConfiguration;
+    public static function missingTls(): Plumber\Database\Exception\InvalidConfiguration;
     public static function invalidArgument(string $parameter, string $reason): Plumber\Database\Exception\InvalidConfiguration;
 }
 ```

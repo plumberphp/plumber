@@ -15,6 +15,33 @@ function databaseDriverPassword(MySql|Postgres $driver): string
     return new ReflectionProperty($driver, 'password')->getValue($driver)->getValue();
 }
 
+/**
+ * Runs $test with $vars in the process environment, where libpq reads them, and restores what was there.
+ *
+ * @param array<string, string> $vars
+ */
+function databaseWithProcessEnv(array $vars, Closure $test): void
+{
+    $previous = array_map(static fn(string $name): string|false => getenv($name, true), array_combine(array_keys($vars), array_keys($vars)));
+    foreach ($vars as $name => $value) {
+        putenv("{$name}={$value}");
+    }
+
+    try {
+        $test();
+    } finally {
+        foreach ($previous as $name => $value) {
+            putenv($value === false ? $name : "{$name}={$value}");
+        }
+    }
+}
+
+/** What a server driver asks for: MySQL's CA bundle (null: no TLS), or PostgreSQL's sslmode (null: libpq's). */
+function databaseDriverTls(MySql|Postgres $driver): string|SslMode|null
+{
+    return $driver instanceof MySql ? $driver->sslCa : $driver->sslMode;
+}
+
 function databasePdoError(string $sqlState, ?int $driverCode, string $message = 'failed'): PDOException
 {
     $e = new PDOException($message);
@@ -133,6 +160,85 @@ describe('fromEnvironment()', function (): void {
             ->and($error->getMessage())->not->toContain('leak');
     })->with('server drivers')->with(['DB_HOST', 'DB_DATABASE'])->with(['x;password=leak', "x\0password=leak"]);
 
+    // Without a TLS setting MySQL sends everything in plain text and libpq's `prefer` accepts any certificate: to a
+    // host off this machine that is an attacker's way in, so fromEnvironment() refuses it rather than connect.
+    it('refuses a host off this machine without TLS settings, naming DB_SSL_CA', function (
+        string $driver,
+        int $_,
+        string $host,
+    ) use ($required): void {
+        $error = databaseConfigurationError(static fn(): object => $driver::fromEnvironment([...$required, 'DB_HOST' => $host]));
+
+        expect($error->setting)->toBe('DB_SSL_CA')
+            ->and($error->getMessage())->toBe(
+                'Set the DB_SSL_CA environment variable to the CA bundle that signed the database server\'s '
+                . 'certificate: without TLS settings, only a database on this machine is allowed. On a network you '
+                . 'trust, set DB_SSLMODE=disable instead.',
+            );
+    })->with('server drivers')->with([
+        'a name' => 'db.example.net',
+        'a compose service' => 'db',
+        'a private address' => '10.0.0.5',
+        'an IPv6 address' => 'fd00::5',
+        'a name under localhost' => 'localhost.example.net',
+        'a name that starts like a loopback address' => '127.0.0.1.example.net',
+        'localhost with a trailing dot, which a resolver may send to DNS' => 'localhost.',
+        'a host list that leaves the machine' => 'localhost,db.example.net',
+        'a socket, then a host' => '/var/run/postgresql,db.example.net',
+    ]);
+
+    it('verifies the certificate of a host off this machine given DB_SSL_CA', function (string $driver) use (
+        $required,
+    ): void {
+        $config = $driver::fromEnvironment([...$required, 'DB_HOST' => 'db.example.net', 'DB_SSL_CA' => '/ca.pem']);
+
+        expect(databaseDriverTls($config))->toBe($driver === MySql::class ? '/ca.pem' : SslMode::VerifyFull);
+    })->with('server drivers');
+
+    it('connects in plain text to a host off this machine only when DB_SSLMODE=disable says so', function (
+        string $driver,
+    ) use ($required): void {
+        $config = $driver::fromEnvironment([...$required, 'DB_HOST' => 'db', 'DB_SSLMODE' => 'disable']);
+
+        expect($config->dsn)->toBe(match ($driver) {
+            MySql::class => 'mysql:host=db;port=3306;dbname=app;charset=utf8mb4',
+            default => 'pgsql:host=db;port=5432;dbname=app;sslmode=disable',
+        })->and(databaseDriverTls($config))->toBe($driver === MySql::class ? null : SslMode::Disable);
+    })->with('server drivers');
+
+    // A compose file's DB_SSLMODE=disable, overridden with a DB_SSL_CA for production, would drop the bundle unseen
+    it('refuses DB_SSLMODE=disable next to DB_SSL_CA, which it would ignore', function (string $driver) use (
+        $required,
+    ): void {
+        $error = databaseConfigurationError(static fn(): object => $driver::fromEnvironment([
+            ...$required,
+            'DB_HOST' => 'db.example.net',
+            'DB_SSLMODE' => 'disable',
+            'DB_SSL_CA' => '/ca.pem',
+        ]));
+
+        expect($error->setting)->toBe('DB_SSLMODE')
+            ->and($error->getMessage())
+            ->toBe('The DB_SSLMODE environment variable must not be disable next to DB_SSL_CA, which it would ignore.');
+    })->with('server drivers');
+
+    it('connects to a loopback address without TLS settings', function (string $driver, int $_, string $host) use (
+        $required,
+    ): void {
+        $config = $driver::fromEnvironment([...$required, 'DB_HOST' => $host]);
+
+        expect($config->host)->toBe($host)
+            ->and(databaseDriverTls($config))->toBeNull();
+    })->with('server drivers')->with([
+        'localhost',
+        'LocalHost',
+        '127.0.0.1',
+        '127.0.0.53',
+        '::1',
+        '0:0:0:0:0:0:0:1',
+        'empty: the client\'s default, this machine' => '',
+    ]);
+
     it('reads getenv() when no environment is given', function (string $driver) use ($required): void {
         $previous = getenv();
         foreach ($required as $name => $value) {
@@ -207,6 +313,26 @@ describe('MySql', function (): void {
             ->and(new MySql('app', 'root', '')->attributes)->not->toHaveKey(Pdo\Mysql::ATTR_SSL_CA);
     });
 
+    it('reads DB_SSLMODE: verify needs DB_SSL_CA, disable turns TLS off', function (): void {
+        $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'root', 'DB_PASSWORD' => '', 'DB_HOST' => 'db.example.net'];
+        $verify = MySql::fromEnvironment([...$env, 'DB_SSLMODE' => 'verify', 'DB_SSL_CA' => '/ca.pem']);
+        $noCa = databaseConfigurationError(static fn(): object => MySql::fromEnvironment([...$env, 'DB_SSLMODE' => 'verify']));
+
+        expect($verify->sslCa)->toBe('/ca.pem')
+            ->and($verify->attributes[Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT])->toBeTrue()
+            ->and(MySql::fromEnvironment([...$env, 'DB_SSLMODE' => 'disable'])->sslCa)->toBeNull()
+            ->and($noCa->setting)->toBe('DB_SSL_CA')
+            ->and($noCa->getMessage())->toBe('Set the DB_SSL_CA environment variable.');
+    });
+
+    it('names a DB_SSLMODE it does not know, never its value', function (string $mode): void {
+        $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'root', 'DB_PASSWORD' => '', 'DB_SSL_CA' => '/ca.pem'];
+        $error = databaseConfigurationError(static fn(): object => MySql::fromEnvironment([...$env, 'DB_SSLMODE' => $mode]));
+
+        expect($error->setting)->toBe('DB_SSLMODE')
+            ->and($error->getMessage())->toBe('The DB_SSLMODE environment variable must be one of disable, verify.');
+    })->with(['verify-full', 'require', 'DISABLE', 'on']);
+
     it('puts options of your own over the TLS settings', function (): void {
         $mine = [Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT => false, Pdo\Mysql::ATTR_SSL_CA => '/other.pem'];
         $driver = new MySql('app', 'root', '', sslCa: '/ca.pem', options: $mine);
@@ -230,6 +356,7 @@ describe('MySql', function (): void {
             'DB_HOST' => 'db.internal',
             'DB_PORT' => '3307',
             'DB_CHARSET' => 'latin1',
+            'DB_SSLMODE' => 'disable',
         ];
 
         expect(MySql::fromEnvironment($env)->dsn)->toBe('mysql:host=db.internal;port=3307;dbname=app;charset=latin1')
@@ -314,7 +441,66 @@ describe('Postgres', function (): void {
 
         expect(Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => $mode->value])->sslMode)->toBe($mode)
             ->and(new Postgres('app', 'u', '', sslMode: $mode, sslRootCert: '/ca.pem')->sslMode)->toBe($mode);
+    })->with(array_values(array_filter(SslMode::cases(), static fn(SslMode $mode): bool => $mode !== SslMode::Disable)));
+
+    it('keeps disable next to a CA bundle given to the constructor, which checks nothing', function (): void {
+        expect(new Postgres('app', 'u', '', sslMode: SslMode::Disable, sslRootCert: '/ca.pem')->dsn)
+            ->toBe('pgsql:host=localhost;port=5432;dbname=app;sslmode=disable;sslrootcert=/ca.pem');
+    });
+
+    // libpq reads these from the process environment, whatever $env holds: a hostaddr is where it connects (DB_HOST
+    // is then only the name it verifies), and a service file can set one
+    it('counts a PGHOSTADDR off this machine, or any PGSERVICE, as a database off this machine', function (
+        string $name,
+        string $value,
+    ): void {
+        $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => '', 'DB_HOST' => '127.0.0.1'];
+
+        databaseWithProcessEnv([$name => $value], static function () use ($env): void {
+            $error = databaseConfigurationError(static fn(): object => Postgres::fromEnvironment($env));
+
+            expect($error->setting)->toBe('DB_SSL_CA')
+                ->and(Postgres::fromEnvironment([...$env, 'DB_SSL_CA' => '/ca.pem'])->sslMode)->toBe(SslMode::VerifyFull)
+                ->and(Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => 'disable'])->sslMode)->toBe(SslMode::Disable);
+        });
+    })->with([
+        'a hostaddr off this machine' => ['PGHOSTADDR', '10.0.0.5'],
+        'a hostaddr list that leaves it' => ['PGHOSTADDR', '127.0.0.1,10.0.0.5'],
+        'a service, which can set a hostaddr' => ['PGSERVICE', 'app'],
+    ]);
+
+    it('takes only DB_SSLMODE or DB_SSL_CA as TLS settings, not libpq\'s own PGSSLMODE', function (): void {
+        $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => '', 'DB_HOST' => 'db.example.net'];
+
+        databaseWithProcessEnv(['PGSSLMODE' => 'verify-full'], static function () use ($env): void {
+            expect(databaseConfigurationError(static fn(): object => Postgres::fromEnvironment($env))->setting)
+                ->toBe('DB_SSL_CA');
+        });
+    });
+
+    it('connects without TLS settings when PGHOSTADDR stays on this machine', function (string $address): void {
+        $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => '', 'DB_HOST' => 'localhost'];
+
+        databaseWithProcessEnv(['PGHOSTADDR' => $address, 'PGSERVICE' => ''], static function () use ($env): void {
+            expect(Postgres::fromEnvironment($env)->sslMode)->toBeNull();
+        });
+    })->with(['127.0.0.1', '::1', 'empty' => '']);
+
+    it('keeps a DB_SSLMODE of your own for a host off this machine, even one that verifies nothing', function (
+        SslMode $mode,
+    ): void {
+        $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => '', 'DB_HOST' => 'db.example.net'];
+
+        expect(Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => $mode->value])->sslMode)->toBe($mode);
     })->with(SslMode::cases());
+
+    // libpq reads a host that starts with "/" as a socket directory, and tries a comma-separated list in order
+    it('connects to a socket directory, or a list of local hosts, without TLS settings', function (string $host): void {
+        $config = Postgres::fromEnvironment(['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => '', 'DB_HOST' => $host]);
+
+        expect($config->sslMode)->toBeNull()
+            ->and($config->dsn)->toBe("pgsql:host={$host};port=5432;dbname=app");
+    })->with(['/var/run/postgresql', '/tmp,localhost', 'localhost,127.0.0.1,::1']);
 
     it('names a DB_SSLMODE libpq does not know, and an unsafe DB_SSL_CA', function (): void {
         $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => ''];
