@@ -164,9 +164,23 @@ describe('in a worker', function (): void {
     });
 });
 
-it('drops a connection that fails the check, and still answers', function (): void {
-    $connection = new class (new Parameters(['host' => '127.0.0.1', 'port' => 1])) extends StreamConnection {
+/**
+ * A connection that answers the reset from a script, and records whether it was dropped: no server needed.
+ *
+ * @param array<string, Closure(RawCommand): mixed> $replies by command, else OK (ECHO: its argument)
+ */
+function redisResetScripted(array $replies = []): StreamConnection
+{
+    return new class (new Parameters(['host' => '127.0.0.1', 'port' => 1, 'database' => '3']), $replies) extends StreamConnection {
         public int $dropped = 0;
+
+        /** @var list<string> */
+        public array $sent = [];
+
+        public function __construct(Parameters $parameters, private readonly array $replies)
+        {
+            parent::__construct($parameters);
+        }
 
         public function isConnected(): bool
         {
@@ -175,7 +189,18 @@ it('drops a connection that fails the check, and still answers', function (): vo
 
         public function write(string $buffer): void
         {
-            throw new RuntimeException('the server went away');
+            $this->sent[] = $buffer;
+        }
+
+        public function readResponse(Predis\Command\CommandInterface $command): mixed
+        {
+            $reply = $this->replies[$command->getId()] ?? null;
+
+            return match (true) {
+                $reply !== null => $reply($command),
+                $command->getId() === 'ECHO' => $command->getArgument(0),
+                default => new Predis\Response\Status('OK'),
+            };
         }
 
         public function disconnect(): void
@@ -183,10 +208,57 @@ it('drops a connection that fails the check, and still answers', function (): vo
             ++$this->dropped;
         }
     };
+}
 
-    $response = new ResetConnection(new Client($connection))->process(Requests::make('GET', '/'), new CallbackHandler());
+describe('the check, reply by reply', function (): void {
+    it('keeps a connection whose every reply is the expected one, and sends the DSN database', function (): void {
+        $connection = redisResetScripted();
 
-    expect($response->getStatusCode())->toBe(200)
-        ->and((string) $response->getBody())->toBe('ok')
-        ->and($connection->dropped)->toBe(1);
+        new ResetConnection(new Client($connection))->process(Requests::make('GET', '/'), new CallbackHandler());
+
+        expect($connection->dropped)->toBe(0)
+            ->and(implode('', $connection->sent))->toContain("SELECT\r\n$1\r\n3\r\n");
+    });
+
+    it('keeps a connection that had no MULTI open: DISCARD answers its one expected error', function (): void {
+        $connection = redisResetScripted([
+            'DISCARD' => static fn(): Predis\Response\Error => new Predis\Response\Error('ERR DISCARD without MULTI'),
+        ]);
+
+        new ResetConnection(new Client($connection))->process(Requests::make('GET', '/'), new CallbackHandler());
+
+        expect($connection->dropped)->toBe(0);
+    });
+
+    it('drops a connection on any other answer to DISCARD, and still answers the request', function (Closure $reply): void {
+        $connection = redisResetScripted(['DISCARD' => $reply]);
+
+        $response = new ResetConnection(new Client($connection))->process(
+            Requests::make('GET', '/'),
+            new CallbackHandler(),
+        );
+
+        expect($response->getStatusCode())->toBe(200)
+            ->and((string) $response->getBody())->toBe('ok')
+            ->and($connection->dropped)->toBe(1);
+    })->with([
+        'refused by the ACL' => [static fn(): Predis\Response\Error => new Predis\Response\Error(
+            "NOPERM User app has no permissions to run the 'discard' command",
+        )],
+        'a reply meant for another command' => [static fn(): string => 'hello'],
+        'the server went away' => [static fn(): never => throw new Predis\Connection\ConnectionException(
+            redisResetScripted(),
+            'Error while reading line from the server.',
+        )],
+    ]);
+
+    it('drops a connection whose UNWATCH or SELECT fails', function (string $command): void {
+        $connection = redisResetScripted([
+            $command => static fn(): Predis\Response\Error => new Predis\Response\Error('ERR something else'),
+        ]);
+
+        new ResetConnection(new Client($connection))->process(Requests::make('GET', '/'), new CallbackHandler());
+
+        expect($connection->dropped)->toBe(1);
+    })->with(['UNWATCH', 'SELECT']);
 });
