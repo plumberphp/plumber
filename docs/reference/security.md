@@ -41,7 +41,8 @@ JSON bodies are decoded only when you register `JsonBodyParser` (`$app->middlewa
 |---|---|
 | `Host`, scheme | `Host` only if `Uri` accepts it; the scheme from `HTTPS`; `X-Forwarded-*` is ignored |
 | JSON size and depth | at most 128 KiB (413) and 64 levels (400) by default; big integers stay strings; `1e999` is a 400 |
-| JSON cost | decoding takes far more memory than the body: keep `maxBytes` small on public endpoints |
+| JSON memory | decoding takes far more memory than the body: keep `maxBytes` small on public endpoints |
+| JSON CPU | keys crafted to collide in PHP's hash table make decoding cost grow with the square of the body size. PHP's hashing is unseeded, so no setting prevents it: keep `maxBytes` small and rate-limit public endpoints |
 | uploads | `getClientFilename()` is the client's: never a path |
 | headers | names must be RFC 7230 tokens; values can't hold CR or LF |
 | route parameters | percent-decoded, `%2F` included: validate `..` and `/` before using one as a path |
