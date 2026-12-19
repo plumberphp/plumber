@@ -6,9 +6,11 @@ use App\{Realtime\Cbor, Realtime\WebSocket\Frame, Realtime\WebSocket\Opcode};
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
-// php examples/app/bin/ws-client.php [cbor|json] [message]: sends one message, prints what the server sends for 2s.
+// WS_TOKEN=… php examples/app/bin/ws-client.php [cbor|json] [message]: sends one message, prints what the server sends
+// for 2s.
 $format = $argv[1] ?? 'cbor';
 $message = ['hello' => $argv[2] ?? 'world', 'n' => 42, 'pi' => 3.14, 'ok' => true];
+$token = (string) getenv('WS_TOKEN');
 
 $code = 0;
 $error = '';
@@ -18,7 +20,7 @@ $key = base64_encode(random_bytes(16));
 fwrite(
     $socket,
     "GET /{$format} HTTP/1.1\r\nHost: localhost\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-    . "Sec-WebSocket-Key: {$key}\r\nSec-WebSocket-Version: 13\r\n\r\n",
+    . "Sec-WebSocket-Key: {$key}\r\nSec-WebSocket-Version: 13\r\nAuthorization: Bearer {$token}\r\n\r\n",
 );
 
 $buffer = '';

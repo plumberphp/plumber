@@ -15,13 +15,13 @@ use App\Realtime\WebSocket\{Frame, Opcode, Server};
 require dirname(__DIR__, 4) . '/vendor/autoload.php';
 
 $flood = $argv[1] ?? 'out';
-$server = new Server('tcp://127.0.0.1:0');
+$server = new Server('tcp://127.0.0.1:0', 'flood-token');
 $key = base64_encode(str_repeat('k', 16));
 $connect = static function () use ($server, $key): mixed {
     $client = stream_socket_client('tcp://' . $server->address());
     stream_set_blocking($client, false);
     fwrite($client, "GET /json HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
-        . "Sec-WebSocket-Key: {$key}\r\nSec-WebSocket-Version: 13\r\n\r\n");
+        . "Sec-WebSocket-Key: {$key}\r\nSec-WebSocket-Version: 13\r\nAuthorization: Bearer flood-token\r\n\r\n");
     // The server accepts one client per tick, and the listen backlog is short.
     $server->tick(0);
     $server->tick(0);
