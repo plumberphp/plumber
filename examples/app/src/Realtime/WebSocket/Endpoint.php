@@ -31,10 +31,32 @@ enum Endpoint: string
     }
 
     /**
-     * @throws InvalidArgumentException|JsonException for a payload that is not valid in this format
+     * Whether $payload is one value in this format. Checked, never decoded: decoded, a list of a list costs a PHP
+     * array per byte or two on the wire, and a message of them more memory than the server has.
      */
-    public function decode(string $payload): mixed
+    public function accepts(string $payload): bool
     {
-        return $this === self::Json ? json_decode($payload, true, 512, JSON_THROW_ON_ERROR) : Cbor::decode($payload);
+        if ($this === self::Json) {
+            return json_validate($payload);
+        }
+
+        try {
+            Cbor::validate($payload);
+
+            return true;
+        } catch (InvalidArgumentException) {
+            return false;
+        }
+    }
+
+    /**
+     * `{"from": $from, "data": …}` in this format, with $payload, which accepts() took, as the data just as its sender
+     * wrote it.
+     */
+    public function wrap(int $from, string $payload): string
+    {
+        return $this === self::Json
+            ? "{\"from\":{$from},\"data\":{$payload}}"
+            : "\xa2" . Cbor::encode('from') . Cbor::encode($from) . Cbor::encode('data') . $payload;
     }
 }

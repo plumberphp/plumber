@@ -209,29 +209,57 @@ describe('WebSocket Server', function (): void {
         ];
     });
 
-    it('closes a JSON message it cannot send on with 1007, and serves the other clients', function (string $json): void {
+    it('passes a message on as its sender wrote it, a number past the float range too', function (string $json): void {
         $server = wsServer();
-        $bad = new WsClient($server, '/json');
-        $good = new WsClient($server, '/json');
-        foreach ([$bad, $good] as $client) {
+        $sender = new WsClient($server, '/json');
+        $reader = new WsClient($server, '/json');
+        foreach ([$sender, $reader] as $client) {
             $client->head();
             $client->frame();
         }
 
-        // JSON has no Infinity: these decode to INF, which json_encode() refuses.
-        $bad->send(Frame::encode(Opcode::Text, $json, mask: true));
-        [$opcode, $payload] = $bad->frame();
-        $good->send(Frame::encode(Opcode::Text, '{"n":1}', mask: true));
+        // Decoded, these would be INF, which json_encode() refuses: the server never decodes them.
+        $sender->send(Frame::encode(Opcode::Text, $json, mask: true));
 
-        expect($opcode)->toBe(Opcode::Close)
-            ->and(unpack('n', $payload)[1])->toBe(1_007)
-            ->and($bad->closed())->toBeTrue()
-            ->and($good->frame())->toBe([Opcode::Text, '{"from":2,"data":{"n":1}}']);
+        expect($reader->frame())->toBe([Opcode::Text, "{\"from\":1,\"data\":{$json}}"])
+            ->and($sender->frame())->toBe([Opcode::Text, "{\"from\":1,\"data\":{$json}}"]);
         $server->close();
     })->with([
         'a number past the float range' => ['1e999'],
         'a negative one' => ['-1e999'],
         'one nested in the message' => ['{"a":[1,{"b":1E400}]}'],
+        'spaces around it' => [' [1, 2] '],
+    ]);
+
+    it('closes a message that is not one value of its format with 1007, and serves the other clients', function (string $path, string $payload): void {
+        $server = wsServer();
+        $bad = new WsClient($server, $path);
+        $good = new WsClient($server, $path);
+        foreach ([$bad, $good] as $client) {
+            $client->head();
+            $client->frame();
+        }
+        $opcode = $path === '/json' ? Opcode::Text : Opcode::Binary;
+
+        $bad->send(Frame::encode($opcode, $payload, mask: true));
+        [$close, $code] = $bad->frame();
+        $good->send(Frame::encode($opcode, $path === '/json' ? '{"n":1}' : Cbor::encode(['n' => 1]), mask: true));
+
+        expect($close)->toBe(Opcode::Close)
+            ->and(unpack('n', $code)[1])->toBe(1_007)
+            ->and($bad->closed())->toBeTrue()
+            ->and($good->frame())->toBe([$opcode, $path === '/json' ? '{"from":2,"data":{"n":1}}' : Cbor::encode(['from' => 2, 'data' => ['n' => 1]])])
+            ->and(fn() => $server->tick(0.01))->not->toThrow(Throwable::class);
+        $server->close();
+    })->with([
+        'JSON cut short' => ['/json', '{"a":'],
+        'two JSON values' => ['/json', '1 2'],
+        'a second value spliced in' => ['/json', '1,"from":2'],
+        'empty JSON' => ['/json', ''],
+        'CBOR cut short' => ['/cbor', "\x82\x01"],
+        'CBOR with bytes after the item' => ['/cbor', "\x01\x02"],
+        'a CBOR map keyed by a list' => ['/cbor', "\xa1\x80\x01"],
+        'CBOR of indefinite length' => ['/cbor', "\x9f\xff"],
     ]);
 
     it('stays near half of memory_limit when clients flood it, and still lets a new one in', function (string $flood): void {
@@ -241,10 +269,13 @@ describe('WebSocket Server', function (): void {
 
         expect($exit)->toBe(0, implode("\n", $output))
             ->and($result['welcome'] ?? null)->toBeTrue()
+            ->and($result['delivered'] ?? true)->toBeTrue()
             ->and($result['memory'] ?? null)->toBeLessThanOrEqual(36 * 1_048_576); // the budget, 32 MiB, and a read
     })->with([
         'clients that never read what is broadcast' => ['out'],
         'clients that never finish their message' => ['in'],
+        'a JSON message of lists inside lists' => ['json-lists'],
+        'a CBOR one' => ['cbor-lists'],
     ]);
 
     it('closes a message that grows past the limit over fragments, and a data frame inside one', function (): void {
