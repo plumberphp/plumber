@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Plumber\App;
-use Plumber\Codegen\Cli;
-use Plumber\Codegen\Routes;
+use Plumber\Codegen\Internal\Cli;
+use Plumber\Codegen\Internal\Routes;
 use Plumber\Codegen\Tests\Support\Fixture\Routed\InvoiceController;
 use Plumber\Http\Enum\Method;
 use Plumber\Routing\Router;
@@ -43,7 +43,7 @@ describe('Routes', function (): void {
         $router = new Router();
         codegen_registrar($target)($router);
 
-        expect(array_map(static fn(Plumber\Routing\Route $r): string => $r->path, $router->routes))
+        expect(array_map(static fn(Plumber\Routing\RouteDefinition $r): string => $r->path, $router->routes))
             ->toBe(['/invoices/{id}', '/orders', '/orders/{id}'])
             ->and($router->url('orders.show', ['id' => 4]))
             ->toBe('/orders/4')
@@ -63,7 +63,7 @@ describe('Routes', function (): void {
         codegen_registrar($target)($app);
         $app->group('/v1', codegen_registrar($target));
 
-        expect(array_map(static fn(Plumber\Routing\Route $r): string => $r->path, $app->router->routes))
+        expect(array_map(static fn(Plumber\Routing\RouteDefinition $r): string => $r->path, $app->router->routes))
             ->toContain('/invoices/{id}', '/v1/orders');
     });
 
@@ -86,6 +86,52 @@ describe('Routes', function (): void {
         file_put_contents($target, data: '<?php return 1;');
 
         expect($routes->generate(codegen_routed(), $target, check: true)->isErr())->toBeTrue();
+    });
+
+    it('refuses to overwrite a file it did not write', function (): void {
+        $target = codegen_routes_path();
+        mkdir(dirname($target), recursive: true);
+        file_put_contents($target, "<?php\n\n// My routes, written by hand.\n");
+
+        $result = new Routes()->generate(codegen_routed(), $target);
+
+        expect($result->unwrapErr()->message)
+            ->toBe("{$target} was not written by plumber-codegen, so it is not overwritten: move it or pick another target.")
+            ->and((string) file_get_contents($target))
+            ->toContain('written by hand');
+    });
+
+    it('exits 1 and names the package to install when core is missing', function (): void {
+        // A child process whose autoloader serves everything but core's routing namespace, as if
+        // plumberphp/core were not installed: the attribute class is the first thing the command needs.
+        $script = <<<'PHP'
+            $loader = require $argv[1];
+            $loader->unregister();
+            spl_autoload_register(static function (string $class) use ($loader): void {
+                str_starts_with($class, 'Plumber\\Routing\\') || $loader->loadClass($class);
+            });
+            exit(Plumber\Codegen\Internal\Cli::main(['plumber-codegen', 'routes', $argv[2], $argv[3]]));
+            PHP;
+        $target = codegen_routes_path();
+        $process = proc_open(
+            [PHP_BINARY, '-r', $script, dirname(__DIR__, 4) . '/vendor/autoload.php', codegen_routed(), $target],
+            [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            $pipes,
+        );
+        expect($process)->not->toBeFalse();
+        /** @var resource $process */
+        $stdout = stream_get_contents($pipes[1]);
+        $stderr = stream_get_contents($pipes[2]);
+        $code = proc_close($process);
+
+        expect($code)
+            ->toBe(1)
+            ->and($stdout)
+            ->toBe('')
+            ->and($stderr)
+            ->toContain('composer require plumberphp/core')
+            ->and(is_file($target))
+            ->toBeFalse();
     });
 
     it('rejects the same method and path declared twice', function (): void {
@@ -135,7 +181,7 @@ it('registers a literal path before a parameter one, whatever the class order', 
     $router = new Router();
     codegen_registrar($target)($router);
 
-    expect(array_map(static fn(Plumber\Routing\Route $route): string => $route->path, $router->routes))
+    expect(array_map(static fn(Plumber\Routing\RouteDefinition $route): string => $route->path, $router->routes))
         ->toBe(['/users/me', '/users/{id}', '/users/{id}/posts'])
         ->and($router->match(Method::Get, '/users/me')->unwrap()->route->path)
         ->toBe('/users/me');

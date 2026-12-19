@@ -14,7 +14,8 @@ use App\Generated\User;
 $app->post('/users', User::store); // [UserController::class, 'store']
 ```
 
-A second command compiles the `#[Route]` attributes into a registrar, so bootstrap does not name every controller:
+A second command compiles the `#[Route]` attributes into a registrar, so bootstrap does not name every controller.
+`actions` needs PHP 8.5 and result-php only; `routes` reads core's attributes, so it needs `plumberphp/core` too:
 
 ```sh
 vendor/bin/plumber-codegen routes src/Http src/Generated/routes.php

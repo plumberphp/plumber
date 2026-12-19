@@ -7,4 +7,4 @@ declare(strict_types=1);
 // its root autoloader is used.
 require $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__, 3) . '/vendor/autoload.php';
 
-exit(Plumber\Codegen\Cli::main(array_values($argv)));
+exit(Plumber\Codegen\Internal\Cli::main(array_values($argv)));

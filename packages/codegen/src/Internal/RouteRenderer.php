@@ -15,7 +15,7 @@ use ReflectionMethod;
  */
 final class RouteRenderer
 {
-    private const string ATTRIBUTE = 'Plumber\\Routing\\Attribute\\Route';
+    public const string ATTRIBUTE = 'Plumber\\Routing\\Attribute\\Route';
 
     public static function line(string $class, string $method, \Plumber\Routing\Attribute\Route $spec): string
     {
