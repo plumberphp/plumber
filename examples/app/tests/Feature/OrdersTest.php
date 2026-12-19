@@ -130,6 +130,23 @@ describe('order webhook signatures', function (): void {
         'signed with an empty key' => [static fn(string $json): string => ordersSign($json, '')],
     ]);
 
+    it('refuses an order whose fields are not in the body it signed', function (string $type): void {
+        $app = exampleApp();
+        // PHP reads a multipart body into $_POST and leaves the body itself empty: a signature of nothing would let
+        // any fields through, so an empty body is refused whatever its parsed body holds.
+        $request = Requests::make('POST', '/webhooks/orders/woocommerce', [
+            'Content-Type' => $type,
+            'X-Signature' => ordersSign('', ORDERS_SECRETS['WOOCOMMERCE_WEBHOOK_SECRET']),
+        ], '')->withParsedBody(['id' => '305', 'total' => '0.01']);
+
+        expect(exampleSend($app, $request)->getStatusCode())->toBe(401)
+            ->and(ordersGet($app, '/orders/woocommerce/305')->getStatusCode())->toBe(404);
+    })->with([
+        'multipart' => ['multipart/form-data; boundary=x'],
+        'form' => ['application/x-www-form-urlencoded'],
+        'JSON' => ['application/json'],
+    ]);
+
     it('keeps the signed order when a forged one for the same id comes first', function (): void {
         $app = exampleApp();
 
