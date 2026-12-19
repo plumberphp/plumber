@@ -68,3 +68,10 @@ fresh boot releases whatever grew. Lower it if memory climbs, and fix the leak r
 
 Outside a worker (php-fpm, the built-in server, the CLI) `run()` throws a `LogicException`: use
 `Plumber\Runtime\SapiRuntime` there.
+
+## Slow clients
+
+A worker thread serves one request at a time, and a client that sends its body slowly holds it until the last byte
+arrives. Facing the internet, a worker pool needs a proxy that buffers whole requests in front. Without one, bound the
+body before PHP reads it and give FrankenPHP a `max_threads` above the threads it starts:
+[Slow clients](/guide/worker-mode#slow-clients).

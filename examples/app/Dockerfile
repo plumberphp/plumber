@@ -55,9 +55,16 @@ FROM base AS production
 ENV APP_DEBUG=false \
     CADDY_PHP_SERVER_OPTIONS="import /etc/frankenphp/plumber/worker.caddyfile"
 
+# A body is at most PHP_POST_MAX_SIZE (Caddy refuses a larger one unread, docker/caddy/request-body.caddyfile), an
+# uploaded file at most PHP_UPLOAD_MAX_FILE_SIZE: 3M, so POST /images gets its 2 MiB. Raise both together, here or
+# with compose.production.yaml's environment.
+ENV PHP_POST_MAX_SIZE=3M \
+    PHP_UPLOAD_MAX_FILE_SIZE=3M
+
 # Code and dependencies are root-owned: the runtime user (www-data) can read them but not rewrite them.
 USER root
 COPY examples/app/docker/caddy/worker.caddyfile /etc/frankenphp/plumber/worker.caddyfile
+COPY examples/app/docker/caddy/request-body.caddyfile /etc/frankenphp/caddyfile-server.d/request-body.caddyfile
 
 # Dependency layer first: it only rebuilds when the manifests change.
 COPY packages ./packages
@@ -74,3 +81,10 @@ RUN composer dump-autoload --working-dir=examples/app --no-dev --classmap-author
     && rm -f "$(command -v composer)" \
     && bin="$(command -v frankenphp)" && cp "$bin" /tmp/frankenphp && mv /tmp/frankenphp "$bin"
 USER www-data
+# PHP reads a body before the app runs, so a slow upload holds a worker thread until its last byte arrives. FrankenPHP
+# then starts more threads, up to max_threads, instead of queueing every other request behind the slow ones: about
+# 2 MB each, plus the body it holds. max_threads is 64, or 2 per CPU plus one with 32 CPUs or more: FrankenPHP starts
+# 2 worker threads per CPU and won't start unless max_threads is above that. Setting FRANKENPHP_CONFIG replaces it.
+CMD ["sh", "-c", "t=$((2 * ${GOMAXPROCS:-$(nproc)} + 1)) \
+    && export FRANKENPHP_CONFIG=\"${FRANKENPHP_CONFIG:-max_threads $((t > 64 ? t : 64))}\" \
+    && exec frankenphp run --config /etc/frankenphp/Caddyfile --adapter caddyfile"]

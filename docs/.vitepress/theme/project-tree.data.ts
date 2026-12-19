@@ -67,6 +67,7 @@ const starter: Omit<ProjectFile, 'html' | 'icon'>[] = [
   { path: 'examples/starter/docker/start.sh', note: 'Starts as root only to give the volume Fly mounts root-owned at /storage to www-data, then drops root before any PHP runs.', link: '/guide/deployment#the-image' },
   { path: 'examples/starter/docker/entrypoint.d/50-migrate.sh', note: 'Runs bin/migrate.php on every start, before FrankenPHP: release_command would run without the volume.', link: '/guide/deployment#the-schema' },
   { path: 'examples/starter/docker/caddy/worker.caddyfile', note: 'Sends every request that isn\'t a file in public/ to worker.php.', link: '/frankenphp/#worker-mode' },
+  { path: 'examples/starter/docker/caddy/request-body.caddyfile', note: 'Refuses a body over PHP_POST_MAX_SIZE with a 413 before PHP reads it.', link: '/guide/deployment#the-image' },
   { path: 'examples/starter/tests/NotesTest.php', note: 'Pest tests of the whole app, each on a fresh SQLite file: composer test.', link: '/guide/testing' },
 ]
 

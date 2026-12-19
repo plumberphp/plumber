@@ -160,9 +160,34 @@ open `MULTI`, a `WATCH` or a `SELECT` the same way: register `$app->outerMiddlew
 before any other outer middleware (`plumber-redis` skill), and use `$client->transaction(fn)`, never a bare
 `multi()` or `select()`.
 
+## Slow clients
+
+A worker thread takes a request once its headers arrive, and PHP reads a POST body before the app runs, so a client
+that sends its body slowly holds the thread until the last byte, whatever the route answers. FrankenPHP starts two
+worker threads per CPU: that many slow uploads stall every other request. An internet-facing worker pool needs a
+proxy in front that buffers whole requests (nginx by default, Caddy `reverse_proxy` with `request_buffers`): then no
+slow upload reaches a worker. Behind it, or until there is one:
+
+```caddyfile
+# a site-level Caddy file (serversideup/php: /etc/frankenphp/caddyfile-server.d/): 413 before PHP reads the body
+request_body {
+    max_size 1MB
+}
+```
+
+- keep PHP's `post_max_size` and `upload_max_filesize` at or above it, so Caddy refuses first: Caddy reads `1MB` and
+  `1M` as 1,000,000 bytes, PHP reads `1M` as 1,048,576. In serversideup/php, `max_size {$PHP_POST_MAX_SIZE}` uses
+  one setting for both;
+- give FrankenPHP thread headroom: a `max_threads` in the global `frankenphp` block (serversideup/php:
+  `FRANKENPHP_CONFIG`) above the 2 threads per CPU it starts, or it won't start. Size it to memory: about 2 MB per
+  thread plus the body it holds. The example images start with 64, or 2 per CPU plus one on 32 CPUs or more;
+- no timeout instead: Caddy's `read_body` also ends a request with a body that is still running at that age.
+
 ## Review checklist
 
 - No `$_SERVER`, `$_GET` or `$_COOKIE` read in `bootstrap.php` or in a `set()` factory.
 - No property of a `set()` service, middleware instance or static is written while handling a request, except a
   bounded cache. Per-request data travels as a request attribute or a return value.
 - Classes with no reason to change after construction are `readonly`. `maxRequests` is finite in production.
+- Internet-facing: a buffering proxy sits in front. Without one, bodies are bounded before PHP reads them and
+  `max_threads` leaves headroom above the boot threads.

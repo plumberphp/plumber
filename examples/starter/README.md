@@ -23,7 +23,8 @@ docker compose up --build --wait       # http://127.0.0.1:8080/up
 
 Compose runs the image the way Fly does: a read-only filesystem, no Linux capabilities but the three
 `docker/start.sh` needs to hand the volume to `www-data` before it drops root, and the database on a volume at
-`/storage`.
+`/storage`. It refuses a body over 1 MB before PHP reads it, and lets FrankenPHP add threads (up to 64 on most
+hosts) while slow uploads hold some: the `Dockerfile` says how to change either.
 
 ## Deploy it
 
