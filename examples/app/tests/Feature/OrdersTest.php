@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Extension\RateLimit\Store\RedisRateLimitStore;
+use App\Extension\Webhooks\Contract\SeenSetInterface as SeenSet;
+use App\Extension\Webhooks\Store\RedisSeenSet;
 use App\Order\Entity\Order;
 use App\Order\Enum\{Marketplace, OrderStatus};
 use App\Order\Repository\RedisOrderRepository;
@@ -105,6 +107,20 @@ describe('with Redis', function (): void {
             ->and($store->hit('key', 100))->toBe(2)
             ->and($store->hit('key', 160))->toBe(1)
             ->and($this->redis->ttl("{$this->prefix}key:100"))->toBeGreaterThan(0);
+    });
+
+    it('takes a webhook id once, and keeps it KEEP_SECONDS', function (): void {
+        $seen = new RedisSeenSet($this->redis, $this->prefix);
+
+        expect($seen->add('msg_1', 1_000))->toBeTrue()
+            ->and($seen->add('msg_1', 1_030))->toBeFalse()
+            ->and($seen->add('MSG_1', 1_030))->toBeTrue()
+            ->and($this->redis->ttl("{$this->prefix}msg_1"))->toBeGreaterThan(SeenSet::KEEP_SECONDS - 60)
+            ->toBeLessThanOrEqual(SeenSet::KEEP_SECONDS);
+
+        $seen->forget('msg_1');
+
+        expect($seen->add('msg_1', 1_031))->toBeTrue();
     });
 
     it('runs the whole app on Redis', function (): void {

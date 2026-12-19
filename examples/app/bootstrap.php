@@ -14,6 +14,7 @@ use App\Extension\RateLimit\Middleware\Throttle;
 use App\Extension\RateLimit\RateLimiting;
 use App\Extension\RateLimit\Store\{InMemoryRateLimitStore, PdoRateLimitStore, RedisRateLimitStore};
 use App\Extension\Tracing\Tracing;
+use App\Extension\Webhooks\Store\{InMemorySeenSet, PdoSeenSet, RedisSeenSet};
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use App\Extension\Webhooks\Webhooks;
 use App\Generated\User;
@@ -179,7 +180,11 @@ if ($rabbitUrl !== '') {
 $webhookSecret = (string) getenv('WEBHOOK_SECRET');
 if ($webhookSecret !== '') {
     $webhookUrl = (string) getenv('WEBHOOK_URL');
-    $app->extend(new Webhooks(WebhookSecret::fromString($webhookSecret), $webhookUrl));
+    $app->extend(new Webhooks(WebhookSecret::fromString($webhookSecret), $webhookUrl, seen: match (true) {
+        $redisUrl !== '' => RedisSeenSet::class,
+        $memory => InMemorySeenSet::class,
+        default => PdoSeenSet::class,
+    }));
     if ($webhookUrl !== '') {
         $events->listen(UserRegistered::class, SendUserWebhook::class);
     }
