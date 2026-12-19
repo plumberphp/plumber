@@ -78,14 +78,16 @@ $app->get('/orders/{id:\d+}', static fn(int $id, MarketplaceOrders $orders, Resp
         'error' => "Order {$e->id} not found.",
     ], Status::NotFound)));
 
-// Every order of one buyer, e.g. for a data subject access request: GET /orders?email=ada@example.com
-$app->get(
-    '/orders',
+// Every order of one buyer, e.g. for a data subject access request: POST /orders/search {"email": "ada@example.com"}.
+// The email goes in the body, never in the URL, which access logs, proxies and browser history keep.
+$app->post(
+    '/orders/search',
     /** @return list<Order> */ static function (Request $request, MarketplaceOrders $orders): array {
+        $body = $request->getParsedBody();
         // @mago-expect analysis:mixed-assignment
-        $email = $request->getQueryParams()['email'] ?? null;
+        $email = is_array($body) ? $body['email'] ?? null : null;
         if (!is_string($email) || trim($email) === '') {
-            throw new HttpException(Status::UnprocessableContent, 'The email query parameter is required.');
+            throw new HttpException(422, 'The body must name the buyer: {"email": "…"}.');
         }
 
         return $orders->findByBuyerEmail($email);
