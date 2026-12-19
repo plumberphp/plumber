@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "c1e8a1a25651e0ff047bfc0ab1bb9ad39571a8c3"
+      "revision": "9961fbcb87411e72411a84e4495f20928ed6af92"
     },
     "legend": {
       "entries": {
@@ -69,8 +69,8 @@
         },
         {
           "path": "examples/app/bootstrap.php",
-          "line": 177,
-          "end_line": 189
+          "line": 218,
+          "end_line": 231
         }
       ]
     },
@@ -85,8 +85,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
-          "line": 33,
-          "end_line": 59
+          "line": 34,
+          "end_line": 60
         }
       ]
     },
@@ -100,8 +100,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/ApiAuth/Middleware/Authenticate.php",
-          "line": 22,
-          "end_line": 38
+          "line": 23,
+          "end_line": 39
         }
       ]
     },
@@ -116,8 +116,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
-          "line": 33,
-          "end_line": 59
+          "line": 34,
+          "end_line": 60
         }
       ]
     },
@@ -131,8 +131,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/ApiAuth/Middleware/RequireScope.php",
-          "line": 31,
-          "end_line": 48
+          "line": 32,
+          "end_line": 47
         }
       ]
     },
@@ -143,12 +143,12 @@
       "type": "backend",
       "label": "Idempotent",
       "sublabel": "Idempotency-Key on POST, PATCH",
-      "explanation": "Behind Authenticate too: keys are stored per API key.",
+      "explanation": "Behind Authenticate too: keys are stored per API key, and with no authenticated caller it refuses to run rather than share them.",
       "sources": [
         {
           "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
-          "line": 47,
-          "end_line": 101
+          "line": 50,
+          "end_line": 105
         }
       ]
     },
@@ -163,7 +163,7 @@
         {
           "path": "examples/app/src/Http/Controller/UserResourceController.php",
           "line": 38,
-          "end_line": 152
+          "end_line": 164
         }
       ]
     },
@@ -192,8 +192,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/ApiAuth/Middleware/Authenticate.php",
-          "line": 30,
-          "end_line": 35
+          "line": 31,
+          "end_line": 36
         }
       ]
     },
@@ -207,8 +207,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
-          "line": 46,
-          "end_line": 51
+          "line": 47,
+          "end_line": 52
         }
       ]
     },
@@ -222,8 +222,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/ApiAuth/Middleware/RequireScope.php",
-          "line": 40,
-          "end_line": 45
+          "line": 39,
+          "end_line": 44
         }
       ]
     },
@@ -237,8 +237,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
-          "line": 64,
-          "end_line": 82
+          "line": 68,
+          "end_line": 86
         }
       ]
     },
@@ -252,8 +252,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
-          "line": 46,
-          "end_line": 51
+          "line": 47,
+          "end_line": 52
         }
       ]
     }

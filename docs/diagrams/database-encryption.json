@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "8f852f1343b6dd9dd8bbde4e771561072c182879"
+      "revision": "9961fbcb87411e72411a84e4495f20928ed6af92"
     },
     "legend": {
       "entries": {
@@ -43,7 +43,7 @@
     },
     {
       "id": "read",
-      "label": "GET /orders?email=…: findByBuyerEmail()"
+      "label": "POST /orders/search: findByBuyerEmail()"
     },
     {
       "id": "throws",
@@ -103,13 +103,13 @@
       "sources": [
         {
           "path": "examples/encryption/src/Crypto/Keyring.php",
-          "line": 75,
-          "end_line": 86
+          "line": 86,
+          "end_line": 97
         },
         {
           "path": "examples/encryption/src/Order/MarketplaceOrders.php",
-          "line": 215,
-          "end_line": 218
+          "line": 221,
+          "end_line": 224
         }
       ]
     },
@@ -124,8 +124,8 @@
       "sources": [
         {
           "path": "examples/encryption/src/Crypto/Keyring.php",
-          "line": 114,
-          "end_line": 117
+          "line": 128,
+          "end_line": 131
         },
         {
           "path": "examples/encryption/src/Order/ValueObject/Buyer.php",
@@ -145,8 +145,8 @@
       "sources": [
         {
           "path": "examples/encryption/src/Order/MarketplaceOrders.php",
-          "line": 38,
-          "end_line": 66
+          "line": 39,
+          "end_line": 67
         }
       ]
     },
@@ -191,8 +191,8 @@
       "sources": [
         {
           "path": "examples/encryption/src/Order/MarketplaceOrders.php",
-          "line": 237,
-          "end_line": 254
+          "line": 243,
+          "end_line": 260
         }
       ]
     },
@@ -203,17 +203,17 @@
       "type": "cloud",
       "label": "SELECT by index",
       "sublabel": "WHERE buyer_email_index = HMAC(email)",
-      "explanation": "The queried email goes through the same normalisation and HMAC, and the rows are found by an exact match on the index column: WHERE buyer = ? can't work, since the same buyer encrypts differently every time. No LIKE and no ranges.",
+      "explanation": "The email, sent in the body so that no access log keeps it, goes through the same normalisation and HMAC, and the rows are found by an exact match on the index column: WHERE buyer = ? can't work, since the same buyer encrypts differently every time. No LIKE and no ranges.",
       "sources": [
         {
           "path": "examples/encryption/src/Order/MarketplaceOrders.php",
-          "line": 97,
-          "end_line": 118
+          "line": 100,
+          "end_line": 121
         },
         {
           "path": "examples/encryption/bootstrap.php",
-          "line": 81,
-          "end_line": 92
+          "line": 82,
+          "end_line": 94
         }
       ]
     },
@@ -228,13 +228,13 @@
       "sources": [
         {
           "path": "examples/encryption/src/Order/MarketplaceOrders.php",
-          "line": 220,
-          "end_line": 235
+          "line": 226,
+          "end_line": 241
         },
         {
           "path": "examples/encryption/src/Crypto/Keyring.php",
-          "line": 92,
-          "end_line": 108
+          "line": 105,
+          "end_line": 121
         }
       ]
     },
@@ -360,7 +360,7 @@
       "items": [
         "ENCRYPTION_KEYS: the first seals, the others only open",
         "BLIND_INDEX_KEY: only hashes emails, never rotated with the others",
-        "Both read once at boot; a missing or malformed key stops the app"
+        "Both read once at boot; a missing, malformed or shared key stops the app"
       ]
     },
     {

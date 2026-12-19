@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
+      "revision": "9961fbcb87411e72411a84e4495f20928ed6af92"
     },
     "legend": {
       "entries": {
@@ -91,8 +91,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Webhooks/WebhookSender.php",
-          "line": 32,
-          "end_line": 52
+          "line": 33,
+          "end_line": 53
         }
       ]
     },
@@ -107,8 +107,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Webhooks/ValueObject/WebhookSecret.php",
-          "line": 37,
-          "end_line": 40
+          "line": 38,
+          "end_line": 41
         }
       ]
     },
@@ -121,11 +121,12 @@
       "sublabel": "POST to WEBHOOK_URL",
       "sources": [
         {
-          "path": "examples/app/src/Extension/Webhooks/Transport/StreamTransport.php",
-          "line": 25,
-          "end_line": 62
+          "path": "examples/app/src/Extension/Webhooks/Transport/CurlTransport.php",
+          "line": 32,
+          "end_line": 67
         }
-      ]
+      ],
+      "explanation": "CurlTransport gives the receiver one deadline, two seconds, for the whole exchange and reads its answer up to the status line: a receiver that answers slowly, or without end, cannot hold the request. A 2xx is delivered; a redirect is not followed."
     },
     {
       "id": "i1",
@@ -145,11 +146,11 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Webhooks/Middleware/VerifyWebhook.php",
-          "line": 35,
-          "end_line": 56
+          "line": 37,
+          "end_line": 70
         }
       ],
-      "explanation": "Verifies the signature first. A message it has passed already (same webhook-id and timestamp, which the signature covers) is acknowledged with 204 and not handled again; the rate limit store's hit counter, one bucket per message, is the seen-set."
+      "explanation": "Verifies the signature first, then adds the webhook-id to a SeenSet (a table, Redis or memory) that keeps it four days. An id it has let through already, a retry signed again with a new timestamp or a replay, is acknowledged with 204 and not handled again. A handler that throws or answers 5xx frees the id for the retry."
     },
     {
       "id": "i3",
@@ -162,8 +163,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Webhooks/ValueObject/WebhookSecret.php",
-          "line": 49,
-          "end_line": 74
+          "line": 50,
+          "end_line": 75
         }
       ]
     },
@@ -177,8 +178,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Webhooks/Webhooks.php",
-          "line": 57,
-          "end_line": 74
+          "line": 64,
+          "end_line": 81
         }
       ]
     },
@@ -208,8 +209,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Webhooks/Middleware/VerifyWebhook.php",
-          "line": 38,
-          "end_line": 46
+          "line": 40,
+          "end_line": 50
         }
       ]
     }

@@ -9,7 +9,7 @@
         "repository": {
             "url": "https://github.com/plumberphp/plumber",
             "provider": "github",
-            "revision": "30eeacb3af239214639f038cdc955322f6dd42e2"
+            "revision": "9961fbcb87411e72411a84e4495f20928ed6af92"
         }
     },
     "participants": [
@@ -38,12 +38,12 @@
             "type": "backend",
             "label": "The route",
             "sublabel": "bootstrap.php",
-            "explanation": "Reads the feed's version first. A client that already has it gets a 304 with the same validators and no body. Otherwise the response carries the validators, Content-Disposition: attachment and no Content-Length, and its body is a ChunkedBody over a generator that lifts max_execution_time for this download and puts it back in finally.",
+            "explanation": "Reads the feed's version first. A client that already has it gets a 304 with the same validators and no body. Otherwise the response carries the validators, Content-Disposition: attachment and no Content-Length, and its body is a ChunkedBody over a generator that gives this download 15 minutes of max_execution_time and puts the old limit back in finally. PHP checks that limit only once a write returns, so the image's Caddy also stops writing to a client after 15 minutes, however slowly it reads.",
             "sources": [
                 {
                     "path": "examples/feed/bootstrap.php",
-                    "line": 48,
-                    "end_line": 76
+                    "line": 49,
+                    "end_line": 80
                 },
                 {
                     "path": "examples/feed/src/FeedVersion.php",
@@ -66,8 +66,8 @@
                 },
                 {
                     "path": "examples/feed/src/ChunkedBody.php",
-                    "line": 152,
-                    "end_line": 178
+                    "line": 153,
+                    "end_line": 179
                 },
                 {
                     "path": "packages/core/src/Runtime/SapiEmitter.php",
@@ -91,7 +91,7 @@
                 {
                     "path": "examples/feed/src/ProductFeed.php",
                     "line": 68,
-                    "end_line": 120
+                    "end_line": 122
                 }
             ]
         },
@@ -194,7 +194,7 @@
             "y": 440,
             "label": "200: ChunkedBody(generator), no Content-Length",
             "variant": "emphasis",
-            "note": "set_time_limit(0) until the generator ends"
+            "note": "set_time_limit(900) until the generator ends"
         },
         {
             "id": "m-first",
