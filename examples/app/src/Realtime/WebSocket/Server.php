@@ -34,7 +34,11 @@ final class Server
     /** Memory budget when PHP has no memory_limit. */
     private const int DEFAULT_BUDGET = 67_108_864;
 
-    private const int MAX_CONNECTIONS = 1_024;
+    /**
+     * stream_select() fails for every call once a descriptor numbered FD_SETSIZE (1024) or more is in it, so the
+     * clients, the listener, STDIN/OUT/ERR and a few files must stay below that.
+     */
+    private const int MAX_CONNECTIONS = 1_000;
 
     /** Seconds of silence after which a connection is dropped. */
     private const int IDLE_SECONDS = 300;
@@ -54,6 +58,7 @@ final class Server
      * @param string $token the secret each client sends as `Authorization: Bearer <token>`; empty lets nobody in
      * @param list<string> $allowedOrigins the Origin values a client may send; a client that sends another is refused
      * @param ?int $memoryBudget bytes of memory in use the server keeps under (default: half of memory_limit)
+     * @param float $handshakeTimeout seconds a client has, from connecting, to finish its handshake
      *
      * @throws RuntimeException if the address cannot be bound
      */
@@ -64,6 +69,7 @@ final class Server
         private readonly int $maxPayload = 1_048_576,
         private readonly array $allowedOrigins = [],
         ?int $memoryBudget = null,
+        private readonly float $handshakeTimeout = 10.0,
     ) {
         $limit = ini_parse_quantity(ini_get('memory_limit'));
         $this->memoryBudget = $memoryBudget ?? ($limit > 0 ? intdiv($limit, 2) : self::DEFAULT_BUDGET);
@@ -113,6 +119,8 @@ final class Server
         $seconds = (int) $timeout;
 
         if (stream_select($read, $write, $except, $seconds, (int) (($timeout - $seconds) * 1_000_000)) === false) {
+            $this->dropIdle(); // or a failing select (a signal, a descriptor past FD_SETSIZE) would keep them all
+
             return;
         }
 
@@ -207,9 +215,14 @@ final class Server
     private function dropIdle(): void
     {
         $now = time();
+        // Before its handshake a client is nobody: it gets a fixed time, not one that each byte it sends renews.
+        $opened = (int) hrtime(true) - (int) ($this->handshakeTimeout * 1_000_000_000);
 
         foreach ($this->connections as $connection) {
-            if (($now - $connection->seenAt) > self::IDLE_SECONDS) {
+            if (
+                ($now - $connection->seenAt) > self::IDLE_SECONDS
+                || $connection->endpoint === null && $connection->openedAt < $opened
+            ) {
                 $this->drop($connection);
             }
         }
