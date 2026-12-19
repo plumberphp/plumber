@@ -121,9 +121,45 @@ describe('Events extension', function (): void {
         'something that is not a listener' => [stdClass::class, 'no_such_function', 'A listener must be a callable'],
     ]);
 
-    it('refuses listen() before the extension is registered', function (): void {
-        expect(fn(): Events => new Events()->listen(stdClass::class, static fn() => null))
-            ->toThrow(LogicException::class, 'Register the extension first');
+    it('keeps listeners given before register(), so one expression sets the extension up', function (): void {
+        $app = new App()->extend(new Events()->listen(UserRegistered::class, SendWelcomeEmail::class)
+            ->listen(UserEvent::class, [AuditTrail::class, 'record']));
+        $app->container->instance(Mailbox::class, $mailbox = new Mailbox());
+
+        $event = $app->container->get(EventDispatcherInterface::class)->dispatch(new UserRegistered('ada@x.io'));
+
+        expect($event->heardBy)->toBe([SendWelcomeEmail::class, 'audit'])
+            ->and($mailbox->sent)->toBe(['welcome ada@x.io']);
+    });
+
+    it('refuses a bad listener given before register() at register(), when the app boots', function (): void {
+        $events = new Events()->listen('App\\NoSuchEvent', static fn() => null);
+
+        expect(fn(): App => new App()->extend($events))
+            ->toThrow(InvalidArgumentException::class, 'Unknown event type App\\NoSuchEvent');
+    });
+
+    it('refuses listeners given before register() when the provider bound first is of another kind', function (): void {
+        $container = new Container();
+        $container->instance(ListenerProviderInterface::class, new class implements ListenerProviderInterface {
+            public function getListenersForEvent(object $event): iterable
+            {
+                return [];
+            }
+        });
+        $events = new Events()->listen(stdClass::class, static fn() => null);
+
+        expect(fn(): App => new App($container)->extend($events))
+            ->toThrow(LogicException::class, 'bound to another provider');
+    });
+
+    it('binds lazily: nothing is built until something asks for it', function (): void {
+        $app = new App()->extend(new Events());
+        $built = new ReflectionProperty(Container::class, 'instances')->getValue($app->container);
+
+        expect($built)->not->toHaveKey(ListenerProviderInterface::class)
+            ->and($built)->not->toHaveKey(EventDispatcherInterface::class)
+            ->and($app->container->has(EventDispatcherInterface::class))->toBeTrue();
     });
 
     it('leaves an app without the extension free of event bindings', function (): void {

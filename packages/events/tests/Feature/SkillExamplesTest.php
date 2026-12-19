@@ -177,8 +177,7 @@ function skillApp(): App
     $container->set(MailerInterface::class, static fn(): MailerInterface => new FakeMailer());
 
     $app = new App($container);
-    $app->extend($events = new Events());
-    $events->listen(UserRegistered::class, SendWelcomeEmail::class);
+    $app->extend(new Events()->listen(UserRegistered::class, SendWelcomeEmail::class));
 
     return $app;
 }

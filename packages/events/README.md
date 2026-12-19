@@ -9,6 +9,8 @@ from the container on every dispatch.
 composer require plumberphp/events
 ```
 
+It needs PHP 8.5 and `plumberphp/core`.
+
 ```php
 use Plumber\Events\Events;
 use Psr\EventDispatcher\EventDispatcherInterface as Dispatcher;
@@ -18,8 +20,7 @@ final readonly class UserRegistered
     public function __construct(public int $id, public string $email) {}
 }
 
-$app->extend($events = new Events());
-$events->listen(UserRegistered::class, SendWelcomeEmail::class);
+$app->extend(new Events()->listen(UserRegistered::class, SendWelcomeEmail::class));
 
 $app->post('/users', static function (Dispatcher $dispatcher): array {
     $dispatcher->dispatch(new UserRegistered(1, 'ada@example.com'));
