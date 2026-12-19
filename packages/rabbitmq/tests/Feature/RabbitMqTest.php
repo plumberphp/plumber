@@ -314,7 +314,7 @@ it('parks a job that fails with a message that is not UTF-8 with its error, not 
         }
     });
     $this->jobs->dispatch(Explode::class, [], $queue);
-    $worker = new Worker($this->connection, $this->app->container, $this->logger, maxAttempts: 1);
+    $worker = new Worker($this->connection, $this->app->container, $this->logger, new RetryPolicy(maxAttempts: 1));
 
     expect($worker->run($queue, maxJobs: 1, idle: 3.0))->toBe(1)
         ->and(Explode::$runs)->toBe(1)
@@ -473,7 +473,7 @@ it('retries and parks in the queue it consumed, whatever queue the message names
         $message->getBody(),
     )), '', $queue);
     $channel->wait_for_pending_acks();
-    $worker = new Worker($this->connection, $this->app->container, $this->logger, maxAttempts: 2, backoffMs: 20);
+    $worker = new Worker($this->connection, $this->app->container, $this->logger, new RetryPolicy(maxAttempts: 2, backoffMs: 20));
 
     expect($worker->run($queue, maxJobs: 2, idle: 3.0))->toBe(2)
         ->and(Explode::$runs)->toBe(2)
