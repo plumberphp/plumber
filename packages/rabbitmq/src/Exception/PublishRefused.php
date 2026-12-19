@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Plumber\RabbitMq;
+namespace Plumber\RabbitMq\Exception;
 
 use RuntimeException;
 

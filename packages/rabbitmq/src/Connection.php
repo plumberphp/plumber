@@ -11,6 +11,7 @@ use PhpAmqpLib\Connection\AMQPConnectionFactory;
 use PhpAmqpLib\Exception\AMQPChannelClosedException;
 use PhpAmqpLib\Exception\AMQPConnectionClosedException;
 use PhpAmqpLib\Exception\AMQPIOException;
+use Plumber\RabbitMq\Exception\PublishRefused;
 use Plumber\RabbitMq\ValueObject\Config;
 
 /**
@@ -27,6 +28,9 @@ final class Connection
         private readonly Config $config,
     ) {}
 
+    /**
+     * @internal php-amqplib's channel: what Jobs, Worker, Subscriber and EventPublisher run on
+     */
     public function channel(): AMQPChannel
     {
         if ($this->channel?->is_open() === true && $this->connection?->isConnected() === true) {
@@ -38,7 +42,7 @@ final class Connection
         $config->setHost($this->config->host);
         $config->setPort($this->config->port);
         $config->setUser($this->config->user);
-        $config->setPassword($this->config->password);
+        $config->setPassword($this->config->password());
         $config->setVhost($this->config->vhost);
         $config->setIsSecure($this->config->tls);
         $config->setHeartbeat($this->config->heartbeat);
@@ -67,6 +71,8 @@ final class Connection
      * Runs $work on the channel; if the connection turns out to be gone (a half-open socket a proxy dropped while
      * idle shows up only on first use), reconnects and runs it once more. A publish may so be sent twice: jobs and
      * events are delivered at least once.
+     *
+     * @internal
      *
      * @template T
      *

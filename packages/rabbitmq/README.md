@@ -7,6 +7,9 @@ delays) and **events** over a topic exchange, on one lazily opened connection.
 composer require plumberphp/rabbitmq
 ```
 
+It needs PHP 8.5 with the `sockets` and `mbstring` extensions (php-amqplib uses them), `plumberphp/core` and a
+RabbitMQ server.
+
 ```php
 use Plumber\{RabbitMq\Jobs, RabbitMq\RabbitMq, RabbitMq\Worker};
 
@@ -15,11 +18,12 @@ $app->extend(new RabbitMq('amqp://user:pass@rabbitmq:5672'));
 // in a handler: queue it, answer at once
 $app->container->get(Jobs::class)->dispatch(SendInvoice::class, ['order' => 42], queue: 'mail');
 
-// in bin/worker.php, a separate process: run them
+// in bin/queue-worker.php, a separate process: run them
 $app->container->get(Worker::class)->run('mail');
 ```
 
-`SendInvoice` is a class with `__invoke(array $payload)`, built by the container on every job.
+`SendInvoice` implements `Plumber\Contract\JobInterface` (`__invoke(array $payload): void`), built by the container on
+every job.
 
 Documentation: [Plumber PHP → RabbitMQ](https://plumberphp.dev/rabbitmq/), including a marketplace order-intake
 flow (webhook → intake → acceptance). Agent skill: `skills/plumber-rabbitmq`.

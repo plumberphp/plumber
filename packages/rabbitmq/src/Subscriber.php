@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Plumber\RabbitMq;
 
 use Closure;
+use PhpAmqpLib\Exchange\AMQPExchangeType;
 use PhpAmqpLib\Message\AMQPMessage;
 use Plumber\RabbitMq\Internal\Consume;
+use Plumber\RabbitMq\Internal\Publisher;
 use Throwable;
 
 /**
@@ -25,16 +27,21 @@ final readonly class Subscriber
      *
      * @param Closure(string, array<array-key, mixed>): void $handler
      * @param string $bindingKey routing key pattern: `*` is one word, `#` any number
-     * @param int $max stop after this many events (0: never)
+     * @param int $maxEvents stop after this many events (0: never)
      * @param float $idle stop after this many seconds without one (0: wait for ever)
      *
      * @return int events handled
      */
-    public function listen(string $queue, string $bindingKey, Closure $handler, int $max = 0, float $idle = 0.0): int
+    public function run(string $queue, string $bindingKey, Closure $handler, int $maxEvents = 0, float $idle = 0.0): int
     {
         $channel = $this->connection->channel();
-        $channel->exchange_declare(EventPublisher::EXCHANGE, 'topic', false, true, false);
-        $channel->queue_declare($queue, false, true, false, false);
+        $channel->exchange_declare(
+            EventPublisher::EXCHANGE,
+            AMQPExchangeType::TOPIC,
+            durable: true,
+            auto_delete: false,
+        );
+        $channel->queue_declare($queue, durable: true, auto_delete: false);
         $channel->queue_bind($queue, EventPublisher::EXCHANGE, $bindingKey);
 
         return Consume::loop(
@@ -47,13 +54,13 @@ final readonly class Subscriber
                     $handler($body['event'], $body['data']);
                 } catch (Throwable $error) {
                     // One bad event must not stop the subscriber or vanish: park it, as the worker parks a job.
-                    new Jobs($this->connection)->fail(
+                    new Publisher($this->connection)->park(
                         ['queue' => $queue, 'raw' => base64_encode($message->getBody())],
                         $error::class . ': ' . $error->getMessage(),
                     );
                 }
             },
-            $max,
+            $maxEvents,
             $idle,
             // what reaches the loop is the broker's failure (the event could not be parked): keep the event.
             requeue: true,

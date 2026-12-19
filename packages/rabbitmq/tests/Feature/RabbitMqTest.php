@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 use Plumber\App;
 use Plumber\Container\Container;
+use Plumber\Contract\JobInterface;
 use Plumber\RabbitMq\Connection;
 use Plumber\RabbitMq\EventPublisher;
+use Plumber\RabbitMq\Internal\Publisher;
 use Plumber\RabbitMq\Jobs;
 use Plumber\RabbitMq\RabbitMq;
 use Plumber\RabbitMq\Subscriber;
@@ -17,6 +19,7 @@ use Plumber\RabbitMq\Worker;
 use Plumber\Tests\Support\RecordingLogger;
 use Plumber\Tests\Support\Requests;
 use Plumber\Tests\Support\TestApp;
+use Plumber\ValueObject\RetryPolicy;
 
 require_once __DIR__ . '/../Support/rabbitmq.php';
 
@@ -26,7 +29,7 @@ final class Recorder
     public static array $seen = [];
 }
 
-final class Record
+final class Record implements JobInterface
 {
     public function __invoke(array $payload): void
     {
@@ -34,7 +37,7 @@ final class Record
     }
 }
 
-final class Explode
+final class Explode implements JobInterface
 {
     public static int $runs = 0;
 
@@ -53,7 +56,7 @@ beforeEach(function (): void {
     Recorder::$seen = [];
     Explode::$runs = 0;
     $this->app = TestApp::make($this->logger = new RecordingLogger());
-    $this->app->extend(new RabbitMq(rabbitmqConfig(), maxAttempts: 3, backoffMs: 20));
+    $this->app->extend(new RabbitMq(rabbitmqConfig(), new RetryPolicy(maxAttempts: 3, backoffMs: 20)));
     $this->app->container->instance(Connection::class, $this->connection);
     $this->jobs = $this->app->container->get(Jobs::class);
     $this->worker = $this->app->container->get(Worker::class);
@@ -139,7 +142,7 @@ it('retries a failing job with backoff, then parks it in the failed queue', func
 
 it('counts a redelivered job as a crashed run: at the last attempt it is parked, the handler untouched', function (): void {
     $this->queues = [$queue = rabbitmqQueueName('crash'), "{$queue}.failed"];
-    $this->jobs->publish([
+    new Publisher($this->connection)->publish([
         'id' => 'j-1',
         'job' => Explode::class,
         'payload' => [],
@@ -158,7 +161,7 @@ it('counts a redelivered job as a crashed run: at the last attempt it is parked,
 
 it('republishes a redelivered job with one more attempt, without running it', function (): void {
     $this->queues = [$queue = rabbitmqQueueName('crash-retry'), "{$queue}.failed"];
-    $this->jobs->publish([
+    new Publisher($this->connection)->publish([
         'id' => 'j-2',
         'job' => Explode::class,
         'payload' => [],
@@ -180,35 +183,83 @@ it('republishes a redelivered job with one more attempt, without running it', fu
     $this->connection->channel()->queue_delete("{$queue}.delay.100");
 });
 
-it('fails a job whose class is not invokable', function (): void {
-    $this->queues = [$queue = rabbitmqQueueName('bad'), "{$queue}.failed"];
-    $this->app->container->instance(stdClass::class, new stdClass());
-    $this->jobs->dispatch(stdClass::class, [], $queue);
-    $worker = new Worker($this->connection, $this->jobs, $this->app->container, $this->logger, maxAttempts: 1);
+it('refuses to dispatch a class that is not a job', function (): void {
+    expect(fn() => $this->jobs->dispatch(ArrayObject::class))
+        ->toThrow(InvalidArgumentException::class, 'ArrayObject is not a job: implement Plumber\\Contract\\JobInterface.');
+});
 
-    expect($worker->run($queue, maxJobs: 1, idle: 3.0))
-        ->toBe(1)
-        ->and($this->connection->channel()->basic_get("{$queue}.failed", true))
-        ->not->toBeNull();
+it('parks a message naming a class that is not a job, without asking the container for it', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('bad'), "{$queue}.failed"];
+    $container = new class implements Psr\Container\ContainerInterface {
+        /** @var list<string> */
+        public array $asked = [];
+
+        public function get(string $id): mixed
+        {
+            $this->asked[] = $id;
+
+            return new ArrayObject();
+        }
+
+        public function has(string $id): bool
+        {
+            return true;
+        }
+    };
+    new Publisher($this->connection)->publish(['id' => 'x', 'job' => ArrayObject::class, 'payload' => [], 'queue' => $queue, 'attempts' => 0]);
+    $worker = new Worker($this->connection, $container, $this->logger, new RetryPolicy(maxAttempts: 1));
+
+    expect($worker->run($queue, maxJobs: 1, idle: 3.0))->toBe(1)
+        ->and($container->asked)->toBe([])
+        ->and(json_decode($this->connection->channel()->basic_get("{$queue}.failed", true)?->getBody() ?? '', true))
+        ->toMatchArray(['id' => 'x', 'error' => 'ArrayObject is not a job: it does not implement Plumber\\Contract\\JobInterface.']);
+});
+
+it('caps the delay of a retry at maxBackoffMs, however many attempts came before', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('cap'), "{$queue}.delay.2000"];
+    new Publisher($this->connection)->publish(['id' => 'c', 'job' => Explode::class, 'payload' => [], 'queue' => $queue, 'attempts' => 24]);
+    $worker = new Worker(
+        $this->connection,
+        $this->app->container,
+        $this->logger,
+        new RetryPolicy(maxAttempts: 100, backoffMs: 1_000, maxBackoffMs: 2_000),
+    );
+
+    expect($worker->run($queue, maxJobs: 1, idle: 3.0))->toBe(1)
+        ->and(json_decode($this->connection->channel()->basic_get("{$queue}.delay.2000", true)?->getBody() ?? '', true))
+        ->toMatchArray(['id' => 'c', 'attempts' => 25]);
+});
+
+it('keeps a connection the app bound before extend(), and hands it to Jobs and Worker', function (): void {
+    $app = TestApp::make();
+    $app->container->instance(Connection::class, $this->connection);
+    $app->extend(new RabbitMq('amqp://nobody:nothing@127.0.0.1:1'));
+    $this->queues = [$queue = rabbitmqQueueName('mine')];
+
+    $app->container->get(Jobs::class)->dispatch(Record::class, ['n' => 7], $queue);
+
+    expect($app->container->get(Connection::class))->toBe($this->connection)
+        ->and($app->container->get(Worker::class)->run($queue, maxJobs: 1, idle: 3.0))->toBe(1)
+        ->and(Recorder::$seen)->toBe([['n' => 7]]);
 });
 
 it('publishes events to a topic exchange and a subscriber hears the ones it bound', function (): void {
     $this->queues = [$queue = rabbitmqQueueName('events')];
     $subscriber = new Subscriber($this->connection);
     // Declare and bind first: a topic exchange drops what no queue wants yet.
-    expect($subscriber->listen($queue, 'Plumber.RabbitMq.#', static fn() => null, idle: 0.2))->toBe(0);
+    expect($subscriber->run($queue, 'Plumber.RabbitMq.#', static fn() => null, idle: 0.2))->toBe(0);
 
     $publisher = $this->app->container->make(EventPublisher::class);
     $publisher(new \Plumber\RabbitMq\Tests\Support\Fixture\Orders\OrderAccepted('temu', 'T-1', 9.5));
 
     $heard = [];
-    $count = $subscriber->listen(
+    $count = $subscriber->run(
         $queue,
         'Plumber.RabbitMq.#',
         static function (string $event, array $data) use (&$heard): void {
             $heard[] = [$event, $data];
         },
-        max: 1,
+        maxEvents: 1,
         idle: 3.0,
     );
 
@@ -224,10 +275,10 @@ it('publishes events to a topic exchange and a subscriber hears the ones it boun
 it('parks an event whose callback throws and keeps listening', function (): void {
     $this->queues = [$queue = rabbitmqQueueName('poison'), "{$queue}.failed"];
     $subscriber = new Subscriber($this->connection);
-    $subscriber->listen($queue, '#', static fn() => null, idle: 0.2);
+    $subscriber->run($queue, '#', static fn() => null, idle: 0.2);
     $this->app->container->make(EventPublisher::class)(new stdClass());
 
-    expect($subscriber->listen($queue, '#', static fn() => throw new RuntimeException('no'), max: 1, idle: 3.0))->toBe(1);
+    expect($subscriber->run($queue, '#', static fn() => throw new RuntimeException('no'), maxEvents: 1, idle: 3.0))->toBe(1);
     expect($this->connection->channel()->basic_get($queue))->toBeNull()
         ->and($this->connection->channel()->basic_get("{$queue}.failed", true))->not->toBeNull();
 });
@@ -247,7 +298,7 @@ describe('order intake from marketplaces', function (): void {
         $app->post('/webhooks/{marketplace}', Webhook::class);
         $subscriber = new Subscriber($this->connection);
         $this->queues = ['warehouse.orders'];
-        $subscriber->listen('warehouse.orders', '#.OrderAccepted', static fn() => null, idle: 0.2);
+        $subscriber->run('warehouse.orders', '#.OrderAccepted', static fn() => null, idle: 0.2);
 
         $webhooks = [
             ['temu', ['parent_order_sn' => 'PO-1', 'amount' => '19.90']],
@@ -280,13 +331,13 @@ describe('order intake from marketplaces', function (): void {
             ->toBe(['temu:PO-1', 'kaufland:K-7', 'woocommerce:301']);
 
         $heard = [];
-        $subscriber->listen(
+        $subscriber->run(
             'warehouse.orders',
             '#.OrderAccepted',
             static function (string $event, array $data) use (&$heard): void {
                 $heard[] = "{$data['marketplace']}:{$data['externalId']}";
             },
-            max: 3,
+            maxEvents: 3,
             idle: 3.0,
         );
 
@@ -302,11 +353,9 @@ describe('order intake from marketplaces', function (): void {
 
         $worker = new Worker(
             $this->connection,
-            $this->jobs,
             $this->app->container,
             $this->logger,
-            maxAttempts: 2,
-            backoffMs: 20,
+            new RetryPolicy(maxAttempts: 2, backoffMs: 20),
         );
         $handled = $worker->run('orders.intake', maxJobs: 3, idle: 3.0);
 
@@ -323,7 +372,7 @@ describe('order intake from marketplaces', function (): void {
 it('parks a message that is not a job envelope and keeps going', function (): void {
     $this->queues = [$queue = rabbitmqQueueName('junk'), "{$queue}.failed"];
     $channel = $this->connection->channel();
-    $channel->queue_declare($queue, false, true, false, false);
+    $channel->queue_declare($queue, durable: true, auto_delete: false);
     foreach (['not json', '{}'] as $body) {
         $channel->basic_publish(new PhpAmqpLib\Message\AMQPMessage($body), '', $queue);
     }
@@ -341,7 +390,7 @@ it('rounds a delay of a second or more up to the whole second', function (): voi
     $this->queues = [$queue = rabbitmqQueueName('bucket'), "{$queue}.delay.2000"];
     $this->jobs->dispatch(Record::class, [], $queue, delayMs: 1_001);
 
-    expect($this->connection->channel()->queue_declare("{$queue}.delay.2000", true))->not->toBeNull();
+    expect($this->connection->channel()->queue_declare("{$queue}.delay.2000", passive: true))->not->toBeNull();
 });
 
 it('reconnects once when the connection died while idle', function (): void {
