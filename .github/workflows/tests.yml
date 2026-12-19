@@ -21,10 +21,11 @@ jobs:
     permissions:
       contents: read
     # The rabbitmq and redis feature tests run against real servers (they skip when none answers, which would
-    # leave their code uncovered); ports match compose.services.yaml.
+    # leave their code uncovered); ports match compose.services.yaml. The images are pinned by digest, a tag can be
+    # moved. Dependabot reads `uses:` only, so bump them by hand: `docker buildx imagetools inspect <tag>`.
     services:
       rabbitmq:
-        image: rabbitmq:4.1
+        image: rabbitmq:4.1@sha256:4d1a709828e2413d603f83c188bc2ee50bac49ff7ad4a42a1abd192d67528d0a
         ports: ['55672:5672']
         env:
           RABBITMQ_DEFAULT_USER: plumber
@@ -33,7 +34,7 @@ jobs:
           --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-timeout 5s
           --health-retries 20 --health-start-period 15s
       redis:
-        image: redis:8-alpine
+        image: redis:8-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
         ports: ['56379:6379']
         options: >-
           --health-cmd "redis-cli ping" --health-interval 3s --health-timeout 3s --health-retries 20
