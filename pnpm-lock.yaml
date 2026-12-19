@@ -213,8 +213,8 @@ importers:
         specifier: ^2.12.0
         version: 2.12.0(vue@3.5.47(typescript@6.0.3))
       satori:
-        specifier: ^0.65.0
-        version: 0.65.0
+        specifier: ^0.66.1
+        version: 0.66.1
       shiki:
         specifier: ^4.6.1
         version: 4.6.1
@@ -240,8 +240,8 @@ importers:
         specifier: ^5.3.7
         version: 5.3.7(chart.js@4.6.3)(vue@3.5.47(typescript@6.0.3))
       vue-tsc:
-        specifier: ^3.4.1
-        version: 3.4.1(typescript@6.0.3)
+        specifier: ^3.4.2
+        version: 3.4.2(typescript@6.0.3)
 
 packages:
 
@@ -705,8 +705,8 @@ packages:
   '@vue/devtools-shared@8.2.1':
     resolution: {integrity: sha512-Fkac7lUdGReh6pVOi3AYPRGe82LQqRmAfThW7RRligOAP0ZA/Z1z9XLHDM9dv34pV2HRc79DK8uKPeG2fLnA/g==}
 
-  '@vue/language-core@3.4.1':
-    resolution: {integrity: sha512-xY85jN20QD7ixRF0vKxm2LsQrD6zNHkP9uQe056lA1hm8JS92prpABJkeBI7NVm28FqlKv+xtvq6zrTMKsVcqw==}
+  '@vue/language-core@3.4.2':
+    resolution: {integrity: sha512-2ocHzQNw92bumdNmGtjSkYar1qSWMMSRWq7pY/7nxrKNUJR1Lr3w8G0LCdmHnoN9W2k5yQTzjTUFkFhyeHS9sw==}
 
   '@vue/reactivity@3.5.47':
     resolution: {integrity: sha512-6iuspHOyn9yenqhwELQiOeBa+JX3bpLVadwg8cwNkslqcOJZHuSUsbF7EUw92nV4ifKjZzF78EQnLThHwOnfAA==}
@@ -1433,8 +1433,8 @@ packages:
   safer-buffer@2.1.2:
     resolution: {integrity: sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==}
 
-  satori@0.65.0:
-    resolution: {integrity: sha512-4rq0Pz8SioO1S1fuKIWhuwTbG0R9l1ea6/H9w5JhzojXaoZRwIgp6U24edPr9J6fGMB96mvjZvt3l91VYD2gig==}
+  satori@0.66.1:
+    resolution: {integrity: sha512-A5xkc8bi2JPSqWZHTHflSotJWJeTSD4lwri0w+3sNrq1d6iHprNyxQOd/gyG/zjZC/hxmASctOrYRoMFb4hF5g==}
     engines: {node: '>=16'}
 
   sax@1.6.1:
@@ -1642,8 +1642,8 @@ packages:
       chart.js: ^4.1.1
       vue: ^3.0.0-0 || ^2.7.0
 
-  vue-tsc@3.4.1:
-    resolution: {integrity: sha512-0ACJCrew8n0/eEMGcLNlBii7rBfQ4DK8l0SnNtA7PC9M91rCkRw9daYBkakAShJwOMhJPxOa6dgKA+m6qtIzsQ==}
+  vue-tsc@3.4.2:
+    resolution: {integrity: sha512-yP4id+7jiAOdSDa8eSoVEfjIhtnrq9k9f4EgL/NnxfVHuc8cIzAw2niJjwoJ1KZJht1dJUbVN4eWDsT5EZNVnA==}
     hasBin: true
     peerDependencies:
       typescript: '>=5.0.0'
@@ -2094,7 +2094,7 @@ snapshots:
 
   '@vue/devtools-shared@8.2.1': {}
 
-  '@vue/language-core@3.4.1':
+  '@vue/language-core@3.4.2':
     dependencies:
       '@volar/language-core': 2.4.33
       '@vue/compiler-dom': 3.5.47
@@ -2887,7 +2887,7 @@ snapshots:
   safer-buffer@2.1.2:
     optional: true
 
-  satori@0.65.0:
+  satori@0.66.1:
     dependencies:
       '@shuding/opentype.js': 1.4.0-beta.0
       css-background-parser: 0.1.0
@@ -3137,10 +3137,10 @@ snapshots:
       chart.js: 4.6.3
       vue: 3.5.47(typescript@6.0.3)
 
-  vue-tsc@3.4.1(typescript@6.0.3):
+  vue-tsc@3.4.2(typescript@6.0.3):
     dependencies:
       '@volar/typescript': 2.4.33(typescript@6.0.3)
-      '@vue/language-core': 3.4.1
+      '@vue/language-core': 3.4.2
       typescript: 6.0.3
 
   vue@3.5.47(typescript@6.0.3):
