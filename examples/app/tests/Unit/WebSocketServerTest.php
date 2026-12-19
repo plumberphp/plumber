@@ -262,7 +262,7 @@ describe('WebSocket Server', function (): void {
         'CBOR of indefinite length' => ['/cbor', "\x9f\xff"],
     ]);
 
-    it('stays near half of memory_limit when clients flood it, and still lets a new one in', function (string $flood): void {
+    it('stays near a quarter of memory_limit when clients flood it, and still lets a new one in', function (string $flood): void {
         $script = __DIR__ . '/../Support/ws-flood.php';
         exec(PHP_BINARY . ' -d memory_limit=64M ' . escapeshellarg($script) . " {$flood} 2>&1", $output, $exit);
         $result = json_decode((string) end($output), associative: true);
@@ -270,7 +270,11 @@ describe('WebSocket Server', function (): void {
         expect($exit)->toBe(0, implode("\n", $output))
             ->and($result['welcome'] ?? null)->toBeTrue()
             ->and($result['delivered'] ?? true)->toBeTrue()
-            ->and($result['memory'] ?? null)->toBeLessThanOrEqual(36 * 1_048_576); // the budget, 32 MiB, and a read
+            // The budget is 16 MiB: at no point is it passed by more than a message in flight and the flooding
+            // clients' own buffers, and memory_limit, counted in 2 MiB chunks the buffers fill unevenly, stays far.
+            ->and($result['memory'] ?? null)->toBeLessThanOrEqual(20 * 1_048_576)
+            ->and($result['peak'] ?? null)->toBeLessThanOrEqual(20 * 1_048_576)
+            ->and($result['real'] ?? null)->toBeLessThanOrEqual(40 * 1_048_576);
     })->with([
         'clients that never read what is broadcast' => ['out'],
         'clients that never finish their message' => ['in'],

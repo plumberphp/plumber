@@ -10,10 +10,11 @@ use App\Realtime\WebSocket\{Frame, Opcode, Server};
  * - out: 40 clients that never read, and 1 MiB messages broadcast to them;
  * - in: 40 clients that each send most of a 2 MiB message, and never the rest;
  * - json-lists, cbor-lists: one message of lists inside lists, under 1 MiB on the wire and 100 to 200 MiB as PHP
- *   arrays, to the 40 clients.
+ *   arrays, from a client alone on its path.
  *
- * Prints one JSON line: whether the late client was let in, the memory in use at the end and, for the lists, whether
- * the message came back to its sender as it was sent.
+ * Prints one JSON line: whether the late client was let in, the memory in use at the end and at its peak, the peak
+ * memory_limit counts (the 2 MiB chunks PHP takes from the system), the flooding clients' own buffers included, and,
+ * for the lists, whether the message came back to its sender as it was sent.
  */
 require dirname(__DIR__, 4) . '/vendor/autoload.php';
 
@@ -54,7 +55,7 @@ $send = static function (mixed $client, string $bytes, bool $reads = false) use 
 };
 
 $clients = [];
-for ($i = 0; $i < 40; $i++) {
+for ($i = 0; $i < 40 && ($flood === 'out' || $flood === 'in'); $i++) {
     $clients[] = $connect();
 }
 
@@ -101,5 +102,7 @@ for ($i = 0; $i < 100 && !str_contains($received, 'welcome'); $i++) {
 echo json_encode([
     'welcome' => str_contains($received, 'welcome'),
     'memory' => memory_get_usage(),
+    'peak' => memory_get_peak_usage(),
+    'real' => memory_get_peak_usage(true),
     'delivered' => $delivered ?? null,
 ]), "\n";
