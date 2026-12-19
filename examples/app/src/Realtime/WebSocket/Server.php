@@ -14,9 +14,10 @@ use UnexpectedValueException;
  *
  * Each path is a wire format (see Endpoint): /json speaks JSON in text frames, /cbor speaks CBOR in binary
  * frames only. A message sent to either is checked to be one value of that format, never decoded, and sent as it
- * came, wrapped as `{from, data}`, to every client of the same path. Only a client that sends the token gets in, and none whose Origin isn't listed: a
- * browser can't send the token, so serve one with a short-lived ticket of its own. Past its memory budget (half of memory_limit), it drops the connections that
- * hold the most bytes: a flood of clients that never read, or never finish a message, ends them, not the process.
+ * came, wrapped as `{from, data}`, to every client of the same path. Only a client that sends the token gets in, and
+ * none whose Origin isn't listed: a browser can't send the token, so serve one with a short-lived ticket of its own.
+ * Past its memory budget (a quarter of memory_limit), it drops the connections that hold the most bytes: a flood of
+ * clients that never read, or never finish a message, ends them, not the process.
  *
  * It is a separate long-running process on purpose: a request-per-worker runtime (php-fpm, FrankenPHP) holds a
  * worker for as long as a socket stays open. Run it with `php examples/app/bin/ws-server.php`.
@@ -57,7 +58,9 @@ final class Server
     /**
      * @param string $token the secret each client sends as `Authorization: Bearer <token>`; empty lets nobody in
      * @param list<string> $allowedOrigins the Origin values a client may send; a client that sends another is refused
-     * @param ?int $memoryBudget bytes of memory in use the server keeps under (default: half of memory_limit)
+     * @param ?int $memoryBudget bytes of memory in use the server keeps under (default: a quarter of memory_limit,
+     *                           which PHP counts in the 2 MiB chunks it takes from the system: buffers of a megabyte
+     *                           or so fill them unevenly, and the server's chunks reached twice its budget)
      * @param float $handshakeTimeout seconds a client has, from connecting, to finish its handshake
      *
      * @throws RuntimeException if the address cannot be bound
@@ -72,7 +75,7 @@ final class Server
         private readonly float $handshakeTimeout = 10.0,
     ) {
         $limit = ini_parse_quantity(ini_get('memory_limit'));
-        $this->memoryBudget = $memoryBudget ?? ($limit > 0 ? intdiv($limit, 2) : self::DEFAULT_BUDGET);
+        $this->memoryBudget = $memoryBudget ?? ($limit > 0 ? intdiv($limit, 4) : self::DEFAULT_BUDGET);
         $code = 0;
         $message = '';
         // The failure is reported through $code and $message: keep the warning out of the log.
@@ -285,6 +288,8 @@ final class Server
         }
 
         $connection->out = substr($connection->out, $written);
+        // Cut short, the output it shared with every peer (a broadcast) is now a copy of its own: count it.
+        $this->shed();
 
         if ($connection->closing && $connection->out === '') {
             $this->drop($connection);
@@ -309,7 +314,7 @@ final class Server
      * Per-peer bounds don't bound the process: past the memory budget, the connections holding the most bytes
      * (unparsed input, a message in assembly, unwritten output) are dropped until the server is back under it. A
      * broadcast is one string every peer shares until a peer that falls behind needs a copy of its own, so
-     * memory_get_usage() is the measure, not a sum of buffer lengths.
+     * memory_get_usage() is the measure, not a sum of buffer lengths, and a write cut short checks it too.
      */
     private function shed(): void
     {
