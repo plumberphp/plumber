@@ -58,7 +58,8 @@ middleware class listed by name is autowired per request; binding it with `set()
   worker restarts. Key it by something your code controls, such as an enum case.
 - **Connections.** A database connection outlives the request, and so does what a request leaves on it (an open
   transaction, `SET`s, temporary tables). [`reset()`](/database/#workers-and-production) between requests rolls
-  back the transaction; `disconnect()` gives a fresh session.
+  back the transaction; `disconnect()` gives a fresh session. On Redis an open `MULTI`, a `WATCH` or a `SELECT`
+  reaches the next request: register [`ResetConnection`](/redis/#worker-mode) with `outerMiddleware()`.
 - **Code changes.** An edit needs a restart. In development run classic mode, or add `watch` to the Caddy block.
 
 ## Test for leaks

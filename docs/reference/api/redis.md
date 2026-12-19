@@ -53,7 +53,7 @@ final readonly class Queue
 
 ### `Redis`
 
-Redis for an app. register() binds, unless the id is already bound, Predis's ClientInterface, the PSR-16 CacheInterface (Cache, keys under `<prefix>cache:`) and Queue (keys under `<prefix>queue:`): bind your own before extend() to replace one. Predis connects on the first command, so a FrankenPHP worker boots without Redis. The client is yours too, for anything else Redis does: counters, locks, rate limits, a key-value store.
+Redis for an app. register() binds, unless the id is already bound, Predis's ClientInterface, the PSR-16 CacheInterface (Cache, keys under `<prefix>cache:`) and Queue (keys under `<prefix>queue:`): bind your own before extend() to replace one. Predis connects on the first command, so a FrankenPHP worker boots without Redis; in a worker, register Middleware\ResetConnection, since one connection serves every request. The client is yours too, for anything else Redis does: counters, locks, rate limits, a key-value store.
 
 ```php
 final readonly class Redis implements \Plumber\Contract\ExtensionInterface
@@ -75,4 +75,21 @@ A cache key PSR-16 forbids (empty, or containing one of &#123;&#125;()/\@:), a b
 
 ```php
 final class InvalidKey extends \InvalidArgumentException implements \Psr\SimpleCache\InvalidArgumentException, \Psr\SimpleCache\CacheException {}
+```
+
+## `Plumber\Redis\Middleware`
+
+### `ResetConnection`
+
+For worker mode, where one Redis connection serves every request: after each request it ends what the request left on the connection (an open MULTI, WATCHed keys, another SELECTed database), so the next one starts where the DSN put it. A connection it can't vouch for (subscribed, replies out of step, a failed reset, a cluster or replication connection) is dropped, and Predis reconnects on the next command. One round trip after a request that used Redis, nothing otherwise. Register it outermost, so it runs after every other middleware:
+
+```php
+final readonly class ResetConnection implements \Psr\Http\Server\MiddlewareInterface
+{
+    public function __construct(Predis\ClientInterface $redis);
+    public function process(
+        Psr\Http\Message\ServerRequestInterface $request,
+        Psr\Http\Server\RequestHandlerInterface $handler,
+    ): Psr\Http\Message\ResponseInterface;
+}
 ```

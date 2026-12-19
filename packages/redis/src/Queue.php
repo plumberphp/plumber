@@ -7,6 +7,7 @@ namespace Plumber\Redis;
 use InvalidArgumentException;
 use JsonException;
 use Plumber\Contract\JobInterface;
+use Plumber\Redis\Internal\Session;
 use Plumber\ValueObject\RetryPolicy;
 use Predis\ClientInterface;
 use Psr\Container\ContainerInterface;
@@ -27,6 +28,8 @@ use Throwable;
  * Delivery is at least once: a job can run twice (a crash after the handler, before the removal), so handlers
  * must be idempotent. A failing job is retried as $retry says (by default 3 runs in all, 1 s then 2 s apart, see
  * RetryPolicy), then moved to `failed`.
+ * After every job the worker ends what the job left on the shared connection (an open MULTI, another database), as
+ * Middleware\ResetConnection does after a request.
  *
  * @phpstan-type Envelope array{id: string, job: class-string, payload: array<array-key, mixed>, attempts: int}
  */
@@ -178,6 +181,22 @@ final readonly class Queue
             return;
         }
 
+        $error = $this->call($envelope);
+        // The job may use this same client: what it left on the connection (an open MULTI, another database) must
+        // not reach the writes below or the next job.
+        Session::reset($this->redis);
+        if ($error !== null) {
+            $this->retryOrPark($queue, $envelope, $error);
+        }
+    }
+
+    /**
+     * @param Envelope $envelope
+     *
+     * @return Throwable|null what the job threw
+     */
+    private function call(array $envelope): ?Throwable
+    {
         try {
             // @mago-expect analysis:mixed-assignment
             $handler = $this->container->get($envelope['job']);
@@ -189,8 +208,10 @@ final readonly class Queue
 
             $handler($envelope['payload']);
         } catch (Throwable $error) {
-            $this->retryOrPark($queue, $envelope, $error);
+            return $error;
         }
+
+        return null;
     }
 
     /**

@@ -3,7 +3,7 @@ name: plumber-frankenphp
 description: Runs Plumber PHP apps as FrankenPHP workers with plumberphp/frankenphp (boot once, serve many). Use when writing worker.php or the Caddy worker config, choosing maxRequests, or reviewing whether services, middleware, statics and caches are safe across requests in worker mode.
 metadata:
   author: Nandor Dudas
-  version: '2026.12.18'
+  version: '2026.12.19'
 ---
 
 # plumber-frankenphp
@@ -152,10 +152,12 @@ it('keeps no user between requests', function (): void {
 });
 ```
 
-## Database connections
+## Connections
 
 A `set()` connection persists; session state (`SET`, advisory locks, a raw `BEGIN`) outlives the request, so call
-`$db->reset()` per request from an outermost middleware (`plumber-database` skill).
+`$db->reset()` per request from an outermost middleware (`plumber-database` skill). The shared Redis client keeps an
+open `MULTI`, a `WATCH` or a `SELECT` the same way: register `$app->outerMiddleware(ResetConnection::class)`
+(`plumber-redis` skill), and use `$client->transaction(fn)`, never a bare `multi()` or `select()`.
 
 ## Review checklist
 

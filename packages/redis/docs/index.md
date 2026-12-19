@@ -69,3 +69,23 @@ queue is enough.
 
 For counters, locks (`set $key $token NX PX 30000`) and rate limits, use `Predis\ClientInterface` from the container.
 There is no wrapper over it. Keep your own keys out of the prefix.
+
+## Worker mode
+
+A FrankenPHP worker serves every request over one connection, so what a request leaves on it reaches the next: after
+a bare `multi()` every read answers `QUEUED`, after `select(9)` the next `dispatch()` lands where no worker reads.
+Register `ResetConnection` outermost:
+
+```php
+use Plumber\Redis\Middleware\ResetConnection;
+
+$app->outerMiddleware(ResetConnection::class);
+```
+
+After a request that used Redis it sends `DISCARD`, `UNWATCH`, `SELECT` (the DSN's database) and an `ECHO` that
+proves the replies are in step, in one round trip. It drops a connection it can't vouch for (subscribed, a reply out of
+step, a cluster or replication client): the next command reconnects. The queue worker does the same after every job.
+The Redis user needs those four commands, or every request reconnects.
+
+It doesn't undo `AUTH`, `HELLO` or `CLIENT` commands. Open transactions with `$client->transaction(fn)`, which
+discards one whose callback throws; put the database in the DSN, never `select()`; give pub/sub a client of its own.

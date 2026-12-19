@@ -1,9 +1,9 @@
 ---
 name: plumber-redis
-description: Adds a PSR-16 cache, a job queue and Redis access to a Plumber PHP app with plumberphp/redis. Use when registering the Redis extension in bootstrap.php, caching with CacheInterface, dispatching or running queued jobs, or using Redis for counters, locks and rate limits.
+description: Adds a PSR-16 cache, a job queue and Redis access to a Plumber PHP app with plumberphp/redis. Use when registering the Redis extension in bootstrap.php, caching with CacheInterface, dispatching or running queued jobs, using Redis for counters, locks and rate limits, or keeping its connection clean between requests in a FrankenPHP worker.
 metadata:
   author: Nandor Dudas
-  version: '2026.12.18'
+  version: '2026.12.19'
 ---
 
 # plumber-redis
@@ -43,3 +43,9 @@ $queue->run('mail', maxJobs: 1_000);     // then restart the process now and the
   worker ends in `failed`. An entry that is not a job envelope, or names a class that is not a job, is parked as
   `{raw, error}` before the container builds anything.
 - **Anything else** (counters, locks, rate limits): inject `ClientInterface`, and keep your keys out of the prefix.
+- **Worker mode** (FrankenPHP): one connection serves every request, so register
+  `$app->outerMiddleware(Plumber\Redis\Middleware\ResetConnection::class)`. After each request it discards an open
+  `MULTI`, unwatches and selects the DSN's database again, in one round trip, and drops a connection it can't vouch
+  for (subscribed, replies out of step). The queue worker does the same after every job. Still: open transactions
+  with `$client->transaction(fn)`, never a bare `multi()`; put the database in the DSN, never `select()`; give
+  pub/sub its own client; never send `AUTH`, `HELLO` or `CLIENT` on the shared one.

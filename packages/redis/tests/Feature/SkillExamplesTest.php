@@ -172,3 +172,33 @@ describe('plumber-redis skill: the queue', function (): void {
         expect($queue->failed('mail')[0])->toHaveKeys(['raw', 'error']);
     });
 });
+
+describe('plumber-redis skill: worker mode', function (): void {
+    it('ends the MULTI a failed request left open, and transaction() commits on the same connection', function (): void {
+        $prefix = $this->prefix;
+        $this->app->outerMiddleware(\Plumber\Redis\Middleware\ResetConnection::class);
+        $this->app->get('/fails', static function (ClientInterface $client) use ($prefix): never {
+            $client->multi();
+            $client->set("{$prefix}lost", '1');
+
+            throw new RuntimeException('failed inside the transaction');
+        });
+        $this->app->get('/pays', static function (ClientInterface $client) use ($prefix): array {
+            $client->transaction(static function ($tx) use ($prefix): void {
+                $tx->set("{$prefix}paid", '1');
+            });
+
+            return ['paid' => true];
+        });
+
+        $this->app->handle(\Plumber\Tests\Support\Requests::make('GET', '/fails'));
+        $paid = $this->app->handle(\Plumber\Tests\Support\Requests::make('GET', '/pays'));
+
+        expect($paid->getStatusCode())
+            ->toBe(200)
+            ->and($this->client->get("{$prefix}paid"))
+            ->toBe('1')
+            ->and($this->client->exists("{$prefix}lost"))
+            ->toBe(0);
+    });
+});

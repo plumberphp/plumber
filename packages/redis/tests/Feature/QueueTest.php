@@ -36,6 +36,35 @@ final class RedisBoom implements JobInterface
     }
 }
 
+/** Fails inside a transaction it opened with a bare multi(), on the client the queue shares. */
+final readonly class RedisLeaveMulti implements JobInterface
+{
+    public function __construct(
+        private Predis\ClientInterface $redis,
+    ) {}
+
+    public function __invoke(array $payload): never
+    {
+        $this->redis->multi();
+        $this->redis->set($payload['key'], 'half-done');
+
+        throw new RuntimeException('failed inside the transaction');
+    }
+}
+
+/** Switches the shared client to another database, and succeeds. */
+final readonly class RedisLeaveSelect implements JobInterface
+{
+    public function __construct(
+        private Predis\ClientInterface $redis,
+    ) {}
+
+    public function __invoke(array $payload): void
+    {
+        $this->redis->select($payload['database']);
+    }
+}
+
 beforeEach(function (): void {
     $this->redis = redisTestClient() ?? $this->markTestSkipped(
         'No Redis: docker compose -f compose.services.yaml up -d --wait',
@@ -208,6 +237,23 @@ it('parks a job that is not a job envelope instead of retrying it', function ():
     expect($this->queue->run(maxJobs: 1))->toBe(1)
         ->and($this->queue->failed())->toHaveCount(1)
         ->and($this->redis->zcard("{$this->prefix}default:delayed"))->toBe(0);
+});
+
+it('resets the shared connection after every job: a MULTI or SELECT a job left derails neither the worker nor the next job', function (): void {
+    $container = new Container();
+    $container->instance(Predis\ClientInterface::class, $this->redis);
+    $queue = new Queue($this->redis, $container, $this->logger, maxAttempts: 1, prefix: $this->prefix);
+    $database = (int) ($this->redis->getConnection()->getParameters()->database ?? 0);
+    $queue->dispatch(RedisLeaveMulti::class, ['key' => "{$this->prefix}half-done"]);
+    $queue->dispatch(RedisLeaveSelect::class, ['database' => ($database + 1) % 16]);
+    $queue->dispatch(RedisRecord::class, ['n' => 3]);
+
+    expect($queue->run(maxJobs: 3, idle: 1.0))->toBe(3)
+        ->and(RedisRecorder::$seen)->toBe([['n' => 3]])
+        ->and($queue->failed())->toHaveCount(1)
+        ->and($queue->size())->toBe(0)
+        ->and($this->redis->llen("{$this->prefix}default:processing"))->toBe(0)
+        ->and($this->redis->exists("{$this->prefix}half-done"))->toBe(0);
 });
 
 it('counts a crash as an attempt on recover() and parks a job that keeps killing its worker', function (): void {
