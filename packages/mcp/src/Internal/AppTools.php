@@ -2,30 +2,28 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Mcp;
+namespace Plumber\Mcp\Internal;
 
 use Composer\InstalledVersions;
-use InvalidArgumentException;
 use Mcp\Server\Capability\Attribute\Schema;
 use Mcp\Server\Exception\ToolCallException;
 use Plumber\App;
 use Plumber\Http\Enum\Method;
-use Plumber\Http\Factory\HttpFactory;
-use Plumber\Mcp\Internal\Describe;
-use Plumber\Mcp\Internal\JsonText;
-use Plumber\Mcp\Internal\Quiet;
+use Plumber\Http\Enum\Status;
 use Plumber\Routing\Error\MethodNotAllowed;
-use Plumber\Routing\Route;
+use Plumber\Routing\RouteDefinition;
 use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestInterface;
 use Throwable;
 
 /**
  * What a coding agent can ask the running app: its routes, which route a request reaches, a named route's URL,
  * how the container resolves a service, and the response to a request. Only public Plumber PHP API is used, so the
- * answers are the app's own, not a reading of its source.
+ * answers are the app's own, not a reading of its source. The tools' names, arguments and answers are the promise
+ * (docs/index.md); this class is not.
  *
  * @phpstan-import-type RouteInfo from Describe
+ *
+ * @internal used by McpServer
  */
 final readonly class AppTools
 {
@@ -87,7 +85,7 @@ final readonly class AppTools
             Describe::route(...),
             array_filter(
                 $this->app->router->routes,
-                static fn(Route $route): bool => (
+                static fn(RouteDefinition $route): bool => (
                     ($only === null || $route->allows($only))
                     && ($path === null || str_contains($route->path, $path))
                 ),
@@ -114,7 +112,7 @@ final readonly class AppTools
         $result = $this->app->router->match(self::method($method), $path);
         if ($result->isOk()) {
             return [
-                'status' => 200,
+                'status' => Status::Ok->value,
                 'route' => Describe::route($result->value->route),
                 'params' => $result->value->params,
             ];
@@ -122,11 +120,11 @@ final readonly class AppTools
 
         $error = $result->error;
         if (!$error instanceof MethodNotAllowed) {
-            return ['status' => 404];
+            return ['status' => Status::NotFound->value];
         }
 
         return [
-            'status' => 405,
+            'status' => Status::MethodNotAllowed->value,
             'allowed' => array_map(static fn(Method $allowed): string => $allowed->value, $error->allowed),
         ];
     }
@@ -180,8 +178,10 @@ final readonly class AppTools
      * octal escapes (`caf\351`), so the response is still JSON.
      *
      * @param string $method the HTTP method, e.g. POST
-     * @param string $uri the path, starting with "/", with an optional query string, e.g. /users?after=50
-     * @param array<string, string> $headers request headers, e.g. {"content-type": "application/json"}
+     * @param string $uri the path, starting with "/", with an optional query string, e.g. /users?after=50; never a
+     *                    URL with a host: the request never leaves this process
+     * @param array<string, string> $headers request headers, e.g. {"content-type": "application/json"}; each value a
+     *                                       string
      * @param string $body the raw request body
      *
      * @return array{
@@ -192,9 +192,14 @@ final readonly class AppTools
      *     truncated: bool,
      * }
      */
-    public function sendRequest(string $method, string $uri, array $headers = [], string $body = ''): array
-    {
-        $request = self::request(strtoupper($method), $uri, $headers, $body);
+    public function sendRequest(
+        string $method,
+        string $uri,
+        #[Schema(additionalProperties: ['type' => 'string'])]
+        array $headers = [],
+        string $body = '',
+    ): array {
+        $request = ToolRequest::build(strtoupper($method), $uri, $headers, $body);
         try {
             $response = Quiet::run(fn(): ResponseInterface => $this->app->handle($request));
         } catch (Throwable $e) {
@@ -215,66 +220,6 @@ final readonly class AppTools
             ...JsonText::body($content, self::MAX_BODY),
             'truncated' => strlen($content) > self::MAX_BODY,
         ];
-    }
-
-    /**
-     * @param array<array-key, string> $headers a JSON object's numeric keys are ints
-     */
-    private static function request(string $method, string $uri, array $headers, string $body): ServerRequestInterface
-    {
-        $factory = new HttpFactory();
-        try {
-            $request = $factory->createServerRequest($method, $uri);
-            foreach ($headers as $name => $value) {
-                $request = $request->withHeader((string) $name, $value);
-            }
-        } catch (InvalidArgumentException $e) {
-            throw new ToolCallException($e->getMessage(), previous: $e);
-        }
-
-        // An empty path is "/", as the app reads it; "up" would be a false 404 for "/up".
-        $path = $request->getUri()->getPath();
-        if ($path !== '' && !str_starts_with($path, '/')) {
-            throw new ToolCallException(sprintf(
-                'send_request takes the path with an optional query string, starting with "/" (e.g. "/users?after=50"), got "%s".',
-                $uri,
-            ));
-        }
-
-        $query = [];
-        parse_str($request->getUri()->getQuery(), $query);
-        $request = $request
-            ->withQueryParams($query)
-            ->withCookieParams(self::cookies($request->getHeaderLine('Cookie')))
-            ->withBody($factory->createStream($body));
-
-        $isForm = preg_match('#^application/x-www-form-urlencoded\b#i', $request->getHeaderLine('Content-Type')) === 1;
-        if ($method === 'POST' && $isForm) {
-            $form = [];
-            parse_str($body, $form);
-            $request = $request->withParsedBody($form);
-        }
-
-        return $request;
-    }
-
-    /**
-     * What PHP puts in $_COOKIE for the common cases: the first value of a name wins, values are percent-decoded.
-     *
-     * @return array<string, string>
-     */
-    private static function cookies(string $header): array
-    {
-        $cookies = [];
-        foreach (explode(';', $header) as $pair) {
-            [$name, $value] = [...explode('=', $pair, limit: 2), ''];
-            $name = trim($name);
-            if ($name !== '') {
-                $cookies[$name] ??= rawurldecode(trim($value));
-            }
-        }
-
-        return $cookies;
     }
 
     private static function method(string $method): Method

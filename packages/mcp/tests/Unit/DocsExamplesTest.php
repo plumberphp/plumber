@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Mcp\Server\Exception\ToolCallException;
-use Plumber\Mcp\AppTools;
-use Plumber\Mcp\Cli;
+use Plumber\Mcp\Internal\AppTools;
+use Plumber\Mcp\Internal\Cli;
 
 // The samples of docs/index.md, run as printed: the page's `bootstrap.php` is loaded from the page itself, and each
 // request/answer pair of its JSON blocks is replayed against it. Change a sample there and this fails until the page
@@ -55,7 +55,7 @@ function mcpDocsExchanges(): array
 }
 
 describe('the documented tool calls', function (): void {
-    $tools = ['list_routes', 'match_route', 'route_url', 'match_route', 'match_route', 'resolve_service', 'resolve_service', 'send_request', 'send_request'];
+    $tools = ['match_route'];
     $methods = [
         'list_routes' => 'listRoutes',
         'match_route' => 'matchRoute',
@@ -89,6 +89,14 @@ describe('the documented tool calls', function (): void {
 });
 
 describe('the documented prose', function (): void {
+    it('answers the 405, the route URL and the service the page describes in a sentence', function (): void {
+        [$tools] = mcpDocsApp();
+
+        expect($tools->matchRoute('DELETE', '/users/42'))->toEqual(['status' => 405, 'allowed' => ['GET', 'HEAD']])
+            ->and($tools->routeUrl('users.show', ['id' => 42, 'fields' => 'name']))->toBe('/users/42?fields=name')
+            ->and($tools->resolveService('Counter'))->toEqual(['id' => 'Counter', 'has' => true, 'type' => 'Counter']);
+    });
+
     it('refuses an unknown route name and a missing placeholder value instead of returning a URL', function (): void {
         [$tools] = mcpDocsApp();
 

@@ -11,8 +11,8 @@ use Plumber\Container\Exception\ContainerException;
 use Plumber\Container\Exception\NotFoundException;
 use Plumber\Http\Message\Response;
 use Plumber\Http\Responder;
-use Plumber\Mcp\AppTools;
-use Plumber\Mcp\Cli;
+use Plumber\Mcp\Internal\AppTools;
+use Plumber\Mcp\Internal\Cli;
 use Plumber\Mcp\Tests\Fixtures\AddHeader;
 use Plumber\Mcp\Tests\Fixtures\Greeter;
 use Plumber\Mcp\Tests\Fixtures\NeedsApiKey;
@@ -65,7 +65,7 @@ describe('app_info', function (): void {
 
         expect($info['php'])->toBe(PHP_VERSION)
             ->and($info['bootstrap'])->toEndWith('Fixtures/bootstrap.php')
-            ->and($info['debug'])->toBeFalse()
+            ->and($info['debug'])->toBeTrue()
             ->and($info['routes'])->toBe(4)
             ->and($info['packages'])->toHaveKeys(['plumberphp/core', 'plumberphp/result-php'])
             // The monorepo's own packages are `replace`d, so Composer has no version for them ('unknown'); result-php is a
@@ -89,8 +89,8 @@ describe('app_info', function (): void {
             ->and(InstalledVersions::getPrettyVersion('plumberphp/result-php'))->not->toBeNull();
     });
 
-    it('reports a debug app as debug', function (): void {
-        expect(new AppTools(new App(new Container(), debug: true), 'bootstrap.php')->appInfo()['debug'])->toBeTrue();
+    it('reports an app without debug as such', function (): void {
+        expect(new AppTools(new App(new Container()), 'bootstrap.php')->appInfo()['debug'])->toBeFalse();
     });
 });
 
@@ -318,13 +318,28 @@ describe('send_request', function (): void {
             ->toThrow(ToolCallException::class, 'send_request takes the path with an optional query string, starting with "/"');
     })->with(['a bare path' => 'up', 'a nested path' => 'users/7', 'a relative path' => './up', 'an asterisk' => '*']);
 
-    it('answers the empty path and an absolute URL as the app does, as the paths they are', function (string $uri): void {
+    it('answers the empty path and a query string alone as the app does, at "/"', function (string $uri): void {
         $tools = mcpTools(static function (App $app): void {
             $app->get('/', static fn(): array => ['home' => true]);
         });
 
         expect($tools->sendRequest('GET', $uri)['status'])->toBe(200);
-    })->with(['empty' => '', 'a query string only' => '?x=1', 'absolute' => 'http://localhost/', 'host only' => 'http://localhost']);
+    })->with(['empty' => '', 'a query string only' => '?x=1']);
+
+    // The app would see the host: a handler building links or redirects from the request would follow it.
+    it('refuses a URL with a host, which the request would carry into the app', function (string $uri): void {
+        expect(static fn() => mcpTools()->sendRequest('GET', $uri))
+            ->toThrow(ToolCallException::class, 'send_request takes a path, not a URL');
+    })->with([
+        'absolute' => 'http://evil/x',
+        'host only' => 'http://localhost',
+        'protocol-relative' => '//evil/x',
+    ]);
+
+    it('refuses a header value that is not a string, which a client ignoring the schema may send', function (mixed $value): void {
+        expect(static fn() => mcpTools()->sendRequest('GET', '/up', ['x-test' => $value]))
+            ->toThrow(ToolCallException::class, 'Header "x-test" must be a string');
+    })->with(['an int' => 1, 'a list' => [['a', 'b']], 'null' => null]);
 
     it('treats a numeric header name, which JSON turns into an int key, as the name it is', function (): void {
         $tools = mcpTools(static function (App $app): void {

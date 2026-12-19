@@ -12,7 +12,7 @@ how the container builds a service, and what an endpoint answers.
 
 ```sh
 composer require --dev plumberphp/mcp
-claude mcp add --scope project plumber -- php vendor/bin/plumber-mcp bootstrap.php
+claude mcp add --scope project plumber -e APP_DEBUG=1 -- php vendor/bin/plumber-mcp bootstrap.php
 ```
 
 `--scope project` writes `.mcp.json`; commit it, and teammates are asked to approve the server on first use.
@@ -22,20 +22,29 @@ Another client takes the same `command` and `args` in its own MCP settings. Curs
 ```json
 {
     "mcpServers": {
-        "plumber": { "command": "php", "args": ["vendor/bin/plumber-mcp", "bootstrap.php"] }
+        "plumber": {
+            "command": "php",
+            "args": ["vendor/bin/plumber-mcp", "bootstrap.php"],
+            "env": { "APP_DEBUG": "1" }
+        }
     }
 }
 ```
 
-`plumber-mcp [path/to/bootstrap.php]` defaults to `bootstrap.php` in the current directory. The file must
-`return` the `Plumber\App`, as [the example's](https://github.com/plumberphp/plumber/blob/main/examples/app/bootstrap.php)
-does; otherwise the server prints why on STDERR and exits with 1.
+`plumber-mcp [--allow-production] [path/to/bootstrap.php]` defaults to `bootstrap.php` in the current directory.
+The file must `return` the `Plumber\App`, as [the example's](https://github.com/plumberphp/plumber/blob/main/examples/app/bootstrap.php)
+does. If it does not, the server prints why on STDERR and exits with 1.
+
+The server refuses an app built without `debug: true`, which looks like production: `send_request` runs real
+requests against it. `APP_DEBUG=1` above turns debug on for a bootstrap that reads it, as the example's does
+(`debug: filter_var(getenv('APP_DEBUG'), FILTER_VALIDATE_BOOL)`). To serve an app that stays without debug, pass
+`--allow-production` before the path.
 
 If PHP or the database is only reachable inside Docker, run the server in the running container (`app` is the
 service in your `compose.yaml`; `-T` is required because the client's pipe is not a terminal):
 
 ```sh
-claude mcp add --scope project plumber -- docker compose exec -T app php vendor/bin/plumber-mcp bootstrap.php
+claude mcp add --scope project plumber -- docker compose exec -T -e APP_DEBUG=1 app php vendor/bin/plumber-mcp bootstrap.php
 ```
 
 ## Tools
@@ -61,8 +70,8 @@ For example, `match_route` with `{"method": "DELETE", "path": "/users/42"}` on a
 - **`send_request` runs the real app.** Use a development database.
 - **The app is built once and lives as long as the server**, like a FrankenPHP worker: a service that keeps a
   value keeps it between requests. After changing `bootstrap.php` or a route, restart (reconnect) the server.
-- **`send_request` takes `uri` as `/path?query`**, starting with `/`. A JSON body needs the `content-type`
-  header, or the handler sees no input.
+- **`send_request` takes `uri` as `/path?query`**, starting with `/`, never a URL with a host. A JSON body needs
+  the `content-type` header, or the handler sees no input.
 - **A 500 body is only `{"error":"Internal Server Error"}`**; the cause goes to the app's logger (STDERR by
   default). With `debug: true` the body carries the exception and trace.
 - **The body is cut at 64 KiB** (`truncated`); a body that is not UTF-8 text is base64 and `encoding` says so.
@@ -72,7 +81,7 @@ Every tool with a worked example: [Plumber PHP → MCP server](https://plumberph
 
 ## Requirements
 
-PHP 8.5, `plumberphp/core` ^0.8. Built on the official [MCP PHP SDK](https://github.com/modelcontextprotocol/php-sdk).
+PHP 8.5, `plumberphp/core` ^1.0. Built on the official [MCP PHP SDK](https://github.com/modelcontextprotocol/php-sdk).
 
 ## License
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Mcp;
+namespace Plumber\Mcp\Internal;
 
 use Composer\InstalledVersions;
 use Mcp\Schema\ToolAnnotations;
@@ -11,6 +11,8 @@ use Plumber\App;
 
 /**
  * The MCP server: AppTools' methods as tools, with instructions that tell the agent what the answers are.
+ *
+ * @internal used by Cli: mcp/sdk is 0.x, so its Server type stays out of the package's promise
  */
 final class McpServer
 {

@@ -2,19 +2,26 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Mcp;
+namespace Plumber\Mcp\Internal;
 
 use Mcp\Server\Transport\StdioTransport;
 use Plumber\App;
-use Plumber\Mcp\Internal\Quiet;
 
 /**
- * `plumber-mcp [bootstrap.php]`: loads the app the bootstrap file returns and serves it over MCP on STDIO.
- * STDOUT carries JSON-RPC only; messages go to STDERR.
+ * `plumber-mcp [--allow-production] [bootstrap.php]`: loads the app the bootstrap file returns and serves it over
+ * MCP on STDIO. STDOUT carries JSON-RPC only; messages go to STDERR. An app that is not in debug mode is refused
+ * unless --allow-production is given: send_request runs real requests, with real side effects.
+ *
+ * @internal run by bin/plumber-mcp
  */
 final class Cli
 {
-    public const string USAGE = "Usage: plumber-mcp [path/to/bootstrap.php]\nThe file must return the Plumber\\App.\n";
+    public const string USAGE = <<<'TEXT'
+        Usage: plumber-mcp [--allow-production] [path/to/bootstrap.php]
+        The file must return the Plumber\App. An app built without debug: true is refused unless
+        --allow-production is given: send_request runs real requests against it.
+
+        TEXT;
 
     /**
      * @param list<string> $argv
@@ -24,7 +31,10 @@ final class Cli
      */
     public static function main(array $argv, $stdin = STDIN, $stdout = STDOUT, $stderr = STDERR): int
     {
-        $argument = $argv[1] ?? 'bootstrap.php';
+        $arguments = array_slice($argv, 1);
+        $allowProduction = in_array('--allow-production', $arguments, strict: true);
+        $arguments = array_values(array_diff($arguments, ['--allow-production']));
+        $argument = $arguments[0] ?? 'bootstrap.php';
         if (str_starts_with($argument, '-')) {
             $help = in_array($argument, ['-h', '--help'], strict: true);
             fwrite($stderr, ($help ? '' : "plumber-mcp: unknown option {$argument}\n") . self::USAGE);
@@ -38,6 +48,16 @@ final class Cli
         }
 
         [$app, $path] = $app;
+        if (!$app->debug && !$allowProduction) {
+            fwrite($stderr, sprintf(
+                'plumber-mcp: %s returned an app without debug: true, which looks like production, and send_request'
+                . " would run real requests against it. Turn debug on for development (APP_DEBUG=1 in the server's env,"
+                . " if the bootstrap reads it), or pass --allow-production.\n",
+                $path,
+            ));
+
+            return 1;
+        }
 
         return (int) McpServer::build($app, $path)->run(new StdioTransport($stdin, $stdout));
     }
