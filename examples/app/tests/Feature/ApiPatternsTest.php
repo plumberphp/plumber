@@ -17,7 +17,7 @@ use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use App\Extension\Webhooks\WebhookSender;
 use App\Shared\Contract\ClockInterface as Clock;
 use Plumber\{App, Database\Database, Database\Driver\Sqlite, Result\Result, Tests\Support\Requests};
-use Plumber\{Http\Factory\HttpFactory, Tests\Support\CallbackHandler};
+use Plumber\{Database\ValueObject\Row, Http\Factory\HttpFactory, Tests\Support\CallbackHandler};
 use Psr\Http\Message\ResponseInterface as Response;
 
 use function Plumber\{Result\err, Result\ok};
@@ -171,6 +171,17 @@ describe('IdempotencyStore', function (): void {
         expect($store->claim('ci', 'k', 'other', 1_000)->unwrap())->toBeNull()
             ->and($store->claim('ci', 'k', 'f', 1_000 + IdempotencyStore::KEEP_SECONDS)->unwrap())->toBeNull();
     })->with('idempotency stores');
+
+    it('forgets keys once they are KEEP_SECONDS old, in memory too', function (): void {
+        $store = new InMemoryIdempotencyStore();
+        foreach (range(1, 1_000) as $key) {
+            $store->claim('ci', "k{$key}", 'f', 1_000)->unwrap();
+        }
+        $store->claim('ci', 'k1', 'f', 1_000 + IdempotencyStore::KEEP_SECONDS)->unwrap(); // claimed again: kept
+        $store->claim('ci', 'later', 'f', 1_000 + IdempotencyStore::KEEP_SECONDS)->unwrap();
+
+        expect(count($store))->toBe(2);
+    });
 });
 
 describe('rate limit', function (): void {
@@ -208,6 +219,39 @@ describe('RateLimitStore', function (): void {
         expect([$store->hit('a', 60, 60), $store->hit('a', 60, 60), $store->hit('b', 60, 60), $store->hit('a', 120, 60)])
             ->toBe([1, 2, 1, 1]);
     })->with('rate limit stores');
+
+    it('forgets the counters of ended windows, and keeps those still counting', function (): void {
+        $store = new InMemoryRateLimitStore();
+        foreach (range(1, 1_000) as $caller) {
+            $store->hit("ip:{$caller}", 60, 60);
+        }
+        $store->hit('hour', 0, 3_600);
+        $store->hit('last', 120, 60);
+        $store->hit('now', 180, 60); // the windows starting at 60 and 120 have ended; the hour hasn't
+
+        expect(count($store))->toBe(2)
+            ->and([$store->hit('hour', 0, 3_600), $store->hit('now', 180, 60)])->toBe([2, 2]);
+    });
+
+    it('deletes the rows of ended windows from rate_limits when a new caller comes', function (): void {
+        $db = exampleSqlite(
+            'CREATE TABLE rate_limits (bucket TEXT NOT NULL PRIMARY KEY, window_start INTEGER NOT NULL, hits INTEGER NOT NULL)',
+        );
+        $store = new PdoRateLimitStore($db);
+        foreach (range(1, 50) as $caller) {
+            $store->hit("ip:{$caller}", 60, 60);
+        }
+        $store->hit('last', 120, 60);
+        $store->hit('now', 180, 60); // the windows starting at 60 and 120 have ended
+        $store->hit('also now', 180, 60);
+        $buckets = array_map(
+            static fn(Row $row): string => $row->string('bucket'),
+            $db->fetchAll('SELECT bucket FROM rate_limits ORDER BY bucket'),
+        );
+
+        expect($buckets)->toBe(['also now', 'now'])
+            ->and($store->hit('now', 180, 60))->toBe(2);
+    });
 });
 
 dataset('seen sets', [
