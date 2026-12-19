@@ -80,4 +80,19 @@ final class Connection
     {
         $this->out .= $bytes;
     }
+
+    /** Bytes it holds: input not parsed yet, the message in assembly, output not written yet. */
+    public function size(): int
+    {
+        return strlen($this->in) + strlen($this->fragments) + strlen($this->out);
+    }
+
+    /** Lets go of everything it holds: the connection is dropped. */
+    public function free(): void
+    {
+        $this->in = '';
+        $this->out = '';
+        $this->fragments = '';
+        $this->fragmentOpcode = null;
+    }
 }
