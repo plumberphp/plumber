@@ -190,12 +190,33 @@ final class Database implements DatabaseInterface
 
     #[\Override]
     #[\NoDiscard]
-    public function lastInsertId(?string $sequence = null): string
+    public function lastInsertId(?string $sequence = null): int
     {
         // A sequence name makes pdo_pgsql run currval(), which fails (and aborts a transaction) before any nextval().
         $id = $this->counted($this->pdo()->lastInsertId(...), $sequence);
+        $generated = $id === false ? false : filter_var($id, FILTER_VALIDATE_INT);
 
-        return $id === false ? throw new LogicException('The driver reported no insert ID.') : $id;
+        return is_int($generated) && $generated > 0
+            ? $generated
+            : throw new LogicException(sprintf(
+                'No generated id to read (the driver reported %s): read it right after an INSERT that affected a row,'
+                . ' or use INSERT ... RETURNING.',
+                $id === false ? 'none' : "\"{$id}\"",
+            ));
+    }
+
+    #[\Override]
+    public function script(string $sql): void
+    {
+        try {
+            $this->pdo()->exec($sql);
+        } catch (PDOException $e) {
+            // Not reconnecting(): the script may have run in part, and running it again would repeat what it applied.
+            ++$this->failedStatements;
+            $this->forgetLostConnection($e);
+
+            throw $e;
+        }
     }
 
     #[\Override]

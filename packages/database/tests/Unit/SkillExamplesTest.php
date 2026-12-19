@@ -5,17 +5,15 @@ declare(strict_types=1);
 namespace Plumber\Database\Tests\Unit\SkillExamples;
 
 use Generator;
-use LogicException;
 use Plumber\Result\Result;
 use Plumber\Database\Contract\DatabaseInterface;
 use Plumber\Database\Database;
 use Plumber\Database\Driver\MySql;
 use Plumber\Database\Driver\Sqlite;
 use Plumber\Database\Error\ConstraintViolation;
-use Plumber\Database\Error\InvalidSetting;
 use Plumber\Database\Error\LockNotAcquired;
-use Plumber\Database\Error\MissingSetting;
 use Plumber\Database\Error\RowNotFound;
+use Plumber\Database\Exception\InvalidConfiguration;
 use Plumber\Database\ValueObject\Row;
 
 use function Plumber\Result\err;
@@ -109,7 +107,7 @@ final readonly class UserRepository
     {
         return $this->db
             ->execute('INSERT INTO users (name, email) VALUES (:name, :email)', $user->toParams())
-            ->map(fn(): User => new User((int) $this->db->lastInsertId(), $user->name, $user->email))
+            ->map(fn(): User => new User($this->db->lastInsertId(), $user->name, $user->email))
             ->mapErr(static fn(ConstraintViolation $_): EmailTaken => new EmailTaken($user->email));
     }
 
@@ -234,9 +232,7 @@ describe('plumber-database skill: a repository', function (): void {
 
     it('answers the lines of the "Test a repository" sample', function (): void {
         $db = new Database(new Sqlite()); // in-memory
-        (void) $db->execute(
-            'CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE)',
-        );
+        $db->script('CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE)');
         $users = new UserRepository($db);
 
         expect($users->add(new NewUser('Ada', 'ada@example.com'))->unwrap()->id)
@@ -308,7 +304,7 @@ describe('plumber-database skill: transactions and locks', function (): void {
             static function () use ($db, $user, $teamId): Generator {
                 $id = yield from $db
                     ->execute('INSERT INTO users (name, email) VALUES (:name, :email)', $user->toParams())
-                    ->map(static fn(): int => (int) $db->lastInsertId())
+                    ->map(static fn(): int => $db->lastInsertId())
                     ->mapErr(static fn(ConstraintViolation $_): EmailTaken => new EmailTaken($user->email))
                     ->bind();
                 yield from $db
@@ -382,10 +378,8 @@ describe('plumber-database skill: transactions and locks', function (): void {
 });
 
 describe('plumber-database skill: bind it once', function (): void {
-    it('turns a missing or unusable setting into the exception the Bind it once sample throws', function (): void {
-        $boot = static fn(array $env): MySql => MySql::fromEnvironment($env)->unwrapOrElse(
-            static fn(MissingSetting|InvalidSetting $e): never => throw new LogicException($e->message),
-        );
+    it('throws, naming it, for a missing or unusable setting of the Bind it once sample', function (): void {
+        $boot = static fn(array $env): MySql => MySql::fromEnvironment($env);
         $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'app', 'DB_PASSWORD' => 'secret'];
 
         expect($boot($env)->port)
@@ -395,8 +389,8 @@ describe('plumber-database skill: bind it once', function (): void {
             ->and($boot($env)->charset)
             ->toBe('utf8mb4')
             ->and(static fn() => $boot(['DB_DATABASE' => 'app']))
-            ->toThrow(LogicException::class, 'Set the DB_USERNAME environment variable.')
+            ->toThrow(InvalidConfiguration::class, 'Set the DB_USERNAME environment variable.')
             ->and(static fn() => $boot($env + ['DB_PORT' => '0']))
-            ->toThrow(LogicException::class, 'The DB_PORT environment variable must be a port number, 1 to 65535.');
+            ->toThrow(InvalidConfiguration::class, 'The DB_PORT environment variable must be a port number, 1 to 65535.');
     });
 });

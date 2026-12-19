@@ -65,13 +65,27 @@ interface DatabaseInterface extends ConnectionInterface
 
     /**
      * The id this connection's last INSERT generated: read it right after an INSERT that affected a row. One that
-     * inserted nothing (INSERT IGNORE, ON CONFLICT DO NOTHING) leaves an id it didn't insert: an earlier one, "0" or a
-     * skipped sequence value. Check the affected rows first, or use INSERT ... RETURNING.
+     * inserted nothing (INSERT IGNORE, ON CONFLICT DO NOTHING) leaves an id it didn't insert: an earlier one, none or
+     * a skipped sequence value. Check the affected rows first, or use INSERT ... RETURNING.
      *
-     * @throws LogicException when the driver has no insert ID.
+     * @return positive-int
+     *
+     * @throws LogicException when there is no generated id to read: none yet on this connection ("0"), or one that
+     * is not an integer PHP can hold (a BIGINT UNSIGNED above PHP_INT_MAX: read it with INSERT ... RETURNING).
      */
     #[\NoDiscard]
-    public function lastInsertId(?string $sequence = null): string;
+    public function lastInsertId(?string $sequence = null): int;
+
+    /**
+     * Runs SQL that holds several statements, as written: unprepared, with no parameters and no result. For schema
+     * scripts and migrations, never for request data: nothing is bound, so a value in $sql is SQL. A failing
+     * statement throws and ends the script; MySQL and SQLite keep the statements before it, PostgreSQL rolls the
+     * whole script back (it runs as one transaction, unless it has its own BEGIN and COMMIT). A lost connection is
+     * dropped but not retried, since the script may have run in part: the next call connects anew.
+     *
+     * @throws PDOException when a statement fails.
+     */
+    public function script(string $sql): void;
 
     /**
      * Runs `$work` in a transaction. Only an Ok commits; an Err rolls back. An exception

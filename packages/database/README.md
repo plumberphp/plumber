@@ -70,16 +70,13 @@ $moved = $db->transaction(fn($db) => $db->execute(
 A `Result` is `Ok(value)` or `Err(error)`, from [result-php](https://github.com/plumberphp/result-php).
 Bad SQL, a wrong parameter or an unreachable server is not an outcome to handle: it throws.
 
-On a server, read the connection from the environment. An `Err` says which variable to fix, so throw its
-message at boot (`unwrap()` would only say "Called unwrap() on Err"):
+On a server, read the connection from the environment. A missing or unusable variable throws an
+`InvalidConfiguration` that names it, so a boot that can't go on says what to fix:
 
 ```php
-use Plumber\{Database\Database, Database\Driver\Postgres, Database\Error\InvalidSetting, Database\Error\MissingSetting};
-// or MySql
+use Plumber\{Database\Database, Database\Driver\Postgres}; // or MySql
 
-$db = new Database(Postgres::fromEnvironment()->unwrapOrElse(
-    static fn(MissingSetting|InvalidSetting $e): never => throw new LogicException($e->message),
-));
+$db = new Database(Postgres::fromEnvironment());
 ```
 
 - **Drivers**: `MySql` (MySQL, MariaDB), `Postgres`, `Sqlite`. Any other PDO driver is one
@@ -99,8 +96,10 @@ $db = new Database(Postgres::fromEnvironment()->unwrapOrElse(
 - **Locks**: `$db->lock('nightly-report', fn($db) => ..., timeout: 5)` runs the work holding a named
   advisory lock (MySQL `GET_LOCK`, Postgres `pg_try_advisory_lock`, SQLite `flock`), or returns
   `Err(LockNotAcquired)`. The lock is released when the work ends, and with the connection if it dies.
-- **Configuration**: `fromEnvironment()` returns `Err(MissingSetting|InvalidSetting)` and refuses
-  values that would inject DSN parameters or cut the DSN short (a NUL byte).
+- **Schema scripts**: `$db->script($schema)` runs a file of statements on the managed connection, an
+  in-memory SQLite database too.
+- **Configuration**: `fromEnvironment()` throws `InvalidConfiguration` naming the variable to fix, and
+  refuses values that would inject DSN parameters or cut the DSN short (a NUL byte).
 
 Documentation: [Plumber PHP → Database](https://plumberphp.dev/database/).
 

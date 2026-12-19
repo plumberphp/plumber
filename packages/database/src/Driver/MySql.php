@@ -4,19 +4,13 @@ declare(strict_types=1);
 
 namespace Plumber\Database\Driver;
 
-use InvalidArgumentException;
 use Override;
 use PDO;
 use Pdo\Mysql as PdoMysql;
 use PDOException;
 use Plumber\Database\Contract\DriverInterface;
 use Plumber\Database\Database;
-use Plumber\Database\Error\InvalidSetting;
-use Plumber\Database\Error\MissingSetting;
-use Plumber\Result\Result;
-
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
+use Plumber\Database\Exception\InvalidConfiguration;
 
 /**
  * MySQL and MariaDB, through pdo_mysql. The password is kept in a SensitiveParameterValue, so dumping, logging or
@@ -27,8 +21,9 @@ final class MySql implements DriverInterface
     // Seconds to wait for the server to accept the connection, unless $options sets PDO::ATTR_TIMEOUT.
     private const int CONNECT_TIMEOUT = 10;
 
-    // Server has gone away, lost connection during query, disconnected for inactivity (MariaDB).
-    private const array CONNECTION_LOST = [2_006, 2_013, 4_031];
+    // Server has gone away, lost connection during query, connection killed (MariaDB), lost connection (the client's
+    // extended form of 2013), disconnected for inactivity (MariaDB).
+    private const array CONNECTION_LOST = [2_006, 2_013, 1_927, 2_055, 4_031];
 
     // A ";" would add a DSN parameter of its own; pdo_mysql reads the DSN as a C string, so a NUL would cut off the rest.
     private const string UNSAFE = '/[;\x00]/';
@@ -61,8 +56,8 @@ final class MySql implements DriverInterface
      * (PDO::ATTR_TIMEOUT), Pdo\Mysql::ATTR_FOUND_ROWS (on: execute() counts the rows an UPDATE matched, as PostgreSQL
      * and SQLite do, not only the ones it changed) and Database::PDO_DEFAULTS
      *
-     * @throws InvalidArgumentException when $host, $database or $charset holds a ";", which would add a DSN
-     * parameter of its own, or a NUL byte, which would cut the DSN short
+     * @throws InvalidConfiguration when $host, $database or $charset holds a ";", which would add a DSN parameter of
+     * its own, or a NUL byte, which would cut the DSN short
      */
     public function __construct(
         public readonly string $database,
@@ -78,7 +73,7 @@ final class MySql implements DriverInterface
         $this->password = new \SensitiveParameterValue($password);
         $unsafe = self::firstUnsafe(['host' => $host, 'database' => $database, 'charset' => $charset]);
         if ($unsafe !== null) {
-            throw new InvalidArgumentException("{$unsafe} " . self::UNSAFE_REASON . '.');
+            throw InvalidConfiguration::invalidArgument($unsafe, self::UNSAFE_REASON);
         }
     }
 
@@ -89,14 +84,14 @@ final class MySql implements DriverInterface
      *
      * @param array<string, string>|null $env defaults to getenv()
      *
-     * @return Result<self, MissingSetting|InvalidSetting>
+     * @throws InvalidConfiguration naming the first variable that is missing or unusable
      */
-    public static function fromEnvironment(?array $env = null): Result
+    public static function fromEnvironment(?array $env = null): self
     {
         $env ??= getenv();
         foreach (['DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD'] as $name) {
             if (!array_key_exists($name, $env)) {
-                return err(new MissingSetting($name));
+                throw InvalidConfiguration::missingVariable($name);
             }
         }
 
@@ -108,26 +103,24 @@ final class MySql implements DriverInterface
             'DB_CHARSET' => $charset,
         ]);
         if ($unsafe !== null) {
-            return err(new InvalidSetting($unsafe, self::UNSAFE_REASON));
+            throw InvalidConfiguration::invalidVariable($unsafe, self::UNSAFE_REASON);
         }
 
         $port = filter_var($env['DB_PORT'] ?? '3306', FILTER_VALIDATE_INT, [
             'options' => ['min_range' => 1, 'max_range' => 65_535],
         ]);
         if ($port === false) {
-            return err(new InvalidSetting('DB_PORT', 'must be a port number, 1 to 65535'));
+            throw InvalidConfiguration::invalidVariable('DB_PORT', 'must be a port number, 1 to 65535');
         }
 
-        return ok(
-            new self(
-                $env['DB_DATABASE'],
-                $env['DB_USERNAME'],
-                $env['DB_PASSWORD'],
-                $host,
-                $port,
-                $charset,
-                sslCa: ($env['DB_SSL_CA'] ?? '') === '' ? null : $env['DB_SSL_CA'],
-            ),
+        return new self(
+            $env['DB_DATABASE'],
+            $env['DB_USERNAME'],
+            $env['DB_PASSWORD'],
+            $host,
+            $port,
+            $charset,
+            sslCa: ($env['DB_SSL_CA'] ?? '') === '' ? null : $env['DB_SSL_CA'],
         );
     }
 

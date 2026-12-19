@@ -2,199 +2,319 @@
 
 declare(strict_types=1);
 
-use Plumber\Result\Result;
+use DocsDatabase\EmailTaken;
+use DocsDatabase\InsufficientFunds;
+use DocsDatabase\Status;
+use DocsDatabase\User;
+use DocsDatabase\UserNotFound;
+use DocsDatabase\Users;
 use Plumber\Database\Contract\DatabaseInterface;
 use Plumber\Database\Database;
-use Plumber\Database\Driver\Sqlite;
 use Plumber\Database\Driver\MySql;
+use Plumber\Database\Driver\Postgres;
+use Plumber\Database\Driver\Sqlite;
+use Plumber\Database\Enum\SslMode;
 use Plumber\Database\Error\ConstraintViolation;
-use Plumber\Database\Error\InvalidSetting;
 use Plumber\Database\Error\LockNotAcquired;
-use Plumber\Database\Error\RowNotFound;
+use Plumber\Database\Exception\InvalidConfiguration;
 use Plumber\Database\Tests\Support\TimedDatabase;
 use Plumber\Database\ValueObject\Row;
-use DocsReservation\OrderBusy;
-use DocsReservation\OrderNotFound;
-use DocsReservation\OrderStatus;
-use DocsReservation\OrderStock;
-use DocsReservation\OutOfStock;
-use DocsReservation\WrongStatus;
+use Plumber\Result\Result;
 
-use function Plumber\Result\err;
-use function Plumber\Result\gen;
 use function Plumber\Result\ok;
 
-// The SQLite examples of docs/ (index, query, transactions, example, production), and the
-// database examples of docs/reference/security.md and docs/guide/deployment.md in the root docs. The repository
-// sample runs in its skill variant (SkillExamplesTest); samples for MySQL or PostgreSQL only run in tests/Tls.
-
-describe('the documented transaction examples', function (): void {
-    it('chains statements with andThen(): a CHECK violation rolls both back, a transfer commits', function (): void {
-        $db = new Database(new Sqlite());
-        $db->execute('CREATE TABLE accounts (id INTEGER PRIMARY KEY, balance INTEGER NOT NULL CHECK (balance >= 0))')
-            ->unwrap();
-        $db->execute('INSERT INTO accounts (id, balance) VALUES (1, 100), (2, 0)')->unwrap();
-
-        $transfer = static fn(int $amount): Result => $db->transaction(
-            static fn(DatabaseInterface $db): Result => $db
-                ->execute('UPDATE accounts SET balance = balance - :amount WHERE id = 1', ['amount' => $amount])
-                ->mapErr(static fn(ConstraintViolation $_): string => 'insufficient funds')
-                ->andThen(static fn(): Result => $db->execute(
-                    'UPDATE accounts SET balance = balance + :amount WHERE id = 2',
-                    ['amount' => $amount],
-                )),
-        );
-        $balances = static fn(): array => array_map(
-            static fn($row): int => $row->int('balance'),
-            $db->fetchAll('SELECT balance FROM accounts ORDER BY id'),
-        );
-
-        expect($transfer(30)->isOk())->toBeTrue()
-            ->and($balances())->toBe([70, 30])
-            ->and($transfer(500)->unwrapErr())->toBe('insufficient funds')
-            ->and($balances())->toBe([70, 30]);
-    });
-
-    it('undoes the first insert of a gen() when the second breaks a foreign key', function (): void {
-        $db = new Database(new Sqlite());
-        $db->execute('CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE)')->unwrap();
-        $db->execute('CREATE TABLE teams (id INTEGER PRIMARY KEY)')->unwrap();
-        $db->execute(
-            'CREATE TABLE memberships (user_id INTEGER NOT NULL REFERENCES users (id), team_id INTEGER NOT NULL REFERENCES teams (id))',
-        )->unwrap();
-
-        $result = $db->transaction(static fn(DatabaseInterface $db): Result => gen(
-            static function () use ($db): Generator {
-                $id = yield from $db
-                    ->execute('INSERT INTO users (email) VALUES (:email)', ['email' => 'a@b.c'])
-                    ->map(static fn(): int => (int) $db->lastInsertId())
-                    ->bind();
-
-                yield from $db
-                    ->execute('INSERT INTO memberships (user_id, team_id) VALUES (:user, :team)', ['user' => $id, 'team' => 42])
-                    ->mapErr(static fn(ConstraintViolation $_): string => 'team not found')
-                    ->bind();
-
-                return ok($id);
-            },
-        ));
-
-        expect($result->unwrapErr())->toBe('team not found')
-            ->and($db->fetchAll('SELECT * FROM users'))->toBe([]);
-    });
-});
+// The php blocks of docs/ (index, query and transactions), run as the pages show them, and the claims around them.
+// The pages also import ResetDatabase and TransactionRetry from examples/app, which this package can't load: the
+// reset() and retry claims are checked here on SQLite. The configuration claims are those of docs/reference/security.md
+// too. Claims about MySQL or PostgreSQL only run in tests/Tls.
 
 /**
- * transactionWithRetry() of the "Deadlocks, serialization failures and a busy SQLite file" section.
+ * The ```php blocks of a page, or of its section "## $section" (up to the next "## " heading).
+ *
+ * @return list<string>
  */
-function databaseTransactionWithRetry(DatabaseInterface $db, callable $work, int $attempts = 3): Result
+function databaseDocsBlocks(string $page, ?string $section = null): array
 {
-    for ($attempt = 1; ; ++$attempt) {
-        try {
-            return $db->transaction($work);
-        } catch (PDOException $e) {
-            $retry = in_array($e->getCode(), ['40001', '40P01'], true)
-                || in_array($e->errorInfo[1] ?? null, [5, 6], true) && $e->getCode() === 'HY000';
-            if (!$retry || $attempt >= $attempts) {
-                throw $e;
-            }
-
-            usleep(random_int(10_000, 50_000) * $attempt);
-        }
+    $markdown = (string) file_get_contents(__DIR__ . "/../../docs/{$page}");
+    if ($section !== null) {
+        preg_match('/^## ' . preg_quote($section, '/') . '$(.*?)(?=^## |\z)/ms', $markdown, $match);
+        $markdown = $match[1] ?? '';
     }
+
+    preg_match_all('/^```php\n(.*?)^```$/ms', $markdown, $blocks);
+
+    return $blocks[1];
 }
 
 /**
- * insertUser() of the "A repository" section: INSERT … RETURNING, a violation turned into the Err.
+ * Runs a page's code in the DocsDatabase namespace, which holds the types the pages name, with $vars in scope.
  *
- * @return Result<int, ConstraintViolation>
+ * @param array<string, mixed> $vars
+ *
+ * @return array<string, mixed> the variables the code leaves
  */
-function databaseDocsInsertUser(DatabaseInterface $db, string $email): Result
+function databaseDocsRun(string $code, array $vars = []): array
 {
-    try {
-        return ok($db
-            ->fetchOne('INSERT INTO users (email) VALUES (?) RETURNING id', [$email])
-            ->expect('RETURNING returns the inserted row')
-            ->int('id'));
-    } catch (PDOException $e) {
-        return err(ConstraintViolation::from($e) ?? throw $e);
+    databaseDocsTypes();
+    extract($vars);
+    eval(
+        'namespace DocsDatabase; use Plumber\Database\Contract\DatabaseInterface; use Plumber\Result\Result; '
+        . 'use Plumber\Database\Error\{ConstraintViolation, LockNotAcquired, RowNotFound}; '
+        . $code
+    );
+
+    return get_defined_vars();
+}
+
+/**
+ * The types the pages name, and Users: the repository of the query page, built from its hydrator, find() and add()
+ * blocks as they are written.
+ */
+function databaseDocsTypes(): void
+{
+    if (class_exists(Users::class)) {
+        return;
     }
+
+    [$hydrate, $find, $add] = databaseDocsBlocks('query.md');
+    preg_match('/^(private static function hydrate.*?^})\n+(.*)$/ms', $hydrate, $parts);
+
+    eval(strtr(
+        <<<'PHP'
+            namespace DocsDatabase;
+
+            use Plumber\Database\Contract\DatabaseInterface;
+            use Plumber\Database\Error\{ConstraintViolation, RowNotFound};
+            use Plumber\Database\ValueObject\Row;
+            use Plumber\Result\Result;
+
+            enum Status: string
+            {
+                case Active = 'active';
+                case Banned = 'banned';
+            }
+
+            final readonly class User
+            {
+                public function __construct(
+                    public int $id,
+                    public string $email,
+                    public Status $status,
+                    public ?string $nickname,
+                ) {}
+            }
+
+            final readonly class UserNotFound
+            {
+                public function __construct(public int $id) {}
+            }
+
+            final readonly class EmailTaken
+            {
+                public function __construct(public string $email) {}
+            }
+
+            final readonly class InsufficientFunds
+            {
+                public function __construct(public int $account) {}
+            }
+
+            final readonly class Users
+            {
+                public function __construct(private DatabaseInterface $db) {}
+
+            {find}
+
+            {add}
+
+            {hydrate}
+
+                /** @return list<User> */
+                public function page(DatabaseInterface $db, string $sql, int $afterId): array
+                {
+            {usage}
+
+                    return $users;
+                }
+            }
+            PHP,
+        ['{find}' => $find, '{add}' => $add, '{hydrate}' => $parts[1], '{usage}' => $parts[2]],
+    ));
 }
 
 describe('the documented quick start', function (): void {
     it('prints what its comments say, run as it is', function (): void {
-        preg_match('/## Quick start.*?```php\n(.*?)```/s', (string) file_get_contents(__DIR__ . '/../../docs/index.md'), $m);
-        $code = (string) preg_replace(['/^<\?php\s*/', "/^require .*\$/m"], '', $m[1]);
+        $blocks = databaseDocsBlocks('index.md', 'Quick start');
 
         ob_start();
-        eval($code);
+        eval(implode("\n", $blocks));
         $out = (string) ob_get_clean();
 
-        expect($out)->toStartWith("1\nAda\nbool(true)\n23000\nSQLSTATE[23000]")
-            ->and($out)->toContain('UNIQUE constraint failed: users.email');
+        expect($blocks)->toHaveCount(2)
+            ->and($out)->toBe("23000\nada@example.com\nbool(true)\n");
     });
 });
 
-describe('the documented query examples', function (): void {
-    it('renames a repeated name with uniquePlaceholders(), taken from the docs as it is', function (): void {
-        preg_match('/```php\n(\/\*\*\n \* For SQL you wrote.*?\n})\n/s', (string) file_get_contents(__DIR__ . '/../../docs/query.md'), $m);
-        if (!function_exists('uniquePlaceholders')) {
-            eval($m[1]);
-        }
+describe('the documented configuration', function (): void {
+    it('names a required variable left unset, or one it cannot use, never its value', function (): void {
+        $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'app', 'DB_PASSWORD' => 'secret'];
 
-        [$sql, $params] = uniquePlaceholders(
-            'SELECT :name AS a, :name AS b, :address AS c, :name AS d, CAST(1 AS INTEGER)::int AS e',
-            ['name' => 'asd', 'address' => 'x'],
+        expect(static fn() => MySql::fromEnvironment(['DB_DATABASE' => 'app', 'DB_USERNAME' => 'app']))->toThrow(
+            InvalidConfiguration::class,
+            'Set the DB_PASSWORD environment variable.',
         );
-
-        expect($sql)->toBe('SELECT :name AS a, :name_2 AS b, :address AS c, :name_3 AS d, CAST(1 AS INTEGER)::int AS e')
-            ->and($params)->toBe(['name' => 'asd', 'address' => 'x', 'name_2' => 'asd', 'name_3' => 'asd']);
-
-        $db = new Database(new Sqlite());
-        $row = $db->fetchOne(...uniquePlaceholders('SELECT :name AS a, :name AS b, :address AS c', ['name' => 'asd', 'address' => 'x']))
-            ->unwrap();
-
-        expect($row->columns)->toBe(['a' => 'asd', 'b' => 'asd', 'c' => 'x']);
+        expect(static fn() => MySql::fromEnvironment(['DB_HOST' => 'db;sslmode=disable'] + $env))->toThrow(
+            InvalidConfiguration::class,
+            'The DB_HOST environment variable must not contain ";" or NUL bytes.',
+        );
+        expect(static fn() => Sqlite::fromEnvironment([]))->toThrow(
+            InvalidConfiguration::class,
+            'Set the DB_PATH environment variable.',
+        );
+        expect(MySql::fromEnvironment($env)->dsn)->toBe('mysql:host=localhost;port=3306;dbname=app;charset=utf8mb4');
     });
 
-    it('runs only the first of two statements on SQLite, and a schema file through exec()', function (): void {
+    it('turns TLS on with DB_SSL_CA, verify-full on PostgreSQL, and leaves PostgreSQL to libpq without it', function (): void {
+        $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'app', 'DB_PASSWORD' => ''];
+
+        expect(Postgres::fromEnvironment($env + ['DB_SSL_CA' => '/etc/ssl/db-ca.pem'])->sslMode)->toBe(SslMode::VerifyFull)
+            ->and(Postgres::fromEnvironment($env)->sslMode)->toBeNull()
+            ->and(MySql::fromEnvironment($env + ['DB_SSL_CA' => '/etc/ssl/db-ca.pem'])->attributes)
+            ->toHaveKey(Pdo\Mysql::ATTR_SSL_CA)
+            ->and(MySql::fromEnvironment($env)->attributes)->not->toHaveKey(Pdo\Mysql::ATTR_SSL_CA);
+    });
+
+    it('connects on the first query, and gives a server 10 seconds to accept the connection', function (): void {
+        $db = new Database(new Sqlite());
+
+        expect($db->isConnected)->toBeFalse();
+
+        (void) $db->fetchAll('SELECT 1');
+
+        expect($db->isConnected)->toBeTrue()
+            ->and(new MySql('app', 'app', '')->attributes[PDO::ATTR_TIMEOUT])->toBe(10)
+            ->and(new Postgres('app', 'app', '')->attributes[PDO::ATTR_TIMEOUT])->toBe(10);
+    });
+});
+
+describe('the documented session state of a worker', function (): void {
+    it('keeps a temporary table across reset(), which rolls back a raw BEGIN, and loses it on a new connection', function (): void {
+        $db = new Database(new Sqlite());
+
+        (void) $db->execute('CREATE TEMP TABLE cart (item TEXT)');
+        (void) $db->execute('BEGIN');
+        (void) $db->execute("INSERT INTO cart VALUES ('book')");
+        $db->reset();
+
+        expect($db->fetchAll('SELECT * FROM cart'))->toBe([]);
+
+        $db->disconnect();
+
+        expect(static fn() => $db->fetchAll('SELECT * FROM cart'))->toThrow(PDOException::class, 'no such table: cart');
+    });
+});
+
+describe('the documented queries', function (): void {
+    beforeEach(function (): void {
+        databaseDocsTypes();
+        $this->db = new Database(new Sqlite());
+        $this->db->script(
+            "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE, status TEXT NOT NULL DEFAULT 'active', nickname TEXT)",
+        );
+        $this->users = new Users($this->db);
+    });
+
+    it('maps a taken email and a missing row to the errors of the repository', function (): void {
+        expect($this->users->add('ada@example.com')->unwrap())->toBe(1)
+            ->and($this->users->add('ada@example.com')->unwrapErr())->toEqual(new EmailTaken('ada@example.com'))
+            ->and($this->users->find(1)->unwrap())->toEqual(new User(1, 'ada@example.com', Status::Active, null))
+            ->and($this->users->find(99)->unwrapErr())->toEqual(new UserNotFound(99));
+    });
+
+    it('hydrates a page of rows, and refuses to encode a Row', function (): void {
+        (void) $this->users->add('ada@example.com');
+        (void) $this->users->add('bob@example.com');
+        (void) $this->db->execute("UPDATE users SET status = 'banned', nickname = 'bob' WHERE id = 2");
+
+        expect($this->users->page($this->db, 'SELECT * FROM users WHERE id > :after ORDER BY id', 0))->toEqual([
+            new User(1, 'ada@example.com', Status::Active, null),
+            new User(2, 'bob@example.com', Status::Banned, 'bob'),
+        ]);
+        expect(fn() => json_encode($this->db->fetchOne('SELECT * FROM users')->unwrap()))->toThrow(
+            LogicException::class,
+            'Map the Row to a type of your own',
+        );
+    });
+
+    it('reads columns with typed getters, which throw for a missing column or another type', function (): void {
+        $row = $this->db->fetchOne("SELECT 'ada' AS name, 1 AS id, 2 AS id")->unwrap();
+
+        expect($row->columns)->toBe(['name' => 'ada', 'id' => 2]) // the last of two equal names wins
+            ->and(static fn() => $row->int('name'))->toThrow(LogicException::class, 'Column name holds string, not an int.')
+            ->and(static fn() => $row->string('nme'))->toThrow(LogicException::class, 'The row has no column nme.');
+    });
+
+    it('marks every method but script() #[\NoDiscard], and counts the rows an UPDATE matched', function (): void {
+        $discardable = static fn(string $method): bool => new ReflectionMethod(DatabaseInterface::class, $method)
+            ->getAttributes(NoDiscard::class) !== [];
+        (void) $this->users->add('ada@example.com');
+
+        expect(array_filter(['fetchOne', 'fetchAll', 'query', 'execute', 'lastInsertId'], $discardable))->toHaveCount(5)
+            ->and($discardable('script'))->toBeFalse()
+            ->and($this->db->execute("UPDATE users SET email = 'ada@example.com' WHERE id = 1")->unwrap())->toBe(1);
+    });
+
+    it('refuses parameters that could bind the wrong value before the query runs', function (array $params): void {
+        expect(fn() => $this->db->fetchAll('SELECT * FROM users WHERE id = :id', $params))
+            ->toThrow(InvalidArgumentException::class);
+    })->with([
+        'list and named keys mixed' => [['id' => 1, 2]],
+        'a name given twice' => [['id' => 1, ':id' => 1]],
+        'a value without a placeholder' => [['x' => 1]],
+        'a value of another type' => [['id' => new DateTimeImmutable()]],
+    ]);
+
+    it('binds a placeholder left without a value as NULL on SQLite', function (): void {
+        expect($this->db->fetchOne('SELECT :a IS NULL AS missing')->unwrap()->int('missing'))->toBe(1);
+    });
+
+    it('runs only the first of two statements on SQLite, and a whole schema through script()', function (): void {
         $schema = 'CREATE TABLE a (x INTEGER); CREATE TABLE b (x INTEGER)';
-        $memory = new Database(new Sqlite());
-        (void) $memory->execute($schema);
         $tables = static fn(Database $db): array => array_map(
             static fn(Row $row): string => $row->string('name'),
             $db->fetchAll("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"),
         );
+        $one = new Database(new Sqlite());
+        (void) $one->execute($schema);
+        $all = new Database(new Sqlite());
+        $all->script($schema);
 
-        $path = sys_get_temp_dir() . '/plumber-schema-' . getmypid() . '.sqlite';
-        $driver = new Sqlite($path);
+        expect($tables($one))->toBe(['a'])
+            ->and($tables($all))->toBe(['a', 'b']);
+    });
+
+    it('throws for an id to read before any INSERT', function (): void {
+        expect(static fn() => new Database(new Sqlite())->lastInsertId())->toThrow(
+            LogicException::class,
+            'No generated id to read',
+        );
+    });
+
+    it('throws a violation of INSERT … RETURNING, which ConstraintViolation::from() turns into the violation', function (): void {
+        $db = $this->db;
+        $insert = static fn(): Result => $db->fetchOne('INSERT INTO users (email) VALUES (?) RETURNING id', ['a@b.c']);
+        (void) $insert();
+        $thrown = null;
+
         try {
-            $driver->connect()->exec($schema);
-            expect($tables($memory))->toBe(['a'])
-                ->and($tables(new Database($driver)))->toBe(['a', 'b']);
-        } finally {
-            @unlink($path);
+            (void) $insert();
+        } catch (PDOException $e) {
+            $thrown = $e;
         }
-    });
 
-    it('reads a COUNT(*) as an int', function (): void {
-        $db = new Database(new Sqlite());
-        (void) $db->execute('CREATE TABLE users (status TEXT)');
-        (void) $db->execute("INSERT INTO users VALUES ('active'), ('active'), ('banned')");
-
-        $total = $db->fetchOne('SELECT COUNT(*) AS n FROM users WHERE status = ?', ['active'])
-            ->expect('an aggregate always returns a row')
-            ->int('n');
-
-        expect($total)->toBe(2);
-    });
-
-    it('turns a violation of INSERT … RETURNING into Err(ConstraintViolation)', function (): void {
-        $db = new Database(new Sqlite());
-        (void) $db->execute('CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE)');
-
-        expect(databaseDocsInsertUser($db, 'ada@example.com')->unwrap())->toBe(1)
-            ->and(databaseDocsInsertUser($db, 'ada@example.com')->unwrapErr())->toBeInstanceOf(ConstraintViolation::class);
+        expect($thrown)->toBeInstanceOf(PDOException::class)
+            ->and(ConstraintViolation::from($thrown)?->sqlState)->toBe('23000')
+            ->and(ConstraintViolation::from(new PDOException('no such table')))->toBeNull();
     });
 
     it('times every statement through the TimedDatabase decorator, inside transactions and locks too', function (): void {
@@ -214,262 +334,70 @@ describe('the documented query examples', function (): void {
     });
 });
 
-describe('the documented transaction recipes', function (): void {
-    it('undoes only the failed statement of a savepoint, and carries on', function (): void {
+describe('the documented transactions', function (): void {
+    it('moves money in one transaction, and rolls an overdraft back as Err(InsufficientFunds)', function (): void {
         $db = new Database(new Sqlite());
-        (void) $db->execute('CREATE TABLE badges (user_id INTEGER, name TEXT, UNIQUE (user_id, name))');
-        (void) $db->execute('CREATE TABLE users (id INTEGER PRIMARY KEY, onboarded INTEGER NOT NULL DEFAULT 0)');
-        (void) $db->execute('INSERT INTO users (id) VALUES (7)');
-        $userId = 7;
-        $onboard = static fn(): Result => $db->transaction(static function (DatabaseInterface $db) use ($userId): Result {
-            (void) $db->execute('SAVEPOINT badge');
-            $badge = $db->execute('INSERT INTO badges (user_id, name) VALUES (?, ?)', [$userId, 'early']);
-            // a badge the user already has is fine: undo that insert only, and carry on
-            (void) $db->execute($badge->isOk() ? 'RELEASE SAVEPOINT badge' : 'ROLLBACK TO SAVEPOINT badge');
+        $db->script('CREATE TABLE accounts (id INTEGER PRIMARY KEY, balance INTEGER NOT NULL CHECK (balance >= 0))');
+        (void) $db->execute('INSERT INTO accounts (id, balance) VALUES (1, 100), (2, 0)');
+        [$transfer] = databaseDocsBlocks('transactions.md', 'Transactions');
+        $balances = static fn(): array => array_map(
+            static fn(Row $row): int => $row->int('balance'),
+            $db->fetchAll('SELECT balance FROM accounts ORDER BY id'),
+        );
 
-            return $db->execute('UPDATE users SET onboarded = 1 WHERE id = ?', [$userId]);
+        $done = databaseDocsRun($transfer, ['db' => $db, 'amount' => 30, 'from' => 1, 'to' => 2]);
+
+        expect($done['result']->unwrap())->toBe(1)
+            ->and($balances())->toBe([70, 30]);
+
+        $overdraft = databaseDocsRun($transfer, ['db' => $db, 'amount' => 500, 'from' => 1, 'to' => 2]);
+
+        expect($overdraft['result']->unwrapErr())->toEqual(new InsufficientFunds(1))
+            ->and($balances())->toBe([70, 30]);
+    });
+
+    it('rolls back and throws for a work that forgets its return, a nested transaction and a failing COMMIT', function (): void {
+        $db = new Database(new Sqlite());
+        $db->script(
+            'CREATE TABLE p (id INTEGER PRIMARY KEY); CREATE TABLE c (p INTEGER REFERENCES p (id) DEFERRABLE INITIALLY DEFERRED)',
+        );
+
+        expect(static fn() => $db->transaction(static function (DatabaseInterface $db): void {
+            (void) $db->execute('INSERT INTO p VALUES (1)');
+        }))->toThrow(TypeError::class);
+        expect(static fn() => $db->transaction(
+            static fn(DatabaseInterface $db): Result => $db->transaction(static fn(): Result => ok(null)),
+        ))->toThrow(LogicException::class, 'Transactions cannot be nested.');
+        expect(static fn() => $db->lock('job', static function (DatabaseInterface $db): Result {
+            $db->reset();
+
+            return ok(null);
+        }))->toThrow(LogicException::class, "Can't reset inside a transaction or a lock");
+        expect(static fn() => $db->transaction(
+            static fn(DatabaseInterface $db): Result => $db->execute('INSERT INTO c VALUES (1)'),
+        ))->toThrow(PDOException::class, 'FOREIGN KEY constraint failed');
+        expect($db->fetchAll('SELECT * FROM p'))->toBe([])
+            ->and($db->fetchAll('SELECT * FROM c'))->toBe([]);
+    });
+
+    it('rolls back to a savepoint after a failed statement, and commits the rest', function (): void {
+        $db = new Database(new Sqlite());
+        $db->script(<<<'SQL'
+            CREATE TABLE badges (user_id INTEGER, name TEXT, UNIQUE (user_id, name));
+            CREATE TABLE users (id INTEGER PRIMARY KEY, onboarded INTEGER NOT NULL DEFAULT 0);
+            INSERT INTO users (id) VALUES (7);
+            SQL);
+        $onboard = static fn(): Result => $db->transaction(static function (DatabaseInterface $db): Result {
+            (void) $db->execute('SAVEPOINT s');
+            $badge = $db->execute('INSERT INTO badges (user_id, name) VALUES (7, ?)', ['early']);
+            (void) $db->execute($badge->isOk() ? 'RELEASE SAVEPOINT s' : 'ROLLBACK TO SAVEPOINT s');
+
+            return $db->execute('UPDATE users SET onboarded = 1 WHERE id = 7');
         });
 
         expect($onboard()->unwrap())->toBe(1)
             ->and($onboard()->unwrap())->toBe(1) // the second badge insert fails, the update still commits
             ->and($db->fetchAll('SELECT * FROM badges'))->toHaveCount(1);
-    });
-
-    it('claims each pending job once on SQLite, then answers RowNotFound', function (): void {
-        $db = new Database(new Sqlite());
-        (void) $db->execute("CREATE TABLE jobs (id INTEGER PRIMARY KEY, payload TEXT, status TEXT NOT NULL DEFAULT 'pending')");
-        (void) $db->execute("INSERT INTO jobs (payload) VALUES ('a'), ('b')");
-        $claim = static fn(): Result => $db->fetchOne(<<<'SQL'
-            UPDATE jobs SET status = 'running'
-            WHERE id = (SELECT id FROM jobs WHERE status = 'pending' ORDER BY id LIMIT 1)
-            RETURNING id, payload
-            SQL);
-
-        expect($claim()->unwrap()->string('payload'))->toBe('a')
-            ->and($claim()->unwrap()->string('payload'))->toBe('b')
-            ->and($claim()->unwrapErr())->toBeInstanceOf(RowNotFound::class);
-    });
-});
-
-describe('the documented lock example', function (): void {
-    it('runs the cleanup once, and skips it while another connection holds the lock', function (): void {
-        $path = sys_get_temp_dir() . '/plumber-lock-' . getmypid() . '.sqlite';
-        $db = new Database(new Sqlite($path));
-        $other = new Database(new Sqlite($path));
-        $now = '2026-01-02';
-        try {
-            (void) $db->execute('CREATE TABLE sessions (expires TEXT)');
-            (void) $db->execute("INSERT INTO sessions VALUES ('2026-01-01'), ('2026-01-03')");
-            $cleanup = static fn(Database $db): Result => $db->lock('nightly-report', static fn(DatabaseInterface $db): Result => $db->transaction(
-                static fn(DatabaseInterface $db): Result => $db->execute('DELETE FROM sessions WHERE expires < ?', [$now]),
-            ), timeout: 0);
-
-            $skipped = $other->lock('nightly-report', static fn(): Result => ok($cleanup($db)), timeout: 0)->unwrap();
-
-            expect($skipped->unwrapErr())->toBeInstanceOf(LockNotAcquired::class)
-                ->and($cleanup($db)->unwrap())->toBe(1);
-        } finally {
-            $db->disconnect();
-            $other->disconnect();
-            @unlink($path);
-        }
-    });
-});
-
-/**
- * The code blocks of the "Example: reserving an order's stock" section of docs/example.md, as they are written.
- * The classes are loaded once, into the DocsReservation namespace, with transactionWithRetry() from its own section.
- *
- * @return array{schema: list<string>, controller: string}
- */
-function databaseDocsReservation(): array
-{
-    $retryDocs = (string) file_get_contents(__DIR__ . '/../../docs/transactions.md');
-    $docs = (string) file_get_contents(__DIR__ . '/../../docs/example.md');
-    if (!function_exists('transactionWithRetry')) {
-        preg_match('/```php\n(use [^`]*?function transactionWithRetry.*?)```/s', $retryDocs, $retry);
-        eval($retry[1]);
-    }
-
-    preg_match("/## Example: reserving an order's stock(.*?)(?:\n## |\z)/s", $docs, $section);
-    preg_match_all('/```php\n(.*?)```/s', $section[1], $php);
-    if (!class_exists(OrderStock::class)) {
-        eval('namespace DocsReservation; ' . $php[1][0]);
-    }
-
-    preg_match('/```sql\n(.*?)```/s', $section[1], $schema);
-
-    return [
-        'schema' => array_values(array_filter(array_map('trim', explode(';', $schema[1])))),
-        'controller' => 'namespace DocsReservation; use DateTimeImmutable; ' . $php[1][1],
-    ];
-}
-
-describe('the documented order reservation', function (): void {
-    beforeEach(function (): void {
-        $this->path = sys_get_temp_dir() . '/plumber-reserve-' . getmypid() . '.sqlite';
-        if (is_file($this->path)) {
-            unlink($this->path);
-        }
-        $this->db = new Database(new Sqlite($this->path));
-        $this->docs = databaseDocsReservation();
-        foreach ($this->docs['schema'] as $statement) {
-            (void) $this->db->execute($statement);
-        }
-        (void) $this->db->execute('INSERT INTO orders (id) VALUES (1), (2), (3), (4)');
-        (void) $this->db->execute('INSERT INTO products (id, stock) VALUES (10, 5), (20, 1)');
-        (void) $this->db->execute(
-            'INSERT INTO order_lines VALUES (1, 10, 2), (1, 20, 1), (2, 10, 1), (2, 20, 1), (3, 10, 1), (4, 10, 1)',
-        );
-        $this->stock = new OrderStock($this->db);
-        $this->until = new DateTimeImmutable('2026-01-01 12:15:00', new DateTimeZone('Europe/Budapest'));
-        $this->stocks = fn(): array => array_map(
-            static fn(Row $row): int => $row->int('stock'),
-            $this->db->fetchAll('SELECT stock FROM products ORDER BY id'),
-        );
-        $this->order = fn(int $id): Row => $this->db
-            ->fetchOne('SELECT status, reserved_until FROM orders WHERE id = ?', [$id])
-            ->unwrap();
-    });
-
-    afterEach(function (): void {
-        $this->db->disconnect();
-        if (is_file($this->path)) {
-            unlink($this->path);
-        }
-    });
-
-    it('reserves every line until the given time, stored in UTC, and answers WrongStatus to a second try', function (): void {
-        expect($this->stock->reserve(1, $this->until)->unwrap())->toBeNull()
-            ->and(($this->stocks)())->toBe([3, 0])
-            ->and(($this->order)(1)->columns)->toBe(['status' => 'reserved', 'reserved_until' => '2026-01-01 11:15:00'])
-            ->and($this->stock->reserve(1, $this->until)->unwrapErr())->toEqual(new WrongStatus(1, OrderStatus::Reserved))
-            ->and(($this->stocks)())->toBe([3, 0]);
-    });
-
-    it('rolls back the claim and the lines taken before a short one, saying what is left', function (): void {
-        $this->stock->reserve(1, $this->until)->unwrap(); // takes the last unit of product 20
-
-        expect($this->stock->reserve(2, $this->until)->unwrapErr())->toEqual(new OutOfStock(20, 1, 0))
-            ->and(($this->stocks)())->toBe([3, 0]) // product 10's unit came back
-            ->and(($this->order)(2)->string('status'))->toBe('pending');
-    });
-
-    it('answers OrderNotFound for an order that does not exist', function (): void {
-        expect($this->stock->reserve(99, $this->until)->unwrapErr())->toEqual(new OrderNotFound(99))
-            ->and($this->stock->confirm(99)->unwrapErr())->toEqual(new OrderNotFound(99));
-    });
-
-    it('confirms a reserved order once, and nothing else', function (): void {
-        $this->stock->reserve(1, $this->until)->unwrap();
-
-        expect($this->stock->confirm(2)->unwrapErr())->toEqual(new WrongStatus(2, OrderStatus::Pending))
-            ->and($this->stock->confirm(1)->unwrap())->toBeNull()
-            ->and(($this->order)(1)->columns)->toBe(['status' => 'paid', 'reserved_until' => null])
-            ->and($this->stock->confirm(1)->unwrapErr())->toEqual(new WrongStatus(1, OrderStatus::Paid))
-            ->and($this->stock->release(1)->unwrapErr())->toEqual(new WrongStatus(1, OrderStatus::Paid))
-            ->and(($this->stocks)())->toBe([3, 0]); // sold, not returned
-    });
-
-    it('returns the stock of a released order once, and refuses to confirm it afterwards', function (): void {
-        $this->stock->reserve(1, $this->until)->unwrap();
-
-        expect($this->stock->release(1)->unwrap())->toBeNull()
-            ->and(($this->stocks)())->toBe([5, 1])
-            ->and($this->stock->release(1)->unwrapErr())->toEqual(new WrongStatus(1, OrderStatus::Released))
-            ->and(($this->stocks)())->toBe([5, 1])
-            ->and($this->stock->confirm(1)->unwrapErr())->toEqual(new WrongStatus(1, OrderStatus::Released));
-    });
-
-    it('releases only the holds that ran out, and leaves paid orders alone', function (): void {
-        $this->stock->reserve(1, $this->until)->unwrap();
-        $this->stock->reserve(3, $this->until->modify('+1 hour'))->unwrap();
-        $this->stock->reserve(4, $this->until)->unwrap();
-        $this->stock->confirm(4)->unwrap();
-
-        expect($this->stock->releaseExpired($this->until->modify('+1 minute')))->toBe(1)
-            ->and(($this->order)(1)->string('status'))->toBe('released')
-            ->and(($this->order)(3)->string('status'))->toBe('reserved')
-            ->and(($this->order)(4)->string('status'))->toBe('paid')
-            ->and(($this->stocks)())->toBe([3, 1]) // order 1's 2 + 1 came back; 3 and 4 hold one each
-            ->and($this->stock->releaseExpired($this->until->modify('+1 minute')))->toBe(0);
-    });
-
-    it('answers OrderBusy without running the work while another connection holds the order', function (): void {
-        $other = new Database(new Sqlite($this->path));
-        $stock = new OrderStock($this->db, lockTimeout: 0);
-
-        $busy = $other->lock('order-3', static fn(): Result => ok($stock->reserve(3, new DateTimeImmutable())))->unwrap();
-        $skipped = $other->lock('order-3', static fn(): Result => ok($stock->releaseExpired(new DateTimeImmutable('2030-01-01'))));
-        $other->disconnect();
-
-        expect($busy->unwrapErr())->toEqual(new OrderBusy(3))
-            ->and(($this->order)(3)->string('status'))->toBe('pending')
-            ->and($skipped->unwrap())->toBe(0)
-            ->and($stock->reserve(3, new DateTimeImmutable())->isOk())->toBeTrue(); // free again
-    });
-
-    it('answers the controller sample\'s status codes', function (): void {
-        $stock = $this->stock;
-        $answer = function (int $orderId) use ($stock): int {
-            $status = 0;
-            eval($this->docs['controller']);
-
-            return $status;
-        };
-        (void) $this->db->execute('UPDATE products SET stock = 0 WHERE id = 10');
-
-        expect($answer(99))->toBe(404)
-            ->and($answer(1))->toBe(409); // out of stock
-        (void) $this->db->execute('UPDATE products SET stock = 5 WHERE id = 10');
-        expect($answer(3))->toBe(200)
-            ->and($answer(3))->toBe(200); // sent again
-        $stock->confirm(3)->unwrap();
-        expect($answer(3))->toBe(409); // paid
-    });
-});
-
-describe('the documented retry of a deadlock or a busy SQLite file', function (): void {
-    it('runs the work again after a serialization failure, and commits', function (): void {
-        $db = new Database(new Sqlite());
-        $db->execute('CREATE TABLE t (id INTEGER)')->unwrap();
-        $runs = 0;
-
-        $result = databaseTransactionWithRetry($db, function (DatabaseInterface $db) use (&$runs): Result {
-            $db->execute('INSERT INTO t VALUES (1)')->unwrap();
-            if (++$runs === 1) {
-                $e = new PDOException('could not serialize access');
-                new ReflectionProperty(Exception::class, 'code')->setValue($e, '40001');
-
-                throw $e;
-            }
-
-            return ok($runs);
-        });
-
-        expect($result->unwrap())->toBe(2)
-            ->and($db->fetchAll('SELECT id FROM t'))->toHaveCount(1); // the first attempt was rolled back
-    });
-
-    it('throws anything else at once, and gives up after the last attempt', function (): void {
-        $db = new Database(new Sqlite());
-        $runs = 0;
-        $fail = function (string $sqlState) use (&$runs): callable {
-            return function () use ($sqlState, &$runs): never {
-                ++$runs;
-                $e = new PDOException('failed');
-                new ReflectionProperty(Exception::class, 'code')->setValue($e, $sqlState);
-
-                throw $e;
-            };
-        };
-
-        expect(fn(): Result => databaseTransactionWithRetry($db, $fail('42S02')))->toThrow(PDOException::class);
-        expect($runs)->toBe(1);
-        $runs = 0;
-        expect(fn(): Result => databaseTransactionWithRetry($db, $fail('40P01'), attempts: 2))
-            ->toThrow(PDOException::class);
-        expect($runs)->toBe(2);
     });
 
     it('fails a SQLite transaction that read first at once, whatever the timeout, and retries it', function (): void {
@@ -492,52 +420,21 @@ describe('the documented retry of a deadlock or a busy SQLite file', function ()
                 try {
                     (void) $reader->transaction($readThenWrite);
                 } catch (PDOException $e) {
-                    $busy = $e->errorInfo[1] ?? null;
+                    $busy = [$e->getCode(), $e->errorInfo[1] ?? null];
                 }
                 $waited = (hrtime(true) - $start) / 1e9;
 
                 return ok(null);
             })->unwrap();
 
-            expect($busy)->toBe(5)
+            expect($busy)->toBe(['HY000', 5])
                 ->and($waited)->toBeLessThan(1.0) // not the 5 s of PDO::ATTR_TIMEOUT
-                ->and(databaseTransactionWithRetry($reader, $readThenWrite)->unwrap())->toBe(1);
+                ->and($reader->transaction($readThenWrite)->unwrap())->toBe(1); // the retry, once the writer is done
         } finally {
             $writer->disconnect();
             $reader->disconnect();
             @unlink($path);
         }
-    });
-});
-
-describe('the documented session state of a worker', function (): void {
-    it('keeps a temporary table between requests, and loses it when the connection is replaced', function (): void {
-        $db = new Database(new Sqlite());
-
-        $db->execute('CREATE TEMP TABLE cart (item TEXT)')->unwrap();
-        $db->execute("INSERT INTO cart VALUES ('book')")->unwrap();
-
-        expect($db->fetchAll('SELECT * FROM cart'))->toHaveCount(1);
-
-        $db->disconnect();
-
-        expect(static fn() => $db->fetchAll('SELECT * FROM cart'))->toThrow(PDOException::class, 'no such table: cart');
-    });
-});
-
-describe('the documented connection checks and limits', function (): void {
-    it('names the variable, never its value, when a setting could add connection parameters', function (): void {
-        $error = MySql::fromEnvironment([
-            'DB_HOST' => 'db;sslmode=disable',
-            'DB_DATABASE' => 'app',
-            'DB_USERNAME' => 'app',
-            'DB_PASSWORD' => 'secret',
-        ])->unwrapErr();
-
-        expect($error)
-            ->toBeInstanceOf(InvalidSetting::class)
-            ->and($error->message)
-            ->toBe('The DB_HOST environment variable must not contain ";" or NUL bytes.');
     });
 
     it('makes a second writer wait for PDO::ATTR_TIMEOUT, then throws "database is locked"', function (): void {
@@ -560,6 +457,30 @@ describe('the documented connection checks and limits', function (): void {
         } finally {
             unset($holder, $db);
             unlink($file);
+        }
+    });
+
+    it('runs the cleanup under the lock, and skips the run while another connection holds it', function (): void {
+        $path = sys_get_temp_dir() . '/plumber-lock-' . getmypid() . '.sqlite';
+        $db = new Database(new Sqlite($path));
+        $other = new Database(new Sqlite($path));
+        [$cleanup] = databaseDocsBlocks('transactions.md', 'Locks');
+        $cleanup = str_replace('timeout: 5', 'timeout: 0', $cleanup); // the same run, without waiting 5 seconds
+        try {
+            $db->script("CREATE TABLE sessions (expires TEXT); INSERT INTO sessions VALUES ('2026-01-01'), ('2026-01-03')");
+
+            $skipped = $other->lock('nightly-report', static fn(): Result => ok(
+                databaseDocsRun($cleanup, ['db' => $db, 'now' => '2026-01-02']),
+            ))->unwrap();
+            $ran = databaseDocsRun($cleanup, ['db' => $db, 'now' => '2026-01-02']);
+
+            expect($skipped['result']->unwrapErr())->toBeInstanceOf(LockNotAcquired::class)
+                ->and($ran['result']->unwrap())->toBe(1)
+                ->and($db->fetchAll('SELECT * FROM sessions'))->toHaveCount(1);
+        } finally {
+            $db->disconnect();
+            $other->disconnect();
+            @unlink($path);
         }
     });
 });

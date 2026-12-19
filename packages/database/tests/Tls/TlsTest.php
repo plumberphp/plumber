@@ -8,6 +8,7 @@ use Plumber\Database\Driver\Postgres;
 use Plumber\Database\Enum\SslMode;
 use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\LockNotAcquired;
+use Plumber\Database\ValueObject\Row;
 use Plumber\Result\Result;
 
 use function Plumber\Result\ok;
@@ -57,7 +58,7 @@ describe('MySql over TLS', function (): void {
             'DB_SSL_CA' => databaseTlsCert('ca'),
         ];
 
-        foreach ([databaseTlsMySql(databaseTlsCert('ca')), new Database(MySql::fromEnvironment($env)->unwrap())] as $db) {
+        foreach ([databaseTlsMySql(databaseTlsCert('ca')), new Database(MySql::fromEnvironment($env))] as $db) {
             expect($db->fetchOne("SHOW SESSION STATUS LIKE 'Ssl_cipher'")->unwrap()->string('Value'))->not->toBe('');
         }
     });
@@ -99,7 +100,7 @@ describe('Postgres over TLS', function (): void {
 
         foreach ([
             databaseTlsPostgres(SslMode::VerifyFull, databaseTlsCert('ca')),
-            new Database(Postgres::fromEnvironment($env)->unwrap()),
+            new Database(Postgres::fromEnvironment($env)),
         ] as $db) {
             expect($db->fetchOne('SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()')->unwrap()->bool('ssl'))
                 ->toBeTrue();
@@ -360,8 +361,24 @@ describe('Against a real server', function (): void {
         $db->execute('INSERT INTO tickets (title) VALUES (?)', ['a'])->unwrap();
         $db->execute('INSERT INTO tickets (title) VALUES (?)', ['b'])->unwrap();
 
-        expect($db->lastInsertId())->toBe('2');
+        expect($db->lastInsertId())->toBe(2);
     })->with('real servers');
+
+    // What DatabaseInterface::script() promises: MySQL keeps the statements before the failing one, PostgreSQL runs
+    // the script as one transaction and keeps none.
+    it('runs a script of several statements, and stops at a failing one', function (string $server, array $kept): void {
+        $db = databaseTlsServer($server);
+        $db->script('CREATE TEMPORARY TABLE a (id INT); CREATE TEMPORARY TABLE b (id INT); INSERT INTO a VALUES (1)');
+
+        expect($db->fetchOne('SELECT count(*) AS n FROM a')->unwrap()->int('n'))->toBe(1)
+            ->and(fn() => $db->script('INSERT INTO b VALUES (1); INSERT INTO missing VALUES (1); INSERT INTO b VALUES (2)'))
+            ->toThrow(PDOException::class);
+        expect(array_map(static fn(Row $row): int => $row->int('id'), $db->fetchAll('SELECT id FROM b ORDER BY id')))
+            ->toBe($kept);
+    })->with([
+        'mysql keeps what ran before' => ['mysql', [1]],
+        'postgres rolls the script back' => ['postgres', []],
+    ]);
 
     it('explains a placeholder left without a value, and keeps the healthy connection', function (
         string $server,
