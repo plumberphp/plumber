@@ -10,6 +10,8 @@ use App\Extension\Idempotency\Error\{KeyReused, RequestInProgress};
 use App\Extension\Idempotency\ValueObject\StoredResponse;
 use App\Shared\Contract\ClockInterface as Clock;
 use LogicException;
+use Plumber\Http\Enum\Method;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use Psr\Http\Message\{
     ResponseFactoryInterface as ResponseFactory,

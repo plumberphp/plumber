@@ -87,7 +87,7 @@ $app->post(
         // @mago-expect analysis:mixed-assignment
         $email = is_array($body) ? $body['email'] ?? null : null;
         if (!is_string($email) || trim($email) === '') {
-            throw new HttpException(422, 'The body must name the buyer: {"email": "…"}.');
+            throw new HttpException(Status::UnprocessableContent, 'The body must name the buyer: {"email": "…"}.');
         }
 
         return $orders->findByBuyerEmail($email);
