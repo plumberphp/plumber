@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Plumber\Codegen\Internal;
 
 use Closure;
-use Plumber\Codegen\Actions;
-use Plumber\Codegen\Error\GenerationFailed;
 use Plumber\Result\Result;
 
 use function Plumber\Result\err;
@@ -31,8 +29,7 @@ final class Output
             is_file($path) && file_get_contents($path) === $code || ($stale[] = $path);
         }
         foreach (glob($target . '/*.php') ?: [] as $old) {
-            isset($files[$old]) || !str_contains((string) file_get_contents($old), Actions::MARKER) || ($stale[] =
-                $old);
+            isset($files[$old]) || !Renderer::isGenerated((string) file_get_contents($old)) || ($stale[] = $old);
         }
 
         return $stale === []
@@ -55,7 +52,7 @@ final class Output
         foreach (glob($target . '/*.php') ?: [] as $old) {
             if (
                 !isset($files[$old])
-                && str_contains((string) file_get_contents($old), Actions::MARKER)
+                && Renderer::isGenerated((string) file_get_contents($old))
                 && !self::attempt(static fn(): bool => unlink($old), $reason)
             ) {
                 return err(new GenerationFailed("Cannot remove {$old}: {$reason}"));

@@ -2,11 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Codegen;
+namespace Plumber\Codegen\Internal;
 
 /**
  * `plumber-codegen actions [--check] <source-dir> <target-dir> <namespace>`
  * `plumber-codegen routes [--check] <source-dir> <target-file>`
+ *
+ * The command line is the package's promise; this class is not.
+ *
+ * @internal
  */
 final class Cli
 {
