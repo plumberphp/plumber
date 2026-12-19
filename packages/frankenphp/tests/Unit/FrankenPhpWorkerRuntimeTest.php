@@ -195,6 +195,32 @@ describe('FrankenPhpWorkerRuntime', function (): void {
             ->and(http_response_code())->toBe(500);
     });
 
+    it('logs a failure outside the app through the logger run() is given, not error_log()', function (): void {
+        $GLOBALS['plumber_frankenphp']['budget'] = 1;
+        $handler = new CallbackHandler(static fn() => throw new RuntimeException('pipeline down'));
+        $logger = new class extends Psr\Log\AbstractLogger {
+            /** @var list<string> */
+            public array $messages = [];
+
+            public function log($level, string|Stringable $message, array $context = []): void
+            {
+                $this->messages[] = "{$level}: " . strtr((string) $message, ['{message}' => $context['message'] ?? '']);
+            }
+        };
+
+        $log = frankenphpCaptureServing(static function () use ($handler, $logger): void {
+            new FrankenPhpWorkerRuntime(emitter: new FakeEmitter())->run($handler, $logger);
+        });
+
+        expect($logger->messages)
+            ->toHaveCount(1)
+            ->and($logger->messages[0])
+            ->toContain('critical')
+            ->toContain('pipeline down')
+            ->and($log)
+            ->toBe('');
+    });
+
     it('keeps the worker going when the request cannot be built', function (): void {
         $GLOBALS['plumber_frankenphp']['budget'] = 2;
         $emitter = new FakeEmitter();
