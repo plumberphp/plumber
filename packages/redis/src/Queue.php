@@ -275,6 +275,10 @@ final readonly class Queue
             || !is_string($envelope['job'] ?? null)
             || !is_array($envelope['payload'] ?? null)
             || !is_int($envelope['attempts'] ?? null)
+            || $envelope['attempts'] < 0
+            // The worker writes it back to retry or park it: a value JSON can't hold (1e400 decodes to INF) would
+            // throw there, after the job ran, and again on every recover().
+            || json_encode($envelope) === false
         ) {
             return null;
         }

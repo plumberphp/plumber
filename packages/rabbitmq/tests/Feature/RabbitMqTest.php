@@ -386,6 +386,83 @@ it('parks a message that is not a job envelope and keeps going', function (): vo
         ->not->toBeEmpty();
 });
 
+it('parks a message with a negative attempt count without running it, redelivered or not', function (int $attempts, bool $redelivered): void {
+    $this->queues = [$queue = rabbitmqQueueName('negative'), "{$queue}.failed"];
+    $body = json_encode(['id' => 'n', 'job' => Explode::class, 'payload' => [], 'queue' => $queue, 'attempts' => $attempts]);
+    $channel = $this->connection->channel();
+    $channel->queue_declare($queue, false, true, false, false);
+    $channel->basic_publish(new PhpAmqpLib\Message\AMQPMessage($body), '', $queue);
+    $channel->wait_for_pending_acks();
+    $redelivered && rabbitmqRedeliver($this->connection, $queue);
+
+    expect($this->worker->run($queue, maxJobs: 1, idle: 3.0))->toBe(1)
+        ->and(Explode::$runs)->toBe(0)
+        ->and(json_decode($channel->basic_get("{$queue}.failed", true)?->getBody() ?? '', true))
+        ->toMatchArray(['queue' => $queue, 'raw' => base64_encode($body)]);
+})->with([
+    'minus one' => [-1, false],
+    'PHP_INT_MIN' => [PHP_INT_MIN, false],
+    'minus one, redelivered' => [-1, true],
+]);
+
+it('parks a message it could not publish again, a number JSON cannot hold, without running it', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('inf'), "{$queue}.failed"];
+    // 1e400 decodes to INF, which json_encode() refuses: the retry would throw after the job ran, and the broker
+    // would hand the message back to the head of the queue, for ever.
+    $body = '{"id":"i","job":' . json_encode(Explode::class) . ',"payload":{"total":1e400},"queue":"' . $queue . '","attempts":0}';
+    $channel = $this->connection->channel();
+    $channel->queue_declare($queue, false, true, false, false);
+    $channel->basic_publish(new PhpAmqpLib\Message\AMQPMessage($body), '', $queue);
+    $channel->wait_for_pending_acks();
+
+    expect($this->worker->run($queue, maxJobs: 1, idle: 3.0))->toBe(1)
+        ->and(Explode::$runs)->toBe(0)
+        ->and(json_decode($channel->basic_get("{$queue}.failed", true)?->getBody() ?? '', true))
+        ->toMatchArray(['raw' => base64_encode($body)]);
+});
+
+it('retries and parks in the queue it consumed, whatever queue the message names', function (string $named): void {
+    $this->queues = [$queue = rabbitmqQueueName('steer'), "{$queue}.failed", "{$queue}.delay.100"];
+    str_starts_with($named, 'amq.') || array_push($this->queues, $named, "{$named}.failed", "{$named}.delay.100");
+    new Publisher($this->connection)->publish(['id' => 's', 'job' => Explode::class, 'payload' => [], 'queue' => $queue, 'attempts' => 0]);
+    $channel = $this->connection->channel();
+    $message = $channel->basic_get($queue) ?? throw new RuntimeException('Nothing published.');
+    $message->ack();
+    $channel->basic_publish(new PhpAmqpLib\Message\AMQPMessage(str_replace(
+        json_encode($queue),
+        json_encode($named),
+        $message->getBody(),
+    )), '', $queue);
+    $channel->wait_for_pending_acks();
+    $worker = new Worker($this->connection, $this->app->container, $this->logger, maxAttempts: 2, backoffMs: 20);
+
+    expect($worker->run($queue, maxJobs: 2, idle: 3.0))->toBe(2)
+        ->and(Explode::$runs)->toBe(2)
+        ->and(json_decode($this->connection->channel()->basic_get("{$queue}.failed", true)?->getBody() ?? '', true))
+        ->toMatchArray(['id' => 's', 'queue' => $queue, 'attempts' => 2]);
+})->with([
+    'another queue' => [rabbitmqQueueName('elsewhere')],
+    'a reserved amq. name' => ['amq.forged'],
+]);
+
+it('parks a message naming a class that is not a job in the queue it consumed', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('bad-steer'), "{$queue}.failed"];
+    $channel = $this->connection->channel();
+    $channel->queue_declare($queue, false, true, false, false);
+    $channel->basic_publish(new PhpAmqpLib\Message\AMQPMessage(json_encode([
+        'id' => 'b',
+        'job' => ArrayObject::class,
+        'payload' => [],
+        'queue' => 'amq.forged',
+        'attempts' => 0,
+    ])), '', $queue);
+    $channel->wait_for_pending_acks();
+
+    expect($this->worker->run($queue, maxJobs: 1, idle: 3.0))->toBe(1)
+        ->and(json_decode($channel->basic_get("{$queue}.failed", true)?->getBody() ?? '', true))
+        ->toMatchArray(['id' => 'b', 'queue' => $queue]);
+});
+
 it('rounds a delay of a second or more up to the whole second', function (): void {
     $this->queues = [$queue = rabbitmqQueueName('bucket'), "{$queue}.delay.2000"];
     $this->jobs->dispatch(Record::class, [], $queue, delayMs: 1_001);

@@ -3,7 +3,7 @@ name: plumber-rabbitmq
 description: Adds background jobs and async events to a Plumber PHP app with plumberphp/rabbitmq. Use when registering the RabbitMq extension in bootstrap.php, dispatching a job, writing a job handler or a worker script, publishing or subscribing to events, or splitting a webhook (marketplace orders) into queued intake and acceptance stages.
 metadata:
   author: Nandor Dudas
-  version: '2026.12.18'
+  version: '2026.12.19'
 ---
 
 # plumber-rabbitmq
@@ -34,7 +34,10 @@ It binds `Connection`, `Jobs` and `Worker` with `fallback()`: bind your own (a c
 
 3. **Idempotent handlers**: delivery is at least once. A failing job retries with backoff, then goes to
    `<queue>.failed`. A redelivered job (the worker died mid-run) counts as one failed run, so a deploy kill uses an
-   attempt. A message naming a class that is not a job is parked before the container builds it.
+   attempt. A message naming a class that is not a job, or not a job envelope (a negative attempt count and a
+   number JSON can't hold included), is parked before the container builds anything; retries and parked copies go
+   to the queue the worker reads, whatever the message's `queue` says. Whoever can write to a queue runs any job
+   with any payload: producers and workers get their own broker credentials.
 4. **Events**: `$events->listen(OrderAccepted::class, EventPublisher::class)` (plumberphp/events) publishes to the
    topic exchange `plumber.events`, routing key = the class name with dots. Subscribe:
    `$subscriber->run('my.queue', '#.OrderAccepted', fn(string $event, array $data) => …, maxEvents: 0)`. A callback

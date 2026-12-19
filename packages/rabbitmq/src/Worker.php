@@ -20,7 +20,8 @@ use Throwable;
  * the broker redelivers (the worker died mid-run: out of memory, a kill, a deploy) counts as one run that failed, and
  * is retried or parked the same way instead of being run again at once. Jobs come from the container on every run,
  * so they may take services as constructor arguments; a message naming a class that is not a JobInterface is parked
- * before the container builds anything.
+ * before the container builds anything. Retries and parked copies go to the queue the worker reads, never to the one
+ * a message names.
  *
  * @phpstan-import-type Envelope from Publisher
  */
@@ -75,6 +76,10 @@ final readonly class Worker
 
             return;
         }
+
+        // Retries and parked copies go back to the queue the message came from: a `queue` field naming another one
+        // (or a reserved `amq.` name the broker refuses) must not steer them.
+        $envelope['queue'] = $queue;
 
         // Before the container builds anything: a message naming any other class must not get it constructed.
         if (!is_a($envelope['job'], JobInterface::class, allow_string: true)) {
@@ -155,6 +160,10 @@ final readonly class Worker
             || !is_string($envelope['queue'] ?? null)
             || !is_array($envelope['payload'] ?? null)
             || !is_int($envelope['attempts'] ?? null)
+            || $envelope['attempts'] < 0
+            // The worker publishes it again to retry or park it: a value JSON can't hold (1e400 decodes to INF)
+            // would throw there, after the job ran, and the broker would hand the message back for ever.
+            || json_encode($envelope) === false
         ) {
             return null;
         }

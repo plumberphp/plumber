@@ -61,7 +61,11 @@ $app->container->get(Worker::class)->run('mail', maxJobs: 1_000);   // restart i
 - **Delays** wait in `<queue>.delay.<ms>`, dead-lettered back to `<queue>`, so a long delay never blocks a short one.
 - **TLS and heartbeat.** `amqps://user:pass@host/%2F?heartbeat=30` connects over TLS. The heartbeat is off by default:
   a job longer than twice the interval would lose the connection.
-- A message that isn't a job envelope is parked in `<queue>.failed`. A broker nack throws `Exception\PublishRefused`.
+- A message that isn't a job envelope (a negative attempt count and a number JSON can't hold included) is parked in
+  `<queue>.failed`, unrun. Retries and parked copies go to the queue the worker reads, whatever the message's `queue`
+  says. A broker nack throws `Exception\PublishRefused`.
+- **Trust.** Whoever can write to a queue runs any job class with any payload: give producers and workers their own
+  broker credentials.
 
 ## Events
 

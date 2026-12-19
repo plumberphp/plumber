@@ -239,6 +239,30 @@ it('parks a job that is not a job envelope instead of retrying it', function ():
         ->and($this->redis->zcard("{$this->prefix}default:delayed"))->toBe(0);
 });
 
+it('parks an envelope with a negative attempt count without running it, on run() and on recover()', function (int $attempts): void {
+    $raw = json_encode(['id' => 'x', 'job' => RedisBoom::class, 'payload' => [], 'attempts' => $attempts]);
+    $this->redis->lpush("{$this->prefix}default", [$raw]);
+    $this->redis->lpush("{$this->prefix}default:processing", [$raw]); // and one a crashed worker left behind
+
+    expect($this->queue->recover())->toBe(1)
+        ->and($this->queue->run(maxJobs: 2))->toBe(2)
+        ->and(RedisRecorder::$failures)->toBe(0)
+        ->and(array_column($this->queue->failed(), 'raw'))->toBe([$raw, $raw])
+        ->and($this->queue->size())->toBe(0)
+        ->and($this->redis->zcard("{$this->prefix}default:delayed"))->toBe(0);
+})->with([-1, PHP_INT_MIN]);
+
+it('parks an envelope it could not write back, a number JSON cannot hold, without running it', function (): void {
+    // 1e400 decodes to INF, which json_encode() refuses: a retry, a park or recover() would throw after the job ran.
+    $raw = '{"id":"x","job":' . json_encode(RedisBoom::class) . ',"payload":{"total":1e400},"attempts":0}';
+    $this->redis->lpush("{$this->prefix}default:processing", [$raw]);
+
+    expect($this->queue->recover())->toBe(1)
+        ->and($this->queue->run(maxJobs: 1))->toBe(1)
+        ->and(RedisRecorder::$failures)->toBe(0)
+        ->and($this->queue->failed()[0]['raw'])->toBe($raw);
+});
+
 it('resets the shared connection after every job: a MULTI or SELECT a job left derails neither the worker nor the next job', function (): void {
     $container = new Container();
     $container->instance(Predis\ClientInterface::class, $this->redis);

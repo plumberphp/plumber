@@ -88,6 +88,8 @@ read-only container and `TRUSTED_PROXY=off`.
 - **Authentication and authorization**: middleware of your own, such as a bearer key compared with
   `hash_equals()` ([Auth and CORS](/cookbook/auth-and-cors)).
 - **Policy decisions**, such as database grants: give the runtime user only the statements it needs.
+- **Queue access**: whoever can write to a queue runs any job class with any payload. Give producers and workers
+  their own broker credentials ([Redis](/redis/#queue), [RabbitMQ](/rabbitmq/#jobs)).
 - **Worker state**: nothing built once may hold per-request data ([worker mode](/guide/worker-mode)). A shared
   connection keeps what a request left on it: register Redis's [`ResetConnection`](/redis/#worker-mode), and `reset()`
   the database.
