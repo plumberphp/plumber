@@ -13,7 +13,7 @@ it('reads a DSN', function (): void {
         ->toBe(5_673)
         ->and($config->user)
         ->toBe('ada')
-        ->and($config->password)
+        ->and($config->password())
         ->toBe('p@ss')
         ->and($config->vhost)
         ->toBe('/shop');
@@ -22,7 +22,7 @@ it('reads a DSN', function (): void {
 it('defaults port, credentials and vhost', function (): void {
     $config = Config::fromDsn('amqp://mq');
 
-    expect([$config->port, $config->user, $config->password, $config->vhost])->toBe([5_672, 'guest', 'guest', '/']);
+    expect([$config->port, $config->user, $config->password(), $config->vhost])->toBe([5_672, 'guest', 'guest', '/']);
 });
 
 it('rejects anything that is not an amqp DSN', function (string $dsn): void {
@@ -35,6 +35,11 @@ it('reads amqps and heartbeat, defaulting the TLS port', function (): void {
     expect([$config->tls, $config->port, $config->heartbeat])->toBe([true, 5_671, 30]);
 });
 
-it('keeps the password out of dumps', function (): void {
-    expect(print_r(Config::fromDsn('amqp://ada:hunter2@mq'), true))->not->toContain('hunter2');
+it('keeps the password out of dumps, exports and serialization', function (): void {
+    $config = Config::fromDsn('amqp://ada:hunter2@mq');
+
+    expect(print_r($config, true))->not->toContain('hunter2')
+        ->and(var_export($config, true))->not->toContain('hunter2')
+        ->and(fn() => serialize($config))->toThrow(Exception::class)
+        ->and($config->password())->toBe('hunter2');
 });

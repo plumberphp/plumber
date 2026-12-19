@@ -3,27 +3,45 @@ name: plumber-rabbitmq
 description: Adds background jobs and async events to a Plumber PHP app with plumberphp/rabbitmq. Use when registering the RabbitMq extension in bootstrap.php, dispatching a job, writing a job handler or a worker script, publishing or subscribing to events, or splitting a webhook (marketplace orders) into queued intake and acceptance stages.
 metadata:
   author: Nandor Dudas
-  version: '2026.12.14'
+  version: '2026.12.18'
 ---
 
 # plumber-rabbitmq
 
 `composer require plumberphp/rabbitmq`. Namespace `Plumber\RabbitMq`. Guide: https://plumberphp.dev/rabbitmq/
 
-1. **Register**: `$app->extend(new RabbitMq('amqp://user:pass@host:5672/%2F', maxAttempts: 3, backoffMs: 1_000));`
-   Binds `Connection`, `Jobs`, `Worker`; lazy, nothing connects at boot.
-2. **Dispatch**: `$jobs->dispatch(Handler::class, ['k' => 'v'], queue: 'q', delayMs: 0)`. The handler is an invokable
-   `__invoke(array $payload)` built by the container; the payload must be JSON.
-3. **Run**: a separate process, `$app->container->get(Worker::class)->run('q', maxJobs: 1_000)`. Never in the web worker.
-4. **Handlers are idempotent**: delivery is at least once. Failing jobs retry with backoff, then go to `<queue>.failed`.
-   A redelivered job (the worker died mid-run) counts as one failed run, so a deploy kill uses an attempt; a
-   `Subscriber` event that kills the process has no counter and is redelivered without limit.
-5. **Events**: `$events->listen(Event::class, EventPublisher::class)` publishes to topic exchange `plumber.events`
-   (routing key = class name with dots); `$subscriber->listen('my.queue', '#.Event', fn(string $event, array $data) => …)`.
-6. **Webhooks** (Temu, Kaufland, WooCommerce): the endpoint verifies the signature, dispatches the raw payload to
-   `orders.intake` and answers. Intake normalizes per marketplace and dedupes on a unique key, then dispatches to
-   `orders.accept`, which accepts and publishes `OrderAccepted`. One worker process per queue.
+```php
+// bootstrap.php; the RetryPolicy (Plumber\ValueObject) is shown with its defaults
+$app->extend(new RabbitMq(
+    'amqp://user:pass@host:5672/%2F',
+    new RetryPolicy(maxAttempts: 3, backoffMs: 1_000, maxBackoffMs: 3_600_000),
+));
+```
 
-Gotchas: bind a custom `Connection` *after* `extend()`; payloads and event data must be JSON-encodable; a `Subscriber`
-callback that throws (or an undecodable event) parks the event in `<queue>.failed` and the loop goes on; the broker
-refusing a publish (a nack) throws `PublishRefused`.
+It binds `Connection`, `Jobs` and `Worker` with `fallback()`: bind your own (a custom `Connection`) before
+`extend()`. Nothing connects at boot.
+
+1. **Dispatch**: `$jobs->dispatch(SendInvoice::class, ['order' => 7], queue: 'q', delayMs: 0)`. The job implements
+   `Plumber\Contract\JobInterface` (`__invoke(array $payload): void`; name the payload's shape with a `@var` inside:
+   a parameter can't narrow it) and is built by the container; any other class throws `InvalidArgumentException`.
+   The payload must be JSON.
+2. **Run** in a separate process, never the web worker, one process per queue:
+
+   ```php
+   $worker = (require __DIR__ . '/bootstrap.php')->container->get(Worker::class);
+   $worker->run('q', maxJobs: 1_000);
+   ```
+
+3. **Idempotent handlers**: delivery is at least once. A failing job retries with backoff, then goes to
+   `<queue>.failed`. A redelivered job (the worker died mid-run) counts as one failed run, so a deploy kill uses an
+   attempt. A message naming a class that is not a job is parked before the container builds it.
+4. **Events**: `$events->listen(OrderAccepted::class, EventPublisher::class)` (plumberphp/events) publishes to the
+   topic exchange `plumber.events`, routing key = the class name with dots. Subscribe:
+   `$subscriber->run('my.queue', '#.OrderAccepted', fn(string $event, array $data) => …, maxEvents: 0)`. A callback
+   that throws, or an undecodable event, parks the event in `<queue>.failed` and the loop goes on. An event that
+   kills the process has no attempt counter: it is redelivered without limit.
+5. **Webhooks** (marketplace orders): the endpoint verifies the signature, dispatches the raw payload to
+   `orders.intake` and answers. Intake normalizes and dedupes on a unique key, then dispatches to `orders.accept`,
+   which accepts and publishes `OrderAccepted`. The flow is in https://plumberphp.dev/cookbook/background-jobs.
+
+Event data must be JSON-encodable. The broker refusing a publish (a nack) throws `Exception\PublishRefused`.

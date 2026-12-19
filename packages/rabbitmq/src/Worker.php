@@ -6,30 +6,36 @@ namespace Plumber\RabbitMq;
 
 use JsonException;
 use PhpAmqpLib\Message\AMQPMessage;
+use Plumber\Contract\JobInterface;
 use Plumber\RabbitMq\Internal\Consume;
+use Plumber\RabbitMq\Internal\Publisher;
+use Plumber\ValueObject\RetryPolicy;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
- * Runs jobs from a queue, one at a time. A job that throws is retried with exponential backoff
- * (`$backoffMs << (attempt - 1)`: 1 s, 2 s, 4 s, ... by default) up to `$maxAttempts` runs in total, then parked in `<queue>.failed`; the worker keeps
- * going. A job the broker redelivers (the worker died mid-run: out of memory, a kill, a deploy) counts as one run
- * that failed, and is retried or parked the same way instead of being run again at once. Handlers come from the
- * container on every job, so they may take services as constructor arguments.
+ * Runs jobs from a queue, one at a time. A job that throws is retried as $retry says (by default 3 runs in all, 1 s
+ * then 2 s apart, see RetryPolicy), then parked in `<queue>.failed`; the worker keeps going. A job
+ * the broker redelivers (the worker died mid-run: out of memory, a kill, a deploy) counts as one run that failed, and
+ * is retried or parked the same way instead of being run again at once. Jobs come from the container on every run,
+ * so they may take services as constructor arguments; a message naming a class that is not a JobInterface is parked
+ * before the container builds anything.
  *
- * @phpstan-import-type Envelope from Jobs
+ * @phpstan-import-type Envelope from Publisher
  */
 final readonly class Worker
 {
+    private Publisher $publisher;
+
     public function __construct(
         private Connection $connection,
-        private Jobs $jobs,
         private ContainerInterface $container,
         private LoggerInterface $logger,
-        private int $maxAttempts = 3,
-        private int $backoffMs = 1_000,
-    ) {}
+        private RetryPolicy $retry = new RetryPolicy(),
+    ) {
+        $this->publisher = new Publisher($connection);
+    }
 
     /**
      * Blocks, handling jobs of $queue.
@@ -42,7 +48,7 @@ final readonly class Worker
     public function run(string $queue = 'default', int $maxJobs = 0, float $idle = 0.0): int
     {
         $channel = $this->connection->channel();
-        $channel->queue_declare($queue, false, true, false, false);
+        $channel->queue_declare($queue, durable: true, auto_delete: false);
 
         return Consume::loop(
             $channel,
@@ -62,7 +68,24 @@ final readonly class Worker
         $envelope = self::envelope($message);
         if ($envelope === null) {
             $this->logger->error('Parked an unreadable job message.', ['queue' => $queue]);
-            $this->jobs->fail(['queue' => $queue, 'raw' => base64_encode($message->getBody())], 'Not a job envelope.');
+            $this->publisher->park([
+                'queue' => $queue,
+                'raw' => base64_encode($message->getBody()),
+            ], 'Not a job envelope.');
+
+            return;
+        }
+
+        // Before the container builds anything: a message naming any other class must not get it constructed.
+        if (!is_a($envelope['job'], JobInterface::class, allow_string: true)) {
+            $this->logger->error('Parked a message that is not a job.', [
+                'job' => $envelope['job'],
+                'id' => $envelope['id'],
+            ]);
+            $this->publisher->park(
+                $envelope,
+                "{$envelope['job']} is not a job: it does not implement " . JobInterface::class . '.',
+            );
 
             return;
         }
@@ -78,8 +101,10 @@ final readonly class Worker
         try {
             // @mago-expect analysis:mixed-assignment
             $handler = $this->container->get($envelope['job']);
-            if (!is_callable($handler)) {
-                throw new \LogicException("{$envelope['job']} is not invokable.");
+            if (!$handler instanceof JobInterface) {
+                throw new \LogicException(
+                    "{$envelope['job']} resolved to " . get_debug_type($handler) . ', not a job.',
+                );
             }
 
             $handler($envelope['payload']);
@@ -100,15 +125,15 @@ final readonly class Worker
             'attempt' => $envelope['attempts'],
             'error' => $error->getMessage(),
         ];
-        if ($envelope['attempts'] >= $this->maxAttempts) {
+        if ($envelope['attempts'] >= $this->retry->maxAttempts) {
             $this->logger->error('Job failed for good.', $context);
-            $this->jobs->fail($envelope, $error::class . ': ' . $error->getMessage());
+            $this->publisher->park($envelope, $error::class . ': ' . $error->getMessage());
 
             return;
         }
 
         $this->logger->warning('Job failed, retrying.', $context);
-        $this->jobs->publish($envelope, $this->backoffMs << min($envelope['attempts'] - 1, 20));
+        $this->publisher->publish($envelope, $this->retry->delayMs($envelope['attempts']));
     }
 
     /**

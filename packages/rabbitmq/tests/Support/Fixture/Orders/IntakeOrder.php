@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Plumber\RabbitMq\Tests\Support\Fixture\Orders;
 
+use Plumber\Contract\JobInterface;
 use Plumber\RabbitMq\Jobs;
 
 /** Stage 2, queue orders.intake: normalize the marketplace's payload, store it once, hand it to acceptance. */
-final readonly class IntakeOrder
+final readonly class IntakeOrder implements JobInterface
 {
     public function __construct(
         private OrderStore $orders,

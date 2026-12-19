@@ -6,6 +6,7 @@ namespace Plumber\RabbitMq;
 
 use JsonSerializable;
 use PhpAmqpLib\Channel\AMQPChannel;
+use PhpAmqpLib\Exchange\AMQPExchangeType;
 use PhpAmqpLib\Message\AMQPMessage;
 
 /**
@@ -32,7 +33,7 @@ final readonly class EventPublisher
         ]);
 
         $this->connection->run(static function (AMQPChannel $channel) use ($event, $message): void {
-            $channel->exchange_declare(self::EXCHANGE, 'topic', false, true, false);
+            $channel->exchange_declare(self::EXCHANGE, AMQPExchangeType::TOPIC, durable: true, auto_delete: false);
             $channel->basic_publish($message, self::EXCHANGE, str_replace('\\', '.', $event::class));
             $channel->wait_for_pending_acks();
         });

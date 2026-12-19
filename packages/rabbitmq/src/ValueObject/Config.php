@@ -6,22 +6,30 @@ namespace Plumber\RabbitMq\ValueObject;
 
 use InvalidArgumentException;
 
+/**
+ * Where the broker is and how to log in. The password is kept in a SensitiveParameterValue, read through
+ * password(): dumping, exporting or logging a Config never shows it, and serializing one throws.
+ */
 final readonly class Config
 {
     public const int DEFAULT_PORT = 5_672;
 
     public const int TLS_PORT = 5_671;
 
+    private \SensitiveParameterValue $password;
+
     public function __construct(
         public string $host,
         public string $user,
         #[\SensitiveParameter]
-        public string $password,
+        string $password,
         public int $port = self::DEFAULT_PORT,
         public string $vhost = '/',
         public bool $tls = false,
         public int $heartbeat = 0,
-    ) {}
+    ) {
+        $this->password = new \SensitiveParameterValue($password);
+    }
 
     /**
      * @param string $dsn amqp://user:password@host:5672/vhost?heartbeat=30 (the vhost is optional, percent-encoded);
@@ -57,12 +65,8 @@ final readonly class Config
         );
     }
 
-    /**
-     * @return array<string, mixed> everything but the password, so a dump or a log line does not leak it
-     */
-    public function __debugInfo(): array
+    public function password(): string
     {
-        // @mago-expect lint:no-literal-password
-        return ['password' => '***'] + get_object_vars($this);
+        return (string) $this->password->getValue();
     }
 }
