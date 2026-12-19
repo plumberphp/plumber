@@ -2,8 +2,8 @@ name: Docker
 
 # Builds the production image and starts it the way compose.production.yaml does (read-only, no capabilities, no new
 # privileges), so a change to a Dockerfile or its ignore file that breaks the image fails here instead of at the first
-# deploy. The Fly example's image gets the same treatment, with a named volume for its SQLite file like a Fly Machine's
-# volume.
+# deploy. The starter's image gets the same treatment, on a fresh root-owned volume for its SQLite file like a Fly
+# Machine's. The feed and encryption examples' images are built, and answer /up.
 on:
   push:
     branches: [main]
@@ -12,6 +12,7 @@ on:
       - examples/**
       - packages/*/composer.json
       - packages/*/src/**
+      - bin/starter-against-packages.sh
       - .github/workflows/docker.yml
   workflow_dispatch:
 
@@ -95,7 +96,9 @@ jobs:
         if: failure()
         run: docker compose logs
 
-  fly:
+  # The starter's image, its packages from this checkout (bin/starter-against-packages.sh), run like a Fly Machine
+  # on a fresh volume: owned by root, as Fly mounts one, which docker/start.sh hands to www-data before dropping root.
+  starter:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -104,12 +107,18 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: docker build --tag fly:ci examples/fly
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          tools: composer
+      - run: bin/starter-against-packages.sh "$RUNNER_TEMP/starter"
+      - run: docker build --tag starter:ci "$RUNNER_TEMP/starter"
       - name: Start the image like a Fly Machine
         run: |
-          docker run --detach --name fly --read-only --tmpfs /tmp --tmpfs /config --tmpfs /data \
-            --volume fly-storage:/storage --cap-drop ALL --security-opt no-new-privileges:true \
-            --env API_KEY=ci --publish 8080:8080 fly:ci
+          docker run --detach --name starter --read-only --tmpfs /tmp --tmpfs /config --tmpfs /data \
+            --mount type=volume,source=starter-storage,target=/storage,volume-nocopy \
+            --cap-drop ALL --cap-add CHOWN --cap-add SETUID --cap-add SETGID \
+            --security-opt no-new-privileges:true --env API_KEY=ci --publish 8080:8080 starter:ci
       - name: Check /up, a refused write, a write and the list
         run: |
           base=http://127.0.0.1:8080
@@ -123,6 +132,48 @@ jobs:
           test "$(status "${json[@]}" "$base/notes")" = 401
           test "$(status "${json[@]}" --header 'authorization: Bearer ci' "$base/notes")" = 201
           grep --quiet '"text":"hello"' <<< "$(curl --silent "$base/notes")"
+      - name: FrankenPHP runs as www-data (uid 33), not root
+        run: test "$(docker top starter -eo pid,uid,comm | awk '$3 == "frankenphp" { print $2 }')" = 33
       - name: Container log
         if: failure()
-        run: docker logs fly
+        run: docker logs starter
+
+  # feed and encryption install the packages from packages/ (path repository), like the app: their images build from
+  # the repository root and must start with no capabilities.
+  examples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        example: [feed, encryption]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --file "examples/$EXAMPLE/Dockerfile" --tag "$EXAMPLE:ci" .
+        env:
+          EXAMPLE: ${{ matrix.example }}
+      - name: Start the image hardened, on SQLite
+        env:
+          EXAMPLE: ${{ matrix.example }}
+        run: |
+          key() { openssl rand -base64 32; }
+          docker run --detach --name example --read-only --tmpfs /tmp --tmpfs /config --tmpfs /data \
+            --cap-drop ALL --security-opt no-new-privileges:true \
+            --mount type=volume,source=example-storage,target=/storage \
+            --env SEED_ROWS=100 --env DB_DRIVER=sqlite --env DB_PATH=/storage/app.sqlite \
+            --env API_KEY=ci --env "ENCRYPTION_KEYS=1:$(key)" --env "BLIND_INDEX_KEY=$(key)" \
+            --publish 8080:8080 "$EXAMPLE:ci"
+      - name: Check /up
+        run: |
+          for _ in $(seq 1 60); do
+            [ "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8080/up)" = 200 ] && exit 0
+            sleep 1
+          done
+          exit 1
+      - name: Container log
+        if: failure()
+        run: docker logs example
