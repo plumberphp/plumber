@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Realtime\WebSocket;
 
-use InvalidArgumentException;
-use JsonException;
 use OverflowException;
 use RuntimeException;
 use Throwable;
@@ -15,8 +13,8 @@ use UnexpectedValueException;
  * A dependency-free WebSocket broadcast server: one process, one stream_select() loop, no PHP extension.
  *
  * Each path is a wire format (see Endpoint): /json speaks JSON in text frames, /cbor speaks CBOR in binary
- * frames only. A message sent to either is decoded, wrapped as `{from, data}` and sent to every client of the
- * same path, in that path's format. Only a client that sends the token gets in, and none whose Origin isn't listed: a
+ * frames only. A message sent to either is checked to be one value of that format, never decoded, and sent as it
+ * came, wrapped as `{from, data}`, to every client of the same path. Only a client that sends the token gets in, and none whose Origin isn't listed: a
  * browser can't send the token, so serve one with a short-lived ticket of its own. Past its memory budget (half of memory_limit), it drops the connections that
  * hold the most bytes: a flood of clients that never read, or never finish a message, ends them, not the process.
  *
@@ -398,21 +396,16 @@ final class Server
             return;
         }
 
-        try {
-            // @mago-expect analysis:mixed-assignment
-            $data = $endpoint->decode($payload);
-            // Encoded once for all, and before anything is sent: JSON's 1e999 decodes to INF, which it can't encode.
-            $frame = Frame::encode($endpoint->opcode(), $endpoint->encode([
-                'from' => $connection->id,
-                'data' => $data,
-            ]));
-        } catch (InvalidArgumentException|JsonException) {
+        // Checked, not decoded, and passed on as it came: a message decoded to PHP values can take 200 times its size
+        // (a list of a list of …), and re-encoded can fail (JSON's 1e999 decodes to INF, which it can't encode).
+        if (!$endpoint->accepts($payload)) {
             $this->closeWith($connection, CloseCode::InvalidPayload); // invalid payload data
 
             return;
         }
 
-        $this->broadcast($endpoint, $frame);
+        // Encoded once for all peers, who share the string.
+        $this->broadcast($endpoint, Frame::encode($endpoint->opcode(), $endpoint->wrap($connection->id, $payload)));
     }
 
     private function broadcast(Endpoint $endpoint, string $frame): void

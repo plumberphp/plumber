@@ -28,8 +28,9 @@ describe('Cbor', function (): void {
         [['a' => 1, 'b' => [2, 3]], 'a26161016162820203'],
     ]);
 
-    it('round-trips what it encodes', function (mixed $value): void {
-        expect(Cbor::decode(Cbor::encode($value)))->toBe($value);
+    it('round-trips what it encodes, and validates it without decoding it', function (mixed $value): void {
+        expect(Cbor::decode(Cbor::encode($value)))->toBe($value)
+            ->and(fn() => Cbor::validate(Cbor::encode($value)))->not->toThrow(InvalidArgumentException::class);
     })->with([
         'int' => [PHP_INT_MAX],
         'min int' => [PHP_INT_MIN],
@@ -44,8 +45,9 @@ describe('Cbor', function (): void {
         expect(Cbor::decode(hex2bin('fa47c35000')))->toBe(100_000.0);
     });
 
-    it('refuses what it cannot or must not decode', function (string $hex): void {
-        expect(fn() => Cbor::decode((string) hex2bin($hex)))->toThrow(InvalidArgumentException::class);
+    it('refuses what it cannot or must not decode, and validate() does too', function (string $hex): void {
+        expect(fn() => Cbor::decode((string) hex2bin($hex)))->toThrow(InvalidArgumentException::class)
+            ->and(fn() => Cbor::validate((string) hex2bin($hex)))->toThrow(InvalidArgumentException::class);
     })->with([
         'truncated' => ['1903'],
         'trailing bytes' => ['0000'],

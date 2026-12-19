@@ -40,9 +40,25 @@ final class Cbor
      */
     public static function decode(string $data): mixed
     {
+        return self::item($data, build: true);
+    }
+
+    /**
+     * Checks that $data is one item decode() takes, without building it: decoded, a list of a list takes a PHP array
+     * of some 184 bytes for each byte on the wire.
+     *
+     * @throws InvalidArgumentException as decode() does
+     */
+    public static function validate(string $data): void
+    {
+        self::item($data, build: false);
+    }
+
+    private static function item(string $data, bool $build): mixed
+    {
         $offset = 0;
         // @mago-expect analysis:mixed-assignment
-        $value = self::read($data, $offset, 0);
+        $value = self::read($data, $offset, 0, $build);
 
         if ($offset !== strlen($data)) {
             throw new InvalidArgumentException('Trailing bytes after the CBOR item.');
@@ -83,7 +99,10 @@ final class Cbor
         };
     }
 
-    private static function read(string $data, int &$offset, int $depth): mixed
+    /**
+     * @param bool $build false walks the item without keeping its lists and maps: they come back empty
+     */
+    private static function read(string $data, int &$offset, int $depth, bool $build): mixed
     {
         if ($depth > self::MAX_DEPTH) {
             throw new InvalidArgumentException('CBOR nested too deeply.');
@@ -111,8 +130,8 @@ final class Cbor
             1 => -1 - $length,
             2 => self::take($data, $offset, $length),
             3 => self::text(self::take($data, $offset, $length)),
-            4 => self::items($data, $offset, $length, $depth),
-            5 => self::map($data, $offset, $length, $depth),
+            4 => self::items($data, $offset, $length, $depth, $build),
+            5 => self::map($data, $offset, $length, $depth, $build),
             default => throw new InvalidArgumentException("Unsupported CBOR major type {$major}."),
         };
     }
@@ -159,7 +178,7 @@ final class Cbor
     /**
      * @return list<mixed>
      */
-    private static function items(string $data, int &$offset, int $count, int $depth): array
+    private static function items(string $data, int &$offset, int $count, int $depth, bool $build): array
     {
         // Every item takes a byte: a count beyond what is left is a lie, not an allocation to make.
         if ($count > (strlen($data) - $offset)) {
@@ -169,7 +188,11 @@ final class Cbor
         $items = [];
 
         for ($i = 0; $i < $count; $i++) {
-            $items[] = self::read($data, $offset, $depth + 1);
+            // @mago-expect analysis:mixed-assignment
+            $item = self::read($data, $offset, $depth + 1, $build);
+            if ($build) {
+                $items[] = $item;
+            }
         }
 
         return $items;
@@ -178,7 +201,7 @@ final class Cbor
     /**
      * @return array<int|string, mixed>
      */
-    private static function map(string $data, int &$offset, int $count, int $depth): array
+    private static function map(string $data, int &$offset, int $count, int $depth, bool $build): array
     {
         if (($count * 2) > (strlen($data) - $offset)) {
             throw new InvalidArgumentException('Truncated CBOR.');
@@ -188,13 +211,17 @@ final class Cbor
 
         for ($i = 0; $i < $count; $i++) {
             // @mago-expect analysis:mixed-assignment
-            $key = self::read($data, $offset, $depth + 1);
+            $key = self::read($data, $offset, $depth + 1, $build);
 
             if (!is_int($key) && !is_string($key)) {
                 throw new InvalidArgumentException('A CBOR map key must be an integer or a string here.');
             }
 
-            $map[$key] = self::read($data, $offset, $depth + 1);
+            // @mago-expect analysis:mixed-assignment
+            $value = self::read($data, $offset, $depth + 1, $build);
+            if ($build) {
+                $map[$key] = $value;
+            }
         }
 
         return $map;
