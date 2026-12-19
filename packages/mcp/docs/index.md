@@ -15,7 +15,8 @@ claude mcp add --scope project plumber -e APP_DEBUG=1 -- php vendor/bin/plumber-
 
 `--scope project` writes `.mcp.json`; commit it. In Docker, prefix the command with `docker compose exec -T app`.
 `bootstrap.php` must `return` the `Plumber\App`. The server refuses an app built without `debug: true`: `APP_DEBUG=1`
-turns it on for a bootstrap that reads it, `--allow-production` overrides the check.
+turns it on for a bootstrap that reads it, `--allow-production` overrides the check. The check looks at the debug
+flag, not at where the database points: with a production `.env`, `send_request` writes to production.
 
 Six tools: `app_info`, `list_routes`, `match_route`, `route_url`, `resolve_service` and `send_request`.
 `resolve_service` runs the binding's factory, and `send_request` sends a real request through the app in process.
