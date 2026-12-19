@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Feed\ProductFeed;
 use Plumber\Database\Database;
 use Plumber\Database\Driver\Sqlite;
+use Plumber\Http\Enum\FileMode;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
 
@@ -20,7 +21,7 @@ if ($target === '') {
 
 $feed = new ProductFeed(new Database(new Sqlite((string) getenv('DB_PATH'))), (string) getenv('FEED_SHOP_URL'));
 $partial = "{$target}.partial";
-$file = fopen($partial, mode: 'wb');
+$file = fopen($partial, mode: FileMode::WriteTruncate->value);
 if ($file === false) {
     fwrite(STDERR, data: "Can't write {$partial}.\n");
     exit(1);

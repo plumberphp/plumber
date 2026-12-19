@@ -45,6 +45,7 @@ $app->get(
 // A client that sends back the ETag (or the Last-Modified) of a feed that hasn't changed gets a 304 instead: no body,
 // no product read, no worker held. A HEAD request gets the headers alone: App drops the body unread.
 // No .xml in the path: the image's Caddyfile gives *.xml paths a Cache-Control of its own, meant for static files.
+// #region route
 $app->get('/feeds/products', static function (Request $request, ProductFeed $feed): ResponseInterface {
     $version = $feed->version();
     if ($version->isKnownBy($request)) {
@@ -74,5 +75,6 @@ $app->get('/feeds/products', static function (Request $request, ProductFeed $fee
         body: new ChunkedBody($chunks()),
     );
 });
+// #endregion route
 
 return $app;

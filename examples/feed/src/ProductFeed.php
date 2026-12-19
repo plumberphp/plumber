@@ -80,6 +80,7 @@ final readonly class ProductFeed
         $xml->writeElement('description', 'Every product of the shop');
         yield (string) $xml->flush();
 
+        // #region keyset
         $after = 0;
         do {
             $rows = $this->db->fetchAll(
@@ -112,6 +113,7 @@ final readonly class ProductFeed
                 yield (string) $xml->flush();
             }
         } while (count($rows) === $this->batch);
+        // #endregion keyset
 
         $xml->endElement(); // channel
         $xml->endElement(); // rss

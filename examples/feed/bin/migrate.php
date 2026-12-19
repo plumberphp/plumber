@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Plumber\Database\Database;
 use Plumber\Database\Driver\Sqlite;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
@@ -13,7 +14,5 @@ if ($path === '') {
     exit(1);
 }
 
-new Sqlite($path)
-    ->connect()
-    ->exec((string) file_get_contents(dirname(__DIR__) . '/database/schema.sql'));
+new Database(new Sqlite($path))->script((string) file_get_contents(dirname(__DIR__) . '/database/schema.sql'));
 echo "Schema applied to {$path}\n";

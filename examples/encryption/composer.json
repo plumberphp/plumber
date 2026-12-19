@@ -3,14 +3,23 @@
   "description": "A Plumber PHP API that stores marketplace orders with the buyer's data encrypted, rotates its keys, and runs on SQLite, MySQL, MariaDB or PostgreSQL",
   "license": "MIT",
   "type": "project",
+  "repositories": [
+    {
+      "type": "path",
+      "url": "../../packages/*",
+      "options": {
+        "symlink": true
+      }
+    }
+  ],
   "require": {
     "php": "^8.5",
     "ext-mbstring": "*",
     "ext-pdo": "*",
     "ext-sodium": "*",
-    "plumberphp/core": "^0.8",
-    "plumberphp/database": "^0.8",
-    "plumberphp/frankenphp": "^0.8"
+    "plumberphp/core": "*@dev",
+    "plumberphp/database": "*@dev",
+    "plumberphp/frankenphp": "*@dev"
   },
   "autoload": {
     "psr-4": {
@@ -19,5 +28,7 @@
   },
   "config": {
     "sort-packages": true
-  }
+  },
+  "minimum-stability": "stable",
+  "prefer-stable": true
 }

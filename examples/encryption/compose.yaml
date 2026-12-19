@@ -11,7 +11,7 @@
 name: plumber-encryption
 
 x-app: &app
-  build: .
+  build: { context: ../.., dockerfile: examples/encryption/Dockerfile } # the root: the image needs packages/
   image: plumber-encryption-app # one image for the four apps
   read_only: true # code baked in, nothing writable but the volume and scratch space
   tmpfs: [/tmp, /config, /data]

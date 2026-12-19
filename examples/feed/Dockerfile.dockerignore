@@ -1,0 +1,16 @@
+# The build context is the repository root: only packages/ and this example reach the image.
+*
+!packages
+!examples/feed
+**/.git
+**/.env
+**/.env.*
+**/vendor
+**/.DS_Store
+packages/*/tests
+packages/*/docs
+packages/*/skills
+examples/feed/tests
+examples/feed/compose.yaml
+examples/feed/Dockerfile*
+examples/feed/README.md

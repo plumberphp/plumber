@@ -1,9 +1,0 @@
-.git
-.env
-.env.*
-vendor
-tests
-compose.yaml
-Dockerfile
-.dockerignore
-README.md

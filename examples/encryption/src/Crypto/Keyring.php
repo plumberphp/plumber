@@ -68,6 +68,7 @@ final readonly class Keyring
         return new self($keys, self::key('BLIND_INDEX_KEY', $env['BLIND_INDEX_KEY'] ?? ''));
     }
 
+    // #region encrypt
     /**
      * @param string $context what the value belongs to (table, column, row): the ciphertext opens only with the same
      * context, so it can't be copied into another row.
@@ -84,6 +85,8 @@ final readonly class Keyring
 
         return new Sealed($this->currentKeyId, base64_encode($nonce . $ciphertext));
     }
+
+    // #endregion encrypt
 
     /**
      * @throws DecryptionFailed when the key id isn't in the keyring (retired too early) or the ciphertext, its key id
@@ -107,6 +110,7 @@ final readonly class Keyring
         return $plaintext === false ? throw DecryptionFailed::tampered($sealed->keyId) : $plaintext;
     }
 
+    // #region blind-index
     /**
      * A keyed hash (HMAC-SHA256, hex) to find rows by an exact value without decrypting them: the same input always
      * gives the same index, and without BLIND_INDEX_KEY nobody can compute one to guess with.
@@ -115,6 +119,8 @@ final readonly class Keyring
     {
         return hash_hmac('sha256', $value, (string) $this->indexKey->getValue());
     }
+
+    // #endregion blind-index
 
     private static function associatedData(string $context, int $keyId): string
     {

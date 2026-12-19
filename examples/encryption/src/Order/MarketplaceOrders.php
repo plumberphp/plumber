@@ -32,6 +32,7 @@ final readonly class MarketplaceOrders
         private Keyring $keyring,
     ) {}
 
+    // #region store
     /**
      * @return Result<int, AlreadyStored> the new order's id; Err for an order the marketplace sent before
      */
@@ -60,10 +61,12 @@ final readonly class MarketplaceOrders
                     'key_id' => $sealed->keyId,
                 ],
             )
-            ->map(fn(int $_): int => (int) $this->db->lastInsertId())
+            ->map(fn(int $_): int => $this->db->lastInsertId())
             // Every column is set, so the only constraint left to break is UNIQUE (marketplace, external_id).
             ->orElse(fn(ConstraintViolation $_): Result => err(new AlreadyStored($this->idOf($order))));
     }
+
+    // #endregion store
 
     /**
      * @return Result<Order, OrderNotFound>
@@ -117,6 +120,7 @@ final readonly class MarketplaceOrders
         ));
     }
 
+    // #region rotate
     /**
      * Moves every order sealed with an older key to the current one, $batch rows at a time: decrypt, encrypt again
      * with a fresh nonce, and write back only while the row still has the old key id (a compare-and-set). Holds an
@@ -182,6 +186,8 @@ final readonly class MarketplaceOrders
             return ok($moved);
         });
     }
+
+    // #endregion rotate
 
     /**
      * How many orders each key seals. A key that is not the current one and seals none can leave ENCRYPTION_KEYS.
