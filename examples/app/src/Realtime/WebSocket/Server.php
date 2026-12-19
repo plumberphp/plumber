@@ -41,6 +41,12 @@ final class Server
      */
     private const int MAX_CONNECTIONS = 1_000;
 
+    /**
+     * Connections one address may have waiting on their handshake. The handshake deadline frees a slot, but a host
+     * that reconnects at once would keep them all; a client that has sent the token no longer counts.
+     */
+    private const int MAX_WAITING_PER_PEER = 16;
+
     /** Seconds of silence after which a connection is dropped. */
     private const int IDLE_SECONDS = 300;
 
@@ -190,15 +196,20 @@ final class Server
             return;
         }
 
-        if (count($this->connections) >= self::MAX_CONNECTIONS) {
+        $connection = new Connection($this->nextId, $socket);
+        $waiting = array_filter(
+            $this->connections,
+            static fn(Connection $c): bool => $c->endpoint === null && $c->peer === $connection->peer,
+        );
+
+        if (count($this->connections) >= self::MAX_CONNECTIONS || count($waiting) >= self::MAX_WAITING_PER_PEER) {
             self::quietly(fn(): bool => fclose($socket));
 
             return;
         }
 
         stream_set_blocking($socket, false);
-        $id = $this->nextId++;
-        $this->connections[$id] = new Connection($id, $socket);
+        $this->connections[$this->nextId++] = $connection;
     }
 
     /**
