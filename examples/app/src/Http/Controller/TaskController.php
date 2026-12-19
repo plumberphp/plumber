@@ -14,6 +14,7 @@ use App\Task\Error\{InvalidTask, TaskConflict};
 use Generator;
 use Plumber\Database\Error\LockNotAcquired;
 use Plumber\Http\Enum\Method;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Message\Response;
 use Plumber\Http\Responder;
@@ -75,18 +76,20 @@ final readonly class TaskController
                 ->match(
                     ok: fn(Task $task): ResponseInterface => $this->respond->json(
                         $task,
-                        $draft->baseRev === 0 ? 201 : 200,
+                        $draft->baseRev === 0 ? Status::Created : Status::Ok,
                     ),
                     err: fn(TaskConflict|LockNotAcquired $error): ResponseInterface => (
                         $error instanceof TaskConflict
                             ? $this->respond->json([
                                 'error' => 'Out of date.',
                                 'current' => $this->tasks->find($id)->unwrapOr(null),
-                            ], 409)
-                            : throw new HttpException(503, 'Busy, try again.')
+                            ], Status::Conflict)
+                            : throw new HttpException(Status::ServiceUnavailable, 'Busy, try again.')
                     ),
                 ),
-            err: fn(InvalidTask $error): ResponseInterface => $this->respond->json(['errors' => $error->errors], 422),
+            err: fn(InvalidTask $error): ResponseInterface => $this->respond->json([
+                'errors' => $error->errors,
+            ], Status::UnprocessableContent),
         );
     }
 
@@ -97,7 +100,10 @@ final readonly class TaskController
             ->remove($id)
             ->match(
                 ok: fn(): ResponseInterface => $this->respond->noContent(),
-                err: static fn(LockNotAcquired $_): never => throw new HttpException(503, 'Busy, try again.'),
+                err: static fn(LockNotAcquired $_): never => throw new HttpException(
+                    Status::ServiceUnavailable,
+                    'Busy, try again.',
+                ),
             );
     }
 
@@ -107,6 +113,7 @@ final readonly class TaskController
      *
      * Try: `curl -N 'localhost:8080/api/tasks/stream?cursor=0'`
      */
+    // #region stream
     #[Route(
         Method::Get,
         '/api/tasks/stream',
@@ -125,6 +132,8 @@ final readonly class TaskController
             'X-Accel-Buffering' => 'no',
         ], body: new EventStream($this->changes($cursor)));
     }
+
+    // #endregion stream
 
     /**
      * @return Generator<int, array{data: mixed, event?: string, id?: string|int, retry?: int}>

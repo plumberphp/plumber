@@ -8,7 +8,7 @@
 .github
 examples/app/Dockerfile*
 examples/app/compose*.yaml
-examples/fly
+examples/starter
 stubs
 mago.toml
 cspell.json

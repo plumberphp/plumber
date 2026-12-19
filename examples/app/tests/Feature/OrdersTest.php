@@ -155,7 +155,7 @@ describe('with RabbitMQ', function (): void {
         ordersWebhook($this->app, 'woocommerce', ['id' => $this->external, 'total' => '2.00']);
         $worker = $this->app->container->get(Worker::class);
 
-        // Five attempts for the bad one (maxAttempts in bootstrap.php), with a 2 s backoff: only the good one is taken here.
+        // Five attempts for the bad one (the RetryPolicy in bootstrap.php), with a 2 s backoff: only the good one is taken here.
         expect($worker->run('orders.intake', maxJobs: 2, idle: 3.0))->toBeGreaterThanOrEqual(2)
             ->and(exampleSend($this->app, Requests::make('GET', "/orders/woocommerce/{$this->external}"))->getStatusCode())->toBe(200);
     });

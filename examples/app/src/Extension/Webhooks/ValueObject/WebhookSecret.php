@@ -34,6 +34,7 @@ final readonly class WebhookSecret
         return new self($key);
     }
 
+    // #region signature
     public function sign(string $id, int $timestamp, string $body): string
     {
         return 'v1,' . base64_encode(hash_hmac('sha256', "{$id}.{$timestamp}.{$body}", $this->key, binary: true));
@@ -72,4 +73,6 @@ final readonly class WebhookSecret
 
         return err(new InvalidSignature('No webhook-signature matches.'));
     }
+
+    // #endregion signature
 }

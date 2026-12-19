@@ -58,6 +58,8 @@ describe('a shipped worker script', function (): void {
         expect(exampleWorkerServed($worker, offered: 25_000))->toBe(10_000);
     })->with([
         'example' => [__DIR__ . '/../../worker.php'],
-        'fly' => [__DIR__ . '/../../../fly/worker.php'],
+        'starter' => [__DIR__ . '/../../../starter/worker.php'],
+        'feed' => [__DIR__ . '/../../../feed/worker.php'],
+        'encryption' => [__DIR__ . '/../../../encryption/worker.php'],
     ]);
 });

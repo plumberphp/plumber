@@ -204,3 +204,31 @@ describe('the example app', function (): void {
         expect(exampleSend($app, Requests::make('GET', '/time/nope'))->getStatusCode())->toBe(404);
     });
 });
+
+describe('CORS_ORIGINS', function (): void {
+    afterEach(fn() => putenv('CORS_ORIGINS'));
+
+    it('sends no CORS headers while unset', function (): void {
+        $response = exampleSend(exampleApp(), Requests::make('GET', '/up', ['Origin' => 'https://app.example.com']));
+
+        expect($response->hasHeader('Access-Control-Allow-Origin'))->toBeFalse()
+            ->and($response->hasHeader('Vary'))->toBeFalse();
+    });
+
+    it('answers the preflight before routing, marks the listed origin and leaves others unmarked, errors included', function (): void {
+        putenv('CORS_ORIGINS=https://app.example.com, https://admin.example.com');
+        $app = exampleApp();
+        $call = static function (string $method, string $uri, string $origin) use ($app): array {
+            $headers = ['Origin' => $origin] + ($method === 'OPTIONS' ? ['Access-Control-Request-Method' => 'POST'] : []);
+            $response = exampleSend($app, Requests::make($method, $uri, $headers));
+
+            return [$response->getStatusCode(), $response->getHeaderLine('Access-Control-Allow-Origin'), $response->getHeaderLine('Vary')];
+        };
+
+        expect($call('OPTIONS', '/nowhere', 'https://app.example.com'))->toBe([204, 'https://app.example.com', 'Origin'])
+            ->and($call('OPTIONS', '/nowhere', 'https://evil.example'))->toBe([204, '', 'Origin'])
+            ->and($call('GET', '/up', 'https://admin.example.com'))->toBe([200, 'https://admin.example.com', 'Origin'])
+            ->and($call('GET', '/up', 'https://evil.example'))->toBe([200, '', 'Origin'])
+            ->and($call('GET', '/missing', 'https://app.example.com'))->toBe([404, 'https://app.example.com', 'Origin']);
+    });
+});

@@ -9,6 +9,8 @@ use App\Extension\Idempotency\Contract\IdempotencyStoreInterface as IdempotencyS
 use App\Extension\Idempotency\Error\{KeyReused, RequestInProgress};
 use App\Extension\Idempotency\ValueObject\StoredResponse;
 use App\Shared\Contract\ClockInterface as Clock;
+use Plumber\Http\Enum\Method;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use Psr\Http\Message\{
     ResponseFactoryInterface as ResponseFactory,
@@ -44,20 +46,25 @@ final readonly class Idempotent implements Middleware
         private StreamFactory $streams,
     ) {}
 
+    // #region process
     #[\Override]
     public function process(Request $request, Handler $handler): Response
     {
         $key = $request->getHeaderLine(self::HEADER);
-        if ($key === '' || !in_array($request->getMethod(), ['POST', 'PATCH'], strict: true)) {
+        if (
+            $key === ''
+            || !in_array($request->getMethod(), [Method::Post->value, Method::Patch->value], strict: true)
+        ) {
             return $handler->handle($request);
         }
         if (strlen($key) > self::MAX_LENGTH) {
-            throw new HttpException(400, 'Idempotency-Key must be at most ' . self::MAX_LENGTH . ' characters.');
+            throw new HttpException(
+                Status::BadRequest,
+                'Idempotency-Key must be at most ' . self::MAX_LENGTH . ' characters.',
+            );
         }
 
-        // @mago-expect analysis:mixed-assignment
-        $principal = $request->getAttribute(Principal::class);
-        $caller = $principal instanceof Principal ? $principal->name : '';
+        $caller = Principal::of($request)->name ?? '';
         // The same key must come with the same request: method, path and body, byte for byte.
         $fingerprint = hash('sha256', "{$request->getMethod()} {$request->getUri()->getPath()}\n{$request->getBody()}");
 
@@ -66,12 +73,12 @@ final readonly class Idempotent implements Middleware
             ->unwrapOrElse(
                 static fn(RequestInProgress|KeyReused $e): never => throw match (true) {
                     $e instanceof RequestInProgress => new HttpException(
-                        409,
+                        Status::Conflict,
                         'A request with this Idempotency-Key is still running: retry it later.',
                         ['Retry-After' => '1'],
                     ),
                     $e instanceof KeyReused => new HttpException(
-                        422,
+                        Status::UnprocessableContent,
                         'This Idempotency-Key was sent with another request: use a new key for each request.',
                     ),
                 },
@@ -99,4 +106,6 @@ final readonly class Idempotent implements Middleware
 
         return $response;
     }
+
+    // #endregion process
 }

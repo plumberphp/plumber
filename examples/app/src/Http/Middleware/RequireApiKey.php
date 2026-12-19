@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use Psr\Http\Message\{ResponseInterface as Response, ServerRequestInterface as Request};
 use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface as Handler};
@@ -29,7 +30,7 @@ final readonly class RequireApiKey implements Middleware
 
         // An empty key disables the routes rather than opening them.
         if ($this->apiKey === '' || $presented === null || !hash_equals($this->apiKey, $presented)) {
-            throw new HttpException(401, headers: ['www-authenticate' => 'Bearer']);
+            throw new HttpException(Status::Unauthorized, headers: ['www-authenticate' => 'Bearer']);
         }
 
         return $handler->handle($request);

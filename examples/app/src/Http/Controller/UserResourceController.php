@@ -14,7 +14,7 @@ use App\User\Enum\UserAction;
 use App\User\Error\VersionMismatch;
 use App\User\Lifecycle\UserLifecycle;
 use App\User\UseCase\{GetUser, ListUsers, RegisterUser, UpdateUser};
-use Plumber\{Http\Enum\Method, Routing\Attribute\Route};
+use Plumber\{Http\Enum\Method, Http\Enum\Status, Routing\Attribute\Route};
 use Psr\{
     Http\Message\ResponseFactoryInterface as ResponseFactory,
     Http\Message\ResponseInterface as Response,
@@ -42,6 +42,7 @@ final readonly class UserResourceController
         private UserPresenter $presenter,
     ) {}
 
+    // #region index
     #[Route(Method::Get, '/users', name: 'v1.users.index')]
     public function index(Request $request, ListUsers $list, CursorLinks $links): Response
     {
@@ -55,6 +56,9 @@ final readonly class UserResourceController
         );
     }
 
+    // #endregion index
+
+    // #region show
     #[Route(Method::Get, '/users/{id:\d+}', name: 'v1.users.show')]
     public function show(int $id, Request $request, ResponseFactory $responses, GetUser $get): Response
     {
@@ -63,11 +67,13 @@ final readonly class UserResourceController
 
         // A client that already holds this version gets no body: the cheapest answer there is.
         if (self::matches($request->getHeaderLine('If-None-Match'), $etag)) {
-            return $responses->createResponse(304)->withHeader('ETag', $etag);
+            return $responses->createResponse(Status::NotModified->value)->withHeader('ETag', $etag);
         }
 
         return $this->responder->resource($this->presenter->resource($user), headers: ['ETag' => $etag]);
     }
+
+    // #endregion show
 
     #[Route(Method::Post, '/users', name: 'v1.users.create')]
     public function create(Request $request, RegisterUser $register): Response
@@ -85,6 +91,7 @@ final readonly class UserResourceController
         ]);
     }
 
+    // #region update
     #[Route(Method::Patch, '/users/{id:\d+}', name: 'v1.users.update')]
     public function update(int $id, Request $request, GetUser $get, UpdateUser $update): Response
     {
@@ -98,6 +105,8 @@ final readonly class UserResourceController
             'ETag' => UserPresenter::etag($user),
         ]);
     }
+
+    // #endregion update
 
     /**
      * POST /v1/users/{id}/suspend, /reactivate, /close: a step of the user's lifecycle (UserLifecycle, a state
@@ -124,6 +133,7 @@ final readonly class UserResourceController
         ]);
     }
 
+    // #region preconditions
     /**
      * The user, as long as the client's If-Match names its current version: 428 without one, 412 when stale.
      */
@@ -149,4 +159,6 @@ final readonly class UserResourceController
     {
         return trim($header) === '*' || in_array($etag, array_map(trim(...), explode(',', $header)), strict: true);
     }
+
+    // #endregion preconditions
 }

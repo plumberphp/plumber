@@ -8,7 +8,7 @@ use App\Extension\Webhooks\Contract\WebhookTransportInterface as WebhookTranspor
 use App\Extension\Webhooks\Middleware\VerifyWebhook;
 use App\Extension\Webhooks\Transport\StreamTransport;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
-use Plumber\{App, Container\Container, Contract\ExtensionInterface as Extension, Routing\Router};
+use Plumber\{App, Container\Container, Contract\ExtensionInterface as Extension, Http\Enum\Status, Routing\Router};
 use Psr\Http\Message\{
     ResponseFactoryInterface as ResponseFactory,
     ResponseInterface as Response,
@@ -66,7 +66,7 @@ final readonly class Webhooks implements Extension
                         // Verified by now. The webhook-id is the key to skip a message delivered twice.
                         $logger->info('Webhook {id} received.', ['id' => $request->getHeaderLine('webhook-id')]);
 
-                        return $responses->createResponse(204);
+                        return $responses->createResponse(Status::NoContent->value);
                     })
                     ->name('webhooks.inbound');
             },

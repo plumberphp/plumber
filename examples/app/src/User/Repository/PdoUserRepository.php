@@ -117,7 +117,7 @@ final readonly class PdoUserRepository implements UserRepository
                     'created_at' => $createdAt->format('Y-m-d H:i:s'),
                 ],
             )
-            ->map(fn(): User => new User((int) $this->db->lastInsertId(), $user->name, $user->email, $createdAt))
+            ->map(fn(): User => new User($this->db->lastInsertId(), $user->name, $user->email, $createdAt))
             ->mapErr(static fn(ConstraintViolation $_): EmailTaken => new EmailTaken($user->email));
     }
 
@@ -141,6 +141,7 @@ final readonly class PdoUserRepository implements UserRepository
         return $deleted > 0 ? ok(null) : err(new UserNotFound($id));
     }
 
+    // #region update
     #[\Override]
     #[\NoDiscard('a stale or conflicting write would go unnoticed')]
     public function update(int $id, int $version, NewUser $changes): Result
@@ -170,6 +171,8 @@ final readonly class PdoUserRepository implements UserRepository
                     ? ok($user)
                     : err(new VersionMismatch($id, $user->version))));
     }
+
+    // #endregion update
 
     #[\Override]
     #[\NoDiscard('a stale write would go unnoticed')]

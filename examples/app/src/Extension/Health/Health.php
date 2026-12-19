@@ -6,7 +6,7 @@ namespace App\Extension\Health;
 
 use App\Extension\Health\Contract\HealthCheckInterface as HealthCheck;
 use App\Extension\Health\Error\CheckFailed;
-use Plumber\{App, Contract\ExtensionInterface as Extension, Http\Responder};
+use Plumber\{App, Contract\ExtensionInterface as Extension, Http\Enum\Status, Http\Responder};
 use Psr\Http\Message\ResponseInterface as Response;
 
 /**
@@ -39,9 +39,10 @@ final readonly class Health implements Extension
         $app->get("{$this->prefix}/live", static fn(Responder $responder): Response => self::respond(
             $responder,
             ['status' => 'pass'],
-            200,
+            Status::Ok,
         ))->name('health.live');
 
+        // #region ready
         $app->get("{$this->prefix}/ready", static function (Responder $responder) use ($container, $checks): Response {
             $results = [];
             $passed = true;
@@ -67,15 +68,17 @@ final readonly class Health implements Extension
             return self::respond(
                 $responder,
                 ['status' => $passed ? 'pass' : 'fail', 'checks' => $results],
-                $passed ? 200 : 503,
+                $passed ? Status::Ok : Status::ServiceUnavailable,
             );
         })->name('health.ready');
+
+        // #endregion ready
     }
 
     /**
      * @param array<string, mixed> $body
      */
-    private static function respond(Responder $responder, array $body, int $status): Response
+    private static function respond(Responder $responder, array $body, Status $status): Response
     {
         // Never cached: a probe must see the state now.
         return $responder

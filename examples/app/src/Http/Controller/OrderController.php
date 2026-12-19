@@ -8,7 +8,7 @@ use App\Extension\RateLimit\Middleware\Throttle;
 use App\Order\Contract\{OrderIntakeInterface as OrderIntake, OrderRepositoryInterface as OrderRepository};
 use App\Order\Enum\Marketplace;
 use InvalidArgumentException;
-use Plumber\{Http\Enum\Method, Http\Exception\HttpException, Http\Responder, Routing\Attribute\Route};
+use Plumber\{Http\Enum\Method, Http\Enum\Status, Http\Exception\HttpException, Http\Responder, Routing\Attribute\Route};
 use Psr\{Http\Message\ResponseInterface as Response, Http\Message\ServerRequestInterface as Request};
 
 /**
@@ -21,6 +21,7 @@ final readonly class OrderController
         private Responder $respond,
     ) {}
 
+    // #region webhook
     /**
      * Try: `curl -d '{"id":301,"total":"12.00"}' -H 'Content-Type: application/json' localhost:8080/webhooks/orders/woocommerce`
      *
@@ -31,7 +32,7 @@ final readonly class OrderController
     {
         $raw = $request->getParsedBody();
         if (!is_array($raw)) {
-            throw new HttpException(400, 'Send the order as a JSON object.');
+            throw new HttpException(Status::BadRequest, 'Send the order as a JSON object.');
         }
 
         /** @var array<string, mixed> $raw */
@@ -39,16 +40,18 @@ final readonly class OrderController
             $intake->accept($marketplace, $raw);
         } catch (InvalidArgumentException $e) {
             // Inline intake reads the payload here; queued intake reads it in the worker, where it is retried and parked.
-            return $this->respond->json(['error' => $e->getMessage()], 422);
+            return $this->respond->json(['error' => $e->getMessage()], Status::UnprocessableContent);
         }
 
-        return $this->respond->json(['status' => 'accepted for processing'], 202);
+        return $this->respond->json(['status' => 'accepted for processing'], Status::Accepted);
     }
+
+    // #endregion webhook
 
     #[Route(Method::Get, '/orders/{marketplace}/{id}', name: 'orders.show')]
     public function show(Marketplace $marketplace, string $id, OrderRepository $orders): Response
     {
-        $order = $orders->find($marketplace, $id) ?? throw new HttpException(404, 'No such order.');
+        $order = $orders->find($marketplace, $id) ?? throw new HttpException(Status::NotFound, 'No such order.');
 
         return $this->respond->json([
             'marketplace' => $order->marketplace->value,

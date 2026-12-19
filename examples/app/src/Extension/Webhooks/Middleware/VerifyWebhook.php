@@ -8,6 +8,7 @@ use App\Extension\RateLimit\Contract\RateLimitStoreInterface as RateLimitStore;
 use App\Extension\Webhooks\Error\InvalidSignature;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use App\Shared\Contract\ClockInterface as Clock;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use Psr\Http\Message\{
     ResponseFactoryInterface as ResponseFactory,
@@ -32,6 +33,7 @@ final readonly class VerifyWebhook implements Middleware
         private ResponseFactory $responses,
     ) {}
 
+    // #region verify
     #[\Override]
     public function process(Request $request, Handler $handler): Response
     {
@@ -43,14 +45,18 @@ final readonly class VerifyWebhook implements Middleware
                 (string) $request->getBody(),
                 $this->clock->now()->getTimestamp(),
             )
-            ->unwrapOrElse(static fn(InvalidSignature $e): never => throw new HttpException(400, $e->reason));
+            ->unwrapOrElse(
+                static fn(InvalidSignature $e): never => throw new HttpException(Status::BadRequest, $e->reason),
+            );
 
         $id = $request->getHeaderLine('webhook-id');
         $timestamp = (int) $request->getHeaderLine('webhook-timestamp');
         if ($this->seen->hit("webhook:{$id}", $timestamp) > 1) {
-            return $this->responses->createResponse(204); // delivered twice: the first one did the work
+            return $this->responses->createResponse(Status::NoContent->value); // delivered twice: the first one did the work
         }
 
         return $handler->handle($request);
     }
+
+    // #endregion verify
 }

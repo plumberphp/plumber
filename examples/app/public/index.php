@@ -2,15 +2,9 @@
 
 declare(strict_types=1);
 
-use Plumber\{App, Runtime\SapiRuntime as Runtime};
-use Psr\Log\LoggerInterface as Logger;
+use Plumber\App;
 
+// Classic entry, one boot per request (php-fpm, `php -S`, FrankenPHP without a worker).
 /** @var App $app */
 $app = require dirname(__DIR__) . '/bootstrap.php';
-
-// PHP warnings, deprecations and fatal errors go to the logger too (see /guide/error-handling).
-$app->handlePhpErrors();
-
-$logger = $app->container->make(Logger::class);
-
-new Runtime(logger: $logger)->run($app);
+$app->run(); // PHP warnings, deprecations and fatal errors go to the logger too (see /guide/error-handling)
