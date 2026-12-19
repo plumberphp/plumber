@@ -13,7 +13,8 @@ use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface 
  * Route middleware of the order webhook: the marketplace named in the path must have signed the raw body with its
  * secret, or the answer is 401 and the order is not read. The signature here is WooCommerce's shape, base64 of an
  * HMAC-SHA256 of the body, sent in X-Signature; each real marketplace names and encodes its own. A marketplace
- * without a secret is refused: an HMAC with an empty key is one anybody can compute.
+ * without a secret is refused: an HMAC with an empty key is one anybody can compute. So is an empty body: PHP reads a
+ * multipart body into the parsed body and leaves the body empty, and a signature of nothing would let any fields in.
  */
 final readonly class VerifyOrderSignature implements Middleware
 {
@@ -31,9 +32,10 @@ final readonly class VerifyOrderSignature implements Middleware
         // @mago-expect analysis:mixed-assignment
         $match = $request->getAttribute(RouteMatch::class);
         $secret = $this->secrets[$match instanceof RouteMatch ? $match->params['marketplace'] ?? '' : ''] ?? '';
-        $expected = base64_encode(hash_hmac('sha256', (string) $request->getBody(), $secret, binary: true));
+        $body = (string) $request->getBody();
+        $expected = base64_encode(hash_hmac('sha256', $body, $secret, binary: true));
 
-        if ($secret === '' || !hash_equals($expected, $request->getHeaderLine('X-Signature'))) {
+        if ($secret === '' || $body === '' || !hash_equals($expected, $request->getHeaderLine('X-Signature'))) {
             throw new HttpException(401, 'The order must be signed by its marketplace.', [
                 'WWW-Authenticate' => 'HMAC-SHA256 realm="orders"',
             ]);
