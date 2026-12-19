@@ -16,7 +16,7 @@ echo 'Output a bootstrap must not leak into the JSON-RPC stream.';
 $container = new Container();
 $container->set(Greeter::class, static fn(): Greeter => new PoliteGreeter());
 
-$app = new App($container);
+$app = new App($container, debug: true); // plumber-mcp refuses an app without it, unless --allow-production
 $app->middleware(JsonBodyParser::class);
 $app->get('/up', static fn(): array => ['status' => 'ok'])->name('up');
 $app->controllers(UserController::class);

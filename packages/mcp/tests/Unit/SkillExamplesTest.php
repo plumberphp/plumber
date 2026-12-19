@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Plumber\App;
 use Plumber\Container\Exception\NotFoundException;
-use Plumber\Mcp\AppTools;
+use Plumber\Mcp\Internal\AppTools;
 
 // The answers packages/mcp/skills/plumber-mcp/SKILL.md quotes. Change them there and change them here.
 

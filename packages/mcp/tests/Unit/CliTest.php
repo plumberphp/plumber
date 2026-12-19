@@ -3,14 +3,16 @@
 declare(strict_types=1);
 
 use Plumber\App;
-use Plumber\Mcp\Cli;
+use Plumber\Http\Enum\FileMode;
+use Plumber\Http\Enum\PhpStream;
+use Plumber\Mcp\Internal\Cli;
 
 /**
  * @return array{int|array{App, string}|null, string}
  */
 function mcpWithStderr(Closure $run): array
 {
-    $stderr = fopen('php://memory', 'w+') ?: throw new LogicException();
+    $stderr = fopen(PhpStream::Memory->value, FileMode::ReadWriteTruncate->value) ?: throw new LogicException();
     $result = $run($stderr);
     rewind($stderr);
 
@@ -56,7 +58,7 @@ function mcpLoadBootstrap(string $body): array
 it('prints usage for -h and --help', function (string $flag): void {
     [$status, $out] = mcpWithStderr(static fn($stderr): int => Cli::main(['plumber-mcp', $flag], stderr: $stderr));
 
-    expect($status)->toBe(0)->and($out)->toContain('Usage: plumber-mcp [path/to/bootstrap.php]');
+    expect($status)->toBe(0)->and($out)->toContain('Usage: plumber-mcp [--allow-production] [path/to/bootstrap.php]');
 })->with(['-h', '--help']);
 
 it('rejects an unknown option with the usage, not as a missing bootstrap file', function (string $flag): void {
@@ -64,7 +66,7 @@ it('rejects an unknown option with the usage, not as a missing bootstrap file', 
 
     expect($status)->toBe(2)
         ->and($out)->toContain("unknown option {$flag}")
-        ->and($out)->toContain('Usage: plumber-mcp [path/to/bootstrap.php]')
+        ->and($out)->toContain('Usage: plumber-mcp [--allow-production] [path/to/bootstrap.php]')
         ->and($out)->not->toContain('not found');
 })->with(['--version', '-v']);
 
@@ -133,13 +135,36 @@ it('cleans up after a bootstrap that throws, and lets the defect through', funct
         ->and($result['after'])->toBe($result['before']);
 });
 
+it('refuses an app without debug, which looks like production, unless --allow-production is given', function (): void {
+    $file = tempnam(sys_get_temp_dir(), 'bootstrap') ?: throw new LogicException();
+    file_put_contents($file, "<?php\nreturn new Plumber\\App(new Plumber\\Container\\Container());\n");
+    $input = tempnam(sys_get_temp_dir(), 'mcp') ?: throw new LogicException();
+    $stdin = fopen($input, FileMode::Read->value) ?: throw new LogicException(); // empty: the server stops at once
+    $output = tempnam(sys_get_temp_dir(), 'mcp') ?: throw new LogicException();
+    $stdout = fopen($output, FileMode::WriteTruncate->value) ?: throw new LogicException();
+
+    try {
+        [$refused, $out] = mcpWithStderr(static fn($stderr): int => Cli::main(['plumber-mcp', $file], $stdin, $stdout, $stderr));
+        [$served] = mcpWithStderr(
+            static fn($stderr): int => Cli::main(['plumber-mcp', '--allow-production', $file], $stdin, $stdout, $stderr),
+        );
+    } finally {
+        array_map(unlink(...), [$file, $input, $output]);
+    }
+
+    expect($refused)->toBe(1)
+        ->and($out)->toContain('without debug: true')
+        ->and($out)->toContain('--allow-production')
+        ->and($served)->toBe(0);
+});
+
 it('serves the app until its input ends', function (): void {
     // Files, not php://memory: the transport select()s on its input.
     $input = tempnam(sys_get_temp_dir(), 'mcp') ?: throw new LogicException();
-    $stdin = fopen($input, 'w+') ?: throw new LogicException();
+    $stdin = fopen($input, FileMode::ReadWriteTruncate->value) ?: throw new LogicException();
     // The transport closes its output when the input ends, so the responses are read back by path.
     $output = tempnam(sys_get_temp_dir(), 'mcp') ?: throw new LogicException();
-    $stdout = fopen($output, 'w') ?: throw new LogicException();
+    $stdout = fopen($output, FileMode::WriteTruncate->value) ?: throw new LogicException();
     fwrite($stdin, json_encode(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => [
         'protocolVersion' => '2025-06-18',
         'capabilities' => (object) [],

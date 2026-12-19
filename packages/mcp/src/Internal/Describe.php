@@ -6,7 +6,7 @@ namespace Plumber\Mcp\Internal;
 
 use Closure;
 use Plumber\Http\Enum\Method;
-use Plumber\Routing\Route;
+use Plumber\Routing\RouteDefinition;
 use Psr\Http\Server\MiddlewareInterface;
 use ReflectionFunction;
 
@@ -23,7 +23,7 @@ final class Describe
     /**
      * @return RouteInfo
      */
-    public static function route(Route $route): array
+    public static function route(RouteDefinition $route): array
     {
         return [
             'methods' => array_map(static fn(Method $method): string => $method->value, $route->methods),
