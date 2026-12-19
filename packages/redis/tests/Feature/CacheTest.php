@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Plumber\Http\Enum\FileMode;
+use Plumber\Http\Enum\PhpStream;
 use Plumber\Redis\Cache;
 use Plumber\Redis\Exception\InvalidKey;
 
@@ -104,7 +106,7 @@ it('rejects keys PSR-16 forbids', function (string $key): void {
 })->with(['', 'a:b', 'a/b', 'a{b', 'a@b'])->throws(InvalidKey::class);
 
 it('rejects a value that is not JSON', function (): void {
-    $this->cache->set('r', fopen('php://memory', 'r'));
+    $this->cache->set('r', fopen(PhpStream::Memory->value, FileMode::Read->value));
 })->throws(InvalidKey::class);
 
 it('does not treat glob characters in its prefix as wildcards when clearing', function (): void {

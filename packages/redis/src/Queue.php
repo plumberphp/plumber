@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace Plumber\Redis;
 
+use InvalidArgumentException;
 use JsonException;
+use Plumber\Contract\JobInterface;
+use Plumber\ValueObject\RetryPolicy;
 use Predis\ClientInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
@@ -12,18 +15,18 @@ use Symfony\Component\Uid\Uuid;
 use Throwable;
 
 /**
- * A reliable job queue on Redis lists. A job is a handler class (an invokable the container builds, taking the
- * payload array) plus a JSON payload. Keys, for queue `q`:
+ * A reliable job queue on Redis lists. A job is a JobInterface class the container builds, plus a JSON payload it is
+ * called with. Keys, for queue `q` and the default prefix `plumber:queue:`:
  *
  * - `plumber:queue:q`: waiting jobs (push on the left, take from the right: first in, first out)
  * - `plumber:queue:q:processing`: the job being run. It leaves only when the handler finishes, so a crash loses
  *   nothing; call recover() once at start-up, with one worker per queue, to put such a job back.
  * - `plumber:queue:q:delayed`: a sorted set of jobs waiting for their time (delays and retry backoff)
- * - `plumber:queue:q:failed`: jobs that ran out of attempts, with the error
+ * - `plumber:queue:q:failed`: jobs that ran out of attempts, with the error, and jobs no worker can run
  *
  * Delivery is at least once: a job can run twice (a crash after the handler, before the removal), so handlers
- * must be idempotent. A failing job is retried with exponential backoff (`$backoffMs << (attempt - 1)`: 1 s, 2 s, 4 s, ...
- * by default; the shift stops at 20 and the delay at `$maxBackoffMs`), up to `$maxAttempts` runs, then moved to `failed`.
+ * must be idempotent. A failing job is retried as $retry says (by default 3 runs in all, 1 s then 2 s apart, see
+ * RetryPolicy), then moved to `failed`.
  *
  * @phpstan-type Envelope array{id: string, job: class-string, payload: array<array-key, mixed>, attempts: int}
  */
@@ -38,22 +41,25 @@ final readonly class Queue
         private ClientInterface $redis,
         private ContainerInterface $container,
         private LoggerInterface $logger,
-        private int $maxAttempts = 3,
-        private int $backoffMs = 1_000,
+        private RetryPolicy $retry = new RetryPolicy(),
         private string $prefix = 'plumber:queue:',
-        private int $maxBackoffMs = 3_600_000,
     ) {}
 
     /**
-     * @param class-string $job invokable, called with $payload
+     * @param class-string<JobInterface> $job built by the container and called with $payload, in a worker
      * @param array<array-key, mixed> $payload must be JSON-encodable
      *
      * @return string the job id
      *
+     * @throws InvalidArgumentException when $job is not a JobInterface class.
      * @throws JsonException when the payload is not JSON-encodable.
      */
-    public function push(string $job, array $payload = [], string $queue = 'default', int $delayMs = 0): string
+    public function dispatch(string $job, array $payload = [], string $queue = 'default', int $delayMs = 0): string
     {
+        if (!is_a($job, JobInterface::class, allow_string: true)) {
+            throw new InvalidArgumentException("{$job} is not a job: implement " . JobInterface::class . '.');
+        }
+
         $id = Uuid::v7()->toRfc4122();
         $this->enqueue($queue, ['id' => $id, 'job' => $job, 'payload' => $payload, 'attempts' => 0], $delayMs);
 
@@ -62,7 +68,7 @@ final readonly class Queue
 
     /**
      * Puts a job a crashed worker left half-done back on the queue, counting the crash as an attempt: a job that kills
-     * its worker every time ends in `failed` after `$maxAttempts` runs instead of blocking the queue for ever.
+     * its worker every time ends in `failed` after `$retry->maxAttempts` runs instead of blocking the queue for ever.
      *
      * @return int jobs put back on the queue (jobs out of attempts go to `failed` and are not counted)
      */
@@ -73,9 +79,9 @@ final readonly class Queue
         while (($raw = $this->redis->lindex($processing, -1)) !== null) {
             $envelope = self::envelope($raw);
             if ($envelope === null) {
-                $this->redis->rpush($this->prefix . $queue, [$raw]); // run() parks what nobody can read
+                $this->redis->rpush($this->prefix . $queue, [$raw]); // handle() parks what nobody can read
                 ++$recovered;
-            } elseif (++$envelope['attempts'] >= $this->maxAttempts) {
+            } elseif (++$envelope['attempts'] >= $this->retry->maxAttempts) {
                 $this->redis->lpush("{$this->prefix}{$queue}:failed", [
                     json_encode($envelope + ['error' => 'The worker died while running the job.'], JSON_THROW_ON_ERROR),
                 ]);
@@ -121,7 +127,7 @@ final readonly class Queue
      *
      * @return int jobs taken off the queue, failed ones included
      */
-    public function work(string $queue = 'default', int $maxJobs = 0, float $idle = 0.0): int
+    public function run(string $queue = 'default', int $maxJobs = 0, float $idle = 0.0): int
     {
         [$waiting, $processing] = [$this->prefix . $queue, "{$this->prefix}{$queue}:processing"];
         [$handled, $lastJob] = [0, microtime(true)];
@@ -138,7 +144,7 @@ final readonly class Queue
                 continue;
             }
 
-            $this->run($queue, $raw);
+            $this->handle($queue, $raw);
             $this->redis->lrem($processing, 1, $raw);
             [$handled, $lastJob] = [$handled + 1, microtime(true)];
         }
@@ -146,7 +152,7 @@ final readonly class Queue
         return $handled;
     }
 
-    private function run(string $queue, string $raw): void
+    private function handle(string $queue, string $raw): void
     {
         try {
             $envelope = self::envelope($raw, true) ?? throw new \UnexpectedValueException(
@@ -154,12 +160,19 @@ final readonly class Queue
             );
         } catch (\JsonException|\UnexpectedValueException $error) {
             // A job nobody can read never succeeds: park it, or recover() would feed it back to the worker for ever.
-            $this->logger->error('Unreadable job.', ['error' => $error->getMessage()]);
-            $this->redis->lpush("{$this->prefix}{$queue}:failed", [
-                json_encode([
-                    'raw' => $raw,
-                    'error' => $error->getMessage(),
-                ], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE),
+            $this->park($queue, ['raw' => $raw, 'error' => $error->getMessage()], 'Unreadable job.', [
+                'error' => $error->getMessage(),
+            ]);
+
+            return;
+        }
+
+        // Before the container builds anything: a payload naming any other class must not get it constructed.
+        if (!is_a($envelope['job'], JobInterface::class, allow_string: true)) {
+            $error = "{$envelope['job']} is not a job: it does not implement " . JobInterface::class . '.';
+            $this->park($queue, $envelope + ['error' => $error], 'Not a job.', [
+                'job' => $envelope['job'],
+                'id' => $envelope['id'],
             ]);
 
             return;
@@ -168,38 +181,57 @@ final readonly class Queue
         try {
             // @mago-expect analysis:mixed-assignment
             $handler = $this->container->get($envelope['job']);
-            if (!is_callable($handler)) {
-                throw new \LogicException("{$envelope['job']} is not invokable.");
+            if (!$handler instanceof JobInterface) {
+                throw new \LogicException(
+                    "{$envelope['job']} resolved to " . get_debug_type($handler) . ', not a job.',
+                );
             }
 
             $handler($envelope['payload']);
         } catch (Throwable $error) {
-            ++$envelope['attempts'];
-            $context = [
-                'job' => $envelope['job'],
-                'id' => $envelope['id'],
-                'attempt' => $envelope['attempts'],
-                'error' => $error->getMessage(),
-            ];
-            if ($envelope['attempts'] >= $this->maxAttempts) {
-                $this->logger->error('Job failed for good.', $context);
-                $this->redis->lpush("{$this->prefix}{$queue}:failed", [
-                    json_encode(
-                        $envelope + ['error' => $error::class . ': ' . $error->getMessage()],
-                        JSON_THROW_ON_ERROR,
-                    ),
-                ]);
-
-                return;
-            }
-
-            $this->logger->warning('Job failed, retrying.', $context);
-            $this->enqueue(
-                $queue,
-                $envelope,
-                min($this->backoffMs * (1 << min($envelope['attempts'] - 1, 20)), $this->maxBackoffMs),
-            );
+            $this->retryOrPark($queue, $envelope, $error);
         }
+    }
+
+    /**
+     * @param Envelope $envelope
+     */
+    private function retryOrPark(string $queue, array $envelope, Throwable $error): void
+    {
+        ++$envelope['attempts'];
+        $context = [
+            'job' => $envelope['job'],
+            'id' => $envelope['id'],
+            'attempt' => $envelope['attempts'],
+            'error' => $error->getMessage(),
+        ];
+        if ($envelope['attempts'] >= $this->retry->maxAttempts) {
+            $this->park(
+                $queue,
+                $envelope + ['error' => $error::class . ': ' . $error->getMessage()],
+                'Job failed for good.',
+                $context,
+            );
+
+            return;
+        }
+
+        $this->logger->warning('Job failed, retrying.', $context);
+        $this->enqueue($queue, $envelope, $this->retry->delayMs($envelope['attempts']));
+    }
+
+    /**
+     * Moves a job to `failed`, where no worker takes it again, and logs why.
+     *
+     * @param array<string, mixed> $entry what `failed` keeps: the envelope, or the raw job, and the error
+     * @param array<string, mixed> $context
+     */
+    private function park(string $queue, array $entry, string $message, array $context): void
+    {
+        $this->logger->error($message, $context);
+        $this->redis->lpush("{$this->prefix}{$queue}:failed", [
+            json_encode($entry, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE),
+        ]);
     }
 
     /**

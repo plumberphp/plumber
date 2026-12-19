@@ -7,6 +7,9 @@ a **PSR-16 cache**, a **reliable job queue** and the client itself for counters,
 composer require plumberphp/redis
 ```
 
+It needs PHP 8.5, `plumberphp/core` and Redis 6.2 or later (the queue moves jobs with `BLMOVE`). Predis is plain
+PHP: no PHP extension.
+
 ```php
 use Plumber\{Redis\Queue, Redis\Redis};
 use Psr\SimpleCache\CacheInterface as SimpleCache;
@@ -16,8 +19,8 @@ $app->extend(new Redis('redis://redis:6379/0'));
 $cache = $app->container->get(SimpleCache::class);
 $cache->set('user:42', ['name' => 'Ada'], 300);
 
-$app->container->get(Queue::class)->push(SendInvoice::class, ['order' => 42]);
-// in bin/worker.php: $app->container->get(Queue::class)->work('default');
+$app->container->get(Queue::class)->dispatch(SendInvoice::class, ['order' => 42]); // a JobInterface class
+// in bin/queue-worker.php: $app->container->get(Queue::class)->run('default');
 ```
 
 Documentation: [Plumber PHP → Redis](https://plumberphp.dev/redis/). Agent skill: `skills/plumber-redis`.
