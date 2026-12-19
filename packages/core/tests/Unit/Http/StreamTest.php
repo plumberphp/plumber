@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Plumber\Http\Enum\FileMode;
+use Plumber\Http\Enum\PhpStream;
 use Plumber\Http\Message\Stream;
 use Plumber\Tests\Support\FailingStreamWrapper;
 use Psr\Http\Message\StreamInterface;
@@ -37,15 +39,15 @@ describe('Stream construction', function (): void {
     ]);
 
     it('rejects a closed resource', function (): void {
-        $r = fopen('php://memory', 'r+');
+        $r = fopen(PhpStream::Memory->value, FileMode::ReadWrite->value);
         fclose($r);
 
         expect(fn() => new Stream($r))->toThrow(InvalidArgumentException::class);
     });
 
     it('closes and is destroyed quietly once its resource was closed elsewhere', function (): void {
-        $closed = fopen('php://memory', 'r+');
-        $destroyed = fopen('php://memory', 'r+');
+        $closed = fopen(PhpStream::Memory->value, FileMode::ReadWrite->value);
+        $destroyed = fopen(PhpStream::Memory->value, FileMode::ReadWrite->value);
         $stream = new Stream($closed);
         $other = new Stream($destroyed);
         fclose($closed);
@@ -75,14 +77,19 @@ describe('Stream construction', function (): void {
         expect($s->getSize())->toBe(0)->and($s->eof())->toBeTrue()->and((string) $s)->toBe('');
     });
 
-    it('opens files and validates the mode', function (): void {
+    it('opens files for reading by default', function (): void {
         $path = ($this->tmp)('abc');
         $s = Stream::fromFile($path);
 
-        expect($s->read(0))->toBe('')->and($s->getContents())->toBe('abc')->and($s->getMetadata('uri'))->toBe($path);
+        expect($s->read(0))->toBe('')->and($s->getContents())->toBe('abc')->and($s->getMetadata('uri'))->toBe($path)
+            ->and($s->isWritable())->toBeFalse();
+    });
 
-        expect(fn() => Stream::fromFile($path, 'zz'))->toThrow(InvalidArgumentException::class, 'Invalid stream mode')
-            ->and(fn() => Stream::fromFile($path, ''))->toThrow(InvalidArgumentException::class);
+    it('refuses to create a file that exists with WriteNew', function (): void {
+        $path = ($this->tmp)('abc');
+
+        expect(fn() => Stream::fromFile($path, FileMode::WriteNew))
+            ->toThrow(RuntimeException::class, 'with mode "x"');
     });
 
     it('throws a RuntimeException when the file cannot be opened', function (): void {
@@ -93,31 +100,44 @@ describe('Stream construction', function (): void {
 });
 
 describe('Stream modes', function (): void {
-    it('derives readable/writable from the mode', function (string $mode, bool $r, bool $w): void {
+    it('derives readable/writable from the mode', function (FileMode $mode, bool $r, bool $w): void {
         $path = ($this->tmp)('data');
         $s = Stream::fromFile($path, $mode);
 
         expect($s->isReadable())->toBe($r)->and($s->isWritable())->toBe($w)->and($s->isSeekable())->toBeTrue();
     })->with([
-        ['r', true, false],
-        ['rb', true, false],
-        ['r+', true, true],
-        ['w', false, true],
-        ['w+', true, true],
-        ['a', false, true],
-        ['a+', true, true],
-        ['c', false, true],
-        ['c+', true, true],
+        [FileMode::Read, true, false],
+        [FileMode::ReadWrite, true, true],
+        [FileMode::WriteTruncate, false, true],
+        [FileMode::ReadWriteTruncate, true, true],
+        [FileMode::Append, false, true],
+        [FileMode::ReadAppend, true, true],
+        [FileMode::WriteCreate, false, true],
+        [FileMode::ReadWriteCreate, true, true],
+    ]);
+
+    it('opens a file that does not exist yet with WriteNew and ReadWriteNew', function (
+        FileMode $mode,
+        bool $r,
+    ): void {
+        $path = ($this->tmp)();
+        unlink($path);
+        $s = Stream::fromFile($path, $mode);
+
+        expect($s->isReadable())->toBe($r)->and($s->isWritable())->toBeTrue()->and(is_file($path))->toBeTrue();
+    })->with([
+        [FileMode::WriteNew, false],
+        [FileMode::ReadWriteNew, true],
     ]);
 
     it('refuses to write to a read-only stream', function (): void {
-        $s = Stream::fromFile(($this->tmp)('x'), 'r');
+        $s = Stream::fromFile(($this->tmp)('x'), FileMode::Read);
 
         expect(fn() => $s->write('y'))->toThrow(RuntimeException::class, 'not writable');
     });
 
     it('refuses to read from a write-only stream', function (): void {
-        $s = Stream::fromFile(($this->tmp)('x'), 'w');
+        $s = Stream::fromFile(($this->tmp)('x'), FileMode::WriteTruncate);
 
         expect(fn() => $s->read(1))->toThrow(RuntimeException::class, 'not readable')
             ->and(fn() => $s->getContents())->toThrow(RuntimeException::class, 'not readable')
@@ -133,7 +153,7 @@ describe('Stream modes', function (): void {
 
     it('persists written data to a file', function (): void {
         $path = ($this->tmp)();
-        $s = Stream::fromFile($path, 'w');
+        $s = Stream::fromFile($path, FileMode::WriteTruncate);
         $s->write('persisted');
         $s->close();
 
@@ -306,7 +326,7 @@ describe('An empty stream before its first use', function (): void {
     });
 
     it('reports php://temp metadata', function (): void {
-        expect(Stream::fromString()->getMetadata('uri'))->toBe('php://temp');
+        expect(Stream::fromString()->getMetadata('uri'))->toBe(PhpStream::Temp->value);
     });
 
     it('hands out an open resource when detached', function (): void {
@@ -357,7 +377,7 @@ describe('A string stream', function (): void {
         $s->seek(5);
         $s->write('Z');
 
-        expect($s->getMetadata('uri'))->toBe('php://temp')
+        expect($s->getMetadata('uri'))->toBe(PhpStream::Temp->value)
             ->and((string) $s)->toBe("abc\0\0Z")
             ->and(fn() => Stream::fromString('abc')->seek(0, 99))->toThrow(RuntimeException::class, 'Cannot seek');
     });
@@ -366,7 +386,7 @@ describe('A string stream', function (): void {
         $s = Stream::fromString(str_repeat('a', 2 * 1_024 * 1_024));
         $s->seek(0, SEEK_END);
 
-        expect($s->write('b'))->toBe(1)->and($s->getMetadata('uri'))->toBe('php://temp');
+        expect($s->write('b'))->toBe(1)->and($s->getMetadata('uri'))->toBe(PhpStream::Temp->value);
 
         $s->seek(-2, SEEK_END);
         expect($s->getContents())->toBe('ab');

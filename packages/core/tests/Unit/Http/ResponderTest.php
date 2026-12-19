@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Plumber\Http\Enum\FileMode;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Factory\HttpFactory;
 use Plumber\Http\Message\Response;
 use Plumber\Http\Responder;
@@ -116,6 +118,16 @@ describe('Responder::noContent / redirect', function (): void {
     });
 });
 
+describe('Responder with a Status case', function (): void {
+    it('takes a case wherever it takes a status code', function (): void {
+        $responder = new Responder();
+
+        expect($responder->json(['x' => 1], Status::Created)->getStatusCode())->toBe(201)
+            ->and($responder->text('gone', Status::Gone)->getStatusCode())->toBe(410)
+            ->and($responder->redirect('/next', Status::SeeOther)->getStatusCode())->toBe(303);
+    });
+});
+
 describe('Responder::from', function (): void {
     it('passes responses through untouched', function (): void {
         $response = new Response(418);
@@ -216,8 +228,10 @@ describe('Responder collaborators', function (): void {
                 return $this->inner->createStream($content);
             }
 
-            public function createStreamFromFile(string $filename, string $mode = 'r'): Psr\Http\Message\StreamInterface
-            {
+            public function createStreamFromFile(
+                string $filename,
+                FileMode|string $mode = FileMode::Read,
+            ): Psr\Http\Message\StreamInterface {
                 return $this->inner->createStreamFromFile($filename, $mode);
             }
 

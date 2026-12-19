@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Plumber\Http;
 
+use Plumber\Http\Enum\Method;
 use Plumber\Http\Factory\HttpFactory;
 use Plumber\Http\Internal\InputStream;
 use Plumber\Http\Internal\ServerHeaders;
@@ -30,7 +31,7 @@ final readonly class ServerRequestCreator
     {
         /** @var array<string, mixed> $server */
         $server = $_SERVER;
-        $method = $server['REQUEST_METHOD'] ?? 'GET';
+        $method = $server['REQUEST_METHOD'] ?? Method::Get->value;
         $method = is_string($method) && Headers::isToken($method) ? $method : 'UNKNOWN';
 
         $uri = new ServerUri($this->factory)->from($server);
@@ -61,7 +62,7 @@ final readonly class ServerRequestCreator
         }
 
         // Only a POST has a parsed body to take over: any other method skips the Content-Type lookup and the regex.
-        return $method === 'POST'
+        return $method === Method::Post->value
         && preg_match(
             '#^(?:application/x-www-form-urlencoded|multipart/form-data)\b#i',
             $request->getHeaderLine('Content-Type'),

@@ -6,6 +6,7 @@ namespace Plumber\Http;
 
 use JsonSerializable;
 use LogicException;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Factory\HttpFactory;
 use Plumber\Http\Message\Response;
 use Plumber\Http\Message\Stream;
@@ -50,7 +51,7 @@ final readonly class Responder
      *
      * @throws \JsonException when the data cannot be encoded (INF, NAN, a recursive structure)
      */
-    public function json(mixed $data, int $status = 200, array $headers = []): ResponseInterface
+    public function json(mixed $data, Status|int $status = Status::Ok, array $headers = []): ResponseInterface
     {
         return $this->respond((string) json_encode($data, self::JSON_FLAGS), 'application/json', $status, $headers);
     }
@@ -58,19 +59,21 @@ final readonly class Responder
     /**
      * @param array<string, string|list<string>> $headers
      */
-    public function text(string $text, int $status = 200, array $headers = []): ResponseInterface
+    public function text(string $text, Status|int $status = Status::Ok, array $headers = []): ResponseInterface
     {
         return $this->respond($text, 'text/plain; charset=utf-8', $status, $headers);
     }
 
     public function noContent(): ResponseInterface
     {
-        return $this->responses->createResponse(204);
+        return $this->responses->createResponse(Status::NoContent->value);
     }
 
-    public function redirect(string $location, int $status = 302): ResponseInterface
+    public function redirect(string $location, Status|int $status = Status::Found): ResponseInterface
     {
-        return $this->responses->createResponse($status)->withHeader('Location', $location);
+        return $this->responses
+            ->createResponse($status instanceof Status ? $status->value : $status)
+            ->withHeader('Location', $location);
     }
 
     /**
@@ -101,8 +104,9 @@ final readonly class Responder
     /**
      * @param array<array-key, string|list<string>> $headers a numeric header name arrives as an int key
      */
-    private function respond(string $body, string $contentType, int $status, array $headers): ResponseInterface
+    private function respond(string $body, string $contentType, Status|int $status, array $headers): ResponseInterface
     {
+        $status = $status instanceof Status ? $status->value : $status;
         // With the built-in factories, one Response instead of the three createResponse()->with*() would copy.
         $response =
             $this->responses instanceof HttpFactory && $this->streams instanceof HttpFactory

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Routing;
+namespace Plumber\Routing\Internal;
 
 use Closure;
 use LogicException;
+use Plumber\Container\Container;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Responder;
-use Plumber\Routing\Internal\HandlerPlan;
-use Plumber\Routing\Internal\ParameterCaster;
+use Plumber\Routing\RouteDefinition;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -20,14 +20,18 @@ use WeakMap;
 /**
  * Calls a route handler and turns its return value into a response (Responder::from). Arguments, per parameter:
  * the request by type, the route parameter of that name (cast to the declared int/float/bool/backed enum type,
- * canonical spellings only; a value that doesn't fit is a 404), a class or interface from the container, then the default value, then null.
+ * canonical spellings only; a value that doesn't fit is a 404), a class or interface bound in the container, then the
+ * default value, then an autowired class, then null. Another PSR-11 container can't tell a binding from an autowirable
+ * class, so with one of those has() alone decides.
  *
  * Reflection runs once per handler, not per request: the parameter plan of a closure lives in a WeakMap keyed by
  * the closure (it goes with the closure), that of a controller method under "class::method" of the registered
  * handler. Both are per invoker and bounded by the route table; nothing from a request is a key.
  *
- * @phpstan-import-type Handler from Route
- * @phpstan-import-type Param from Internal\HandlerPlan
+ * @phpstan-import-type Handler from RouteDefinition
+ * @phpstan-import-type Param from HandlerPlan
+ *
+ * @internal
  */
 final class HandlerInvoker
 {
@@ -108,7 +112,9 @@ final class HandlerInvoker
             $arguments[$name] = match (true) {
                 $class !== null && $request instanceof $class => $request,
                 array_key_exists($name, $params) => ParameterCaster::castTo($params[$name], $parameter['cast']),
-                $class !== null && $this->container->has($class) => $this->container->get($class),
+                $class !== null && $this->fromContainer($class, $parameter['hasDefault']) => $this->container->get(
+                    $class,
+                ),
                 $parameter['hasDefault'] => $parameter['lazyDefault']?->getDefaultValue() ?? $parameter['default'],
                 $parameter['nullable'] => null,
                 default => throw new LogicException(
@@ -119,5 +125,15 @@ final class HandlerInvoker
         }
 
         return $arguments;
+    }
+
+    /** The container's own rule (see Container::bound()): a binding wins, then the default, then autowiring. */
+    private function fromContainer(string $class, bool $hasDefault): bool
+    {
+        if ($hasDefault && $this->container instanceof Container) {
+            return $this->container->bound($class);
+        }
+
+        return $this->container->has($class);
     }
 }

@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Log;
+namespace Plumber\Log\Internal;
 
 use ErrorException;
+use Plumber\Http\Enum\Status;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -14,7 +15,9 @@ use Throwable;
  * with a bad value. A deprecation is logged and the request goes on. An uncaught exception and a fatal error at
  * shutdown are logged as critical. The handlers hold only the logger: safe to register once at boot in a worker.
  *
- * Install through App::handlePhpErrors().
+ * App::run() installs it, before the runtime serves the first request.
+ *
+ * @internal
  */
 final readonly class PhpErrors
 {
@@ -66,7 +69,7 @@ final readonly class PhpErrors
 
         // With a handler set PHP no longer answers 500 itself: say so, as LastResort does.
         if (!headers_sent()) {
-            http_response_code(500);
+            http_response_code(Status::InternalServerError->value);
         }
     }
 

@@ -12,6 +12,7 @@
         <testsuite name="core">
             <directory>packages/core/tests/Unit</directory>
             <directory>packages/core/tests/Feature</directory>
+            <directory>packages/core/tests/Arch</directory>
         </testsuite>
         <testsuite name="codegen">
             <directory>packages/codegen/tests/Unit</directory>

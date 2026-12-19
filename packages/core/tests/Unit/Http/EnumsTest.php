@@ -131,4 +131,18 @@ describe('HttpException', function (): void {
             ->and($e->getPrevious())->toBe($previous)
             ->and($e)->toBeInstanceOf(RuntimeException::class);
     });
+
+    it('takes a Status case for its status', function (): void {
+        $e = new HttpException(Status::NotFound, headers: ['X-A' => 'b']);
+
+        expect($e->status)->toBe(404)
+            ->and($e->getCode())->toBe(404)
+            ->and($e->getMessage())->toBe('Not Found')
+            ->and($e->headers)->toBe(['X-A' => 'b']);
+    });
+
+    it('refuses a status outside 400-599', function (Status|int $status, int $code): void {
+        expect(fn() => new HttpException($status))
+            ->toThrow(InvalidArgumentException::class, "An HttpException takes a 4xx or 5xx status, got {$code}.");
+    })->with([[Status::Ok, 200], [Status::Found, 302], [399, 399], [600, 600], [0, 0]]);
 });

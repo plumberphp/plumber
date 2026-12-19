@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Plumber\Routing\Internal;
 
-use Plumber\Routing\Route;
+use Plumber\Routing\RouteDefinition;
 use Plumber\Routing\ValueObject\RouteMatch;
 
 /**
@@ -13,7 +13,7 @@ use Plumber\Routing\ValueObject\RouteMatch;
  *
  * @internal
  *
- * @phpstan-type Entry array{int, Route}
+ * @phpstan-type Entry array{int, RouteDefinition}
  */
 final readonly class Partition
 {

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Middleware;
+namespace Plumber\Middleware\Internal;
 
 use Closure;
 use Override;
-use Plumber\Routing\Route;
+use Plumber\Routing\RouteDefinition;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -17,7 +17,9 @@ use Psr\Http\Server\RequestHandlerInterface;
  * Runs the middleware in order, then the final handler. Immutable, and linked once at construction: each node holds its
  * middleware and the node after it, so handling a request allocates nothing.
  *
- * @phpstan-import-type MiddlewareSpec from Route
+ * @phpstan-import-type MiddlewareSpec from RouteDefinition
+ *
+ * @internal
  */
 final readonly class Pipeline implements RequestHandlerInterface
 {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Plumber\Tests\Unit\Container;
 
+use DateTimeZone;
 use Plumber\Container\Container;
 use Plumber\Container\Exception\ContainerException;
 use Plumber\Container\Exception\NotFoundException;
@@ -140,6 +141,14 @@ final class PrivateConstructor
 }
 
 final class ContractImpl implements Contract {}
+
+final class ZoneDefault
+{
+    public function __construct(
+        public readonly Plain $plain,
+        public readonly DateTimeZone $zone = new DateTimeZone('UTC'),
+    ) {}
+}
 
 final class ObjectDefaultThenDependency
 {
@@ -579,7 +588,40 @@ describe('constructor plans', function (): void {
             ->and($first->n)
             ->toBe(7)
             ->and($first->plain)
+            ->toBeNull();
+
+        $plain = new Plain();
+        $container->instance(Plain::class, $plain);
+
+        expect($container->get(ObjectDefaultThenDependency::class)->plain)->toBe($plain);
+    });
+
+    it('gives a class-typed parameter its binding, else its default, else an autowired instance', function (): void {
+        $container = new Container();
+        $zone = $container->get(ZoneDefault::class);
+
+        expect($zone->zone->getName())
+            ->toBe('UTC')
+            ->and($zone->plain)
             ->toBeInstanceOf(Plain::class);
+
+        $container->set(DateTimeZone::class, static fn(): DateTimeZone => new DateTimeZone('Europe/Budapest'));
+
+        expect($container->get(ZoneDefault::class)->zone->getName())->toBe('Europe/Budapest');
+    });
+
+    it('tells a binding from an autowirable class', function (): void {
+        $container = new Container();
+        $container->set('id', static fn(): Plain => new Plain());
+
+        expect($container->bound('id'))
+            ->toBeTrue()
+            ->and($container->bound(Container::class))
+            ->toBeTrue()
+            ->and($container->bound(Plain::class))
+            ->toBeFalse()
+            ->and($container->has(Plain::class))
+            ->toBeTrue();
     });
 
     it('keeps failing for a class that cannot be autowired', function (): void {
@@ -599,7 +641,7 @@ describe('constructor plans', function (): void {
         $container = new Container();
         $kept = new Plain();
         $instance = new Plain();
-        $other = new Plain();
+        $other = static fn(): Plain => new Plain();
         $container->instance('kept', $kept);
         $container->set('defined', static fn(): Plain => $instance);
         $container->factory('fresh', static fn(): Plain => new Plain());
@@ -608,20 +650,68 @@ describe('constructor plans', function (): void {
 
         expect($container->get('kept'))->toBe($kept)
             ->and($container->get('defined'))->toBe($instance)
-            ->and($container->get('fresh'))->not->toBe($other)
-            ->and($container->get('new'))->toBe($other)
+            ->and($container->get('fresh'))->not->toBe($container->get('fresh'))
+            ->and($container->get('new'))->toBeInstanceOf(Plain::class)
             ->and($container->has('new'))->toBeTrue();
+    });
+
+    it('registers fallback instances only for ids without a binding, and lets a later binding replace them', function (): void {
+        $container = new Container();
+        $kept = new Plain();
+        $defined = new Plain();
+        $default = new Plain();
+        $container->instance('kept', $kept);
+        $container->set('defined', static fn(): Plain => $defined);
+
+        $container->fallbackInstances([
+            'kept' => $default,
+            'defined' => $default,
+            'new' => $default,
+            Container::class => $default,
+        ]);
+
+        expect($container->get('kept'))->toBe($kept)
+            ->and($container->get('defined'))->toBe($defined)
+            ->and($container->get('new'))->toBe($default)
+            ->and($container->get(Container::class))->toBe($container);
+
+        $replacement = new Plain();
+        $container->set('new', static fn(): Plain => $replacement);
+
+        expect($container->get('new'))->toBe($replacement);
+    });
+
+    it('builds a fallback lazily, once, with the container', function (): void {
+        $container = new Container();
+        $container->instance('name', 'logger');
+        $built = 0;
+        $container->fallback([
+            'service' => static function (Container $c) use (&$built): string {
+                ++$built;
+
+                return 'built for ' . $c->get('name');
+            },
+        ]);
+
+        expect($built)->toBe(0);
+
+        expect($container->get('service'))
+            ->toBe('built for logger')
+            ->and($container->get('service'))
+            ->toBe('built for logger')
+            ->and($built)
+            ->toBe(1);
     });
 
     it('lets a binding made after a fallback replace it', function (): void {
         $container = new Container();
-        $container->fallback([Contract::class => new class implements Contract {}]);
+        $container->fallback([Contract::class => static fn(): Contract => new class implements Contract {}]);
         $replacement = new class implements Contract {};
         $container->instance(Contract::class, $replacement);
 
         expect($container->get(Contract::class))->toBe($replacement);
 
-        $container->fallback([Contract::class => new class implements Contract {}]);
+        $container->fallback([Contract::class => static fn(): Contract => new class implements Contract {}]);
         $container->set(Contract::class, static fn(): Contract => new class implements Contract {});
 
         expect($container->get(Contract::class))->not->toBe($replacement);

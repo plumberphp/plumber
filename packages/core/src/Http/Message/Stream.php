@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Plumber\Http\Message;
 
 use InvalidArgumentException;
+use Plumber\Http\Enum\FileMode;
 use Plumber\Http\Internal\StreamIo;
 use Psr\Http\Message\StreamInterface;
 use ReflectionClass;
@@ -45,6 +46,12 @@ final class Stream implements StreamInterface
     /** Where php://temp moves its content to a file; a string stream grown past it does the same. */
     private const int MEMORY_LIMIT = 2 * 1_024 * 1_024;
 
+    /** The fopen() mode letters that open a stream for reading: `r`, or `+` after any letter. */
+    private const string READ_LETTERS = 'r+';
+
+    /** The fopen() mode letters that open a stream for writing: `w`, `a`, `x`, `c`, or `+` after `r`. */
+    private const string WRITE_LETTERS = 'waxc+';
+
     /** @var resource|null */
     private $resource;
 
@@ -78,8 +85,10 @@ final class Stream implements StreamInterface
 
         $this->resource = $resource;
         $this->seekable = $meta['seekable'];
-        $this->readable = strpbrk($mode, characters: 'r+') !== false;
-        $this->writable = strpbrk($mode, characters: 'waxc+') !== false;
+        // Any open stream resource gets here, its mode whatever opened it chose (`w+b` for php://temp, `r+` for a
+        // socket, `rb+`): more than FileMode's cases, so the letters decide.
+        $this->readable = strpbrk($mode, characters: self::READ_LETTERS) !== false;
+        $this->writable = strpbrk($mode, characters: self::WRITE_LETTERS) !== false;
     }
 
     /**
@@ -94,18 +103,15 @@ final class Stream implements StreamInterface
     }
 
     /**
-     * @throws InvalidArgumentException for an invalid mode
+     * Opens a file, or one of PHP's own streams (`PhpStream::Temp->value`), as $mode says.
+     *
      * @throws RuntimeException when the file cannot be opened
      */
-    public static function fromFile(string $filename, string $mode = 'r'): self
+    public static function fromFile(string $filename, FileMode $mode = FileMode::Read): self
     {
-        if (preg_match('/^[rwaxc][bt+]*$/D', $mode) !== 1) {
-            throw new InvalidArgumentException(sprintf('Invalid stream mode "%s".', $mode));
-        }
-
         $resource = StreamIo::attempt(
-            static fn(): mixed => fopen($filename, $mode),
-            sprintf('Cannot open "%s" with mode "%s".', $filename, $mode),
+            static fn(): mixed => fopen($filename, $mode->value),
+            sprintf('Cannot open "%s" with mode "%s".', $filename, $mode->value),
         );
 
         return new self($resource);

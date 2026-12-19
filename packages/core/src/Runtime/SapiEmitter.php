@@ -6,6 +6,7 @@ namespace Plumber\Runtime;
 
 use InvalidArgumentException;
 use Override;
+use Plumber\Http\Enum\Status;
 use Plumber\Runtime\Contract\EmitterInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\StreamInterface;
@@ -54,7 +55,11 @@ final readonly class SapiEmitter implements EmitterInterface
         }
 
         $status = $response->getStatusCode();
-        $bodiless = $status < 200 || $status === 204 || $status === 205 || $status === 304;
+        $bodiless =
+            $status < 200
+            || $status === Status::NoContent->value
+            || $status === Status::ResetContent->value
+            || $status === Status::NotModified->value;
 
         // Checked before the first header(): once the headers are out, a body that cannot be read would leave the
         // handler's headers (a Set-Cookie) on a response that fails, and LastResort could no longer answer 500.
@@ -70,7 +75,7 @@ final readonly class SapiEmitter implements EmitterInterface
             // (RFC 9110 §8.6) must not announce one; a 304 may keep the Content-Length of what it stands for.
             if (
                 strcasecmp($name, 'Transfer-Encoding') === 0
-                || $bodiless && $status !== 304 && strcasecmp($name, 'Content-Length') === 0
+                || $bodiless && $status !== Status::NotModified->value && strcasecmp($name, 'Content-Length') === 0
             ) {
                 continue;
             }

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Plumber\Http\Enum\PhpStream;
 use Plumber\Http\Internal\InputStream;
 use Plumber\Tests\Support\FakePhpInput;
 
@@ -13,7 +14,7 @@ describe('InputStream', function (): void {
         expect($stream->isReadable())->toBeTrue()
             ->and($stream->isWritable())->toBeFalse()
             ->and($stream->isSeekable())->toBeTrue()
-            ->and($stream->getMetadata('uri'))->toBe('php://input')
+            ->and($stream->getMetadata('uri'))->toBe(PhpStream::Input->value)
             ->and($stream->tell())->toBe(0)
             ->and($stream->read(10))->toBe('')
             ->and($stream->eof())->toBeTrue()

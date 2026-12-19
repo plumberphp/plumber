@@ -3,23 +3,19 @@ name: plumber-php
 description: Builds JSON APIs with the plumberphp/core micro-framework (PHP 8.5, PSR-7/11/14/15/17). Use when writing or reviewing a Plumber PHP app's bootstrap.php, routes, controllers, handlers, middleware, container bindings, extensions or entry scripts; or when adding a dependency to a class. Each installed plumberphp/* package ships its own skill (plumberphp/events, plumberphp/database, plumberphp/frankenphp, plumberphp/codegen, plumberphp/mcp, plumberphp/rabbitmq, plumberphp/redis).
 metadata:
   author: Nandor Dudas
-  version: '2026.12.14'
+  version: '2026.12.18'
 ---
 
 # plumber-php
 
-A Plumber PHP app is a **composition root** plus small classes that ask for what they need:
+A Plumber PHP app is `bootstrap.php` (the **composition root**: the only file that names concrete classes; it
+creates the `Container` and the `App`, binds interfaces, registers middleware, routes and extensions, and returns
+`$app`) plus small classes that declare their dependencies as constructor parameters typed with interfaces. The
+container builds them (**autowiring**). Entry scripts only pick a **runtime**: `public/index.php` calls
+`$app->run()` (`SapiRuntime`), a FrankenPHP `worker.php` `$app->run(new FrankenPhpWorkerRuntime())`. `run()` also
+routes PHP warnings and fatals to the logger and checks the route table at boot.
 
-- `bootstrap.php` is the **composition root**: the only file that names concrete classes. It creates the
-  `Container` and the `App`, binds interfaces, registers middleware (`JsonBodyParser` for JSON bodies), routes
-  and listeners, and returns `$app`.
-- Everything else (controllers, use cases, middleware, listeners, repositories) declares its dependencies
-  as **constructor parameters** typed with interfaces. The container builds it (**autowiring**).
-- Entry scripts only pick a **runtime**, the part that reads the request and sends the response:
-  `public/index.php` runs `new SapiRuntime()->run(require dirname(__DIR__) . '/bootstrap.php')`, a FrankenPHP
-  `worker.php` runs `FrankenPhpWorkerRuntime`.
-
-Expected failures are `Result` values (plumberphp/result-php); defects throw.
+Expected failures are `Result` values (plumberphp/result-php); defects throw. Guide: https://plumberphp.dev/
 
 ## A whole app
 
@@ -45,73 +41,53 @@ return $app;
 
 ```php
 // public/index.php
-use Plumber\Runtime\SapiRuntime;
+use Plumber\App;
 
-require dirname(__DIR__) . '/vendor/autoload.php';
-
-new SapiRuntime()->run(require dirname(__DIR__) . '/bootstrap.php');
+/** @var App $app */
+$app = require dirname(__DIR__) . '/bootstrap.php';
+$app->run();
 ```
 
-Read the references when the task needs them:
-
-- [references/api.md](references/api.md): App, routing syntax, handler arguments and return values,
-  Responder, HttpException, middleware, container, extensions, runtimes. Read it before using an API you
-  haven't used in this session.
-- Packages: the `plumber-events`, `plumber-database`, `plumber-frankenphp`, `plumber-codegen`, `plumber-mcp`,
-  `plumber-rabbitmq` and `plumber-redis` skills, shipped in each package's `skills/` folder.
-
-## Ask the running app
-
-When `plumberphp/mcp` is installed and its server is connected, ask the app instead of guessing from
-source: the `plumber-mcp` skill says which tool answers what.
+Read [references/api.md](references/api.md) before using an API you haven't used in this session, and
+[references/testing.md](references/testing.md) for runtimes, worker loops and service doubles. Each installed
+package ships its own skill (`plumber-events`, `plumber-database`, `plumber-frankenphp`, `plumber-codegen`,
+`plumber-mcp`, `plumber-rabbitmq`, `plumber-redis`). When `plumberphp/mcp` is connected, ask the running app
+instead of guessing from source (`plumber-mcp`).
 
 ## Adding a dependency to a class
 
-1. **Add a constructor parameter** typed with the narrowest interface that does the job:
-   `RouterInterface` for URLs, `EventDispatcherInterface` for events (with `plumberphp/events`), `Responder` for responses,
-   `LoggerInterface` for logs, your own `FooRepositoryInterface` for storage.
+1. **Add a constructor parameter** typed with the narrowest interface that does the job (`RouterInterface` for URLs,
+   `EventDispatcherInterface`, `Responder`, `LoggerInterface`, your own `FooRepositoryInterface`).
 2. **Bind it in bootstrap.php** if it is an interface or needs configuration:
-   `$container->set(FooInterface::class, static fn(Container $c): FooInterface => …)`.
-   A concrete class whose parameters are all resolvable needs no binding: it is autowired.
-3. **Optional dependency**: `?FooInterface $foo = null` gets the binding if there is one, else `null`. This
-   works for interfaces only: a concrete class is always built, so one the container cannot build fails
-   instead of becoming `null`.
+   `$container->set(FooInterface::class, static fn(Container $c): FooInterface => …)`. A concrete class whose
+   parameters are all resolvable needs no binding.
+3. **Optional dependency**: `?FooInterface $foo = null` gets the binding if there is one, else `null`. Interfaces
+   only: a concrete class is always built, so one the container can't build fails instead of becoming `null`.
 
-Done when: the class reads its dependencies from properties set by its constructor, and every
-interface it asks for is bound in bootstrap.php.
-
-The container stays in bootstrap.php. There is no `Container::getInstance()`; a class that stores the
-container or the `App` and pulls services out of it hides its dependencies and makes tests build the
-whole app. Inject `ContainerInterface` only into code whose job is turning class names into objects (a
-plugin loader, a dispatcher), as core's `LazyMiddleware` does. Tests use `$app->container` from
-outside.
-
-A service that is expensive to build and used by few requests can return a lazy proxy
-(`ReflectionClass::newLazyProxy()`) from its `set()` factory; see `references/api.md`. Stateless
-singletons only.
+The container stays in bootstrap.php: no `Container::getInstance()`, no class that stores the container or the
+`App` to pull services out. Inject `ContainerInterface` only into code whose job is turning class names into
+objects (a plugin loader, as core's `LazyMiddleware` does). Tests use `$app->container` from outside. A costly
+service few requests use can return a lazy proxy from its `set()` factory (`references/api.md`).
 
 ## Writing an endpoint
 
 1. **Route it.** Attribute routes on a controller method, registered with `$app->controllers(…)`, or
-   `$app->get('/path', $handler)` in bootstrap.php. Constrain placeholders: `{id:\d+}`.
-2. **Take arguments by name and type.** Route parameters by name, cast to the declared type
-   (`int $id`; a value that doesn't fit is a 404). The request as `ServerRequestInterface`. Any service
-   the container has, per call.
-   Don't pass the body or query on as an `array`: parse it once, at the controller, into a value object
-   (`NewUser::fromInput($body)`, a `Result<NewUser, InvalidInput>`) and give that to the use case or repository.
-   An `array` parameter is for data that really is a map (JSON payloads, headers, SQL params).
-3. **Return the response.** An array or `JsonSerializable` becomes 200 JSON, a string 200 text, `null`
-   204, a `ResponseInterface` passes through. A `Result` is refused (a 500, logged): map it with `->match()`.
-   Use `Responder` for another status or headers.
-4. **Answer expected failures.** Domain code returns `Result` with typed errors; the controller turns each
-   error type into a status with `->match()` and a `match (true)` over the error classes.
-   `throw new HttpException(404, '…')` (`Plumber\Http\Exception\HttpException`) works from anywhere in the
-   pipeline. Any other exception is a 500, logged, with no details sent to the client (unless `debug: true`).
+   `$app->get('/path', $handler)`. Constrain placeholders: `{id:\d+}`.
+2. **Take arguments by name and type**: route parameters by name, cast to the declared type (a value that doesn't
+   fit is a 404), the request as `ServerRequestInterface`, any container service. Parse a body or query once, in
+   the controller, into a value object (`NewUser::fromInput($body)`, a `Result<NewUser, InvalidInput>`); an `array`
+   parameter is for data that really is a map.
+3. **Return the response.** An array or `JsonSerializable` is 200 JSON, a string 200 text, `null` 204, a
+   `ResponseInterface` passes through. A `Result` is refused (a 500, logged): map it with `->match()`. `Responder`
+   gives another status or headers.
+4. **Answer expected failures.** Domain code returns `Result` with typed errors; the controller maps each error
+   class to a status. `throw new HttpException(Status::NotFound, '…')` (`Plumber\Http\Exception\HttpException`) works from
+   anywhere in the pipeline. Any other exception is a 500, logged, with no details sent (unless `debug: true`).
 
 **A controller with a `Result` and its error path:**
 
 ```php
-use Plumber\{Http\Enum\Method, Http\Responder, Routing\Attribute\Route, Routing\Contract\RouterInterface};
+use Plumber\{Http\Enum\Method, Http\Enum\Status, Http\Responder, Routing\Attribute\Route, Routing\Contract\RouterInterface};
 
 final readonly class UserController
 {
@@ -126,7 +102,7 @@ final readonly class UserController
     {
         return $this->users->find($id)->match(
             ok: fn(User $user) => $this->respond->json($user),
-            err: fn(UserNotFound $e) => $this->respond->json(['error' => "User {$e->id} not found."], 404),
+            err: fn(UserNotFound $e) => $this->respond->json(['error' => "User {$e->id} not found."], Status::NotFound),
         );
     }
 
@@ -134,40 +110,23 @@ final readonly class UserController
     public function store(ServerRequestInterface $request, RegisterUser $register): ResponseInterface
     {
         return NewUser::fromInput((array) $request->getParsedBody())->andThen($register)->match(
-            ok: fn(User $user) => $this->respond->json($user, 201, [
+            ok: fn(User $user) => $this->respond->json($user, Status::Created, [
                 'location' => $this->router->url('users.show', ['id' => $user->id]),
             ]),
             err: fn(InvalidInput|EmailTaken $e) => match (true) {
-                $e instanceof InvalidInput => $this->respond->json(['errors' => $e->errors], 422),
-                $e instanceof EmailTaken => $this->respond->json(['error' => 'Already registered.'], 409),
+                $e instanceof InvalidInput => $this->respond->json(['errors' => $e->errors], Status::UnprocessableContent),
+                $e instanceof EmailTaken => $this->respond->json(['error' => 'Already registered.'], Status::Conflict),
             },
         );
     }
 }
 ```
 
-`GET /users/9` for a missing user answers `404 {"error":"User 9 not found."}`; `GET /users/abc` fails `\d+` and
-answers `404 {"error":"Not Found"}`; `DELETE /users/1` answers `405` with an `Allow` header.
+`GET /users/9` for a missing user answers `404 {"error":"User 9 not found."}`; `/users/abc` fails `\d+`: `404
+{"error":"Not Found"}`; `DELETE /users/1`: `405` with `Allow`.
 
-**Reading the query string and validating it:**
-
-```php
-use Plumber\Http\Exception\HttpException;
-
-$app->get('/users', static function (ServerRequestInterface $request): array {
-    $query = $request->getQueryParams();
-    $limit = filter_var($query['limit'] ?? 20, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);
-
-    if ($limit === false) {
-        throw new HttpException(422, 'limit must be an integer from 1 to 100.');
-    }
-
-    return ['limit' => $limit, 'after' => (int) ($query['after'] ?? 0)];
-});
-```
-
-`GET /users?limit=5&after=10` answers `200 {"limit":5,"after":10}`; `?limit=500` answers
-`422 {"error":"limit must be an integer from 1 to 100."}`.
+**Query string**: `$request->getQueryParams()`; validate it in the handler and `throw new HttpException(Status::UnprocessableContent, '…')` for
+a bad value (`?limit=500` answers `422 {"error":"…"}`).
 
 ## Middleware
 
@@ -175,6 +134,7 @@ Plain PSR-15. It either answers itself (a **short-circuit**) or calls `$handler-
 response. Per-request data goes on the request with `withAttribute()`:
 
 ```php
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use Psr\Http\Server\MiddlewareInterface;
 
@@ -186,7 +146,7 @@ final readonly class RequireApiKey implements MiddlewareInterface
     {
         // An empty key (API_KEY unset) refuses every request: it must not accept one that sends no header.
         if ($this->apiKey === '' || !hash_equals($this->apiKey, $request->getHeaderLine('x-api-key'))) {
-            throw new HttpException(401, 'Missing or wrong API key.'); // short-circuit
+            throw new HttpException(Status::Unauthorized, 'Missing or wrong API key.'); // short-circuit
         }
 
         return $handler->handle($request);
@@ -200,8 +160,7 @@ $app->group('/admin', static function (Router $routes): void {
 }, middleware: [RequireApiKey::class]);
 ```
 
-`GET /admin/stats` answers `401 {"error":"Missing or wrong API key."}` without the header, `200` with it. Global
-middleware (`$app->middleware(…)`) wraps every route; group and route middleware wrap only theirs.
+`GET /admin/stats` answers `401` without the header, `200` with it.
 
 ## Test an endpoint
 
@@ -224,8 +183,7 @@ it('creates a user', function (): void {
 });
 ```
 
-Swap a service for the test with `$app->container->set(…)` before the first request: the latest registration
-of an id wins.
+Swap a service with `$app->container->set(…)` before the first request (the latest registration of an id wins):
 
 ```php
 it('answers 404 for a missing user', function (): void {
@@ -242,53 +200,36 @@ it('answers 404 for a missing user', function (): void {
 `createServerRequest()` does not read the query string of the URI: add it with
 `->withQueryParams(['limit' => '5'])`. The runtime does that itself from `$_GET`.
 
-Testing a runtime, a worker loop or a service double: [references/testing.md](references/testing.md).
-
-## Worker mode
-
-Code must be safe when the app boots once and serves many requests: long-lived objects keep no
-per-request state. With `plumberphp/frankenphp` installed, the `plumber-frankenphp` skill has the rules.
-
 ## Review checklist
 
-- [ ] Concrete classes are named only in bootstrap.php; other classes depend on interfaces.
-- [ ] Each class gets services through its constructor or handler parameters, not from a stored
-      container or `App`.
-- [ ] Configuration (keys, DSNs, limits) reaches a class through a `set()` factory reading the
-      environment, not through `getenv()` inside the class.
-- [ ] Expected failures are `Result` errors mapped to statuses in the controller; `HttpException` only
-      for an answer the client should see; nothing returns an internal exception message.
-- [ ] Route placeholders are constrained where the type allows (`{id:\d+}`), and more specific routes
-      are registered before the catch-alls they overlap.
-- [ ] Long-lived objects keep no per-request state.
-- [ ] `mago analyze`, `mago lint` and the tests pass.
+- Concrete classes are named only in bootstrap.php; services arrive through constructor or handler parameters.
+- Configuration (keys, DSNs) reaches a class through a `set()` factory, not `getenv()` inside the class.
+- Expected failures are `Result` errors mapped to statuses in the controller; no internal exception message is
+  returned. Long-lived objects keep no per-request state (`plumber-frankenphp`).
 
 ## Gotchas
 
-- **First match wins**: register `/users/me` before `/users/{id}`.
-- **A class-typed parameter with a default is still autowired**: `DateTimeZone $tz = new
-  DateTimeZone('UTC')` makes the container try to build a `DateTimeZone` and fail. Bind such a class
-  with a factory.
-- **A nullable interface parameter without a default needs a binding**: `?FooInterface $foo` is an error
-  when unbound (a concrete class is autowired); write `?FooInterface $foo = null`.
-- **Configuration can't be autowired**: a class taking a `string $apiKey` needs a `set()` factory.
-- **JSON bodies need `JsonBodyParser`**: `$request->getParsedBody()` is `null` for an `application/json`
-  request until bootstrap.php registers `$app->middleware(JsonBodyParser::class)`. Without it the endpoint
-  above reads an empty array.
-- **Group and route middleware never see a 404 or 405**: they run after routing matched. Register middleware
-  that must see every request (a request id, access log) with `$app->middleware()`.
-- **Middleware order**: `$app->middleware(A::class, B::class)` runs A outside B. Error handling wraps
-  global middleware; routing runs after it.
-- **Error responses skip global middleware**: a 404, an `HttpException` or a 500 unwinds past
-  `$app->middleware()` layers, so their headers are missing. Headers every response needs (CORS, a request id)
-  go in `$app->outerMiddleware()`, which runs outside error handling; it must not throw.
-- **Route parameters arrive percent-decoded and client-controlled**: any parameter, not only a catch-all, can
-  hold `/`, `..` and NUL (`%2F`, `%2e%2e`, `%00`). Before using one as a file path, resolve it with `realpath()`
-  and check the base directory prefix, or constrain it: `{id:[A-Za-z0-9_-]+}`.
-- **Write a route path the way a request carries it**: literals percent-encoded (`/caf%C3%A9`, not `/café`),
-  parameter names starting with a letter or an underscore. A literal with a space, non-ASCII, a stray `%`, or a
-  `{` / `}` outside a placeholder throws `InvalidArgumentException` at registration, as does a broken
-  constraint.
-- **`#[Route]` is `Plumber\Routing\Attribute\Route`**, not `Plumber\Routing\Route` (the registered route): with
-  the wrong import `controllers()` throws `LogicException`, and a controller with no `#[Route]` method too.
+- **First match wins**: register `/users/me` before `/users/{id}`. A route that repeats an earlier one's method and
+  path pattern, or its name, is never reached: `$app->run()` throws `LogicException` at boot.
+- **Autowiring order** per constructor parameter: a binding, then the default, then an autowirable class, then
+  `null` for a nullable builtin, else an error. So `DateTimeZone $tz = new DateTimeZone('UTC')` keeps UTC until
+  something binds `DateTimeZone`. `?FooInterface $foo` without a default and unbound is an error: write `= null`.
+  A `string $apiKey` can't be autowired: the class needs a `set()` factory.
+- **Bind yours before `extend()`**: an extension binds its services with `fallback()`, which skips an id that
+  already has a binding. Bound after, yours replaces the binding but not what the extension already built from it.
+- **JSON bodies need `JsonBodyParser`**: `getParsedBody()` is `null` for `application/json` until bootstrap.php
+  registers `$app->middleware(JsonBodyParser::class)`.
+- **Group and route middleware never see a 404 or 405** (they run after routing). Middleware that must see every
+  request (a request id, access log) goes in `$app->middleware()`.
+- **Middleware order**: `$app->middleware(A::class, B::class)` runs A outside B. Error responses (a 404, an
+  `HttpException`, a 500) skip global middleware, so their headers are missing. Headers every response needs (CORS,
+  a request id) go in `$app->outerMiddleware()`, which runs outside error handling and must not throw.
+- **Route parameters arrive percent-decoded and client-controlled**: any parameter can hold `/`, `..` and NUL.
+  Before using one as a file path, `realpath()` it and check the base directory, or constrain it:
+  `{id:[A-Za-z0-9_-]+}`.
+- **Write a route path the way a request carries it**: literals percent-encoded (`/caf%C3%A9`), parameter names
+  starting with a letter or underscore. A space, non-ASCII, a stray `%`, or a `{` / `}` outside a placeholder throws
+  `InvalidArgumentException` at registration.
+- **`#[Route]` is `Plumber\Routing\Attribute\Route`**, not `Plumber\Routing\RouteDefinition` (the registered
+  route): a controller with no `#[Route]` method makes `controllers()` throw `LogicException`.
 - **`GET` routes answer `HEAD`**; a known path with another method answers 405 with `Allow`.

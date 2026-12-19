@@ -6,6 +6,7 @@ namespace Plumber\Middleware;
 
 use JsonException;
 use Override;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Internal\InputStream;
 use Psr\Http\Message\ResponseInterface;
@@ -61,17 +62,21 @@ final readonly class JsonBodyParser implements MiddlewareInterface
                 flags: JSON_THROW_ON_ERROR | JSON_BIGINT_AS_STRING,
             );
         } catch (JsonException $e) {
-            throw new HttpException(400, 'Malformed or too deeply nested JSON request body.', previous: $e);
+            throw new HttpException(
+                Status::BadRequest,
+                'Malformed or too deeply nested JSON request body.',
+                previous: $e,
+            );
         }
 
         if (!is_array($data)) {
-            throw new HttpException(400, 'The JSON request body must be an object or an array.');
+            throw new HttpException(Status::BadRequest, 'The JSON request body must be an object or an array.');
         }
 
         // 1e999 decodes to INF, which no JSON response can carry back.
         array_walk_recursive($data, static function (mixed $value): void {
             if (is_float($value) && !is_finite($value)) {
-                throw new HttpException(400, 'The JSON request body holds a number out of range.');
+                throw new HttpException(Status::BadRequest, 'The JSON request body holds a number out of range.');
             }
         });
 
@@ -135,13 +140,13 @@ final readonly class JsonBodyParser implements MiddlewareInterface
     {
         $declared = self::declared($request);
         if ($declared !== null && $declared > $this->maxBytes) {
-            throw new HttpException(413, 'The request body is too large.');
+            throw new HttpException(Status::ContentTooLarge, 'The request body is too large.');
         }
 
         $json = $body->readUpTo($this->maxBytes + 1);
 
         return $json !== null && strlen($json) > $this->maxBytes
-            ? throw new HttpException(413, 'The request body is too large.')
+            ? throw new HttpException(Status::ContentTooLarge, 'The request body is too large.')
             : $json;
     }
 
@@ -157,7 +162,7 @@ final readonly class JsonBodyParser implements MiddlewareInterface
         $size = $body->getSize();
         $size = $size !== null && $size > 0 ? $size : self::declared($request);
         if ($size !== null && $size > $this->maxBytes) {
-            throw new HttpException(413, 'The request body is too large.');
+            throw new HttpException(Status::ContentTooLarge, 'The request body is too large.');
         }
 
         // One byte more than expected: a body longer than it claimed shows at once, and is still bounded below.
@@ -172,6 +177,8 @@ final readonly class JsonBodyParser implements MiddlewareInterface
             $json .= $chunk;
         }
 
-        return strlen($json) > $this->maxBytes ? throw new HttpException(413, 'The request body is too large.') : $json;
+        return strlen($json) > $this->maxBytes
+            ? throw new HttpException(Status::ContentTooLarge, 'The request body is too large.')
+            : $json;
     }
 }

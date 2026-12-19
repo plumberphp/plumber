@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 use Plumber\Http\Enum\Method;
 use Plumber\Routing\Internal\PathCompiler;
-use Plumber\Routing\Route;
+use Plumber\Routing\RouteDefinition;
 
-function plumberRouteFor(string $path, Method|array $methods = Method::Get): Route
+function plumberRouteFor(string $path, Method|array $methods = Method::Get): RouteDefinition
 {
-    return new Route(is_array($methods) ? $methods : [$methods], $path, static fn() => null);
+    return new RouteDefinition(is_array($methods) ? $methods : [$methods], $path, static fn() => null);
 }
 
-describe('Route', function (): void {
+describe('RouteDefinition', function (): void {
     it('compiles a static route only when its regex is asked for', function (): void {
         $route = plumberRouteFor('/about');
-        $raw = new ReflectionProperty(Route::class, 'compiledPath');
+        $raw = new ReflectionProperty(RouteDefinition::class, 'compiledPath');
 
         expect($route->isStatic)->toBeTrue()
             ->and($raw->getRawValue($route))->toBeNull()
@@ -25,7 +25,7 @@ describe('Route', function (): void {
 
     it('exposes what it was built with', function (): void {
         $handler = static fn() => 1;
-        $route = new Route([Method::Get, Method::Post], '/x', $handler, ['mw']);
+        $route = new RouteDefinition([Method::Get, Method::Post], '/x', $handler, ['mw']);
 
         expect($route->methods)->toBe([Method::Get, Method::Post])
             ->and($route->path)->toBe('/x')
@@ -42,7 +42,7 @@ describe('Route', function (): void {
 
     it('accumulates middleware after the ones it was built with', function (): void {
         $closure = static fn() => null;
-        $route = new Route([Method::Get], '/x', static fn() => null, ['group']);
+        $route = new RouteDefinition([Method::Get], '/x', static fn() => null, ['group']);
 
         expect($route->middleware('a', $closure))->toBe($route)
             ->and($route->middleware('b'))->toBe($route)

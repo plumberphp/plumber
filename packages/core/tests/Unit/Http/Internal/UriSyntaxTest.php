@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Plumber\Http\Enum\FileMode;
 use Plumber\Http\Internal\StreamIo;
 use Plumber\Http\Internal\UriSyntax;
 
@@ -131,7 +132,7 @@ describe('StreamIo::attempt', function (): void {
     });
 
     it('turns warnings into exceptions that carry the PHP message', function (): void {
-        expect(fn() => StreamIo::attempt(static fn(): mixed => fopen('/definitely/not/here', 'r'), 'Cannot open.'))
+        expect(fn() => StreamIo::attempt(static fn(): mixed => fopen('/definitely/not/here', FileMode::Read->value), 'Cannot open.'))
             ->toThrow(RuntimeException::class, 'Cannot open. fopen(/definitely/not/here)');
     });
 
@@ -145,7 +146,7 @@ describe('StreamIo::attempt', function (): void {
 
         try {
             try {
-                StreamIo::attempt(static fn(): mixed => fopen('/definitely/not/here', 'r'), 'x');
+                StreamIo::attempt(static fn(): mixed => fopen('/definitely/not/here', FileMode::Read->value), 'x');
             } catch (RuntimeException) {
             }
 

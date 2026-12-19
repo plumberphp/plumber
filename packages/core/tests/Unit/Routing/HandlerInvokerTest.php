@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace Plumber\Tests\Unit\Routing;
 
 use Closure;
+use DateTimeZone;
 use LogicException;
 use Plumber\Container\Container;
 use Plumber\Container\Exception\NotFoundException;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Message\ServerRequest;
 use Plumber\Http\Responder;
-use Plumber\Routing\HandlerInvoker;
+use Plumber\Routing\Internal\HandlerInvoker;
+use Plumber\Tests\Support\ArrayContainer;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use ReflectionProperty;
@@ -162,6 +164,35 @@ describe('HandlerInvoker', function (): void {
         }, plumberRequest(), []);
 
         expect($got)->toBe([null, 5, 'kept', null]);
+    });
+
+    it('gives a class-typed parameter its binding, else its default, else an autowired instance', function (): void {
+        $container = new Container();
+        $handler = static fn(Clock $clock, DateTimeZone $zone = new DateTimeZone('UTC')): array => [
+            $clock->now(),
+            $zone->getName(),
+        ];
+
+        expect((string) plumberInvoker($container)->invoke($handler, plumberRequest(), [])->getBody())->toBe('["noon","UTC"]');
+
+        $container->set(DateTimeZone::class, static fn(): DateTimeZone => new DateTimeZone('Europe/Budapest'));
+
+        expect((string) plumberInvoker($container)->invoke($handler, plumberRequest(), [])->getBody())->toBe(
+            '["noon","Europe/Budapest"]',
+        );
+    });
+
+    it('asks another PSR-11 container through has(), which cannot tell a binding from autowiring', function (): void {
+        $zone = new DateTimeZone('Asia/Tokyo');
+        $invoker = new HandlerInvoker(new ArrayContainer([DateTimeZone::class => $zone]), new Responder());
+
+        $response = $invoker->invoke(
+            static fn(DateTimeZone $zone = new DateTimeZone('UTC')): string => $zone->getName(),
+            plumberRequest(),
+            [],
+        );
+
+        expect((string) $response->getBody())->toBe('Asia/Tokyo');
     });
 
     it('passes null for a nullable parameter without default or binding', function (): void {
