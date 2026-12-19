@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 // Runs a failing request under php-cgi, behind LastResort. With EARLY_OUTPUT set, the response has started by then.
+use Plumber\Http\Enum\FileMode;
+use Plumber\Http\Enum\PhpStream;
 use Plumber\Runtime\LastResort;
 
 require dirname(__DIR__, 4) . '/vendor/autoload.php';
@@ -17,7 +19,7 @@ LastResort::serve(static function (): void {
         $factory = new Plumber\Http\Factory\HttpFactory();
         $response = $factory->createResponse(200)
             ->withHeader('Set-Cookie', 'sid=abc')
-            ->withBody($factory->createStreamFromFile('php://output', 'w'));
+            ->withBody($factory->createStreamFromFile(PhpStream::Output->value, FileMode::WriteTruncate));
         new Plumber\Runtime\SapiEmitter()->emit($response);
     }
 

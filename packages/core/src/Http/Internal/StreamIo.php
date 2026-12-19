@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Plumber\Http\Internal;
 
 use Closure;
+use Plumber\Http\Enum\FileMode;
+use Plumber\Http\Enum\PhpStream;
 use RuntimeException;
 
 use function fopen;
@@ -54,7 +56,7 @@ final class StreamIo
      */
     public static function temp(string $content = '')
     {
-        $resource = fopen(filename: 'php://temp', mode: 'r+');
+        $resource = fopen(filename: PhpStream::Temp->value, mode: FileMode::ReadWrite->value);
         if ($resource === false || fwrite($resource, $content) !== strlen($content) || !rewind($resource)) {
             throw new RuntimeException('Cannot open a temporary stream.');
         }

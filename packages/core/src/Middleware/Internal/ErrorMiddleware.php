@@ -2,9 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Middleware;
+namespace Plumber\Middleware\Internal;
 
 use Override;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Message\Response;
 use Plumber\Http\Message\Stream;
@@ -19,6 +20,8 @@ use Throwable;
 /**
  * Outermost middleware: turns every Throwable into a JSON `{"error": "..."}` response. An HttpException keeps its
  * status and headers; anything else is a 500. Unexpected failures are logged; debug mode adds exception details.
+ *
+ * @internal
  */
 final readonly class ErrorMiddleware implements MiddlewareInterface
 {
@@ -50,7 +53,7 @@ final readonly class ErrorMiddleware implements MiddlewareInterface
 
                 // Not through the responder: its factories may be what failed.
                 return new Response(
-                    500,
+                    Status::InternalServerError->value,
                     ['Content-Type' => 'text/plain; charset=utf-8'],
                     Stream::fromString('Internal Server Error'),
                 );
@@ -61,7 +64,7 @@ final readonly class ErrorMiddleware implements MiddlewareInterface
     private function render(Throwable $e, ServerRequestInterface $request): ResponseInterface
     {
         $http = $e instanceof HttpException ? $e : null;
-        $status = $http->status ?? 500;
+        $status = $http->status ?? Status::InternalServerError->value;
 
         // An HttpException is a deliberate answer (a 501 for an unknown method, a 503); log only real failures.
         if ($status >= 500 && ($http === null || $http->getPrevious() !== null)) {

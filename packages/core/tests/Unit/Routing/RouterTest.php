@@ -10,7 +10,6 @@ use Plumber\Http\Enum\Method;
 use Plumber\Routing\Attribute\Route as RouteAttribute;
 use Plumber\Routing\Error\MethodNotAllowed;
 use Plumber\Routing\Error\RouteNotFound;
-use Plumber\Routing\Route as RegisteredRoute;
 use Plumber\Routing\Router;
 use RuntimeException;
 
@@ -36,13 +35,6 @@ final class OtherController
 {
     #[RouteAttribute(Method::Post, '/other')]
     public function create(): void {}
-}
-
-// `use Plumber\Routing\Route;` instead of `Plumber\Routing\Attribute\Route`: the attribute is never read.
-final class MisimportedController
-{
-    #[RegisteredRoute([Method::Get], '/hi', 'handler')]
-    public function hi(): void {}
 }
 
 final class UnroutedController
@@ -154,17 +146,18 @@ describe('match()', function (): void {
             ->and(plumberRoute($router, Method::Post, '/things/1')->route)->toBe($post);
     });
 
-    it('serves HEAD through a GET route, but prefers an explicit HEAD one', function (): void {
+    it('serves HEAD through a GET route, and through a HEAD route registered before it', function (): void {
         $router = plumberNewRouter();
         $get = $router->get('/a/{id}', static fn() => null);
 
         expect(plumberRoute($router, Method::Head, '/a/1')->route)->toBe($get);
 
-        $head = $router->map(Method::Head, '/a/{id}', static fn() => null);
+        $router = plumberNewRouter();
+        $head = $router->map(Method::Head, '/b/{id}', static fn() => null);
+        $get = $router->get('/b/{id}', static fn() => null);
 
-        // The GET route was registered first and allows HEAD: first registered wins.
-        expect(plumberRoute($router, Method::Head, '/a/1')->route)->toBe($get)
-            ->and($head->allows(Method::Head))->toBeTrue();
+        expect(plumberRoute($router, Method::Head, '/b/1')->route)->toBe($head)
+            ->and(plumberRoute($router, Method::Get, '/b/1')->route)->toBe($get);
     });
 
     it('is a RouteNotFound when no route of any method matches', function (string $method, string $path): void {
@@ -540,10 +533,9 @@ describe('controllers()', function (): void {
 
         expect(static fn() => $router->controllers(OtherController::class, $controller))->toThrow(
             LogicException::class,
-            "{$controller} has no #[Plumber\\Routing\\Attribute\\Route] method (did you import Plumber\\Routing\\Route by mistake?).",
+            "{$controller} has no #[Plumber\\Routing\\Attribute\\Route] method.",
         );
     })->with([
-        'the wrong class imported' => [MisimportedController::class],
         'no attributes' => [UnroutedController::class],
     ]);
 
@@ -593,5 +585,92 @@ describe('url()', function (): void {
 
         expect(static fn() => $router->url('user'))->toThrow(InvalidArgumentException::class, 'Missing route parameter id.')
             ->and(static fn() => $router->url('user', ['id' => '']))->toThrow(InvalidArgumentException::class, 'must not be empty');
+    });
+});
+
+describe('compile()', function (): void {
+    it('rejects a route that repeats the method and path pattern of an earlier one', function (
+        string $first,
+        string $second,
+        string $message,
+    ): void {
+        $router = plumberNewRouter();
+        $router->get($first, static fn() => null);
+        $router->get($second, static fn() => null);
+
+        expect(static fn() => $router->compile())->toThrow(LogicException::class, $message);
+    })->with([
+        'the same path' => ['/users/{id}', '/users/{id}', 'GET /users/{id} is never reached: GET /users/{id}, registered before it'],
+        'another parameter name' => ['/users/{id}', '/users/{uid}', 'GET /users/{uid} is never reached: GET /users/{id}'],
+        'a static path, normalized' => ['/about', '/about/', 'GET /about is never reached: GET /about'],
+    ]);
+
+    it('rejects a route that an earlier one hides for one of its methods', function (): void {
+        $router = plumberNewRouter();
+        $router->any('/hook', static fn() => null);
+        $router->post('/hook', static fn() => null);
+
+        expect(static fn() => $router->compile())->toThrow(
+            LogicException::class,
+            'POST /hook is never reached: GET|HEAD|POST|PUT|PATCH|DELETE|OPTIONS /hook',
+        );
+    });
+
+    it('rejects a HEAD route behind a GET route, which answers HEAD too', function (): void {
+        $router = plumberNewRouter();
+        $router->get('/a/{id}', static fn() => null);
+        $router->map(Method::Head, '/a/{id}', static fn() => null);
+
+        expect(static fn() => $router->compile())->toThrow(LogicException::class, 'HEAD /a/{id} is never reached: GET /a/{id}');
+    });
+
+    it('names the earlier route that hides it on a pattern that already has several', function (
+        Method $method,
+        string $message,
+    ): void {
+        $router = plumberNewRouter();
+        $router->get('/items/{id}', static fn() => null);
+        $router->post('/items/{id}', static fn() => null);
+        $router->map($method, '/items/{key}', static fn() => null);
+
+        expect(static fn() => $router->compile())->toThrow(LogicException::class, $message);
+    })->with([
+        'POST, behind the second' => [Method::Post, 'POST /items/{key} is never reached: POST /items/{id}'],
+        'HEAD, behind the first, as GET answers HEAD' => [Method::Head, 'HEAD /items/{key} is never reached: GET /items/{id}'],
+    ]);
+
+    it('accepts overlapping routes that differ in method or pattern', function (): void {
+        $router = plumberNewRouter();
+        $router->get('/users/me', static fn() => null);
+        $router->get('/users/{id:\\d+}', static fn() => null);
+        $router->get('/users/{name}', static fn() => null);
+        $router->post('/users/{name}', static fn() => null);
+
+        $router->compile();
+
+        expect(plumberRoute($router, Method::Get, '/users/me')->route->path)->toBe('/users/me');
+    });
+
+    it('rejects two routes with the same name', function (): void {
+        $router = plumberNewRouter();
+        $router->get('/users/{id}', static fn() => null)->name('user');
+        $router->get('/people/{id}', static fn() => null)->name('user');
+
+        expect(static fn() => $router->compile())->toThrow(
+            LogicException::class,
+            'Two routes are named "user" (/users/{id} and /people/{id})',
+        );
+    });
+
+    it('checks again after a route is added, and on the first match without compile()', function (): void {
+        $router = plumberNewRouter();
+        $router->get('/a', static fn() => null);
+        $router->compile();
+        $router->get('/a', static fn() => null);
+
+        expect(static fn() => $router->compile())
+            ->toThrow(LogicException::class)
+            ->and(static fn() => $router->match(Method::Get, '/a'))
+            ->toThrow(LogicException::class);
     });
 });

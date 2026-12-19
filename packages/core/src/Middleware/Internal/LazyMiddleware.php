@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Middleware;
+namespace Plumber\Middleware\Internal;
 
 use LogicException;
 use Override;
@@ -14,6 +14,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 /**
  * Resolves the middleware from the container only when a request reaches it.
+ *
+ * @internal
  */
 final readonly class LazyMiddleware implements MiddlewareInterface
 {

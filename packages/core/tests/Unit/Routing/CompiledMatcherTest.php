@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 use Plumber\Http\Enum\Method;
 use Plumber\Routing\Internal\CompiledMatcher;
-use Plumber\Routing\Route;
+use Plumber\Routing\RouteDefinition;
 
 function plumberMatcherTables(CompiledMatcher $matcher): array
 {
@@ -14,8 +14,8 @@ function plumberMatcherTables(CompiledMatcher $matcher): array
 describe('CompiledMatcher', function (): void {
     it('shares one table between the methods every route allows', function (): void {
         $matcher = new CompiledMatcher([
-            new Route([Method::Get], '/a', static fn() => 1),
-            new Route([Method::Get], '/b/{id}', static fn() => 2),
+            new RouteDefinition([Method::Get], '/a', static fn() => 1),
+            new RouteDefinition([Method::Get], '/b/{id}', static fn() => 2),
         ]);
 
         expect($matcher->find(Method::Get, '/b/1')?->route->path)->toBe('/b/{id}')
@@ -30,8 +30,8 @@ describe('CompiledMatcher', function (): void {
 
     it('keeps a table per method when the routes differ by method', function (): void {
         $matcher = new CompiledMatcher([
-            new Route([Method::Get], '/a', static fn() => 1),
-            new Route([Method::Post], '/a', static fn() => 2),
+            new RouteDefinition([Method::Get], '/a', static fn() => 1),
+            new RouteDefinition([Method::Post], '/a', static fn() => 2),
         ]);
 
         expect($matcher->find(Method::Get, '/a')?->route->methods)->toBe([Method::Get])

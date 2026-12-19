@@ -5,13 +5,13 @@ declare(strict_types=1);
 use Plumber\Http\Enum\Method;
 use Plumber\Routing\Internal\PathCompiler;
 use Plumber\Routing\Internal\SplitSegment;
-use Plumber\Routing\Route;
+use Plumber\Routing\RouteDefinition;
 use Plumber\Routing\Router;
 
 /** @return array<string, string>|null */
 function plumberMatchRoute(string $pattern, string $path): ?array
 {
-    return new Route([Method::Get], $pattern, static fn() => null)->matches($path);
+    return new RouteDefinition([Method::Get], $pattern, static fn() => null)->matches($path);
 }
 
 /** @return array<string, string>|null params of the route found through a Router (the combined Partition regexes) */

@@ -170,13 +170,16 @@ describe('route parameters', function (): void {
             ->and(Requests::decode($response))->toBe(['error' => 'Not Found']);
     })->with(['/n/abc', '/n/1.5', '/n/007', '/color/green', '/color/RED']);
 
-    it('does not try the next route when the handler type rejects the value', function (): void {
+    it('answers 404 when the handler type rejects the value, and refuses a route the first one hides', function (): void {
         $app = TestApp::make();
         $app->get('/users/{id}', static fn(int $id) => ['id' => $id]);
-        $app->get('/users/{name}', static fn(string $name) => ['name' => $name]);
 
         expect(plumberCall($app, 'GET', '/users/abc')->getStatusCode())->toBe(404)
             ->and(Requests::decode(plumberCall($app, 'GET', '/users/7')))->toBe(['id' => 7]);
+
+        $app->get('/users/{name}', static fn(string $name) => ['name' => $name]);
+
+        expect(static fn() => $app->router->compile())->toThrow(LogicException::class, 'GET /users/{name} is never reached');
     });
 
     it('lets a constraint choose between routes, until the type rejects what the constraint let through', function (): void {

@@ -20,7 +20,7 @@ use Stringable;
  * @phpstan-type Handler Closure|array{class-string, non-empty-string}|class-string
  * @phpstan-type MiddlewareSpec MiddlewareInterface|Closure(\Psr\Http\Message\ServerRequestInterface, \Psr\Http\Server\RequestHandlerInterface): \Psr\Http\Message\ResponseInterface|class-string<MiddlewareInterface>
  */
-final class Route
+final class RouteDefinition
 {
     public private(set) ?string $name = null;
 

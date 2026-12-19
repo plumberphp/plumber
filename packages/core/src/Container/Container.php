@@ -17,6 +17,9 @@ use ReflectionNamedType;
  *
  * set() services are shared: in worker mode they live across requests, so never register per-request state
  * as shared. factory() services and autowired classes are built fresh on every get().
+ *
+ * A class-typed constructor parameter gets its binding, else its default value, else an autowired instance:
+ * `DateTimeZone $zone = new DateTimeZone('UTC')` keeps its default until something binds DateTimeZone.
  */
 // Bindings, autowiring and answering for itself without a self-reference: one resolver, branching by nature.
 // @mago-expect lint:cyclomatic-complexity
@@ -86,15 +89,37 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * Registers existing objects like instance(), skipping every id that already has a binding: defaults an
-     * application or an earlier extension may have replaced. Unlike has(), an autowirable class does not count as
-     * bound, so the check never loads or reflects on anything.
+     * Registers shared factories, like set(), for the ids that have no binding yet: the defaults of an extension,
+     * which an application binds its own over by binding before extend(). Each factory runs once, on first get(),
+     * so a default nobody asks for is never built. Unlike has(), an autowirable class does not count as bound, so
+     * the check never loads or reflects on anything.
+     *
+     * @param array<string, Closure(self): mixed> $factories
+     */
+    public function fallback(array $factories): void
+    {
+        // Every id bound() knows is left out: an instance, a definition, or the container itself.
+        $this->definitions += array_map(
+            /**
+             * @param Closure(self): mixed $factory
+             *
+             * @return array{Closure(self): mixed, bool}
+             */
+            static fn(Closure $factory): array => [$factory, true],
+            array_diff_key($factories, $this->instances, $this->definitions, self::SELF),
+        );
+    }
+
+    /**
+     * @internal App's own defaults: built already (one HttpFactory answers all six PSR-17 ids) and needed by every
+     * request. Registered like fallback(), for the ids that have no binding yet, but as instances, so a request in
+     * classic mode, which builds the app, makes no factory call for them.
      *
      * @param array<string, object> $instances
      */
-    public function fallback(array $instances): void
+    public function fallbackInstances(array $instances): void
     {
-        $this->instances += array_diff_key($instances, $this->definitions);
+        $this->instances += array_diff_key($instances, $this->definitions, self::SELF);
     }
 
     public function instance(string $id, mixed $value): void
@@ -104,21 +129,26 @@ final class Container implements ContainerInterface
     }
 
     /**
+     * @internal whether $id has a binding or is the container itself. Unlike has(), a class that would only be
+     * autowired doesn't count: a parameter's default beats autowiring, here and in route handlers.
+     */
+    public function bound(string $id): bool
+    {
+        return (
+            array_key_exists($id, $this->instances)
+            || array_key_exists($id, $this->definitions)
+            || array_key_exists($id, self::SELF)
+        );
+    }
+
+    /**
      * True for registered ids and for classes that can be autowired (so not for interfaces, abstract classes
      * or enums without a binding).
      */
     #[Override]
     public function has(string $id): bool
     {
-        if (
-            array_key_exists($id, $this->instances)
-            || array_key_exists($id, $this->definitions)
-            || array_key_exists($id, self::SELF)
-        ) {
-            return true;
-        }
-
-        return $this->instantiable[$id] ?? $this->probe($id);
+        return $this->bound($id) || ($this->instantiable[$id] ?? $this->probe($id));
     }
 
     /** Only declared classes and interfaces are cached, so a made-up id cannot grow the map. */
@@ -203,9 +233,9 @@ final class Container implements ContainerInterface
     }
 
     /**
-     * A class-typed parameter comes from the container, then its default value. Null only for a builtin nullable
-     * type: a missing binding for `?LoggerInterface $logger` is a configuration error, not a null dependency (write
-     * `= null` to make it optional).
+     * A class-typed parameter comes from its binding, then its default value, then autowiring. Null only for a
+     * builtin nullable type: a missing binding for `?LoggerInterface $logger` is a configuration error, not a null
+     * dependency (write `= null` to make it optional).
      */
     private function autowire(string $class): object
     {
@@ -217,13 +247,18 @@ final class Container implements ContainerInterface
                 continue;
             }
 
-            if ($dependency !== null && $this->has($dependency)) {
+            if ($dependency !== null && $this->bound($dependency)) {
                 $arguments[$name] = $this->get($dependency);
                 continue;
             }
 
             if ($optional) {
                 continue; // left out, so PHP fills in the default: `= new Clock()` is a fresh object every time
+            }
+
+            if ($dependency !== null && $this->has($dependency)) {
+                $arguments[$name] = $this->get($dependency);
+                continue;
             }
 
             $arguments[$name] = $nullable

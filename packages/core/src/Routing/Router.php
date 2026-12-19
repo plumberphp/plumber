@@ -14,6 +14,7 @@ use Plumber\Routing\Contract\RouterInterface;
 use Plumber\Routing\Error\MethodNotAllowed;
 use Plumber\Routing\Error\RouteNotFound;
 use Plumber\Routing\Internal\CompiledMatcher;
+use Plumber\Routing\Internal\RouteTableCheck;
 use ReflectionClass;
 
 use function Plumber\Result\err;
@@ -24,23 +25,26 @@ use function Plumber\Result\ok;
  * matcher (rebuilt after registering a route). Their cost grows with the number of dynamic routes
  * sharing a literal prefix (all routes under a wildcard first segment share one), not with the total.
  *
- * @phpstan-import-type Handler from Route
- * @phpstan-import-type MiddlewareSpec from Route
+ * Two routes may not claim the same method for the same path pattern, nor share a name: compile() throws, and
+ * App::run() calls it before the first request.
+ *
+ * @phpstan-import-type Handler from RouteDefinition
+ * @phpstan-import-type MiddlewareSpec from RouteDefinition
  */
 final class Router implements RouterInterface
 {
     /** @var array<string, non-empty-list<Method>> */
     private const array ONE = [
-        'GET' => [Method::Get],
-        'HEAD' => [Method::Head],
-        'POST' => [Method::Post],
-        'PUT' => [Method::Put],
-        'PATCH' => [Method::Patch],
-        'DELETE' => [Method::Delete],
-        'OPTIONS' => [Method::Options],
+        Method::Get->value => [Method::Get],
+        Method::Head->value => [Method::Head],
+        Method::Post->value => [Method::Post],
+        Method::Put->value => [Method::Put],
+        Method::Patch->value => [Method::Patch],
+        Method::Delete->value => [Method::Delete],
+        Method::Options->value => [Method::Options],
     ];
 
-    /** @var list<Route> */
+    /** @var list<RouteDefinition> */
     public private(set) array $routes = [];
 
     private ?CompiledMatcher $matcher = null;
@@ -54,13 +58,13 @@ final class Router implements RouterInterface
      * @param Method|non-empty-list<Method> $methods
      * @param Handler $handler
      */
-    public function map(Method|array $methods, string $path, Closure|array|string $handler): Route
+    public function map(Method|array $methods, string $path, Closure|array|string $handler): RouteDefinition
     {
         $path = $this->prefix === ''
             ? '/' . trim($path, characters: '/')
             : '/' . trim($this->prefix . '/' . trim($path, characters: '/'), characters: '/');
         // One shared list per method instead of a new array per route.
-        $route = new Route(
+        $route = new RouteDefinition(
             is_array($methods) ? $methods : self::ONE[$methods->value],
             $path,
             $handler,
@@ -73,37 +77,37 @@ final class Router implements RouterInterface
     }
 
     /** @param Handler $handler */
-    public function get(string $path, Closure|array|string $handler): Route
+    public function get(string $path, Closure|array|string $handler): RouteDefinition
     {
         return $this->map(Method::Get, $path, $handler);
     }
 
     /** @param Handler $handler */
-    public function post(string $path, Closure|array|string $handler): Route
+    public function post(string $path, Closure|array|string $handler): RouteDefinition
     {
         return $this->map(Method::Post, $path, $handler);
     }
 
     /** @param Handler $handler */
-    public function put(string $path, Closure|array|string $handler): Route
+    public function put(string $path, Closure|array|string $handler): RouteDefinition
     {
         return $this->map(Method::Put, $path, $handler);
     }
 
     /** @param Handler $handler */
-    public function patch(string $path, Closure|array|string $handler): Route
+    public function patch(string $path, Closure|array|string $handler): RouteDefinition
     {
         return $this->map(Method::Patch, $path, $handler);
     }
 
     /** @param Handler $handler */
-    public function delete(string $path, Closure|array|string $handler): Route
+    public function delete(string $path, Closure|array|string $handler): RouteDefinition
     {
         return $this->map(Method::Delete, $path, $handler);
     }
 
     /** @param Handler $handler */
-    public function any(string $path, Closure|array|string $handler): Route
+    public function any(string $path, Closure|array|string $handler): RouteDefinition
     {
         return $this->map(Method::cases(), $path, $handler);
     }
@@ -155,22 +159,28 @@ final class Router implements RouterInterface
                 }
             }
 
-            // Plumber\Routing\Route, the registered route, shares its short name with the attribute.
             if ($registered === 0) {
-                throw new LogicException(
-                    "{$controller} has no #[Plumber\\Routing\\Attribute\\Route] method"
-                    . ' (did you import Plumber\\Routing\\Route by mistake?).',
-                );
+                throw new LogicException("{$controller} has no #[Plumber\\Routing\\Attribute\\Route] method.");
             }
         }
+    }
+
+    /**
+     * Builds the matcher now instead of on the first lookup, and checks the table on the way.
+     *
+     * @throws LogicException when a route repeats the method and path pattern of an earlier one (it would never be
+     *     reached) or the name of another (url() would never find it)
+     */
+    public function compile(): void
+    {
+        $this->matcher ??= $this->compiled();
     }
 
     #[\NoDiscard]
     #[Override]
     public function match(Method $method, string $path): Result
     {
-        $this->matcher ??= new CompiledMatcher($this->routes);
-        $matcher = $this->matcher;
+        $matcher = $this->matcher ??= $this->compiled();
         $found = $matcher->find($method, $path);
         if ($found !== null) {
             return ok($found);
@@ -188,12 +198,22 @@ final class Router implements RouterInterface
         );
     }
 
+    /**
+     * @throws LogicException for a duplicate route or route name (see compile())
+     */
+    private function compiled(): CompiledMatcher
+    {
+        RouteTableCheck::check($this->routes);
+
+        return new CompiledMatcher($this->routes);
+    }
+
     #[Override]
     public function url(string $name, array $params = []): string
     {
         $route = array_find(
             $this->routes,
-            static fn(Route $route): bool => $route->name === $name,
+            static fn(RouteDefinition $route): bool => $route->name === $name,
         ) ?? throw new InvalidArgumentException("No route is named {$name}.");
 
         return $route->url($params);

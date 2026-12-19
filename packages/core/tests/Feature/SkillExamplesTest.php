@@ -10,6 +10,7 @@ use Plumber\App;
 use Plumber\Container\Container;
 use Plumber\Contract\ExtensionInterface;
 use Plumber\Http\Enum\Method;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Factory\HttpFactory;
 use Plumber\Http\Responder;
@@ -153,7 +154,7 @@ final readonly class UserController
             ->find($id)
             ->match(
                 ok: fn(User $user) => $this->respond->json($user),
-                err: fn(UserNotFound $e) => $this->respond->json(['error' => "User {$e->id} not found."], 404),
+                err: fn(UserNotFound $e) => $this->respond->json(['error' => "User {$e->id} not found."], Status::NotFound),
             );
     }
 
@@ -161,12 +162,12 @@ final readonly class UserController
     public function store(ServerRequestInterface $request, RegisterUser $register): ResponseInterface
     {
         return NewUser::fromInput((array) $request->getParsedBody())->andThen($register)->match(
-            ok: fn(User $user) => $this->respond->json($user, 201, [
+            ok: fn(User $user) => $this->respond->json($user, Status::Created, [
                 'location' => $this->router->url('users.show', ['id' => $user->id]),
             ]),
             err: fn(InvalidInput|EmailTaken $e) => match (true) {
-                $e instanceof InvalidInput => $this->respond->json(['errors' => $e->errors], 422),
-                $e instanceof EmailTaken => $this->respond->json(['error' => 'Already registered.'], 409),
+                $e instanceof InvalidInput => $this->respond->json(['errors' => $e->errors], Status::UnprocessableContent),
+                $e instanceof EmailTaken => $this->respond->json(['error' => 'Already registered.'], Status::Conflict),
             },
         );
     }
@@ -184,7 +185,7 @@ final readonly class RequireApiKey implements MiddlewareInterface
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         if ($this->apiKey === '' || !hash_equals($this->apiKey, $request->getHeaderLine('x-api-key'))) {
-            throw new HttpException(401, 'Missing or wrong API key.');
+            throw new HttpException(Status::Unauthorized, 'Missing or wrong API key.');
         }
 
         return $handler->handle($request);
@@ -316,7 +317,7 @@ describe('plumber-php skill: reading the query string', function (): void {
             ]);
 
             if ($limit === false) {
-                throw new HttpException(422, 'limit must be an integer from 1 to 100.');
+                throw new HttpException(Status::UnprocessableContent, 'limit must be an integer from 1 to 100.');
             }
 
             return ['limit' => $limit, 'after' => (int) ($query['after'] ?? 0)];
@@ -424,11 +425,11 @@ describe('plumber-php api.md: the samples', function (): void {
 
     it('builds the responses of the Responder sample', function (): void {
         $app = TestApp::make();
-        $app->get('/json', static fn(Responder $respond) => $respond->json(['a' => 1.0, 'u' => 'é/x'], 201, [
+        $app->get('/json', static fn(Responder $respond) => $respond->json(['a' => 1.0, 'u' => 'é/x'], Status::Created, [
             'Location' => '/x',
         ]));
-        $app->get('/redirect', static fn(Responder $respond) => $respond->redirect('/api/ping', 301));
-        $app->get('/text', static fn(Responder $respond) => $respond->text('gone', 410));
+        $app->get('/redirect', static fn(Responder $respond) => $respond->redirect('/api/ping', Status::MovedPermanently));
+        $app->get('/text', static fn(Responder $respond) => $respond->text('gone', Status::Gone));
 
         $redirect = $app->handle(Requests::make('GET', '/redirect'));
 
@@ -491,9 +492,9 @@ describe('plumber-php api.md: the samples', function (): void {
     it('logs an HttpException only from status 500 up, and only when it wraps a cause', function (): void {
         $logger = new RecordingLogger();
         $app = TestApp::make($logger);
-        $app->get('/gone', static fn() => throw new HttpException(404, 'gone', previous: new RuntimeException('cause')));
-        $app->get('/down', static fn() => throw new HttpException(503, 'down', previous: new RuntimeException('cause')));
-        $app->get('/busy', static fn() => throw new HttpException(503, 'busy'));
+        $app->get('/gone', static fn() => throw new HttpException(Status::NotFound, 'gone', previous: new RuntimeException('cause')));
+        $app->get('/down', static fn() => throw new HttpException(Status::ServiceUnavailable, 'down', previous: new RuntimeException('cause')));
+        $app->get('/busy', static fn() => throw new HttpException(Status::ServiceUnavailable, 'busy'));
 
         expect(answer($app, 'GET', '/gone')[0])
             ->toBe(404)

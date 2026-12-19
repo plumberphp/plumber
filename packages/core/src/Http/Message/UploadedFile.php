@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Plumber\Http\Message;
 
 use InvalidArgumentException;
+use Plumber\Http\Enum\FileMode;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UploadedFileInterface;
 use RuntimeException;
@@ -159,7 +160,7 @@ final class UploadedFile implements UploadedFileInterface
             $source->rewind();
         }
 
-        $target = Stream::fromFile($to, 'wb');
+        $target = Stream::fromFile($to, FileMode::WriteTruncate);
 
         try {
             while (!$source->eof() && ($chunk = $source->read(8_192)) !== '') {

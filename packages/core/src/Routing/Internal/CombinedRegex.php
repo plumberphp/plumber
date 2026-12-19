@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Plumber\Routing\Internal;
 
-use Plumber\Routing\Route;
+use Plumber\Routing\RouteDefinition;
 
 /**
  * Up to Partition::CHUNK_SIZE routes of one partition as one regex, each alternative tagged (*MARK:n) with its
@@ -16,7 +16,7 @@ final readonly class CombinedRegex
 {
     /**
      * @param list<int> $indexes registration index of each route, ascending
-     * @param list<Route> $routes
+     * @param list<RouteDefinition> $routes
      */
     public function __construct(
         public string $regex,

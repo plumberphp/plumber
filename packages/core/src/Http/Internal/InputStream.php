@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Plumber\Http\Internal;
 
 use Override;
+use Plumber\Http\Enum\FileMode;
+use Plumber\Http\Enum\PhpStream;
 use Plumber\Http\Message\Stream;
 use Psr\Http\Message\StreamInterface;
 
@@ -171,6 +173,6 @@ final class InputStream implements StreamInterface
     {
         // @mago-expect lint:no-error-control-operator
         // The failure is the null returned; a set_error_handler() per request would cost more than the open itself.
-        return @fopen('php://input', 'r') ?: null;
+        return @fopen(PhpStream::Input->value, FileMode::Read->value) ?: null;
     }
 }

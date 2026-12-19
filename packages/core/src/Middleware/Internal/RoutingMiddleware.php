@@ -2,10 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Middleware;
+namespace Plumber\Middleware\Internal;
 
 use Override;
 use Plumber\Http\Enum\Method;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Routing\Contract\RouterInterface;
 use Plumber\Routing\Error\MethodNotAllowed;
@@ -19,6 +20,8 @@ use Psr\Http\Server\RequestHandlerInterface;
 /**
  * Matches the request and stores the RouteMatch as the `RouteMatch::class` request attribute.
  * Unknown method: 501. No route: 404. Wrong method: 405 with an Allow header.
+ *
+ * @internal
  */
 final readonly class RoutingMiddleware implements MiddlewareInterface
 {
@@ -29,15 +32,15 @@ final readonly class RoutingMiddleware implements MiddlewareInterface
     #[Override]
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $method = Method::tryFrom($request->getMethod()) ?? throw new HttpException(501);
+        $method = Method::tryFrom($request->getMethod()) ?? throw new HttpException(Status::NotImplemented);
         $path = $request->getUri()->getPath();
 
         $match = $this->router
             ->match($method, $path === '' ? '/' : $path)
             ->unwrapOrElse(
                 static fn(RouteNotFound|MethodNotAllowed $error): never => throw match (true) {
-                    $error instanceof RouteNotFound => new HttpException(404),
-                    default => new HttpException(405, headers: ['Allow' => self::allow($error)]),
+                    $error instanceof RouteNotFound => new HttpException(Status::NotFound),
+                    default => new HttpException(Status::MethodNotAllowed, headers: ['Allow' => self::allow($error)]),
                 },
             );
 

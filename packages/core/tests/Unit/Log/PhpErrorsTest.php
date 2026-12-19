@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Plumber\Log\PhpErrors;
+use Plumber\Log\Internal\PhpErrors;
 use Plumber\Tests\Support\RecordingLogger;
 use Plumber\Tests\Support\TestApp;
 
@@ -92,13 +92,19 @@ describe('PhpErrors', function (): void {
             ->toBe('Out of memory');
     });
 
-    it('installs through App::handlePhpErrors() and a warning becomes a logged 500', function (): void {
+    it('installs through App::run() and a warning becomes a logged 500', function (): void {
         $logger = new RecordingLogger();
         $app = TestApp::make($logger);
 
         try {
-            expect($app->handlePhpErrors())->toBe($app);
             $app->get('/x', static fn() => trigger_error('bad value', E_USER_WARNING));
+            $app->run(new class implements Plumber\Runtime\Contract\RuntimeInterface {
+                #[Override]
+                public function run(
+                    Psr\Http\Server\RequestHandlerInterface $handler,
+                    ?Psr\Log\LoggerInterface $logger = null,
+                ): void {}
+            });
 
             $response = $app->handle(Plumber\Tests\Support\Requests::make('GET', '/x'));
 

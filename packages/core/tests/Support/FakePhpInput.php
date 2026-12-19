@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Plumber\Tests\Support;
 
+use Plumber\Http\Enum\PhpStream;
+
 use function stream_wrapper_register;
 use function stream_wrapper_restore;
 use function stream_wrapper_unregister;
@@ -56,7 +58,7 @@ final class FakePhpInput
     {
         ++self::$opens;
 
-        return $path === 'php://input';
+        return $path === PhpStream::Input->value;
     }
 
     public function stream_read(int $count): string

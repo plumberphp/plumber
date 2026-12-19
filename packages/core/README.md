@@ -13,15 +13,15 @@ It needs PHP 8.5 (the `uri` extension is part of it).
 
 ## A first app
 
-An app is an `App`, some routes, and a runtime that feeds it requests. `SapiRuntime` serves one request per
-script run (php-fpm, PHP's built-in server).
+An app is an `App`, some routes, and a runtime that feeds it requests. `$app->run()` serves it with `SapiRuntime`,
+one request per script run (php-fpm, PHP's built-in server).
 
 ```php
 <?php // public/index.php
 
 declare(strict_types=1);
 
-use Plumber\{App, Http\Exception\HttpException, Middleware\JsonBodyParser, Runtime\SapiRuntime};
+use Plumber\{App, Http\Enum\Status, Http\Exception\HttpException, Middleware\JsonBodyParser};
 use Psr\Http\Message\ServerRequestInterface as Request;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
@@ -33,10 +33,10 @@ $app->middleware(JsonBodyParser::class);
 $app->get('/hello/{name?}', static fn(string $name = 'world'): array => ['message' => "Hello, {$name}!"]);
 $orders = [1 => ['id' => 1, 'item' => 'tea']];
 $app->get('/orders/{id:\d+}', static fn(int $id): array => $orders[$id]
-    ?? throw new HttpException(404, "Order {$id} does not exist."));
+    ?? throw new HttpException(Status::NotFound, "Order {$id} does not exist."));
 $app->post('/echo', static fn(Request $request): array => (array) $request->getParsedBody());
 
-new SapiRuntime()->run($app);
+$app->run();
 ```
 
 ```sh
@@ -64,7 +64,7 @@ A taken name or an empty title is not an exception. Code that can fail returns a
 to a status. Services are asked for by interface; the container injects what you bound.
 
 ```php
-use Plumber\{App, Container\Container, Http\Responder, Middleware\JsonBodyParser, Result\Result};
+use Plumber\{App, Container\Container, Http\Enum\Status, Http\Responder, Middleware\JsonBodyParser, Result\Result};
 use Psr\{Http\Message\ResponseInterface as Response, Http\Message\ServerRequestInterface as Request};
 
 use function Plumber\{Result\err, Result\ok};
@@ -115,10 +115,10 @@ final readonly class NoteController
         $title = is_array($input) && is_string($input['title'] ?? null) ? trim($input['title']) : '';
 
         return $this->notes->add($title)->match(
-            ok: fn(string $title) => $this->respond->json(['title' => $title], 201),
+            ok: fn(string $title) => $this->respond->json(['title' => $title], Status::Created),
             err: fn(NoteError $e) => $this->respond->json(
                 ['error' => $e->name],
-                $e === NoteError::Blank ? 422 : 409,
+                $e === NoteError::Blank ? Status::UnprocessableContent : Status::Conflict,
             ),
         );
     }

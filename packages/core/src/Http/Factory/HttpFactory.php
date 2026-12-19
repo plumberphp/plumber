@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Plumber\Http\Factory;
 
 use InvalidArgumentException;
+use Plumber\Http\Enum\FileMode;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Message\Request;
 use Plumber\Http\Message\Response;
 use Plumber\Http\Message\ServerRequest;
@@ -24,6 +26,10 @@ use Psr\Http\Message\UploadedFileInterface;
 use Psr\Http\Message\UriFactoryInterface;
 use Psr\Http\Message\UriInterface;
 use RuntimeException;
+
+use function sprintf;
+use function str_replace;
+use function substr;
 
 use const UPLOAD_ERR_OK;
 
@@ -51,7 +57,7 @@ final class HttpFactory implements
     }
 
     #[\Override]
-    public function createResponse(int $code = 200, string $reasonPhrase = ''): ResponseInterface
+    public function createResponse(int $code = Status::Ok->value, string $reasonPhrase = ''): ResponseInterface
     {
         return new Response($code, reasonPhrase: $reasonPhrase);
     }
@@ -63,13 +69,28 @@ final class HttpFactory implements
     }
 
     /**
-     * @throws InvalidArgumentException for an invalid mode
+     * Takes a FileMode case, or the fopen() mode string a PSR-17 caller passes. A `b` or `t` after its first letter is
+     * accepted and dropped: the file opens as binary, PHP's default, so `t` doesn't turn on Windows's line-ending
+     * translation.
+     *
+     * @throws InvalidArgumentException for a mode string FileMode has no case for
      * @throws RuntimeException when the file cannot be opened
      */
     #[\Override]
-    public function createStreamFromFile(string $filename, string $mode = 'r'): StreamInterface
+    public function createStreamFromFile(string $filename, FileMode|string $mode = FileMode::Read): StreamInterface
     {
-        return Stream::fromFile($filename, $mode);
+        if ($mode instanceof FileMode) {
+            return Stream::fromFile($filename, $mode);
+        }
+
+        $base =
+            substr($mode, offset: 0, length: 1)
+            . str_replace(search: ['b', 't'], replace: '', subject: substr($mode, offset: 1));
+
+        return Stream::fromFile(
+            $filename,
+            FileMode::tryFrom($base) ?? throw new InvalidArgumentException(sprintf('Invalid stream mode "%s".', $mode)),
+        );
     }
 
     #[\Override]

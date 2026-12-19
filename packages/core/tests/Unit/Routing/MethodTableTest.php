@@ -5,12 +5,12 @@ declare(strict_types=1);
 use Plumber\Http\Enum\Method;
 use Plumber\Routing\Internal\CompiledMatcher;
 use Plumber\Routing\Internal\MethodTable;
-use Plumber\Routing\Route;
+use Plumber\Routing\RouteDefinition;
 use Plumber\Routing\Router;
 
-function plumberTableRoute(string $path, Method $method = Method::Get): Route
+function plumberTableRoute(string $path, Method $method = Method::Get): RouteDefinition
 {
-    return new Route([$method], $path, static fn() => null);
+    return new RouteDefinition([$method], $path, static fn() => null);
 }
 
 function plumberTableState(MethodTable $table, string $property): mixed

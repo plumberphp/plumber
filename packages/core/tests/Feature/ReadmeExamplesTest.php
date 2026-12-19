@@ -7,6 +7,7 @@ namespace Plumber\Tests\Feature\ReadmeExamples;
 use Plumber\Result\Result;
 use Plumber\App;
 use Plumber\Container\Container;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Factory\HttpFactory;
 use Plumber\Http\Responder;
@@ -68,10 +69,10 @@ final readonly class NoteController
         $title = is_array($input) && is_string($input['title'] ?? null) ? trim($input['title']) : '';
 
         return $this->notes->add($title)->match(
-            ok: fn(string $title) => $this->respond->json(['title' => $title], 201),
+            ok: fn(string $title) => $this->respond->json(['title' => $title], Status::Created),
             err: fn(NoteError $e) => $this->respond->json(
                 ['error' => $e->name],
-                $e === NoteError::Blank ? 422 : 409,
+                $e === NoteError::Blank ? Status::UnprocessableContent : Status::Conflict,
             ),
         );
     }
@@ -103,7 +104,7 @@ describe('README: a first app', function (): void {
 
         $orders = [1 => ['id' => 1, 'item' => 'tea']];
         $app->get('/orders/{id:\d+}', static fn(int $id): array => $orders[$id]
-            ?? throw new HttpException(404, "Order {$id} does not exist."));
+            ?? throw new HttpException(Status::NotFound, "Order {$id} does not exist."));
         $app->post('/echo', static fn(ServerRequestInterface $request): array => (array) $request->getParsedBody());
 
         expect(send($app, 'GET', '/hello/ada'))

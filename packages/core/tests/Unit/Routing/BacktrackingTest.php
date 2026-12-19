@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use Plumber\Http\Enum\Method;
 use Plumber\Routing\Error\RouteNotFound;
-use Plumber\Routing\Route;
+use Plumber\Routing\RouteDefinition;
 use Plumber\Routing\Router;
 
 /**
- * Matches through a Router (the combined regex) and through Route::matches (the route's own regex).
+ * Matches through a Router (the combined regex) and through RouteDefinition::matches (the route's own regex).
  *
  * @return array{array<string, string>|null, array<string, string>|null, float}
  */
@@ -20,7 +20,7 @@ function plumberBacktrackingProbe(string $pattern, string $path): array
     $start = microtime(true);
     $result = $router->match(Method::Get, $path);
     $routed = $result->isOk() ? $result->unwrap()->params : null;
-    $alone = new Route([Method::Get], $pattern, static fn() => null)->matches($path);
+    $alone = new RouteDefinition([Method::Get], $pattern, static fn() => null)->matches($path);
 
     return [$routed, $alone, microtime(true) - $start];
 }
@@ -101,8 +101,8 @@ describe('linear matching of segments with several placeholders', function (): v
 describe('documented limitation: loud failure, never a silent 404', function (): void {
     // Segments mixing several placeholders with a custom constraint, or followed by an optional "/{x?}", still
     // backtrack; they must fail with a RuntimeException (a logged 500), see docs/reference/security.md.
-    it('throws a RuntimeException from Route::matches', function (string $pattern, string $path): void {
-        $route = new Route([Method::Get], $pattern, static fn() => null);
+    it('throws a RuntimeException from RouteDefinition::matches', function (string $pattern, string $path): void {
+        $route = new RouteDefinition([Method::Get], $pattern, static fn() => null);
 
         expect(static fn() => $route->matches($path))->toThrow(RuntimeException::class, 'Route matching failed');
     })->with([

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Plumber\Middleware;
+namespace Plumber\Middleware\Internal;
 
 use LogicException;
 use Override;
-use Plumber\Routing\HandlerInvoker;
-use Plumber\Routing\Route;
+use Plumber\Routing\Internal\HandlerInvoker;
+use Plumber\Routing\RouteDefinition;
 use Plumber\Routing\ValueObject\RouteMatch;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -17,10 +17,12 @@ use WeakMap;
 
 /**
  * Dispatches the matched route: its own middleware first, then the handler.
+ *
+ * @internal
  */
 final readonly class RouteHandler implements RequestHandlerInterface
 {
-    /** @var WeakMap<Route, array{list<mixed>, Pipeline}> the middleware of each route with some and its pipeline, built on its first request */
+    /** @var WeakMap<RouteDefinition, array{list<mixed>, Pipeline}> the middleware of each route with some and its pipeline, built on its first request */
     private WeakMap $pipelines;
 
     public function __construct(
@@ -42,7 +44,7 @@ final readonly class RouteHandler implements RequestHandlerInterface
         // Linked once per route, so a request allocates nothing for it; rebuilt if the route got more middleware
         // since (the same array, unchanged, compares identical at once). Class-name middleware stays lazy: the
         // container resolves it on every process(). The final step captures the invoker and the route's handler, never $this (the
-        // WeakMap, held by $this, would make a cycle), the Route (its key) nor a request; it reads the parameters
+        // WeakMap, held by $this, would make a cycle), the RouteDefinition (its key) nor a request; it reads the parameters
         // from the request's match.
         $cached = $this->pipelines[$route] ?? null;
         if ($cached === null || $cached[0] !== $route->middleware) {

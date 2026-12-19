@@ -93,10 +93,10 @@ describe('LastResort', function (): void {
 
     it('hands the runtime its logger', function (): void {
         $logger = new RecordingLogger();
-        $runtime = new SapiRuntime(emitter: new FakeEmitter(), logger: $logger);
+        $runtime = new SapiRuntime(emitter: new FakeEmitter());
 
-        plumberCaptureServing(static function () use ($runtime): void {
-            $runtime->run(new CallbackHandler(static fn() => throw new RuntimeException('down')));
+        plumberCaptureServing(static function () use ($runtime, $logger): void {
+            $runtime->run(new CallbackHandler(static fn() => throw new RuntimeException('down')), $logger);
         });
 
         expect($logger->records)->toHaveCount(1);

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Plumber\Runtime;
 
 use Closure;
+use Plumber\Http\Enum\Status;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -32,7 +33,11 @@ final class LastResort
                 // Drop what the failed request set (a Set-Cookie, a Content-Type): the 500 is not that response.
                 // http_response_code() would be ignored once a status line was sent with header().
                 header_remove();
-                header('HTTP/1.1 500 Internal Server Error', true, 500);
+                header(
+                    'HTTP/1.1 500 Internal Server Error',
+                    replace: true,
+                    response_code: Status::InternalServerError->value,
+                );
             }
         }
     }

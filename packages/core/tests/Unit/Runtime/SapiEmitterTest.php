@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Plumber\Http\Enum\FileMode;
+use Plumber\Http\Enum\PhpStream;
 use Plumber\Http\Factory\HttpFactory;
 use Plumber\Runtime\SapiEmitter;
 use Plumber\Tests\Support\Cgi;
@@ -46,7 +48,7 @@ describe('SapiEmitter body', function (): void {
     it('throws before sending anything when the body is not readable', function (string $kind): void {
         $factory = new HttpFactory();
         $body = $kind === 'write-only'
-            ? $factory->createStreamFromFile('php://output', 'w')
+            ? $factory->createStreamFromFile(PhpStream::Output->value, FileMode::WriteTruncate)
             : $factory->createStream('hello');
         match ($kind) {
             'closed' => $body->close(),
@@ -60,7 +62,7 @@ describe('SapiEmitter body', function (): void {
 
     it('does not read the body of a bodiless response', function (): void {
         $factory = new HttpFactory();
-        $body = $factory->createStreamFromFile('php://output', 'w');
+        $body = $factory->createStreamFromFile(PhpStream::Output->value, FileMode::WriteTruncate);
 
         expect(plumberEmitted($factory->createResponse(204)->withBody($body)))->toBe('');
     });

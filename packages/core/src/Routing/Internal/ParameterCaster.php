@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Plumber\Routing\Internal;
 
 use BackedEnum;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use ReflectionEnum;
 use ReflectionNamedType;
@@ -94,7 +95,7 @@ final class ParameterCaster
             }
         }
 
-        throw new HttpException(404);
+        throw new HttpException(Status::NotFound);
     }
 
     private static function int(string $value): ?int

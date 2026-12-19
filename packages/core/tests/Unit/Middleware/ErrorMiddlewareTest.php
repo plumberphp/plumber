@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Factory\HttpFactory;
 use Plumber\Http\Responder;
-use Plumber\Middleware\ErrorMiddleware;
+use Plumber\Middleware\Internal\ErrorMiddleware;
 use Plumber\Tests\Support\CallbackHandler;
 use Plumber\Tests\Support\ErrorLog;
 use Plumber\Tests\Support\RecordingLogger;

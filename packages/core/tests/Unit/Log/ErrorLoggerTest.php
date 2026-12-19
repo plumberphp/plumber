@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Plumber\Http\Enum\FileMode;
+use Plumber\Http\Enum\PhpStream;
 use Plumber\Log\ErrorLogger;
 use Plumber\Tests\Support\ErrorLog;
 use Psr\Log\AbstractLogger;
@@ -114,7 +116,7 @@ describe('ErrorLogger', function (): void {
         });
 
         it('names a resource by its type', function (): void {
-            $handle = fopen('php://memory', 'r');
+            $handle = fopen(PhpStream::Memory->value, FileMode::Read->value);
 
             try {
                 expect(plumberLogged('info', 'r={r}', ['r' => $handle]))->toContain('r=[resource (stream)]');

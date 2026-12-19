@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Plumber\Routing\Internal;
 
-use Plumber\Routing\Route;
+use Plumber\Routing\RouteDefinition;
 use Plumber\Routing\ValueObject\RouteMatch;
 
 /**
@@ -23,7 +23,7 @@ final readonly class MethodTable
     /**
      * @param array<string, int> $static path => index of the first static route with that path: an int per route,
      *                                   not an [index, route] pair, which would cost an array each
-     * @param array<int, Route> $routes the routes of $static, by index
+     * @param array<int, RouteDefinition> $routes the routes of $static, by index
      * @param array<string, Partition> $partitions by literal prefix
      * @param int $depth the most segments in a prefix: a request path's deeper prefixes have no partition
      */
@@ -35,7 +35,7 @@ final readonly class MethodTable
     ) {}
 
     /**
-     * @param array<int, Route> $routes the routes allowing this method, keyed by registration index
+     * @param array<int, RouteDefinition> $routes the routes allowing this method, keyed by registration index
      */
     public static function of(array $routes): self
     {

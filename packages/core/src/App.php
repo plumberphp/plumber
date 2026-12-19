@@ -13,15 +13,17 @@ use Plumber\Http\Factory\HttpFactory;
 use Plumber\Http\Message\Stream;
 use Plumber\Http\Responder;
 use Plumber\Log\ErrorLogger;
-use Plumber\Log\PhpErrors;
-use Plumber\Middleware\ErrorMiddleware;
-use Plumber\Middleware\Pipeline;
-use Plumber\Middleware\RouteHandler;
-use Plumber\Middleware\RoutingMiddleware;
+use Plumber\Log\Internal\PhpErrors;
+use Plumber\Middleware\Internal\ErrorMiddleware;
+use Plumber\Middleware\Internal\Pipeline;
+use Plumber\Middleware\Internal\RouteHandler;
+use Plumber\Middleware\Internal\RoutingMiddleware;
 use Plumber\Routing\Contract\RouterInterface;
-use Plumber\Routing\HandlerInvoker;
-use Plumber\Routing\Route;
+use Plumber\Routing\Internal\HandlerInvoker;
+use Plumber\Routing\RouteDefinition;
 use Plumber\Routing\Router;
+use Plumber\Runtime\Contract\RuntimeInterface;
+use Plumber\Runtime\SapiRuntime;
 use Psr\Http\Message\RequestFactoryInterface;
 use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -37,15 +39,16 @@ use WeakReference;
 
 /**
  * The application: a PSR-15 handler running outer middleware → error handling → global middleware → routing →
- * route middleware → route handler. The entry script picks the runtime that feeds it requests (see Runtime\*).
+ * route middleware → route handler. The entry script serves it with run(), which takes the runtime that feeds it
+ * requests (see Runtime\*).
  *
  * The constructor binds RouterInterface to its router, and registers defaults unless the id is already registered:
  * LoggerInterface (ErrorLogger) and the six PSR-17 factory interfaces (one shared HttpFactory). Responder is autowired
  * from those, so override any of them with `$container->set()` before the first request. Packages add theirs
  * through extend().
  *
- * @phpstan-import-type Handler from Route
- * @phpstan-import-type MiddlewareSpec from Route
+ * @phpstan-import-type Handler from RouteDefinition
+ * @phpstan-import-type MiddlewareSpec from RouteDefinition
  */
 final class App implements RequestHandlerInterface
 {
@@ -69,8 +72,10 @@ final class App implements RequestHandlerInterface
         // Always this router: routes are registered on it, so matching through another one would miss them.
         $container->instance(RouterInterface::class, $router);
 
+        // Instances, not fallback() factories: built here anyway (one HttpFactory serves the six PSR-17 ids) and used
+        // by every request, and in classic mode every request builds the app.
         $http = new HttpFactory();
-        $container->fallback([
+        $container->fallbackInstances([
             LoggerInterface::class => new ErrorLogger(),
             RequestFactoryInterface::class => $http,
             ResponseFactoryInterface::class => $http,
@@ -95,15 +100,23 @@ final class App implements RequestHandlerInterface
     }
 
     /**
-     * Sends what PHP reports outside the exception system to the app's logger (see PhpErrors): a warning or notice
-     * becomes a logged 500, a deprecation a log line, an uncaught exception or fatal error a critical one. The
-     * handlers are process-global: call it once at boot, after binding the logger, never per request.
+     * Serves requests, the one call an entry script makes: `(require dirname(__DIR__) . '/bootstrap.php')->run();`
+     * in classic mode, `->run(new FrankenPhpWorkerRuntime())` in a FrankenPHP worker.
+     *
+     * Before the first request it sends what PHP reports outside the exception system to the app's logger (a
+     * warning or notice becomes a logged 500, a deprecation a log line, an uncaught exception or a fatal error a
+     * critical one), then builds the pipeline and checks the route table, so a misconfigured container or a
+     * duplicate route fails here, at boot. The runtime logs what escapes the app through the same logger.
+     *
+     * PHP's error handlers are process-global: call it once, at the end of the entry script. To serve without
+     * them, call the runtime yourself: `new SapiRuntime()->run($app)`.
      */
-    public function handlePhpErrors(): static
+    public function run(RuntimeInterface $runtime = new SapiRuntime()): void
     {
-        new PhpErrors($this->container->make(LoggerInterface::class))->register();
-
-        return $this;
+        $logger = $this->container->make(LoggerInterface::class);
+        new PhpErrors($logger)->register();
+        $this->pipeline ??= $this->pipeline();
+        $runtime->run($this, $logger);
     }
 
     /**
@@ -160,43 +173,43 @@ final class App implements RequestHandlerInterface
      * @param Method|non-empty-list<Method> $methods
      * @param Handler $handler
      */
-    public function map(Method|array $methods, string $path, Closure|array|string $handler): Route
+    public function map(Method|array $methods, string $path, Closure|array|string $handler): RouteDefinition
     {
         return $this->router->map($methods, $path, $handler);
     }
 
     /** @param Handler $handler */
-    public function get(string $path, Closure|array|string $handler): Route
+    public function get(string $path, Closure|array|string $handler): RouteDefinition
     {
         return $this->router->get($path, $handler);
     }
 
     /** @param Handler $handler */
-    public function post(string $path, Closure|array|string $handler): Route
+    public function post(string $path, Closure|array|string $handler): RouteDefinition
     {
         return $this->router->post($path, $handler);
     }
 
     /** @param Handler $handler */
-    public function put(string $path, Closure|array|string $handler): Route
+    public function put(string $path, Closure|array|string $handler): RouteDefinition
     {
         return $this->router->put($path, $handler);
     }
 
     /** @param Handler $handler */
-    public function patch(string $path, Closure|array|string $handler): Route
+    public function patch(string $path, Closure|array|string $handler): RouteDefinition
     {
         return $this->router->patch($path, $handler);
     }
 
     /** @param Handler $handler */
-    public function delete(string $path, Closure|array|string $handler): Route
+    public function delete(string $path, Closure|array|string $handler): RouteDefinition
     {
         return $this->router->delete($path, $handler);
     }
 
     /** @param Handler $handler */
-    public function any(string $path, Closure|array|string $handler): Route
+    public function any(string $path, Closure|array|string $handler): RouteDefinition
     {
         return $this->router->any($path, $handler);
     }
@@ -222,6 +235,7 @@ final class App implements RequestHandlerInterface
 
     private function pipeline(): Pipeline
     {
+        $this->router->compile();
         $container = $this->container;
         $responder = $container->make(Responder::class);
         $routeHandler = new RouteHandler($container, new HandlerInvoker($container, $responder));

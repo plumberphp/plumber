@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use Plumber\Http\Factory\HttpFactory;
-use Plumber\Middleware\CallableMiddleware;
-use Plumber\Middleware\LazyMiddleware;
-use Plumber\Middleware\Pipeline;
+use Plumber\Middleware\Internal\CallableMiddleware;
+use Plumber\Middleware\Internal\LazyMiddleware;
+use Plumber\Middleware\Internal\Pipeline;
 use Plumber\Tests\Support\ArrayContainer;
 use Plumber\Tests\Support\CallbackHandler;
 use Plumber\Tests\Support\Fixture\NotAMiddleware;
