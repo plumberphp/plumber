@@ -66,8 +66,9 @@ $app->container->get(Worker::class)->run('mail', maxJobs: 1_000);   // restart i
   says. A broker nack throws `Exception\PublishRefused`.
 - **Trust.** Whoever can write to a queue runs any job class with any payload: give producers and workers their own
   broker credentials.
-- **A cap on `<queue>.failed`.** It has no limit of its own: set one with a policy, which drops the oldest beyond it,
-  `rabbitmqctl set_policy plumber-failed '\.failed$' '{"max-length":10000}' --apply-to queues`.
+- **A cap on `<queue>.failed`.** It has no limit of its own: set one with an operator policy, which applies on top of
+  any policy of yours (a plain one loses to another of higher priority) and drops the oldest beyond it,
+  `rabbitmqctl set_operator_policy plumber-failed '\.failed$' '{"max-length":10000,"max-length-bytes":104857600}' --apply-to queues`.
 
 ## Events
 

@@ -39,16 +39,19 @@ $queue->run('mail', maxJobs: 1_000);     // then restart the process now and the
 ```
 
 - A failing job retries as the `RetryPolicy` says (`backoffMs`, doubling, capped at `maxBackoffMs`), then is parked in
-  `failed`: read it with `$queue->failed('mail')` (it keeps the newest 10,000). A crash counts as an attempt, so a job that keeps killing its
+  `failed`: read it with `$queue->failed('mail')` (it keeps the newest 10,000, payloads whole, and loads them all: queue ids, not documents). A crash counts as an attempt, so a job that keeps killing its
   worker ends in `failed`. An entry that is not a job envelope (a negative attempt count and a number JSON can't
   hold included), or names a class that is not a job, is parked as `{raw, error}` before the container builds
   anything. Whoever can write to the queue runs any job with any payload: producers and workers get their own Redis
   credentials.
 - **Anything else** (counters, locks, rate limits): inject `ClientInterface`, and keep your keys out of the prefix.
 - **Worker mode** (FrankenPHP): one connection serves every request, so register
-  `$app->outerMiddleware(Plumber\Redis\Middleware\ResetConnection::class)`. After each request it discards an open
-  `MULTI`, unwatches and selects the DSN's database again, in one round trip, and drops a connection it can't vouch
-  for (subscribed, replies out of step). The queue worker does the same after every job. Still: open transactions
+  `$app->outerMiddleware(Plumber\Redis\Middleware\ResetConnection::class)` before any other outer middleware (an
+  extension's included: the first registered runs outermost). Once the connection is open, each request ends with
+  it discarding an open `MULTI`, unwatching and selecting the DSN's database again, in one round trip; it drops a
+  connection it can't vouch for (subscribed, replies out of step). The queue worker does the same after every job;
+  the RabbitMQ worker and `Subscriber` don't, so a job there that may leave state ends with `$client->disconnect()`
+  in a `finally`. Still: open transactions
   with `$client->transaction(fn)`, never a bare `multi()`; put the database in the DSN, never `select()`; give
   pub/sub its own client; never send `AUTH`, `HELLO` or `CLIENT` on the shared one. `persistent=1` in the DSN
   throws: that socket outlives the request, and a request that dies (`exit()`, a fatal error) skips the reset.

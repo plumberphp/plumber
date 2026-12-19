@@ -33,9 +33,10 @@ It binds `Connection`, `Jobs` and `Worker` with `fallback()`: bind your own (a c
    ```
 
 3. **Idempotent handlers**: delivery is at least once. A failing job retries with backoff, then goes to
-   `<queue>.failed`, which has no cap of its own: bound it with a `max-length` policy (`rabbitmqctl set_policy
-   plumber-failed '\.failed$' '{"max-length":10000}' --apply-to queues`), not a queue argument, which would clash
-   with the queues already declared. A redelivered job (the worker died mid-run) counts as one failed run, so a deploy kill uses an
+   `<queue>.failed`, which has no cap of its own: bound it with an operator policy (`rabbitmqctl
+   set_operator_policy plumber-failed '\.failed$' '{"max-length":10000,"max-length-bytes":104857600}' --apply-to
+   queues`), which applies on top of the app's own policies; not a plain policy, which loses to one of higher
+   priority, nor a queue argument, which would clash with the queues already declared. A redelivered job (the worker died mid-run) counts as one failed run, so a deploy kill uses an
    attempt. A message naming a class that is not a job, or not a job envelope (a negative attempt count and a
    number JSON can't hold included), is parked before the container builds anything; retries and parked copies go
    to the queue the worker reads, whatever the message's `queue` says. Whoever can write to a queue runs any job

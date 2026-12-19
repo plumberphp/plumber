@@ -54,7 +54,9 @@ $queue->run('mail', maxJobs: 1_000);           // bin/queue-worker.php, a separa
 
 Per queue `q` it keeps `plumber:queue:q` (waiting), `:processing` (the job being run, removed when the handler
 finishes), `:delayed` (a sorted set by due time) and `:failed` (jobs out of attempts, with the error:
-`$queue->failed('q')`; the newest 10,000, so a flood of failures can't fill Redis).
+`$queue->failed('q')`; the newest 10,000, so a flood of failures can't fill Redis). An entry keeps the job's payload,
+or the unreadable entry, whole: queue an id rather than a document, and read `failed()`, which loads them all, from a
+tool rather than a request.
 
 - **At least once.** A crash after the handler and before removal runs the job again: make handlers idempotent.
 - **Recovery.** After a crash, call `$queue->recover('q')` once at start-up to put the half-done job back, with one
@@ -77,7 +79,8 @@ There is no wrapper over it. Keep your own keys out of the prefix.
 
 A FrankenPHP worker serves every request over one connection, so what a request leaves on it reaches the next: after
 a bare `multi()` every read answers `QUEUED`, after `select(9)` the next `dispatch()` lands where no worker reads.
-Register `ResetConnection` outermost:
+Register `ResetConnection` before any other outer middleware, an extension's included: the first registered runs
+outermost, so its reset comes after everything else the request ran.
 
 ```php
 use Plumber\Redis\Middleware\ResetConnection;
@@ -85,10 +88,12 @@ use Plumber\Redis\Middleware\ResetConnection;
 $app->outerMiddleware(ResetConnection::class);
 ```
 
-After a request that used Redis it sends `DISCARD`, `UNWATCH`, `SELECT` (the DSN's database) and an `ECHO` that
-proves the replies are in step, in one round trip. It drops a connection it can't vouch for (subscribed, a reply out of
-step, a cluster or replication client): the next command reconnects. The queue worker does the same after every job.
-The Redis user needs those four commands, or every request reconnects.
+Once the connection is open, every request ends with `DISCARD`, `UNWATCH`, `SELECT` (the DSN's database) and an
+`ECHO` that proves the replies are in step, in one round trip. It drops a connection it can't vouch for (subscribed,
+a reply out of step, a cluster or replication client): the next command reconnects. The Redis user needs those four
+commands, or every request reconnects. The queue worker does the same after every job; the RabbitMQ worker and
+`Subscriber`, or a loop of your own, don't: there a job gets the client as the last one left it, so end a job that
+may leave state with `$client->disconnect()` in a `finally`.
 
 It doesn't undo `AUTH`, `HELLO` or `CLIENT` commands. Open transactions with `$client->transaction(fn)`, which
 discards one whose callback throws; put the database in the DSN, never `select()`; give pub/sub a client of its own.
