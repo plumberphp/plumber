@@ -7,7 +7,7 @@ namespace App\Extension\Webhooks;
 use App\Extension\Webhooks\Contract\{SeenSetInterface as SeenSet, WebhookTransportInterface as WebhookTransport};
 use App\Extension\Webhooks\Middleware\VerifyWebhook;
 use App\Extension\Webhooks\Store\PdoSeenSet;
-use App\Extension\Webhooks\Transport\StreamTransport;
+use App\Extension\Webhooks\Transport\CurlTransport;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use Plumber\{App, Container\Container, Contract\ExtensionInterface as Extension, Http\Enum\Status, Routing\Router};
 use Psr\Http\Message\{
@@ -25,7 +25,7 @@ use Psr\Log\LoggerInterface as Logger;
  *
  *     $app->extend(new Webhooks(WebhookSecret::fromString(getenv('WEBHOOK_SECRET')), url: 'https://…'));
  *
- * The transport is StreamTransport unless WebhookTransport is bound already; $seen, the store of the ids handled
+ * The transport is CurlTransport unless WebhookTransport is bound already; $seen, the store of the ids handled
  * lately, is built by the container.
  */
 final readonly class Webhooks implements Extension
@@ -50,7 +50,7 @@ final readonly class Webhooks implements Extension
         $container->instance(WebhookSecret::class, $secret);
         $container->set(SeenSet::class, static fn(Container $c): SeenSet => $c->make($seen));
         if (!$container->has(WebhookTransport::class)) {
-            $container->set(WebhookTransport::class, static fn(): WebhookTransport => new StreamTransport());
+            $container->set(WebhookTransport::class, static fn(): WebhookTransport => new CurlTransport());
         }
         $container->set(
             WebhookSender::class,

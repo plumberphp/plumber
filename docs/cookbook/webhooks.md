@@ -24,8 +24,10 @@ redelivery or a replay does the work once. A handler that throws or answers 5xx 
 <ArchifyDiagram name="webhooks" title="Signed webhooks, out and in" :height="520" />
 
 - The timestamp must lie within five minutes of now, so a captured message can't be replayed later.
-- `SendUserWebhook`, a listener, sends `user.registered` inside the request and logs a failed delivery. A webhook
-  that must arrive belongs in an outbox table that a queue worker sends and retries.
+- `SendUserWebhook`, a listener, sends `user.registered` inside the request and logs a failed delivery.
+  `CurlTransport` gives the receiver two seconds for the whole exchange and reads its answer up to the status line, so
+  a slow or endless answer can't hold the request. A webhook that must arrive belongs in an outbox table that a queue
+  worker sends and retries.
 - The secret is `whsec_` and base64 of random bytes: `WEBHOOK_SECRET=whsec_$(openssl rand -base64 32)`.
 
 Full code: [`Webhooks/`](https://github.com/plumberphp/plumber/tree/main/examples/app/src/Extension/Webhooks),

@@ -8,7 +8,7 @@ use App\Extension\Webhooks\Error\DeliveryFailed;
 use Plumber\Result\Result;
 
 /**
- * POSTs a signed message: StreamTransport in the app, a recording fake in tests, a PSR-18 client if you have one.
+ * POSTs a signed message: CurlTransport in the app, a recording fake in tests, a PSR-18 client if you have one.
  */
 interface WebhookTransportInterface
 {

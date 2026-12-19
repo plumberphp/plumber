@@ -13,7 +13,7 @@ use App\Extension\Webhooks\Contract\{SeenSetInterface as SeenSet, WebhookTranspo
 use App\Extension\Webhooks\Error\{DeliveryFailed, InvalidSignature};
 use App\Extension\Webhooks\Middleware\VerifyWebhook;
 use App\Extension\Webhooks\Store\{InMemorySeenSet, PdoSeenSet};
-use App\Extension\Webhooks\Transport\StreamTransport;
+use App\Extension\Webhooks\Transport\CurlTransport;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use App\Extension\Webhooks\WebhookSender;
 use App\Shared\Contract\ClockInterface as Clock;
@@ -71,6 +71,19 @@ function exampleSqlite(string $schema): Database
     $db->execute($schema)->expect('A new database accepts the table.');
 
     return $db;
+}
+
+/**
+ * Starts tests/Support/slow-receiver.php, which answers one request as $answer says.
+ *
+ * @return array{resource, string} the process, and the URL it takes the request at
+ */
+function exampleReceiver(string $answer): array
+{
+    $process = proc_open([PHP_BINARY, __DIR__ . '/../Support/slow-receiver.php', $answer], [1 => ['pipe', 'w']], $pipes);
+    $port = trim((string) fgets($pipes[1]));
+
+    return [$process, "http://127.0.0.1:{$port}/hooks"];
 }
 
 describe('Idempotency-Key', function (): void {
@@ -468,8 +481,47 @@ describe('webhooks', function (): void {
     ]);
 
     it('reports an unreachable receiver as a failed delivery', function (): void {
-        $sender = new WebhookSender(WebhookSecret::fromString(EXAMPLE_WEBHOOK_SECRET), new StreamTransport(timeout: 1.0), 'http://127.0.0.1:1/hooks');
+        $sender = new WebhookSender(WebhookSecret::fromString(EXAMPLE_WEBHOOK_SECRET), new CurlTransport(timeout: 1.0), 'http://127.0.0.1:1/hooks');
 
         expect($sender->send('ping', [], new DateTimeImmutable())->isErr())->toBeTrue();
+    });
+
+    it('gives a receiver one deadline for its whole answer, and reads no more of it than the status', function (string $answer, bool $delivered, float $within): void {
+        [$receiver, $url] = exampleReceiver($answer);
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $started = hrtime(true);
+
+        $sent = new CurlTransport(timeout: 1.0)->post($url, ['Content-Type' => 'application/json'], '{}');
+
+        $seconds = (hrtime(true) - $started) / 1e9;
+        $memory = memory_get_peak_usage() - $before;
+        proc_terminate($receiver);
+        proc_close($receiver);
+
+        expect($sent->isOk())->toBe($delivered)
+            ->and($seconds)->toBeLessThan($within)
+            ->and($memory)->toBeLessThan(1_048_576);
+    })->with([
+        'a status line one byte at a time' => ['status-drip', false, 1.5],
+        'a body one byte at a time' => ['body-drip', true, 1.0],
+        'a 64 MiB body' => ['body-flood', true, 1.0],
+        '8 MiB of headers' => ['header-flood', true, 1.0],
+        'a 100 Continue first' => ['informational', true, 1.0],
+        'a 503' => ['refusal', false, 1.0],
+    ]);
+
+    it('takes a timeout of 0 as the shortest there is, not as none', function (): void {
+        [$receiver, $url] = exampleReceiver('status-drip');
+        $started = hrtime(true);
+
+        $sent = new CurlTransport(timeout: 0.0)->post($url, ['Content-Type' => 'application/json'], '{}');
+
+        $seconds = (hrtime(true) - $started) / 1e9;
+        proc_terminate($receiver);
+        proc_close($receiver);
+
+        expect($sent->isErr())->toBeTrue()
+            ->and($seconds)->toBeLessThan(1.0);
     });
 });
