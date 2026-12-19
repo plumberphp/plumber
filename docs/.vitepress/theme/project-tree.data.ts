@@ -22,7 +22,7 @@ export interface ProjectTreeData {
   folders: Record<string, { closed: string; open: string }>
 }
 
-// One tree per project shown on the site, by name: <ProjectTree tree="fly" />.
+// One tree per project shown on the site, by name: <ProjectTree tree="starter" />.
 declare const data: Record<string, ProjectTreeData>
 export { data }
 
@@ -30,19 +30,20 @@ const root = fileURLToPath(new URL('../../../', import.meta.url))
 
 // Repository paths, in display order within each folder; each note says why the file exists.
 const example: Omit<ProjectFile, 'html' | 'icon'>[] = [
-  { path: 'examples/app/Dockerfile', note: 'FrankenPHP on serversideup/php: a development target with SPX, a read-only production target in worker mode.', link: '/guide/docker' },
-  { path: 'examples/app/compose.yaml', note: 'Development: the app on 127.0.0.1:8080 with the repository bind-mounted, MariaDB, and oha for load tests.', link: '/guide/docker' },
-  { path: 'examples/app/compose.production.yaml', note: 'Production overrides: the production target, required secrets, no bind mount.', link: '/guide/docker#production' },
-  { path: 'examples/app/.env.example', note: 'The settings compose.yaml reads; copy to .env.', link: '/guide/docker' },
+  { path: 'examples/app/Dockerfile', note: 'FrankenPHP on serversideup/php: a development target with SPX, a read-only production target in worker mode.', link: '/guide/deployment' },
+  { path: 'examples/app/compose.yaml', note: 'Development: the app on 127.0.0.1:8080 with the repository bind-mounted, MariaDB, and oha for load tests.', link: '/guide/deployment' },
+  { path: 'examples/app/compose.production.yaml', note: 'Production overrides: the production target, required secrets, no bind mount.', link: '/guide/deployment' },
+  { path: 'examples/app/.env.example', note: 'The settings compose.yaml reads; copy to .env.', link: '/guide/deployment' },
   { path: 'examples/app/docker/caddy/worker.caddyfile', note: 'Sends every request to examples/app/worker.php: the app boots once per worker, not once per request.', link: '/frankenphp/#worker-mode' },
-  { path: 'examples/app/docker/entrypoint.d/60-composer-install.sh', note: 'Development only: installs the example\'s dependencies on the first start of a fresh bind mount.', link: '/guide/docker' },
-  { path: 'examples/app/composer.json', note: 'The app\'s dependencies: core (here through a path repository, from Packagist in your project), plumberphp/events, plumberphp/database, plumberphp/frankenphp.', link: '/guide/packages' },
+  { path: 'examples/app/docker/entrypoint.d/60-composer-install.sh', note: 'Development only: installs the example\'s dependencies on the first start of a fresh bind mount.', link: '/guide/deployment' },
+  { path: 'examples/app/composer.json', note: 'The app\'s dependencies: core, events, database, frankenphp, redis and rabbitmq (through a path repository here, from Packagist in your project).', link: '/guide/packages' },
   { path: 'examples/app/bootstrap.php', note: 'The composition root: binds interfaces to implementations, adds middleware and routes, returns the App. Shared by both entry scripts.', link: '/guide/container' },
-  { path: 'examples/app/public/index.php', note: 'Classic entry script: SapiRuntime, one boot per request (php-fpm, the built-in server).', link: '/guide/runtimes' },
-  { path: 'examples/app/worker.php', note: 'Worker entry script: FrankenPhpWorkerRuntime from plumberphp/frankenphp, boot once, serve many.', link: '/guide/runtimes' },
+  { path: 'examples/app/public/index.php', note: 'Classic entry script: SapiRuntime, one boot per request (php-fpm, the built-in server).', link: '/guide/worker-mode#choosing-a-runtime' },
+  { path: 'examples/app/worker.php', note: 'Worker entry script: FrankenPhpWorkerRuntime from plumberphp/frankenphp, boot once, serve many.', link: '/guide/worker-mode#choosing-a-runtime' },
   { path: 'examples/app/database/001_users.sql', note: 'Schema MariaDB applies on the first start of an empty volume.', link: '/database/' },
   { path: 'examples/app/src/Http/Controller/UserController.php', note: 'Attribute routes; Result errors become 404, 409 and 422 answers.', link: '/guide/handlers' },
   { path: 'examples/app/src/Http/Middleware/RequestId.php', note: 'A global PSR-15 middleware: echoes or creates an X-Request-Id.', link: '/guide/middleware' },
+  { path: 'examples/app/src/Http/Middleware/ResetDatabase.php', note: 'The outermost global middleware: resets the database session after each request, so a worker hands the next one a clean connection.', link: '/database/#workers-and-production' },
   { path: 'examples/app/src/Http/Middleware/RequireApiKey.php', note: 'Group middleware for the /admin routes, built by an explicit factory: configuration can\'t be autowired.', link: '/guide/middleware' },
   { path: 'examples/app/src/User/UseCase/RegisterUser.php', note: 'Validates, stores and dispatches UserRegistered, as one Result chain.', link: '/events/' },
   { path: 'examples/app/src/User/Contract/UserRepositoryInterface.php', note: 'What the use case needs; bootstrap.php picks PDO or in-memory.', link: '/guide/container' },
@@ -50,28 +51,30 @@ const example: Omit<ProjectFile, 'html' | 'icon'>[] = [
   { path: 'examples/app/src/User/Listener/LogRegistration.php', note: 'An event listener the container builds on demand.', link: '/events/' },
 ]
 
-// The Fly.io example on the Deployment page: a project of its own, copied as is.
-const fly: Omit<ProjectFile, 'html' | 'icon'>[] = [
-  { path: 'examples/fly/fly.toml', note: 'The Fly app: region, HTTP service on :8080, health check on /up, the volume holding the database, Machine size.', link: '/guide/deployment#fly-toml' },
-  { path: 'examples/fly/Dockerfile', note: 'The production image Fly builds: FrankenPHP worker mode, root-owned code, no Composer, /storage for the database.', link: '/guide/deployment#the-image' },
-  { path: 'examples/fly/compose.yaml', note: 'The same image on your machine, with a named volume where Fly mounts its volume.', link: '/guide/deployment#run-it-locally' },
-  { path: 'examples/fly/.env.example', note: 'The one setting Compose needs: API_KEY. On Fly it is a secret.', link: '/guide/deployment#run-it-locally' },
-  { path: 'examples/fly/.dockerignore', note: 'Keeps vendor/, .env and the deployment files out of the build context.' },
-  { path: 'examples/fly/composer.json', note: 'plumberphp/core, plumberphp/database and plumberphp/frankenphp from Packagist.', link: '/guide/packages' },
-  { path: 'examples/fly/bootstrap.php', note: 'The whole app: SQLite at DB_PATH, /up, GET and POST /notes.', link: '/guide/deployment#the-app' },
-  { path: 'examples/fly/worker.php', note: 'Worker entry script: boot once, serve many.', link: '/guide/runtimes' },
-  { path: 'examples/fly/public/index.php', note: 'Classic entry script, for php -S without Docker.', link: '/guide/runtimes' },
-  { path: 'examples/fly/database/schema.sql', note: 'The schema, safe to apply again: CREATE TABLE IF NOT EXISTS, WAL mode.', link: '/guide/deployment#the-schema' },
-  { path: 'examples/fly/bin/migrate.php', note: 'Creates the database file and applies the schema.', link: '/guide/deployment#the-schema' },
-  { path: 'examples/fly/docker/entrypoint.d/50-migrate.sh', note: 'Runs bin/migrate.php on every start, before FrankenPHP: release_command would run without the volume.', link: '/guide/deployment#the-schema' },
-  { path: 'examples/fly/docker/caddy/worker.caddyfile', note: 'Sends every request that isn\'t a file in public/ to worker.php.', link: '/frankenphp/#worker-mode' },
+// The starter on the Deployment page: plumberphp/starter, a project of its own that composer create-project copies.
+const starter: Omit<ProjectFile, 'html' | 'icon'>[] = [
+  { path: 'examples/starter/fly.toml', note: 'The Fly app: region, HTTP service on :8080, health check on /up, the volume holding the database, Machine size.', link: '/guide/deployment#fly-toml' },
+  { path: 'examples/starter/Dockerfile', note: 'The production image Fly builds: FrankenPHP worker mode, root-owned code, no Composer, /storage for the database.', link: '/guide/deployment#the-image' },
+  { path: 'examples/starter/compose.yaml', note: 'The same image on your machine, with a named volume where Fly mounts its volume.', link: '/guide/deployment#run-it-locally' },
+  { path: 'examples/starter/.env.example', note: 'The one setting Compose needs: API_KEY. On Fly it is a secret.', link: '/guide/deployment#run-it-locally' },
+  { path: 'examples/starter/.dockerignore', note: 'Keeps vendor/, .env and the deployment files out of the build context.' },
+  { path: 'examples/starter/composer.json', note: 'plumberphp/starter: plumberphp/core, plumberphp/database and plumberphp/frankenphp from Packagist, Pest to test.', link: '/guide/packages' },
+  { path: 'examples/starter/bootstrap.php', note: 'The whole app: SQLite at DB_PATH, /up, GET and POST /notes.', link: '/guide/deployment#the-app' },
+  { path: 'examples/starter/worker.php', note: 'Worker entry script: boot once, serve many.', link: '/guide/worker-mode#choosing-a-runtime' },
+  { path: 'examples/starter/public/index.php', note: 'Classic entry script, for php -S without Docker.', link: '/guide/worker-mode#choosing-a-runtime' },
+  { path: 'examples/starter/database/schema.sql', note: 'The schema, safe to apply again: CREATE TABLE IF NOT EXISTS, WAL mode.', link: '/guide/deployment#the-schema' },
+  { path: 'examples/starter/bin/migrate.php', note: 'Creates the database file and applies the schema.', link: '/guide/deployment#the-schema' },
+  { path: 'examples/starter/docker/start.sh', note: 'Starts as root only to give the volume Fly mounts root-owned at /storage to www-data, then drops root before any PHP runs.', link: '/guide/deployment#the-image' },
+  { path: 'examples/starter/docker/entrypoint.d/50-migrate.sh', note: 'Runs bin/migrate.php on every start, before FrankenPHP: release_command would run without the volume.', link: '/guide/deployment#the-schema' },
+  { path: 'examples/starter/docker/caddy/worker.caddyfile', note: 'Sends every request that isn\'t a file in public/ to worker.php.', link: '/frankenphp/#worker-mode' },
+  { path: 'examples/starter/tests/NotesTest.php', note: 'Pest tests of the whole app, each on a fresh SQLite file: composer test.', link: '/guide/testing' },
 ]
 
-// The SSE and WebSocket recipe on the Examples page: the files of the example app that make it work.
+// The realtime recipe (/cookbook/realtime), SSE and WebSocket: the files of the example app that make it work.
 const realtime: Omit<ProjectFile, 'html' | 'icon'>[] = [
-  { path: 'examples/app/src/Http/Controller/EventController.php', note: 'GET /events: a route that returns a streamed Response, one `tick` event per second.', link: '/guide/examples#server-sent-events-and-websockets' },
-  { path: 'examples/app/src/Realtime/Sse/EventStream.php', note: 'The response body: each event the generator yields becomes one SSE message, flushed before the next one is awaited.', link: '/guide/runtimes' },
-  { path: 'examples/app/bin/ws-server.php', note: 'Entry script of the WebSocket server: its own long-running process, started with php, never behind php-fpm or a worker.', link: '/guide/runtimes' },
+  { path: 'examples/app/src/Http/Controller/EventController.php', note: 'GET /events: a route that returns a streamed Response, one `tick` event per second.', link: '/cookbook/realtime#server-sent-events' },
+  { path: 'examples/app/src/Realtime/Sse/EventStream.php', note: 'The response body: each event the generator yields becomes one SSE message, flushed before the next one is awaited.', link: '/cookbook/realtime#server-sent-events' },
+  { path: 'examples/app/bin/ws-server.php', note: 'Entry script of the WebSocket server: its own long-running process, started with php, never behind php-fpm or a worker.', link: '/guide/worker-mode#choosing-a-runtime' },
   { path: 'examples/app/bin/ws-client.php', note: 'Sends one message in JSON or CBOR and prints the broadcast, with its size on the wire.' },
   { path: 'examples/app/src/Realtime/WebSocket/Server.php', note: 'The stream_select() loop: accepts, reads, writes, broadcasts to the clients of the same path.' },
   { path: 'examples/app/src/Realtime/WebSocket/Endpoint.php', note: '/json: text frames, JSON. /cbor: binary frames only, CBOR; a text frame there closes with 1003.' },
@@ -82,9 +85,9 @@ const realtime: Omit<ProjectFile, 'html' | 'icon'>[] = [
   { path: 'examples/app/src/Realtime/Cbor.php', note: 'A small RFC 8949 codec: integers, floats, text, bytes, booleans, null, lists and maps.' },
 ]
 
-// The realtime collection recipe on the Examples page: write over REST, tail a change feed, a plain ES-module client.
+// The live collection on /cookbook/realtime: write over REST, tail a change feed, a plain ES-module client.
 const live: Omit<ProjectFile, 'html' | 'icon'>[] = [
-  { path: 'examples/app/src/Http/Controller/TaskController.php', note: 'Snapshot with a cursor, PUT/DELETE writes, and the SSE feed that resumes from Last-Event-ID.', link: '/guide/examples#a-realtime-collection' },
+  { path: 'examples/app/src/Http/Controller/TaskController.php', note: 'Snapshot with a cursor, PUT/DELETE writes, and the SSE feed that resumes from Last-Event-ID.', link: '/cookbook/realtime#a-realtime-collection' },
   { path: 'examples/app/src/Task/Repository/PdoTaskRepository.php', note: 'Every write and its change-log row in one transaction, under a write lock so commit order is seq order.', link: '/database/' },
   { path: 'examples/app/database/002_tasks.sql', note: 'The tasks table and the append-only changes table the stream tails.', link: '/database/' },
   { path: 'examples/app/src/Http/Controller/PageController.php', note: 'Serves the document with its CSP header; the assets are static files.', link: '/guide/handlers' },
@@ -95,7 +98,7 @@ const live: Omit<ProjectFile, 'html' | 'icon'>[] = [
   { path: 'examples/app/public/live/css/app.css', note: 'Cascade layers, nesting, light-dark(), popover and view-transition styling.' },
 ]
 
-const trees = { example, fly, realtime, live }
+const trees = { example, starter, realtime, live }
 
 // Fence languages by file name, then extension; anything else is plain text.
 const languages: Record<string, string> = {

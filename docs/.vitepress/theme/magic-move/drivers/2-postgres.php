@@ -1,7 +1,4 @@
-// PostgreSQL | Same variables plus DB_SSLMODE; callers are unchanged.
+// PostgreSQL | DB_SSLMODE instead of DB_CHARSET; callers are unchanged.
 $container->set(DatabaseInterface::class, static fn(): DatabaseInterface =>
-    new Database(Postgres::fromEnvironment()->unwrapOrElse(
-        static fn(MissingSetting|InvalidSetting $e): never
-            => throw new LogicException($e->message),
-    )),
+    new Database(Postgres::fromEnvironment()),
 );

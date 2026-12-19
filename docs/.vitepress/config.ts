@@ -1,4 +1,6 @@
 import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { defineConfig } from 'vitepress'
@@ -22,12 +24,13 @@ const packages = [
   { id: 'redis', text: 'Redis' },
 ]
 
-// Every package is released together under one tag (see AGENTS.md); the site shows that tag and the commit it was
-// built from. The docs workflow checks out the full history, tags included.
+// Every package is released together under one tag (see AGENTS.md); the site shows the latest stable one (a
+// pre-release such as v1.0.0-RC1 never names it) and the commit it was built from. The docs workflow checks out the
+// full history, tags included.
 const git = (...args: string[]): string => execFileSync('git', args, { encoding: 'utf8' }).trim()
 const latestRelease = (): string => {
   try {
-    return git('describe', '--tags', '--abbrev=0', '--match', 'v*')
+    return git('describe', '--tags', '--abbrev=0', '--match', 'v*', '--exclude', '*-*')
   } catch (cause) {
     // A fork or a shallow clone has no tags: say how to get them instead of leaving git's bare error.
     throw new Error(`The docs name the latest release, and this clone has no v* tag. Fetch them: git fetch --tags ${repo}.git`, { cause })
@@ -39,6 +42,52 @@ const commit = git('rev-parse', 'HEAD')
 const commitsSinceRelease = Number(git('rev-list', '--count', `${release}..HEAD`))
 const short = (sha: string): string => sha.slice(0, 7)
 const published = ['core', ...packages.map(p => p.id)]
+
+// The cookbook (docs/cookbook/<id>.md), in sidebar order.
+const recipes = [
+  { id: 'validate-input', text: 'Validate input' },
+  { id: 'auth-and-cors', text: 'Auth and CORS' },
+  { id: 'http-caching', text: 'HTTP caching' },
+  { id: 'uploads', text: 'Uploads' },
+  { id: 'idempotency-and-rate-limits', text: 'Idempotency and rate limits' },
+  { id: 'pagination', text: 'Pagination' },
+  { id: 'webhooks', text: 'Webhooks' },
+  { id: 'state-transitions', text: 'State transitions' },
+  { id: 'health-checks', text: 'Health checks' },
+  { id: 'realtime', text: 'SSE and WebSockets' },
+  { id: 'background-jobs', text: 'Background jobs' },
+  { id: 'schema-and-migrations', text: 'Schema and migrations' },
+  { id: 'reserve-stock', text: 'Reserve stock' },
+  { id: 'encrypt-personal-data', text: 'Encrypt personal data' },
+  { id: 'stream-a-large-feed', text: 'Stream a large feed' },
+]
+
+// Pages that moved in 1.0, old URL to new one. Each old URL keeps a stub page (see buildEnd): a meta refresh, a
+// canonical link and a plain link, as HTML and as the .md copy agents fetch, so links in READMEs, search results and
+// older answers still land.
+const redirects: Record<string, string> = {
+  '/guide/runtimes': '/guide/worker-mode#choosing-a-runtime',
+  '/guide/docker': '/guide/deployment',
+  '/guide/writing-packages': '/guide/packages#writing-a-package',
+  '/guide/examples': '/cookbook/',
+  '/guide/api-patterns': '/cookbook/',
+  '/guide/recipes/requests': '/cookbook/validate-input',
+  '/guide/recipes/auth': '/cookbook/auth-and-cors',
+  '/guide/recipes/http': '/cookbook/http-caching',
+  '/guide/recipes/realtime': '/cookbook/realtime',
+  '/guide/api/resources': '/cookbook/pagination',
+  '/guide/api/safety': '/cookbook/idempotency-and-rate-limits',
+  '/guide/api/integration': '/cookbook/webhooks',
+  '/reference/comparison': '/reference/benchmarks#compared-with-slim-and-flight',
+  '/database/errors': '/database/query#errors-and-defects',
+  '/database/production': '/database/#workers-and-production',
+  '/database/example': '/cookbook/reserve-stock',
+  '/database/encryption': '/cookbook/encrypt-personal-data',
+  '/database/feed': '/cookbook/stream-a-large-feed',
+}
+
+const escapeHtml = (text: string): string =>
+  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 export default defineConfig({
   title: 'Plumber PHP',
@@ -98,6 +147,33 @@ export default defineConfig({
           .replace('{onCpu}', cpu === '' ? '' : ` on ${cpu}`)
       : tagline.replace(/, about \{workerUs\} µs of framework per request\{onCpu\}/, '')
   },
+  // A stub for every moved page (see redirects). One left over at a URL that is a page again is a mistake: fail.
+  buildEnd({ outDir }) {
+    for (const [from, to] of Object.entries(redirects)) {
+      const html = join(outDir, `${from}.html`)
+      if (existsSync(html)) {
+        throw new Error(`${from} is both a page and a redirect to ${to}: remove it from redirects in config.ts.`)
+      }
+
+      const url = `${site}${to}`
+      mkdirSync(dirname(html), { recursive: true })
+      writeFileSync(html, `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Moved | Plumber PHP</title>
+<link rel="canonical" href="${escapeHtml(url)}">
+<meta name="robots" content="noindex">
+<meta http-equiv="refresh" content="0; url=${escapeHtml(to)}">
+</head>
+<body>
+<p>This page moved to <a href="${escapeHtml(to)}">${escapeHtml(url)}</a>.</p>
+</body>
+</html>
+`)
+      writeFileSync(join(outDir, `${from}.md`), `# Moved\n\nThis page moved to [${url}](${url}).\n`)
+    }
+  },
   // llms.txt and llms-full.txt (https://llmstxt.org), plus a .md copy of every page, for coding agents.
   vite: {
     // srcDir is the repository root, so point Vite back at docs/public.
@@ -123,38 +199,46 @@ export default defineConfig({
     ],
   },
   markdown: {
-    theme: { light: 'github-light', dark: 'github-dark' },
+    theme: { light: 'vitesse-light', dark: 'vitesse-dark' },
     lineNumbers: true,
     // Shiki has no Caddyfile grammar; nginx's (brace blocks, `directive value`, # comments) is the closest.
     languageAlias: { caddyfile: 'nginx' },
     // Icons on the tabs of ::: code-group blocks, from the tab's title or language.
     config: (md) => {
       md.use(groupIconMdPlugin)
+      // An imported region (`<<< file#region`) ends with the blank line mago's formatter puts before `// #endregion`:
+      // drop trailing blank lines before highlighting, from every block.
+      const highlight = md.options.highlight
+      if (highlight) {
+        md.options.highlight = (code: string, lang: string, attrs: string) =>
+          highlight(code.replace(/(?:\n[ \t]*)+$/, '\n'), lang, attrs)
+      }
     },
   },
   themeConfig: {
     logo: { src: '/logo-mark.png', alt: 'Plumber PHP' },
     nav: [
-      { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/(?!examples|recipes|api-patterns|api/|packages|writing-packages|upgrading|ai-agents)' },
-      { text: 'Cookbook', link: '/guide/examples', activeMatch: '/guide/(examples|recipes|api-patterns|api/)' },
+      { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/(?!packages|upgrading|architecture|why)' },
+      { text: 'Cookbook', link: '/cookbook/', activeMatch: '/cookbook/' },
       {
         text: 'Packages',
-        activeMatch: '/(guide/(packages|writing-packages)|' + packages.map(p => p.id).join('|') + ')',
+        activeMatch: '/(guide/packages|' + packages.map(p => p.id).join('|') + ')',
         items: [
           { text: 'Overview', link: '/guide/packages' },
           ...packages.map(p => ({ text: p.text, link: `/${p.id}/` })),
-          { text: 'Writing a package', link: '/guide/writing-packages' },
         ],
       },
       {
         text: 'Reference',
-        activeMatch: '/(reference|guide/(upgrading|ai-agents))',
+        activeMatch: '/(reference|guide/(upgrading|architecture|why))',
         items: [
+          { text: 'API', link: '/reference/api/core' },
+          { text: 'Versioning', link: '/reference/versioning' },
           { text: 'Upgrading', link: '/guide/upgrading' },
-          { text: 'Benchmarks', link: '/reference/benchmarks' },
-          { text: 'Slim and Flight compared', link: '/reference/comparison' },
+          { text: 'Architecture', link: '/guide/architecture' },
           { text: 'Security', link: '/reference/security' },
-          { text: 'AI agents', link: '/guide/ai-agents' },
+          { text: 'Benchmarks', link: '/reference/benchmarks' },
+          { text: 'Glossary', link: '/reference/glossary' },
         ],
       },
       { text: 'result-php', link: 'https://plumberphp.github.io/result-php/' },
@@ -186,45 +270,29 @@ export default defineConfig({
     ],
     sidebar: [
       {
-        text: 'Start here',
-        items: [
-          { text: 'Getting started', link: '/guide/getting-started' },
-          { text: 'Architecture', link: '/guide/architecture' },
-          { text: 'Why Plumber PHP', link: '/guide/why' },
-        ],
+        text: 'Tutorial',
+        items: [{ text: 'Getting started', link: '/guide/getting-started' }],
       },
       {
-        text: 'Core concepts',
+        text: 'Guides',
         items: [
           { text: 'Routing', link: '/guide/routing' },
           { text: 'Handlers and responses', link: '/guide/handlers' },
           { text: 'Middleware', link: '/guide/middleware' },
           { text: 'Container', link: '/guide/container' },
           { text: 'Error handling', link: '/guide/error-handling' },
-        ],
-      },
-      {
-        text: 'Run it',
-        items: [
-          { text: 'Worker mode', link: '/guide/worker-mode' },
-          { text: 'Runtimes', link: '/guide/runtimes' },
+          { text: 'Worker mode and runtimes', link: '/guide/worker-mode' },
           { text: 'Testing', link: '/guide/testing' },
-          { text: 'Docker', link: '/guide/docker' },
           { text: 'Deployment (Fly.io)', link: '/guide/deployment' },
+          { text: 'AI agents', link: '/guide/ai-agents' },
         ],
       },
       {
         text: 'Cookbook',
+        collapsed: false,
         items: [
-          { text: 'Recipes', link: '/guide/examples' },
-          { text: 'Requests and validation', link: '/guide/recipes/requests' },
-          { text: 'Auth and CORS', link: '/guide/recipes/auth' },
-          { text: 'Headers, caching, uploads', link: '/guide/recipes/http' },
-          { text: 'Events and realtime', link: '/guide/recipes/realtime' },
-          { text: 'API patterns', link: '/guide/api-patterns' },
-          { text: 'Resources and pagination', link: '/guide/api/resources' },
-          { text: 'Validation, concurrency, limits', link: '/guide/api/safety' },
-          { text: 'Extensions, webhooks, lifecycle', link: '/guide/api/integration' },
+          { text: 'All recipes', link: '/cookbook/' },
+          ...recipes.map(r => ({ text: r.text, link: `/cookbook/${r.id}` })),
         ],
       },
       {
@@ -238,26 +306,27 @@ export default defineConfig({
               collapsed: true,
               items: [
                 { text: 'Querying', link: '/database/query' },
-                { text: 'Errors and defects', link: '/database/errors' },
                 { text: 'Transactions and locks', link: '/database/transactions' },
-                { text: 'Example: reserving stock', link: '/database/example' },
-                { text: 'Example: encrypting personal data', link: '/database/encryption' },
-                { text: 'Example: streaming a large feed', link: '/database/feed' },
-                { text: 'Workers and production', link: '/database/production' },
               ],
             }),
           })),
-          { text: 'Writing a package', link: '/guide/writing-packages' },
         ],
       },
       {
         text: 'Reference',
         items: [
+          {
+            text: 'API',
+            collapsed: true,
+            items: published.map(id => ({ text: `plumberphp/${id}`, link: `/reference/api/${id}` })),
+          },
+          { text: 'Versioning', link: '/reference/versioning' },
           { text: 'Upgrading', link: '/guide/upgrading' },
-          { text: 'Benchmarks', link: '/reference/benchmarks' },
-          { text: 'Slim and Flight compared', link: '/reference/comparison' },
+          { text: 'Architecture', link: '/guide/architecture' },
           { text: 'Security', link: '/reference/security' },
-          { text: 'AI agents', link: '/guide/ai-agents' },
+          { text: 'Benchmarks', link: '/reference/benchmarks' },
+          { text: 'Glossary', link: '/reference/glossary' },
+          { text: 'Why Plumber PHP', link: '/guide/why' },
         ],
       },
     ],

@@ -39,7 +39,7 @@
     },
     {
       "id": "main",
-      "label": "ReserveOrder: lock, then transaction"
+      "label": "OrderStock::reserve(): lock, then transaction"
     },
     {
       "id": "errs",

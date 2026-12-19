@@ -25,7 +25,7 @@ think is buggy: leave both, report it.
 | `packages/core/src` | `docs/guide/*` that mention it, `docs/index.md`, `docs/reference/security.md` (trust/limits), `packages/core/README.md`, `packages/core/skills/plumber-php/SKILL.md` + `references/{api,testing}.md`, magic-move `home/`, `container/` |
 | `packages/<p>/src` | `packages/<p>/docs/*.md`, `packages/<p>/README.md`, `packages/<p>/skills/plumber-<p>/SKILL.md`, `docs/guide/packages.md`, guide pages that mention it; database also magic-move `drivers/` |
 | Removed / renamed / changed default | `docs/guide/upgrading.md` (old → new table for the next minor). Old names stay there on purpose |
-| `examples/app/**` | `docs/guide/examples.md`, guide excerpts quoting it, diagrams sourcing it |
+| `examples/app/**` | `docs/cookbook/*` (its region imports), guide excerpts quoting it, diagrams sourcing it |
 | Code a diagram links to | `docs/diagrams/<name>.json` source lines + `meta.repository.revision`, then archify `finalize` |
 | New package | `AGENTS.md` skill list, `docs/.vitepress/config.ts` `packages`, `docs/guide/{packages,ai-agents,architecture}.md`, `plumber-php` skill's package list (description + body) |
 | Benchmarks | nothing by hand: `pnpm bench` from main only |
@@ -44,7 +44,7 @@ Both exit 1 with `file:line` lists. Pass paths / diagram names to narrow them.
 ## 4. Edit rules
 
 - Match the file's existing voice and density; change the smallest span that makes it true.
-- Links by served path: `/database/`, `/guide/runtimes`, never relative to the source file.
+- Links by served path: `/database/`, `/guide/worker-mode`, never relative to the source file.
 - Every page keeps a frontmatter `description` (it is the `llms.txt` entry): update it if the page's scope moved.
 - Magic-move: `docs/.vitepress/theme/magic-move/<set>/*.php`, first line `// Label | caption`, lines ≤ 78 chars.
 - Skills: keep the `description` trigger list accurate; bump `metadata.version` to today (`'YYYY.MM.DD'`) when

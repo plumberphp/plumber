@@ -1,7 +1,4 @@
-// MySQL | DB_* variables; fromEnvironment() returns an Err, never throws.
+// MySQL | DB_* variables; a required one unset or a bad one throws.
 $container->set(DatabaseInterface::class, static fn(): DatabaseInterface =>
-    new Database(MySql::fromEnvironment()->unwrapOrElse(
-        static fn(MissingSetting|InvalidSetting $e): never
-            => throw new LogicException($e->message),
-    )),
+    new Database(MySql::fromEnvironment()),
 );

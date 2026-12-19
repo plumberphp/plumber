@@ -3,4 +3,4 @@ $app = new App();
 
 $app->get('/users/{id:\d+}', static fn(int $id): array => ['id' => $id]);
 
-new SapiRuntime()->run($app);
+$app->run();

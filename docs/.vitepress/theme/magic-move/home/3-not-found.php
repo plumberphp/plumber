@@ -13,7 +13,7 @@ final readonly class UserController
             ->unwrapOrElse(
                 static fn(UserNotFound $e): never =>
                     throw new HttpException(
-                        404,
+                        Status::NotFound,
                         "User {$e->id} not found.",
                     ),
             );

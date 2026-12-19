@@ -1,114 +1,92 @@
 ---
-description: "Upgrade notes for every Plumber PHP release, newest first: 0.8, 0.7, 0.6, 0.5, 0.4 and the move to plumberphp/*."
+description: "Every change to make when you upgrade a Plumber PHP app from 0.8 to 1.0, package by package, with a link to the notes for older releases."
 ---
 
 # Upgrading
 
-## Upgrading to 0.8
+## Upgrading to 1.0
 
-Two new packages, [Redis](/redis/) and [RabbitMQ](/rabbitmq/), and `plumberphp/codegen` now generates route
-constants. Core spends less memory per request and per route, and a few inputs it used to accept are refused
-earlier. Require every `plumberphp/*` package at `^0.8`.
+1.0 is the first release with a compatibility promise: [Versioning](/reference/versioning) says what 1.x keeps
+stable. Require every `plumberphp/*` package at `^1.0`. Nearly every change below fails loudly, at boot or on
+the first call, with a message that says what to write instead.
 
-| 0.7 | 0.8 |
+**Core**
+
+| 0.8 | 1.0 |
 | --- | --- |
-| `JsonBodyParser` read up to `maxBytes` before answering 413 to a larger body | a `Content-Length` over `maxBytes` is a 413 before anything is read |
-| `Stream::fromString()` was backed by `php://temp`; `eof()` turned true after a read hit the end | the content stays a string up to 2 MiB; `eof()` is true as soon as the position reaches the end |
-| `new SapiEmitter()` wrote every body 8 KiB at a time | a body of known size up to 1 MiB goes in one write; `chunkSize:` still forces one size |
-| a controller's protected or private method could be a route handler | only public methods resolve |
-| without `REQUEST_URI`, the request path came from `SCRIPT_NAME` | from `PATH_INFO` |
-| `$events->listen(Foo::class)` with no `__invoke` failed on the first dispatch | throws at `listen()` |
-| `plumberphp/frankenphp` relied on `psr/log` being installed | requires it |
+| entry scripts called `$app->handlePhpErrors()`, then `new SapiRuntime(logger: $logger)->run($app)` | `$app->run()`, or `$app->run(new FrankenPhpWorkerRuntime(maxRequests: 10_000))`: it installs the PHP error handlers, checks the routes, and hands the runtime the app's logger. `handlePhpErrors()` and the runtimes' `logger:` argument are gone |
+| an app that never called `handlePhpErrors()` let PHP print a warning and carry on | `run()` turns the warning into a logged 500. Calling a runtime yourself, `new SapiRuntime()->run($app)`, still skips the handlers |
+| a runtime of your own: `run(RequestHandlerInterface $handler): void` | `run(RequestHandlerInterface $handler, ?LoggerInterface $logger = null): void`; pass `$logger` on to `LastResort::serve()` |
+| `Plumber\Routing\Route`, which `get()`, `map()` … return | `Plumber\Routing\RouteDefinition`; the attribute stays `Plumber\Routing\Attribute\Route` |
+| `Pipeline`, `ErrorMiddleware`, `RoutingMiddleware`, `RouteHandler`, `CallableMiddleware`, `LazyMiddleware` (`Plumber\Middleware`), `HandlerInvoker` (`Plumber\Routing`), `PhpErrors` (`Plumber\Log`) | moved under `Internal\`, not public API: `App` builds them |
+| a second route with the same method and path pattern, or the same name, was never reached | `run()` throws `LogicException` naming both (`$app->router->compile()` checks without serving) |
+| a class-typed parameter with a default was autowired anyway: `DateTimeZone $tz = new DateTimeZone('UTC')` threw | its binding, else its default, else autowiring; constructors and route handlers alike |
+| `$container->fallback([$id => $object])` | `$container->fallback([$id => static fn(Container $c): Foo => …])`: lazy shared factories |
+| — | `Plumber\Contract\JobInterface`, which the queue packages require of a job |
+| `new HttpException(200)` passed, though a 4xx or 5xx was documented | throws `InvalidArgumentException`. `HttpException` and `Responder`'s `json()`, `text()` and `redirect()` also take a `Plumber\Http\Enum\Status` case: `->json($note, Status::Created)` |
+| — | `Plumber\ValueObject\RetryPolicy`: how the Redis and RabbitMQ queues retry a job, checked when built |
+| `Stream::fromFile($path, 'wb')`: an fopen() mode string | `Stream::fromFile($path, FileMode::WriteTruncate)`: a `Plumber\Http\Enum\FileMode` case. `HttpFactory::createStreamFromFile()` takes a case too, or PSR-17's string |
 
-An `App` and its container no longer reference each other strongly: dropping the app frees both without the
-cycle collector. `$container->get(App::class)` still returns the app while it is alive.
+Also since 0.8.2: `SapiEmitter` throws before the first header when the body can't be read, and the bare 500
+`LastResort` sends drops the headers the failed request had set.
 
-## Upgrading to 0.7
+**Database**
 
-The Result library moved to the plumberphp organization: `nandordudas/result-php` ^1 is now
-`plumberphp/result-php` ^2.0, and `NandorDudas\Result` is `Plumber\Result`. The commands are under
-[Upgrading to plumberphp/*](#upgrading-to-plumberphp). The database package closes two gaps around locks and
-keeps values out of encoded errors.
-
-| 0.6 | 0.7 |
+| 0.8 | 1.0 |
 | --- | --- |
-| `nandordudas/result-php` ^1, `NandorDudas\Result\…` | `plumberphp/result-php` ^2.0, `Plumber\Result\…` |
-| `disconnect()` inside `lock()` released the lock while the work went on | throws `LogicException`, as inside `transaction()` |
-| a lock inside `transaction()` whose release failed dropped the connection, and the rest of the work ran outside the transaction | the connection is kept until the outermost transaction or lock ends, then dropped |
-| `json_encode()` of `RowNotFound` or `ConstraintViolation` included the parameters or the driver's message | `{"sql": …}` and `{"sqlState": …, "driverCode": …}` only |
+| `MySql::fromEnvironment()` and `Postgres::fromEnvironment()` returned `Result<self, MissingSetting\|InvalidSetting>` | return the driver or throw `Exception\InvalidConfiguration` (an `InvalidArgumentException` naming the variable), as the constructors now do. `Error\MissingSetting` and `Error\InvalidSetting` are gone. New: `Sqlite::fromEnvironment()` reads `DB_PATH` |
+| `lastInsertId(): string` | `lastInsertId(): int`, positive; `LogicException` when there is no generated id. Drop the `(int)` casts |
+| multi-statement SQL (schema, migrations) needed a raw PDO next to the `Database` | `$db->script($sql)`: unprepared, never given request data |
+| a `DatabaseInterface` of your own | implements `script()` and the `int` `lastInsertId()` |
+| `json_encode()` of a `Row` sent every column it held, `{"columns": …}` | throws `LogicException`: map the row to a type of your own |
+| MySQL errors 1927 and 2055 and PostgreSQL's `25P03` were plain query failures | count as a lost connection, like 2006 |
 
-New: `$app->outerMiddleware()` for middleware that must see every response, error responses included
-([Middleware](/guide/middleware)), and `ConstraintViolation::$driverCode`, which tells a duplicate key from a
-missing parent row on MySQL ([Errors and defects](/database/errors#errors-and-defects)).
+**Events**
 
-## Upgrading to 0.6
-
-Every package now refuses input it used to accept silently: a mistake fails at registration or construction with
-a message that says how to fix it, instead of misbehaving on the first request.
-
-| 0.5 | 0.6 |
+| 0.8 | 1.0 |
 | --- | --- |
-| `Plumber\Database\Parameters`, `Plumber\Database\Rows` | `Plumber\Database\Internal\…`, not public API: type against `RowsInterface` |
-| Postgres: `DB_SSL_CA` / `sslRootCert:` without `DB_SSLMODE` left the mode to libpq (`prefer`, unverified) | verifies the server and its host name (`verify-full`) |
-| `disconnect()` inside `transaction()` let the rest of the work run outside it | throws `LogicException` |
-| `transaction()` returned `Ok` after PostgreSQL had rolled the data back | returns an `Err` |
-| a malformed route (`{id`, `{}`, `{1a}`, a non-ASCII static path) registered and never matched, or failed per request | throws at registration |
-| a handler returning a `Result` sent its value as `200` JSON, an `Err` included | throws: match the `Result` into a response |
-| `new SapiEmitter(chunkSize: 0)` dropped the body | throws at construction |
-| `$events->listen()` accepted a string that is neither a class nor a callable, or a malformed array | throws at `listen()`; `[Foo::class, 'staticMethod']` is called statically |
-| `new FrankenPhpWorkerRuntime(maxRequests: -1)` meant no limit | throws: `0` means no limit |
-| `plumber-mcp --unknown` was read as the bootstrap path; `send_request` took a URI without a leading `/` | both refused with an error |
+| `listen()` before `extend()` threw | buffered until `extend()`: `$app->extend(new Events()->listen(A::class, B::class))`. A listener the provider refuses throws at `extend()` |
 
-## Upgrading to 0.5
+**Redis**
 
-The database drivers are ready for production: TLS with a verified server certificate, a connect
-timeout that custom options keep, and a password nothing can read back. See the
-[production checklist](/database/production#production-checklist).
-
-| 0.4 | 0.5 |
+| 0.8 | 1.0 |
 | --- | --- |
-| `$driver->password` (`MySql`, `Postgres`) | not readable: held in a `SensitiveParameterValue` |
-| `$driver->options` defaults to `[PDO::ATTR_TIMEOUT => 10]`; passing `options` dropped the timeout | defaults to `[]`; the 10-second timeout applies unless `options` sets one. `$driver->attributes` is what PDO gets |
-| no TLS settings | `DB_SSL_CA` / `sslCa:` (MySQL); `DB_SSL_CA` / `sslRootCert:` alone verify the server and its host name (`verify-full`), `DB_SSLMODE` / `sslMode:` choose another mode (PostgreSQL) |
-| a query after a lost connection inside `transaction()` / `lock()` reconnected (fixed in 0.4.1) | fails on the dead connection until the work returns |
+| `$queue->push(…)`, `$queue->work(…)` | `$queue->dispatch(…)`, `$queue->run(…)` |
+| a job was any class with `__invoke(array $payload)` | implements `Plumber\Contract\JobInterface`: `dispatch()` throws `InvalidArgumentException` for another class, and the worker parks a queued one in the failed list without building it |
+| keys started `plumber:cache:` and `plumber:queue:`, whatever the app | `new Redis(prefix: 'app1:')` sets both: `app1:cache:`, `app1:queue:` |
+| `new Redis($dsn, maxAttempts: 5, backoffMs: 2_000)`, and the same numbers for `new Queue(…)`, before its `$prefix` | one `RetryPolicy` instead: `new Redis($dsn, new RetryPolicy(maxAttempts: 5, backoffMs: 2_000))`, `new Queue($redis, $container, $logger, $retry, $prefix)` |
+| `extend()` always rebound `Queue`, so a custom one went after it | `Predis\ClientInterface`, the cache and `Queue` are bound only if you haven't: bind yours before `extend()` |
 
-## Upgrading to 0.4
+**RabbitMQ**
 
-Events left core for [`plumberphp/events`](/events/); core gained `$app->extend()`.
-
-| 0.3 | 0.4 |
+| 0.8 | 1.0 |
 | --- | --- |
-| events built in | `composer require plumberphp/events` |
-| `Plumber\Event\EventDispatcher`, `ListenerProvider` | `Plumber\Events\EventDispatcher`, `ListenerProvider` |
-| `$app->listen(Event::class, Listener::class)` | `$app->extend($events = new Events());` once, then `$events->listen(Event::class, Listener::class)` |
-| `EventDispatcherInterface` bound by `new App()` | bound by the `Events` extension; without it, unbound |
+| `$subscriber->listen($queue, $bindingKey, $handler, max: 10)` | `$subscriber->run($queue, $bindingKey, $handler, maxEvents: 10)` |
+| a job was any class with `__invoke(array $payload)` | implements `JobInterface`, as for Redis: refused at `dispatch()`, parked by the worker |
+| `new RabbitMq($config, maxAttempts: 5, backoffMs: 2_000)` | `new RabbitMq($config, new RetryPolicy(maxAttempts: 5, backoffMs: 2_000))` |
+| `new Worker($connection, $jobs, $container, $logger, $maxAttempts, $backoffMs)` | `new Worker($connection, $container, $logger, $retry)` |
+| `Jobs::publish()`, `Jobs::fail()` | removed: `Jobs` keeps only `dispatch()`; retrying and parking are internal |
+| `$connection->channel()`, `$connection->run($work)`: php-amqplib's channel | internal, outside the 1.x promise. For a channel of your own (declaring or purging queues), open a php-amqplib connection from `Config` (`host`, `port`, `user`, `password()`, `vhost`) |
+| `Config::$password`, `RabbitMq::$config` | `Config::password()`, kept out of dumps, `var_export()` and `serialize()`; `$config` is private |
+| `Plumber\RabbitMq\PublishRefused` | `Plumber\RabbitMq\Exception\PublishRefused` |
+| the retry delay doubled without a cap | capped by `RetryPolicy`'s `maxBackoffMs`, one hour by default |
+| `extend()` always rebound `Connection`, `Jobs` and `Worker`, so a custom one went after it | bound only if you haven't: bind yours before `extend()` |
 
-## Upgrading to plumberphp/*
+Also since 0.8.2: a job redelivered because its worker died mid-run counts as a failed attempt, so a job that
+kills the worker is parked after `maxAttempts` runs instead of looping.
 
-0.3 renamed the packages and the namespace; the API is unchanged.
+**MCP and codegen**
 
-| Before | Now |
+| 0.8 | 1.0 |
 | --- | --- |
-| `nandordudas/plumber-php` | `plumberphp/core` |
-| `nandordudas/plumber-database` | `plumberphp/database` |
-| `nandordudas/plumber-frankenphp` | `plumberphp/frankenphp` |
-| `nandordudas/plumber-mcp` | `plumberphp/mcp` |
-| `NandorDudas\Plumber\…` | `Plumber\…` |
+| `Plumber\Mcp\{AppTools, McpServer, Cli}`, `Plumber\Codegen\{Actions, Routes, Cli, Error\GenerationFailed}` | internal: each package promises its command line (and the tools, or the generated code), not its classes |
+| `plumber-mcp` served any app | refuses one without `debug: true`: set `APP_DEBUG=1` in the server's environment, or pass `--allow-production` |
+| `send_request` took a full URL and any header value | a path with an optional query string; header values are strings |
+| `plumber-codegen actions` deleted any file in the target that mentioned its marker | only files that start with its header |
+| `plumber-codegen routes` overwrote whatever was at the target path | refuses a file it didn't write, and exits 1 without plumberphp/core |
 
-```sh
-composer remove nandordudas/plumber-php nandordudas/plumber-database nandordudas/plumber-frankenphp
-composer require plumberphp/core plumberphp/database plumberphp/frankenphp
-grep -rl 'NandorDudas\\Plumber\\' src bootstrap.php public | xargs perl -pi -e 's/NandorDudas\\Plumber\\/Plumber\\/g'
-```
+## Upgrading to 0.8 and earlier
 
-The Result library moved too: `nandordudas/result-php` is now `plumberphp/result-php` (^2.0) and its namespace
-`NandorDudas\Result` is `Plumber\Result`.
-
-```sh
-composer remove nandordudas/result-php
-composer require plumberphp/result-php:^2.0
-grep -rl 'NandorDudas\\Result\\' src bootstrap.php public | xargs perl -pi -e 's/NandorDudas\\Result\\/Plumber\\Result\\/g'
-```
-
-For 0.1 to 0.2 (database and the worker runtime leaving core), see the
-[0.2 docs](https://github.com/plumberphp/plumber/blob/v0.2.1/docs/guide/packages.md#upgrading-from-0-1).
+The notes for 0.8, 0.7, 0.6, 0.5, 0.4 and the move to `plumberphp/*` stay with the code they describe, in the
+[v0.8.2 tree](https://github.com/plumberphp/plumber/blob/v0.8.2/docs/guide/upgrading.md). Upgrade to 0.8.2
+first, then follow the 1.0 section above.

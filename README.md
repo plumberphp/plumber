@@ -29,7 +29,7 @@ Everything that needs an extension of its own ships as a separate package, so co
 | [`plumberphp/mcp`](https://plumberphp.dev/mcp/) | an MCP server that lets coding agents read the running app's routes and container, and send it requests |
 
 ```php
-use Plumber\{App, Http\Exception\HttpException, Middleware\JsonBodyParser, Runtime\SapiRuntime};
+use Plumber\{App, Http\Enum\Status, Http\Exception\HttpException, Middleware\JsonBodyParser};
 
 $app = new App();
 
@@ -38,14 +38,14 @@ $app->get('/hello/{name?}', static fn(string $name = 'world'): array => ['messag
 
 $orders = [1 => ['id' => 1, 'item' => 'tea']];
 $app->get('/orders/{id:\d+}', static fn(int $id): array => $orders[$id]
-    ?? throw new HttpException(404, "Order {$id} does not exist."));
+    ?? throw new HttpException(Status::NotFound, "Order {$id} does not exist."));
 
-new SapiRuntime()->run($app); // public/index.php: one request per script
+$app->run(); // public/index.php: one request per script
 ```
 
 `GET /hello/ada` answers `{"message":"Hello, ada!"}`, `GET /orders/1` answers `{"id":1,"item":"tea"}` and
 `GET /orders/2` answers `404 {"error":"Order 2 does not exist."}`. A handler returns an array (JSON), a string,
-`null` (204) or a PSR-7 response. For a long-lived worker, `new FrankenPhpWorkerRuntime(maxRequests: 10_000)->run($app)`
+`null` (204) or a PSR-7 response. For a long-lived worker, `$app->run(new FrankenPhpWorkerRuntime(maxRequests: 10_000))`
 in `worker.php` serves the same `$app` ([plumberphp/frankenphp](https://plumberphp.dev/frankenphp/)).
 A full walk-through: [`packages/core/README.md`](packages/core/README.md) and
 [Getting started](https://plumberphp.dev/guide/getting-started).
@@ -61,7 +61,7 @@ lets the agent ask the running app instead of guessing, and the docs are publish
 ```sh
 npx skills add plumberphp/plumber
 composer require --dev plumberphp/mcp
-claude mcp add --scope project plumber -- php vendor/bin/plumber-mcp bootstrap.php
+claude mcp add --scope project plumber -e APP_DEBUG=1 -- php vendor/bin/plumber-mcp bootstrap.php
 ```
 
 More, including copy-paste prompts for starting a project with Claude Code:
@@ -75,13 +75,13 @@ More, including copy-paste prompts for starting a project with Claude Code:
 | `Http\Factory` | `HttpFactory`: all six PSR-17 factories |
 | `Http` | `ServerRequestCreator` (lenient, never throws on client input), `Responder` (JSON/text/204/redirect) |
 | `Http\Enum` · `Http\ValueObject` · `Http\Exception` | `Method`, `Status` · `Headers` · `HttpException` |
-| `Routing` | `Router`, `Route` (path compiler), `HandlerInvoker`, `Attribute\Route` |
+| `Routing` | `Router`, `RouteDefinition` (a registered route), `Attribute\Route` |
 | `Routing\Contract` · `Routing\Error` · `Routing\ValueObject` | `RouterInterface` · `RouteNotFound`, `MethodNotAllowed` · `RouteMatch` |
-| `Middleware` | PSR-15: `Pipeline`, `ErrorMiddleware`, `RoutingMiddleware`, `RouteHandler`, `JsonBodyParser`, `CallableMiddleware`, `LazyMiddleware` |
-| `Container` · `Container\Exception` | PSR-11 `Container` (`set`, `factory`, `instance`, typed `make`, autowiring) · `ContainerException`, `NotFoundException` |
+| `Middleware` | PSR-15 `JsonBodyParser`; the pipeline, error handling and routing layers are `Middleware\Internal` |
+| `Container` · `Container\Exception` | PSR-11 `Container` (`set`, `factory`, `instance`, `fallback`, typed `make`, autowiring) · `ContainerException`, `NotFoundException` |
 | `Runtime` · `Runtime\Contract` | `SapiRuntime`, `SapiEmitter`, `LastResort` (the guard for runtimes of your own) · `RuntimeInterface`, `EmitterInterface` |
 | `Log` | `ErrorLogger`, a PSR-3 logger writing to `error_log` (stderr in Docker) |
-| `Contract` | `ExtensionInterface`: what `$app->extend()` takes; packages (events, …) plug in through it |
+| `Contract` | `ExtensionInterface`: what `$app->extend()` takes; packages (events, …) plug in through it · `JobInterface`: a job for the queue packages |
 
 ### Conventions
 
@@ -153,8 +153,8 @@ knows concrete classes.
   extensions (`Extension\`), and a user lifecycle as a state machine
 - `Order\` + `OrderController`: marketplace orders (Temu, Kaufland, WooCommerce) from a webhook, split into stages. With
   `RABBITMQ_URL` the webhook only queues the payload (`Intake\QueuedOrderIntake`, plumberphp/rabbitmq) and
-  `bin/worker.php` runs `Job\IntakeOrder` then `Job\AcceptOrder`, which announces `Event\OrderAccepted` on the broker;
-  without it, `InlineOrderIntake` does the same in the request. With `REDIS_URL`, orders
+  `bin/queue-worker.php` runs `Job\IntakeOrder` then `Job\AcceptOrder`, which announces `Event\OrderAccepted` on the
+  broker; without it, `InlineOrderIntake` does the same in the request. With `REDIS_URL`, orders
   (`Repository\RedisOrderRepository`, `SET NX` as the duplicate check) and rate limit counters
   (`Extension\RateLimit\Store\RedisRateLimitStore`) live in Redis (plumberphp/redis)
 - `Realtime\`: the SSE feed (`Sse\EventStream`) and a WebSocket server (`WebSocket\`)
@@ -239,7 +239,7 @@ This is a monorepo. Each `packages/<name>` is published from a read-only split
 | `packages/events/`, `database/`, `frankenphp/`, `codegen/`, `mcp/` | the extensions: each with `src/`, `tests/`, `docs/` (served at `/<name>/`) and `skills/` |
 | `docs/` | the VitePress site: core guide, reference, and the package pages pulled in from `packages/*/docs` |
 | `examples/app/` | runnable API using the packages through a Composer path repository, with its Docker setup |
-| `examples/fly/` | standalone SQLite app that installs the packages from Packagist, [deployed to Fly.io](https://plumberphp.dev/guide/deployment) |
+| `examples/starter/` | the template `composer create-project plumberphp/starter` copies: SQLite, a worker, Docker, [deployed to Fly.io](https://plumberphp.dev/guide/deployment) |
 | `examples/encryption/` | marketplace orders with the buyer encrypted, key rotation, on SQLite, MySQL, MariaDB or PostgreSQL ([walkthrough](https://plumberphp.dev/database/encryption)) |
 | `examples/feed/` | a product feed of any size streamed as XML from SQLite, in flat memory, resumable as a prebuilt file ([walkthrough](https://plumberphp.dev/database/feed)) |
 | `bench/` | benchmarks |
