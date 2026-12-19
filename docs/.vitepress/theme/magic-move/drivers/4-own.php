@@ -28,7 +28,7 @@ final readonly class SqlServer implements DriverInterface
 
     public function isParameterMismatch(PDOException $e): bool
     {
-        return false; // SQL Server reports it as HY093, which Database recognises
+        return false; // HY093 is already recognised by Database
     }
 
     // No advisory locks in this driver: Database::lock() would throw.

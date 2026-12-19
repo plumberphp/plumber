@@ -1,25 +1,7 @@
----
-description: "Plumber, Slim and Flight under the same conditions: time and memory in-process (PHPBench) and over HTTP on FrankenPHP (classic and worker), with and without routes, controllers, middleware and request bodies, across connections, payload and response sizes; and what each does with hostile requests. Failures included, and a tuned setup (JIT, preload, each framework's production options) next to the default one for the core cases."
----
-
-# Plumber, Slim and Flight
-
-The same JSON API, written once per framework, measured the same way. Nothing here is tuned for Plumber: where
-Plumber is slower, the tables say so, and a case that failed is shown as a failure, not left out. Every number is
-the default setup of each framework; a few HTTP cases also show each framework's [tuned setup](#the-tuned-setup),
-next to the default one.
-
-::: info Why this page exists
-This page is about transparency, not winning. Plumber started in December 2026, while Slim and Flight have
-been used in production for over a decade. Slim and Flight are here for one reason only: they are micro-frameworks, the same
-kind of tool as Plumber. It doesn't need to be the fastest, and in places it isn't. The page
-shows what Plumber costs and where it falls short, so you can decide with the numbers in front of you. The
-setup and the code of all three apps are in [`bench/compare/`](https://github.com/plumberphp/plumber/tree/main/bench/compare); if a measurement looks unfair to
-Slim or Flight, open an issue.
-:::
-
 <script setup>
-import { data } from '../.vitepress/theme/compare.data'
+// Plumber, Slim and Flight, read from bench/compare/results at build time (compare.data.ts).
+import { data } from './compare.data'
+import BenchChart from './BenchChart.vue'
 import { computed, ref } from 'vue'
 
 const fws = ['plumber', 'slim', 'flight']
@@ -150,93 +132,36 @@ const memWins = computed(() => {
 })
 </script>
 
+<template>
 <p v-if="!data">No comparison results in this build: run <code>pnpm bench:compare</code>.</p>
-
-<template v-if="data">
+<template v-else>
 
 <div v-if="!progress.complete" class="custom-block warning"><p class="custom-block-title">Measuring</p><p>{{ fmt(progress.done) }} of {{ fmt(progress.total) }} samples ({{ pct }}%, pass {{ progress.pass }} of {{ env.passes }}), last at {{ progress.updatedAt }}. Medians settle as passes complete; the page refreshes on its own in <code>pnpm docs:dev</code>.</p></div>
 
-**Measured on** {{ env.cpu }} ({{ env.os === 'Darwin' ? 'macOS' : env.os }}), PHP {{ env.php }} CLI with opcache {{ env.opcache ? 'on' : 'off' }}
+<p><strong>Measured on</strong> {{ env.cpu }} ({{ env.os === 'Darwin' ? 'macOS' : env.os }}), PHP {{ env.php }} CLI with opcache {{ env.opcache ? 'on' : 'off' }}
 and JIT {{ env.jit ? 'on' : 'off' }} in-process; {{ env.http.server }}, {{ env.http.php }}, for HTTP. Versions:
-{{ env.versions.plumber }}; {{ env.versions.slim }}; {{ env.versions.flight }}.
+{{ env.versions.plumber }}; {{ env.versions.slim }}; {{ env.versions.flight }}.</p>
 
-## Same conditions
-
-- **Same app, three times.** The same routes, controller, middleware and responses, in
-  [`bench/compare/apps/`](https://github.com/plumberphp/plumber/tree/main/bench/compare/apps). Every sample first
-  checks the status and the exact JSON body, so a sample never times an error under a success label.
-- **Same container.** Slim and Flight resolve the controller through PHP-DI, as their docs suggest; Plumber through
-  its own container. All three autowire the same `Greeter` into it.
-- **Same middleware.** Three that each add a header. Slim needs its routing and error middleware to answer a 404 at
-  all, and Plumber adds its own, so those count too.
-- **One sample at a time.** A sample is one framework, one case, one runtime: its own process (in-process) or its
-  own fresh FrankenPHP container (HTTP). Each case is measured in {{ env.passes }} passes and the tables show the
-  median; the frameworks take turns inside every pass, so drift lands on all three alike.
-- **Warm-up.** Before the first HTTP sample of a run and of every pass (and after a wait for Docker or Low Power
-  Mode), the harness loads a raw hello server for 12 seconds with the same load generator and discards the result:
-  the first samples after a cold start or an idle spell run low for reasons outside PHP (Docker's VM, the CPU clock).
-  A single odd sample left over is absorbed by the median over the passes.
-- **In-process** times the whole request from globals to emitted JSON with {{ env.inproc }}. No server, no socket:
-  the framework's own cost. Memory is the peak of that process above PHPBench's own. `$_SERVER` is the one FrankenPHP really hands a request, 50-odd
-  entries with the environment variables, captured from the HTTP setup.
-- **Tuned** is a second setup of every HTTP case (the no-framework floor excepted, it has nothing to tune): each
-  framework with the production options its documentation recommends, on a PHP tuned the same way for all three
-  ([the list](#the-tuned-setup)), on the same server shape and CPU pinning. It is measured beside the default one
-  and shown next to it, never instead of it.
-- **Noise.** Plumber is measured twice in the same pass (an A/A pair) for the scenario cases, one large response
-  and one large request body, in both runtimes, and the difference between the two is how much measuring alone
-  moves a number. A gap in "Plumber vs best" inside that floor is shown as a tie. The bars stay as measured.
-- **Server time.** In worker mode each worker also records, for every request, the time from FrankenPHP
-  receiving it to the end of the response, and the harness reads the median after the load
-  ([`Stats.php`](https://github.com/plumberphp/plumber/blob/main/bench/compare/src/Stats.php)). It leaves out the
-  network and the load generator, but it includes any wait for a free PHP thread: a framework that is the bottleneck
-  at a given number of connections shows its queue in this figure too. With one connection it is processing time alone.
-- **HTTP** is {{ env.http.server }}, loaded by {{ env.http.client }}. *Classic* runs the entry script per request,
-  as php-fpm does; *worker* boots the app once per worker.
-
-## In-process: worker mode
-
-One booted app, reused for every request. Lower is better.
-
+<template v-for="mode in ['worker', 'classic']" :key="mode">
+<h3 :id="`in-process-${mode}`">In-process, {{ mode }} mode</h3>
+<p>{{ mode === 'worker' ? 'One booted app, reused for every request.' : 'The app is built for every request.' }} Lower is better.</p>
 <ClientOnly>
-<BenchChart :labels="inprocRows('worker').map(r => r.key)" :series="series(inprocRows('worker'), 'us')" unit="µs per request" :height="360" />
+<BenchChart :labels="inprocRows(mode).map(r => r.key)" :series="series(inprocRows(mode), 'us')" unit="µs per request" :height="360" />
 </ClientOnly>
-
 <table>
   <thead><tr><th>Scenario</th><th v-for="fw in fws" :key="fw" style="text-align: right">{{ names[fw] }}</th><th style="text-align: right">Plumber vs best</th></tr></thead>
   <tbody>
-    <tr v-for="row in inprocRows('worker')" :key="row.key">
+    <tr v-for="row in inprocRows(mode)" :key="row.key">
       <td>{{ row.key }}</td>
       <td v-for="fw in fws" :key="fw" style="text-align: right" :style="{ fontWeight: best(row, 'us', true) === fw ? 700 : 400 }" :title="row.by[fw]?.error">{{ row.by[fw]?.error ? 'failed' : row.by[fw] ? `${row.by[fw].us.toFixed(2)} µs` : '…' }}</td>
       <td style="text-align: right">{{ ratio(row, 'us', true) || (best(row, 'us', true) === 'plumber' ? 'best' : '') }}</td>
     </tr>
   </tbody>
 </table>
+</template>
 
-## In-process: classic mode
-
-The app is built for every request. Lower is better.
-
-<ClientOnly>
-<BenchChart :labels="inprocRows('classic').map(r => r.key)" :series="series(inprocRows('classic'), 'us')" unit="µs per request" :height="360" />
-</ClientOnly>
-
-<table>
-  <thead><tr><th>Scenario</th><th v-for="fw in fws" :key="fw" style="text-align: right">{{ names[fw] }}</th><th style="text-align: right">Plumber vs best</th></tr></thead>
-  <tbody>
-    <tr v-for="row in inprocRows('classic')" :key="row.key">
-      <td>{{ row.key }}</td>
-      <td v-for="fw in fws" :key="fw" style="text-align: right" :style="{ fontWeight: best(row, 'us', true) === fw ? 700 : 400 }" :title="row.by[fw]?.error">{{ row.by[fw]?.error ? 'failed' : row.by[fw] ? `${row.by[fw].us.toFixed(2)} µs` : '…' }}</td>
-      <td style="text-align: right">{{ ratio(row, 'us', true) || (best(row, 'us', true) === 'plumber' ? 'best' : '') }}</td>
-    </tr>
-  </tbody>
-</table>
-
-### Boot cost and footprint
-
-Building the app alone, and the PHP files one `hello` request loads (under php-fpm, every request loads them
-again).
-
+<h4 id="boot-cost-and-footprint">Boot cost and footprint</h4>
+<p>Building the app alone, and the PHP files one <code>hello</code> request loads.</p>
 <table>
   <thead><tr><th></th><th v-for="fw in fws" :key="fw" style="text-align: right">{{ names[fw] }}</th></tr></thead>
   <tbody>
@@ -246,11 +171,8 @@ again).
 </table>
 
 <template v-if="insn">
-
-## Instructions per request
-
-CPU instructions executed for one request, counted with valgrind in Linux ([`bench/compare/instructions/`](https://github.com/plumberphp/plumber/tree/main/bench/compare/instructions)): the same apps, scenarios and checked answers as above, with opcache on and the JIT off (it emits code at run time, which an instruction count cannot hold steady, so the tuned setup's JIT is not in these figures). The same case counted again differs by under {{ Math.max(0.01, Math.ceil(insn.maxSpreadPct * 100) / 100) }}%, far steadier than any time on this machine, but it is not time: cache and memory stalls and branch misses cost cycles that an instruction does not show. *Worker* is one request on a booted app; *classic* is the app built plus one request. Lower is better; the hatched figure is the tuned setup.
-
+<h3 id="instructions-per-request">Instructions per request</h3>
+<p>CPU instructions for one request, counted with valgrind on Linux (<code>bench/compare/instructions/</code>), opcache on and JIT off. It is not time: cache and memory stalls do not show. Lower is better; the hatched figure is the tuned setup. The same case counted again differs by under {{ Math.max(0.01, Math.ceil(insn.maxSpreadPct * 100) / 100) }}%.</p>
 <table v-for="mode in ['worker', 'classic']" :key="mode" class="cmp">
   <caption style="caption-side: top; text-align: left; font-weight: 600">{{ mode === 'worker' ? 'Worker' : 'Classic' }}</caption>
   <thead><tr><th>Scenario</th><th v-for="fw in fws" :key="fw" style="text-align: right">{{ names[fw] }}</th><th style="text-align: right">Plumber vs best</th></tr></thead>
@@ -268,18 +190,10 @@ CPU instructions executed for one request, counted with valgrind in Linux ([`ben
     </tr>
   </tbody>
 </table>
-
 </template>
 
-## Memory
-
-Peak memory above PHPBench's own, lower is better. **Worker**: one app serving every request of an iteration (one
-warm-up request, then 2,000; each iteration in a fresh process, the highest of the ten shown), so memory a framework
-keeps per request shows up here. Flight's worker figures grow with the number of requests: its `start()` adds its
-error and exception handlers to PHP's handler stacks on every call and never removes them. **Classic**: one build and one request,
-what a php-fpm request takes; a loop of builds would also count garbage that a php-fpm process never lives long
-enough to collect.
-
+<h3 id="memory">Memory</h3>
+<p>Peak memory above PHPBench's own, lower is better. Worker rows serve many requests from one app, so memory kept per request shows up; classic rows are one build and one request.</p>
 <ClientOnly>
 <BenchChart :labels="inprocRows('worker').map(r => r.key)" :series="series(inprocRows('worker'), 'peakKb')" unit="KB, worker" :height="320" />
 </ClientOnly>
@@ -300,7 +214,7 @@ enough to collect.
   </tbody>
 </table>
 
-## Over HTTP
+<h3 id="over-http">Over HTTP</h3>
 
 <div v-if="anyTuned" class="legend">
   <p>
@@ -308,21 +222,10 @@ enough to collect.
     <span class="gap" />
     <strong>Tuned</strong> <span v-for="fw in fws" :key="fw" class="chip"><i class="swatch" :style="hatchStyle(fw)" />{{ names[fw] }}</span>
   </p>
-  <p><small>Where a case has a <strong>tuned</strong> value, it sits next to the default one: a hatched, darker bar of
-  the same hue, and a third line in the cell with the difference. Tuned means every framework runs with the
-  PHP settings that suit production (the tracing JIT, a preloaded app, a bigger opcache, no assertions) and with the
-  production options its own documentation recommends: Slim a route cache, a compiled PHP-DI container and Nyholm
-  PSR-7; Flight its recommended production configuration and a compiled PHP-DI container; Plumber its documented worker runtime
-  (<code>FrankenPhpWorkerRuntime</code>) and a controller built once instead of autowired per request. The server is the same for all three. Every knob is listed under
-  <a href="#the-tuned-setup">the tuned setup</a>. The "Plumber vs best" column compares the default setups; the tuned
-  gap is the labelled line under it.</small></p>
+  <p><small>A hatched, darker bar and a third line in the cell show the tuned setup next to the default one. The "Plumber vs best" column compares the default setups; the tuned gap is the labelled line under it. Every knob is listed under <a href="#the-tuned-setup">the tuned setup</a>.</small></p>
 </div>
 
-<p v-if="env.noise && Object.keys(env.noise.cases).length"><small><strong>tie</strong>: the gap in "Plumber vs best" is inside the noise floor, which is how far two runs of the <em>same</em> Plumber app differ
-  in this setup (the A/A pairs of {{ Object.keys(env.noise.cases).length }} cases, the median over the passes: typically ±{{ env.noise.global.worker }}% in worker mode and
-  ±{{ env.noise.global.classic }}% in classic, the 75th percentile of the cases' own floors, used for a case without a pair); the tuned rows use the same floor.
-  In the worker tables <strong>server x µs</strong> is the median time from FrankenPHP receiving the request to the end of the response, inside the server: no network, no load generator, the same
-  span for all three, but it includes any wait for a free PHP thread, so a framework that is the bottleneck shows its queue too; with one connection it is processing time alone.</small></p>
+<p v-if="env.noise && Object.keys(env.noise.cases).length"><small><strong>tie</strong>: the gap in "Plumber vs best" is inside the noise floor, how far two runs of the same Plumber app differ here (typically ±{{ env.noise.global.worker }}% in worker mode, ±{{ env.noise.global.classic }}% in classic). <strong>server x µs</strong> is the median time inside FrankenPHP from receiving the request to the end of the response, including any wait for a free PHP thread.</small></p>
 
 <p>
   Runtime:
@@ -369,19 +272,13 @@ enough to collect.
 
 </template>
 
-## The tuned setup
-
+<h3 id="the-tuned-setup">The tuned setup</h3>
 <p v-if="!env.tuning">Not measured in this build.</p>
 <template v-else>
-
-What "tuned" means, and the reason for each knob. The server is the same for all three (4 CPUs, 4 threads and
-workers); a tuned sample runs the same case and is checked against the same exact response as a default one, so
-a knob that changed an answer would have shown as a failure. Every HTTP case is measured tuned
-({{ env.tuning.cases.length }} cases, in worker and in classic mode), except the no-framework floor.
-
+<p>What "tuned" means and why for each knob. Every tuned sample is checked against the same exact response as a default one, so a knob that changed an answer would show as a failure. {{ env.tuning.cases.length }} cases are measured tuned, in both modes.</p>
 <template v-for="[key, title] in [['php', 'PHP, the same for all three'], ['plumber', 'Plumber'], ['slim', 'Slim'], ['flight', 'Flight']]" :key="key">
 
-<h3 :id="`tuned-${key}`">{{ title }}</h3>
+<h4 :id="`tuned-${key}`">{{ title }}</h4>
 
 <p v-if="env.tuning.notes[key]">{{ env.tuning.notes[key] }}</p>
 
@@ -410,12 +307,8 @@ a knob that changed an answer would have shown as a failure. Every HTTP case is 
 
 </template>
 
-## Hostile requests
-
-The same requests sent to each app over HTTP (FrankenPHP worker mode), every framework as configured for the
-benchmark: production settings, no debug output, the JSON body parser each one documents. A check is **safe** when
-the answer is the one an API should give; the status and the start of the body are what came back.
-
+<h3 id="hostile-requests">Hostile requests</h3>
+<p>The same requests sent to each app over HTTP in worker mode, as configured for the benchmark: production settings, the JSON body parser each documents. A check is <strong>safe</strong> when the answer is the one an API should give.</p>
 <p v-if="!security">Not measured in this build: run <code>php bench/compare/security.php</code>.</p>
 <template v-else>
 
@@ -432,17 +325,10 @@ the answer is the one an API should give; the status and the start of the body a
     <tr><td><strong>Safe answers</strong></td><td v-for="fw in fws" :key="fw"><strong>{{ safeCount(fw) }} of {{ securityRows.length }}</strong></td></tr>
   </tbody>
 </table>
-
-Slim and Flight can be made to answer most of these safely: a body size limit in the server or a middleware, a
-stricter body parser, Flight's method override turned off. The table shows what each does as set up here, which is
-what an app gets until someone does that work.
-
 </template>
 
-## Failures
-
-Every sample that did not get the expected answer for every request, as measured. None is retried away.
-
+<h3 id="failures">Failures</h3>
+<p>Every sample that did not get the expected answer for every request, as measured. None is retried away.</p>
 <p v-if="failures.length === 0">None so far.</p>
 <table v-else>
   <thead><tr><th>Framework</th><th>Where</th><th>Case</th><th style="text-align: right">Failed runs</th><th style="text-align: right">Answered right</th><th>What the client saw</th></tr></thead>
@@ -454,13 +340,8 @@ Every sample that did not get the expected answer for every request, as measured
   </tbody>
 </table>
 
-## Tally
-
-Rows won, counted from the tables above: each distinct case once, a row with a failure won only among the
-frameworks that did not fail, "none" for a row with fewer than two results so far. Long requests and 64+
-connections are left out, since the wait and the server decide those, not the framework. A win by a hair is still
-a win here, so read it next to the tables: over HTTP most rows are within the spread between runs.
-
+<h3 id="tally">Tally</h3>
+<p>Rows won, counted from the tables above. Long requests and 64+ connections are left out, since the wait and the server decide those. A win by a hair is still a win here: over HTTP most rows are within the spread between runs.</p>
 <table>
   <thead><tr><th></th><th v-for="fw in fws" :key="fw" style="text-align: right">{{ names[fw] }}</th><th style="text-align: right">none</th><th style="text-align: right">Rows</th></tr></thead>
   <tbody>
@@ -468,10 +349,7 @@ a win here, so read it next to the tables: over HTTP most rows are within the sp
   </tbody>
 </table>
 
-## Verdict
-
-Counted from the tables above, on this machine:
-
+<h3 id="verdict">Verdict</h3>
 <ul>
   <li><strong>In-process</strong>, Plumber is fastest in {{ wins['In-process, worker'][0].plumber }} of {{ wins['In-process, worker'][1] }} worker-mode rows and {{ wins['In-process, classic'][0].plumber }} of {{ wins['In-process, classic'][1] }} classic ones. Its routing cost stays flat as routes are added, where Flight tries routes one by one.</li>
   <li><strong>Memory</strong>: Plumber takes the least in {{ memWins.plumber }} of {{ memWins.rows }} rows of the memory table. Flight's worker rows grow with every request served; Plumber's and Slim's don't.</li>
@@ -482,69 +360,7 @@ Counted from the tables above, on this machine:
 </ul>
 
 </template>
-
-## Findings along the way
-
-- **What this round changed in Plumber.** The first runs here showed Plumber taking more memory per request than
-  it needed. These changes are all in the tables above:
-  - a JSON body now stays a string instead of being copied into a `php://temp` stream and read back;
-  - `php://input` is opened only when a handler reads the body;
-  - an app and its container no longer reference each other in a cycle (the container holds the app through a
-    `WeakReference`), so dropping an app frees it at once rather than when PHP's cycle collector gets to it;
-  - a static route no longer compiles a regex it never uses, and the route tables share what they can.
-- **Hostile requests are a default, not a feature.** Slim's and Flight's body parsers decode whatever they get,
-  without a size or depth limit, and treat a malformed body as no body. Flight also honours
-  `X-HTTP-Method-Override` out of the box. Plumber's `JsonBodyParser` refuses all of those by default (see
-  [security](/reference/security)).
-
-- **`php -S` closes every connection.** The built-in server answers each request with `Connection: close`, so a
-  load test opens a new TCP connection per request, and within seconds macOS runs out of ephemeral ports
-  (`Can't assign requested address`). Whichever framework is fastest fails first. An early version of this page
-  measured over `php -S` and blamed the framework; HTTP is measured on FrankenPHP, with keep-alive, for that
-  reason.
-- **Above 16 connections, the server decides.** The connections group runs the server on 4 CPUs and the load
-  generator on the other 2, next to a bare PHP script sending the same response (No framework). In worker
-  mode, at 64 connections all three frameworks land close to that script: the server is the ceiling, not the
-  framework. At 256 connections Slim stays ahead of the other two and even of the bare script, so the
-  difference isn't framework code; why Slim queues better there is an open question. In classic mode the bare
-  script falls behind the frameworks at 64+ connections, another sign that these rows measure FrankenPHP and
-  the Docker VM more than PHP code. Those rows are shown but not tallied.
-- **A real `$_SERVER` is big, and Plumber read all of it.** Under FrankenPHP, `$_SERVER` holds 52 entries,
-  the container's environment variables among them; the first version of this benchmark set five. With the real
-  one, Plumber's worker-mode requests got clearly slower and Flight's did not: Plumber walked every entry in PHP
-  to find the few headers. It now picks them out with `preg_grep()`, and the tables use the real `$_SERVER`.
-- **`Content-Length` and large bodies.** Plumber and Slim sent their responses without `Content-Length`, so the
-  server streamed every body over 2 KiB chunked; Flight sets one. Plumber's `SapiEmitter` now sets it when it
-  knows the length (see [the emitter](/guide/runtimes#the-emitter)), and these tables measure that version.
-  It also wrote a response, and `JsonBodyParser` read a request, 8 KiB at a time, a call into the server for
-  each piece: at 100 KB that gave Plumber the worst p99 of the three. A body of known size now goes in one call.
-- **Reusing a Flight `Engine` grows its memory.** Serving every request from one `flight\Engine` with `start()`,
-  as a worker loop does, kept memory from each request; Plumber's and Slim's stayed flat over the same requests.
-  That is what the worker rows of the memory table show.
-  Flight's own guidance for long-running servers may set it up differently.
-- **Slim 4.16 and `static` closures on PHP 8.5.** Slim binds route closures to its container. PHP 8.5 warns when a
-  `static` closure is bound ("Cannot bind an instance to a static closure"), and in this setup the request ended
-  in a 500. The Slim app here uses non-static closures.
-
-## Reproduce
-
-```sh
-cd bench/compare && composer install && composer install -d tools/phpbench && cd ../..
-docker pull dunglas/frankenphp:1-php8.5 && docker pull ghcr.io/hatoo/oha:1.17.0
-pnpm bench:compare     # resumable; runs security.php once, then every sample; refreshes the page after each
-pnpm bench:instructions # instructions per request, a few minutes; builds a local image (the one above plus valgrind) first
-```
-
-`bench/compare/` is its own Composer project: Slim, Flight and PHP-DI next to Plumber from `packages/core`.
-PHPBench sits in `tools/phpbench/`, outside the apps' autoloader, so the HTTP runs load nothing extra. Each
-sample's raw result lands in `bench/compare/results/`; stop and start again at will, it resumes. Compare the three on
-one machine, never across machines, and turn off macOS Low Power Mode first (the runner waits while it is on).
-
-The instruction counts need Linux, so `bench/compare/instructions/run.php` runs them in Docker: the first run builds
-the local image `plumber-bench-valgrind` (the FrankenPHP image above plus valgrind, about 30 MB of packages) and
-writes `results/instructions.json`; `report.php` folds it into the page's data. Counts do not depend on load, so
-the runs go in parallel (`--jobs`), but not beside a timing run: they would take its CPUs. `--repeat` counts each
-case several times; the page's spread comes from that.
+</template>
 
 <style scoped>
 .legend .chip { margin-right: 12px; white-space: nowrap; }

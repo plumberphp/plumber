@@ -607,7 +607,7 @@
       "dot": "cyan",
       "title": "Dependency direction",
       "items": [
-        "events, redis, rabbitmq, frankenphp and mcp require core ^0.8",
+        "events, redis, rabbitmq, frankenphp and mcp require core ^1.0",
         "database and codegen know no core: PDO and result-php only",
         "core requires result-php and PSR interfaces, no extensions beyond ext-uri"
       ]

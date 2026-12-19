@@ -1,4 +1,4 @@
-// Events | Side effects are events: the use case dispatches UserRegistered, and a listener the container builds on demand reacts.
+// Events | Side effects are events: the use case dispatches UserRegistered, and a listener class the container builds on dispatch reacts.
 final readonly class RegisterUser
 {
     public function __construct(
@@ -16,5 +16,5 @@ final readonly class RegisterUser
     }
 }
 
-$app->extend($events = new Events()); // plumberphp/events
-$events->listen(UserRegistered::class, SendWelcomeEmail::class);
+$app->extend(new Events() // plumberphp/events
+    ->listen(UserRegistered::class, SendWelcomeEmail::class));

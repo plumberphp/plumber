@@ -1,214 +1,132 @@
 ---
-description: "Install Plumber PHP, write routes, return JSON, handle errors, inject services, avoid the worker-mode pitfall, and tour a complete example project."
+description: "Build a notes API on SQLite step by step from the starter project: the composition root, a database binding, middleware, a schema, handlers that map rows, and a passing test."
 ---
 
 # Getting started
 
-Plumber PHP is a framework for JSON APIs. A request comes in, your handler returns an array, and the client
-gets JSON. There are no views, sessions or ORM. It needs **PHP 8.5**, which includes the `uri` extension
-(`plumberphp/database` also needs `pdo`).
+You build a small notes API on SQLite: a health check, a list, and a create endpoint behind an API key. It is the
+project [`examples/starter`](https://github.com/plumberphp/plumber/tree/main/examples/starter), so every file below
+is real and tested. It needs **PHP 8.5** with `ext-pdo_sqlite` and `ext-mbstring`.
 
 ## Install
 
-Install it from [Packagist](https://packagist.org/packages/plumberphp/core):
+```sh
+composer create-project plumberphp/starter notes
+cd notes
+```
+
+The starter requires `plumberphp/core`, `plumberphp/database` and `plumberphp/frankenphp` from Packagist.
+
+::: details From a clone of the repository
+To try an unreleased `main`, copy the starter out of a clone. The script puts the clone's `packages/` in the project
+and adds a Composer path repository for them:
 
 ```sh
-composer require plumberphp/core
+git clone https://github.com/plumberphp/plumber
+plumber/bin/starter-against-packages.sh notes
+cd notes && composer install
 ```
 
-Or clone the repository and run the bundled example with Docker, see [Docker](/guide/docker).
+In a project of your own, add a path repository for the clone's `packages/*` and set `"minimum-stability": "dev"`
+with `"prefer-stable": true`: without them Composer refuses the path packages.
+:::
 
-## A first app
+## The shape of the project
 
-An app is an `App` object, some routes, and a runtime that feeds it requests. `SapiRuntime` is the one for
-php-fpm and PHP's built-in server.
-
-```php
-<?php // public/index.php
-
-declare(strict_types=1);
-
-use Plumber\{App, Middleware\JsonBodyParser, Runtime\SapiRuntime};
-use Psr\Http\Message\ServerRequestInterface as Request;
-
-require dirname(__DIR__) . '/vendor/autoload.php';
-
-$app = new App(debug: filter_var(getenv('APP_DEBUG'), FILTER_VALIDATE_BOOL));
-
-$app->middleware(JsonBodyParser::class);
-
-$app->get('/up', static fn(): array => ['status' => 'ok']);
-$app->get('/hello/{name?}', static fn(string $name = 'world'): array => ['message' => "Hello, {$name}!"]);
-$app->post('/echo', static fn(Request $request): array => (array) $request->getParsedBody());
-
-new SapiRuntime()->run($app);
+```
+bootstrap.php        the composition root: builds the container and the app, returns the app
+public/index.php     classic entry script: one boot per request (php-fpm, php -S)
+worker.php           FrankenPHP worker entry script: one boot, many requests
+database/schema.sql  the table
+bin/migrate.php      applies the schema
+tests/NotesTest.php  the tests
 ```
 
-- `{name?}` is an optional path parameter. A handler parameter with the same name receives it.
-- `JsonBodyParser` is middleware: code that runs around every request. It decodes a JSON body into
-  `$request->getParsedBody()`. Without it, `getParsedBody()` only holds form fields.
-- `debug` adds exception details to error responses. Leave it off outside development.
+The Docker and Fly.io files are for [Deployment](/guide/deployment). `bootstrap.php` returns the configured `App`
+and serves nothing. The entry scripts only `require` it and call `$app->run()`, so a test can `require` it too and
+call `$app->handle()` without a server. Start this way from day one: [Worker mode](/guide/worker-mode) says why.
 
-Serve it with PHP's built-in server:
+## The composition root
+
+`bootstrap.php` starts with the classes it uses and Composer's autoloader:
+
+<<< @/examples/starter/bootstrap.php#use{php}
+
+A [container](/guide/container) builds your services and hands them to the code that asks for them by type.
+`set()` registers a factory that runs once, on first use. Here it builds the `Database` on one SQLite file, at the
+path in `DB_PATH`. For MySQL or PostgreSQL, swap the driver: [Database](/database/).
+
+<<< @/examples/starter/bootstrap.php#container{php}
+
+`App` holds the container, the router and the middleware list. `debug: true` adds the exception to error responses:
+leave it off outside development. `JsonBodyParser` is [middleware](/guide/middleware), code that runs around every
+request: it decodes a JSON body into `$request->getParsedBody()`. Without it a JSON body is not read.
+
+<<< @/examples/starter/bootstrap.php#app{php}
+
+## The schema
+
+<<< @/examples/starter/database/schema.sql
+
+`bin/migrate.php` creates the file and runs the schema through `Database::script()`. The Docker image runs it on
+every start, which is why every statement is safe to run again. Apply it now. Give `DB_PATH` as an absolute path:
+`php -S` runs the app from `public/`, so a relative one would put an empty database there.
 
 ```sh
-php -S localhost:8080 -t public             # keeps running; use a second terminal for the rest
-curl -s localhost:8080/hello/you            # {"message":"Hello, you!"}
-curl -s localhost:8080/hello                # {"message":"Hello, world!"}
-curl -s -X POST localhost:8080/echo \
-  -H 'Content-Type: application/json' -d '{"a":1}'   # {"a":1}
+export DB_PATH="$PWD/app.sqlite" API_KEY=$(openssl rand -hex 16)
+php bin/migrate.php                                           # Schema applied to …/app.sqlite
 ```
 
-## What a handler returns
+## Read notes
 
-A handler is a closure, a `[Class::class, 'method']` pair, or an invokable class name. Add these routes to the
-same `$app`; what a handler returns decides the response:
+A route is a method, a path and a handler. `GET /notes` reads from the database, so its handler asks for
+`DatabaseInterface` by type, and the container passes it in:
 
-```php
-use Plumber\Http\Responder;
+<<< @/examples/starter/bootstrap.php#list{php}
 
-$app->get('/users/{id}', static fn(int $id): array => ['id' => $id]);         // 200, JSON
-$app->get('/ping', static fn(): string => 'pong');                            // 200, text/plain
-$app->delete('/users/{id}', static fn(int $id): null => null);                // 204, no body
-$app->post('/users', static fn(Responder $respond) => $respond->json(['id' => 7], 201, ['Location' => '/users/7']));
+`fetchAll()` returns a list of `Row` objects, and a handler can't return a `Row`: map each one to an array that
+says what the client sees, with a typed getter per column. A handler that returns an array answers `200` with
+JSON. [Handlers](/guide/handlers) has the rest of what a handler may take and return, and
+[Routing](/guide/routing) the path syntax.
+
+## Write a note
+
+<<< @/examples/starter/bootstrap.php#create{php}
+
+Read it top to bottom:
+
+- The API key check throws `HttpException`, which becomes a JSON `401`. See [Error handling](/guide/error-handling).
+- Bad input is an expected failure, so the handler returns a `422` itself. It does not throw.
+- `execute()` returns a `Result`: `->expect()` says the insert has no constraint to break, and throws if that is
+  ever wrong. `lastInsertId()` is the new row's id, an `int`.
+
+## Serve it
+
+`public/index.php` is the classic entry script:
+
+<<< @/examples/starter/public/index.php
+
+```sh
+php -S 127.0.0.1:8080 -t public
+curl -s -X POST localhost:8080/notes -H "Authorization: Bearer $API_KEY" \
+  -H 'Content-Type: application/json' -d '{"text":"milk"}'   # {"id":1,"text":"milk"}
+curl -s localhost:8080/notes                                  # [{"id":1,"text":"milk","created_at":"…"}]
 ```
 
-The last route asks for a `Responder`, which builds a response when you need a status or headers. Any service
-type in a handler's parameters is filled from the [container](/guide/container). See
-[Handlers and responses](/guide/handlers) for the full list.
+Without the `Content-Type` header `JsonBodyParser` does not read the body, and the answer is a `422`.
 
-A path parameter arrives cast to the type you declare. `int $id` accepts `7` and turns anything that is not
-an integer into a 404 before your handler runs:
+## Test it
 
-```
-GET    /users/7     200 {"id":7}
-GET    /users/abc   404 {"error":"Not Found"}
-GET    /users/042   404 {"error":"Not Found"}
-DELETE /users/7     204
-PUT    /users       405 {"error":"Method Not Allowed"}, header Allow: POST
-```
+`$app->handle()` takes a request and returns a response, so a test needs no server. `starterApp()` in the test file
+requires `bootstrap.php` with a fresh SQLite file and the schema:
 
-`/users/042` is a 404 too: only the canonical spelling of an integer converts.
+<<< @/examples/starter/tests/NotesTest.php#first-test{php}
 
-## Errors
+Run `composer test`. [Testing](/guide/testing) covers doubles and the rest.
 
-Every failure becomes a JSON response with a status. Throw `HttpException` to choose the status and message:
+## Where next
 
-```php
-use Plumber\Http\Exception\HttpException;
-
-$app->get('/orders/{id:\d+}', static fn(int $id): never => throw new HttpException(404, "Order {$id} does not exist."));
-$app->get('/boom', static fn(): never => throw new RuntimeException('database password is hunter2'));
-```
-
-```
-GET /orders/5   404 {"error":"Order 5 does not exist."}
-GET /boom       500 {"error":"Internal Server Error"}
-```
-
-Any other exception is a 500 with a fixed message: the client never sees `hunter2`. The real message and the
-stack trace are logged through the PSR-3 logger, which writes to stderr by default. With `debug: true` the
-response also carries the exception class, message, file and trace, so never enable it on a public server.
-
-An _expected_ failure, such as a taken email or an empty title, is not an exception. Code that can fail
-returns a [result-php](https://plumberphp.github.io/result-php/) `Result`, and the handler maps each outcome
-to a response.
-
-## Services and expected failures
-
-The container builds classes from their constructor types. Bind an interface to the class you want with
-`set()`, then ask for the interface anywhere:
-
-```php
-use Plumber\{App, Container\Container, Http\Responder, Middleware\JsonBodyParser, Result\Result};
-use Psr\Http\Message\ServerRequestInterface as Request;
-
-use function Plumber\{Result\err, Result\ok};
-
-enum NoteError
-{
-    case Blank;
-    case Taken;
-}
-
-interface NoteStore
-{
-    /** @return Result<array{id: int, title: string}, NoteError> */
-    public function add(string $title): Result;
-}
-
-final class MemoryNoteStore implements NoteStore
-{
-    /** @var list<string> */
-    private array $titles = [];
-
-    public function add(string $title): Result
-    {
-        $title = trim($title);
-
-        return match (true) {
-            $title === '' => err(NoteError::Blank),
-            in_array($title, $this->titles, true) => err(NoteError::Taken),
-            default => ok(['id' => array_push($this->titles, $title), 'title' => $title]),
-        };
-    }
-}
-
-$container = new Container();
-$container->set(NoteStore::class, static fn(): NoteStore => new MemoryNoteStore());
-
-$app = new App($container);
-$app->middleware(JsonBodyParser::class);
-
-$app->post('/notes', static function (Request $request, NoteStore $notes, Responder $respond) {
-    $title = ((array) $request->getParsedBody())['title'] ?? null;
-
-    return $notes->add(is_string($title) ? $title : '')->match(
-        ok: static fn(array $note) => $respond->json($note, 201),
-        err: static fn(NoteError $e) => $respond->json(['error' => $e->name], $e === NoteError::Blank ? 422 : 409),
-    );
-});
-```
-
-```
-POST /notes {"title":"milk"}   201 {"id":1,"title":"milk"}
-POST /notes {"title":"milk"}   409 {"error":"Taken"}
-POST /notes {"title":" "}      422 {"error":"Blank"}
-POST /notes {"title":          400 {"error":"Malformed or too deeply nested JSON request body."}
-```
-
-`match()` forces the handler to answer both cases. The 400 comes from `JsonBodyParser`, which rejects the
-body before the handler runs.
-
-The transcript is one `$app` receiving all four requests, as in a test or a worker. Under `php -S` every request
-boots a fresh app, `MemoryNoteStore` starts empty, and the second POST would be a 201 too. `set()` shares the
-service for as long as the app lives; the next section is about what that costs.
-
-## Going to production: worker mode
-
-A FrankenPHP worker boots the app once and serves many requests, so a service from `set()` outlives the request.
-[Worker mode](/guide/worker-mode) shows the bug that causes (per-request state in a shared service), how a test
-finds it, and how to split boot from serving so the same app runs under `php -S` and under a worker.
-
-
-## A complete project
-
-The repository's example is a whole deployable API: the app, both entry scripts, the Docker image, the
-Compose files and the database schema. Pick a file to read it; every file shown is the real one from
-the repository, read when the docs are built.
-
-<ProjectTree />
-
-`docker compose up` in `examples/app/` runs it on `http://127.0.0.1:8080` in classic mode; the production target serves
-the same app from `examples/app/worker.php` (see [Docker](/guide/docker)).
-
-## Next
-
-- [Routing](/guide/routing): paths, constraints, groups, attribute routes
-- [Handlers and responses](/guide/handlers): what a handler receives and may return
-- [Architecture](/guide/architecture): the request pipeline and where each piece lives
-- [Worker mode](/guide/worker-mode): the pitfall and the boot split
-- [Runtimes](/guide/runtimes): classic versus worker mode
-- [Deployment](/guide/deployment): a SQLite app on Fly.io, from `fly launch` to backups
-- [Events](/events/): side effects as PSR-14 events and listeners (`plumberphp/events`)
-- [Recipes](/guide/examples): small recipes for auth, CORS, validation, caching, uploads
+- Run it as a FrankenPHP worker, in Docker, and on Fly: [Deployment](/guide/deployment).
+- Split the handlers into controllers and use cases: the
+  [example app](https://github.com/plumberphp/plumber/tree/main/examples/app) and the [cookbook](/cookbook/).
+- Add events, queues or a cache: [Packages](/guide/packages).

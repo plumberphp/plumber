@@ -1,148 +1,88 @@
 ---
-description: "Where each kind of failure goes: Result for expected ones, ErrorMiddleware for exceptions, handlePhpErrors() for PHP warnings, deprecations and fatal errors, and how to send all of it to Sentry or Monolog through the PSR-3 logger."
+description: "Expected failures (a Result Err) against defects (thrown), HttpException, what the client sees, how run() handles PHP errors, and the PSR-3 logger's placeholder rule."
 ---
 
 # Error handling
 
-Every failure ends in one place: the PSR-3 `LoggerInterface` bound in the container. Bind another logger and the
-whole app reports there.
+Plumber separates two kinds of failure:
+
+- An **expected failure** is part of the domain: a taken email, an empty title, a missing row. Code returns it as
+  a `Result` `Err`, and the caller decides the status.
+- A **defect** is a bug or a broken environment. Code throws, and the app answers a generic 500.
 
 | Failure | Handled by | Result |
 | --- | --- | --- |
-| Expected (not found, validation, constraint) | a `Result` `Err`, mapped by the caller | the status you chose |
-| Exception in the pipeline | `ErrorMiddleware` | JSON 500, logged with trace and causes |
-| PHP warning or notice | `handlePhpErrors()` → `ErrorException` → `ErrorMiddleware` | JSON 500, logged |
-| PHP deprecation | `handlePhpErrors()` | `warning` log line, the request goes on |
-| Fatal error, uncaught exception outside a request | `handlePhpErrors()` | `critical` log line |
-| Pipeline can't be built, emitter fails | `LastResort` ([Runtimes](/guide/runtimes)) | error log line, bare 500 |
+| Expected (not found, validation, constraint) | an `Err`, mapped by the caller | the status you chose |
+| `HttpException` | `ErrorMiddleware` | its status and message, as JSON |
+| Any other exception | `ErrorMiddleware` | JSON 500, logged with trace and causes |
+| PHP warning or notice | `run()`'s error handler, as an `ErrorException` | JSON 500, logged |
+| PHP deprecation | `run()`'s error handler | a `warning` log line, the request goes on |
+| Fatal error, uncaught exception outside a request | `run()`'s handlers | a `critical` log line |
+| The pipeline can't be built, the emitter fails | `LastResort` | an error log line, a bare 500 |
 
 <ArchifyDiagram name="error-routing" title="Where each kind of failure goes" :height="620" />
 
+## Expected failures
+
+Map each `Err` to a response where you have the request. Say `NoteStore::add()` returns a `Result` whose error is
+a `NoteError` enum (`Blank`, `Taken`):
+
+```php
+$app->post('/notes', static function (Request $request, NoteStore $notes, Responder $respond) {
+    $title = ((array) $request->getParsedBody())['title'] ?? null;
+
+    return $notes->add(is_string($title) ? $title : '')->match(
+        ok: static fn(array $note) => $respond->json($note, Status::Created),
+        err: static fn(NoteError $e) => $respond->json(
+            ['error' => $e->name],
+            $e === NoteError::Blank ? Status::UnprocessableContent : Status::Conflict,
+        ),
+    );
+});
+```
+
+A handler can't return a `Result`: `match()` it as above, or narrow it with `isOk()` and `isErr()`.
+
+## HttpException and defects
+
+Throw `HttpException` to answer from anywhere in the pipeline. The client gets `{"error": "<message>"}` with the
+status and headers you give, so write the message for them. The status is a 4xx or 5xx, a `Status` case or the code
+itself; any other code throws `InvalidArgumentException`:
+
+```php
+throw new HttpException(Status::NotFound, "Order {$id} does not exist.");
+throw new HttpException(Status::Unauthorized, headers: ['www-authenticate' => 'Bearer']); // {"error":"Unauthorized"}
+```
+
+Any other exception is a 500 with the fixed message `Internal Server Error`, and its message and trace go to the
+log. An app built with `debug: true` also puts the exception in the response: never on a public server. Error
+responses carry none of your global middleware's headers ([Middleware](/guide/middleware#order)).
+
 ## PHP errors
 
-A warning is not an exception, so `ErrorMiddleware` never sees it: `file_get_contents()` fails, the handler gets
-`false` and carries on. Register the handlers once at boot, after binding the logger:
+A warning is not an exception, so `ErrorMiddleware` never sees it. `$app->run()` installs PHP's error, exception and
+shutdown handlers before the first request, and they route each kind as the table says; what `error_reporting()`
+masks or `@` silences stays with PHP. The handlers are process-global: call `run()` once per process. A test that
+calls `$app->handle()` installs none.
+
+## The logger
+
+Every failure is logged through the `LoggerInterface` bound in the container. `ErrorLogger`, the default, writes
+one `[level] message` line through `error_log()` (stderr in Docker). Only the message's `{key}` placeholders are
+filled from the context, as PSR-3 says, so **a context key the message doesn't name is dropped**, except
+`exception`, which is appended with its trace and causes:
 
 ```php
-$app = new App();
-$app->handlePhpErrors();
+$logger->info('note {id} created', ['id' => 7]); // [info] note 7 created
+$logger->info('note created', ['id' => 7]);      // [info] note created   (id is gone)
 ```
 
-- A warning or notice becomes an `ErrorException`: inside a request that is a logged 500 and no wrong value
-  flowing on.
-- A deprecation (yours or a dependency's) is logged as a `warning` and never fails the request.
-- What `error_reporting()` masks or `@` silences is left to PHP.
-- An uncaught exception and a fatal error found at shutdown are logged as `critical`. In a FrankenPHP worker the
-  shutdown check runs when the worker exits.
-
-The handlers are process-global and hold only the logger, so register them at boot, never per request. Code
-that expects a warning around one call (`fopen`, `unserialize`) keeps its own scoped `set_error_handler()` and
-restores the previous one, as `StreamIo` does.
-
-## A production logger
-
-`ErrorLogger` writes through `error_log()`: fine in Docker, where stderr is collected, but a server with log
-files wants rotation and retention. Bind Monolog; nothing else in the app changes. Responses never carry the
-details: a 500 body is `{"error": "Internal Server Error"}`, and the exception, trace and request go to the log.
+For log files with rotation, or a service such as Sentry, bind any PSR-3 logger before `run()`: the PHP handlers
+and the runtime take the one bound then.
 
 ```php
-use Monolog\{Formatter\LineFormatter, Handler\RotatingFileHandler, Level, Logger, Processor\PsrLogMessageProcessor};
-use Plumber\App;
-use Psr\Log\LoggerInterface;
-
-$handler = new RotatingFileHandler('/var/log/app/app.log', maxFiles: 14, level: Level::Info); // 14 daily files
-$handler->setFormatter(new LineFormatter(includeStacktraces: true)->ignoreEmptyContextAndExtra());
-
-$log = new Logger('app', processors: [new PsrLogMessageProcessor()]);
-$log->pushHandler($handler);
-
-$app = new App(debug: false); // true puts the exception and its trace in the response body: development only
-$app->container->instance(LoggerInterface::class, $log);
-$app->handlePhpErrors();
+$app = new App(debug: false);
+$app->container->instance(LoggerInterface::class, $monolog);
 ```
 
-Bind the logger before `handlePhpErrors()` and before the first request. Then keep PHP itself out of the
-response, in `php.ini` (or the image's `conf.d`):
-
-```ini
-display_errors = Off   ; a masked warning or a startup error would otherwise print into the body
-log_errors = On
-error_log = /var/log/app/php.log
-```
-
-Pass the same logger to the runtime, so a failure around the app (a container that can't build the pipeline, an
-emitter that can't send) is logged there too, as `critical` with its trace:
-
-```php
-new SapiRuntime(logger: $log)->run($app); // or new FrankenPhpWorkerRuntime(logger: $log)
-```
-
-One kind of line still goes through `error_log()`: a failure while rendering an error, which means the logger
-itself failed (`LastResort` also falls back to it). That is what the `error_log` setting above catches. Ship
-that file next to `app.log`.
-
-## Sentry
-
-Sentry is a dependency, so it stays out of core: it plugs in as a logger. A decorator reports what
-`ErrorMiddleware` and `handlePhpErrors()` log and passes every record on:
-
-```php
-use Plumber\Log\ErrorLogger;
-use Psr\{Log\AbstractLogger, Log\LoggerInterface, Log\LogLevel};
-use Stringable;
-use Sentry\State\Scope;
-use Throwable;
-
-final class SentryLogger extends AbstractLogger
-{
-    public function __construct(
-        private readonly LoggerInterface $inner = new ErrorLogger(),
-    ) {}
-
-    public function log($level, string|Stringable $message, array $context = []): void
-    {
-        $this->inner->log($level, $message, $context);
-
-        $exception = $context['exception'] ?? null;
-        if (
-            !$exception instanceof Throwable
-            || !in_array($level, [LogLevel::ERROR, LogLevel::CRITICAL, LogLevel::ALERT, LogLevel::EMERGENCY], true)
-        ) {
-            return;
-        }
-
-        // withScope: what is set here is gone afterwards, so nothing leaks into the next request in a worker.
-        \Sentry\withScope(static function (Scope $scope) use ($exception): void {
-            \Sentry\captureException($exception);
-        });
-    }
-}
-
-\Sentry\init([
-    'dsn' => getenv('SENTRY_DSN'),
-    // Plumber reports through the logger; Sentry's own error, exception and fatal handlers would report twice.
-    'default_integrations' => false,
-]);
-
-$app = new App();
-$app->container->instance(LoggerInterface::class, new SentryLogger());
-$app->handlePhpErrors();
-```
-
-A decorator is also the place for per-request context (`$scope->setTag('request_id', …)`), and `\Sentry\flush()`
-at the end of a request if your runtime outlives it.
-
-## Monolog and other services
-
-Monolog is a PSR-3 logger, so bind it and add a handler. Sentry's `Sentry\Monolog\Handler` (or Bugsnag's,
-Rollbar's, any `Monolog\Handler\*`) reports every record at its level and up:
-
-```php
-$log = new Monolog\Logger('app');
-$log->pushHandler(new Monolog\Handler\StreamHandler('php://stderr'));
-$log->pushHandler(new Sentry\Monolog\Handler(Sentry\SentrySdk::getCurrentHub(), Monolog\Level::Error));
-
-$app->container->instance(LoggerInterface::class, $log);
-```
-
-Without a Monolog dependency, wrap any client's `captureException()` the way `SentryLogger` does.
+In production set `display_errors = Off` and `log_errors = On` in `php.ini`, so PHP never prints into a response.

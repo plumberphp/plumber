@@ -34,18 +34,25 @@ pnpm bench                            # measure, never hand-type benchmark numbe
   the database TLS tests against Docker servers.
 - `docker.yml` builds the production image and starts it hardened (read-only, no capabilities) when anything in
   `examples/` or a package's source changes.
-- `split.yml` pushes each `packages/<name>` to its read-only repository `plumberphp/<name>` (branch on `main`, tags on `v*`).
-- `release.yml` runs when a `v*` tag is pushed: the checks and the coverage floor again, then a GitHub release with notes generated from the conventional commits.
+- `split.yml` pushes each `packages/<name>` to its read-only repository `plumberphp/<name>` (the branch once `tests.yml` passed on a push to `main`, tags on `v*`); `examples/starter` goes to `plumberphp/starter` the same way.
+- `release.yml` runs when a `v*` tag is pushed: the tagged commit must be on `main` and its minor must match the packages' branch alias (`bin/check-versions.php --tag`), every job of `tests.yml` runs again, then the tag goes to every split, then a GitHub release (notes from the conventional commits, `bin/release-notes.php`) and, for a stable tag, the docs site, built from that tag.
+- `docs.yml` builds the docs site on pushes to `main` and on pull requests, and deploys it only when `release.yml` asks: the site documents the latest stable release, so a docs fix ships in a patch release.
 - Packagist reads tags from GitHub, so there is no publish step.
 
+What a patch, a minor and a major may change is on [Versioning](docs/reference/versioning.md). A tag with a hyphen
+(`v1.1.0-RC1`) is a pre-release: GitHub doesn't mark it as the latest release and the docs site stays as it is.
+
 ```sh
-git tag -a v0.2.0 -m v0.2.0   # on an up-to-date main
-git push origin v0.2.0
+git tag -a v1.0.1 -m v1.0.1   # on an up-to-date main
+git push origin v1.0.1
 ```
 
 ## Pull requests
 
 - `composer check` passes, coverage stays at or above 98%.
-- Conventional commit messages (`feat:`, `fix:`, `docs:` …): release notes are generated from them.
+- Conventional commit messages with the package as scope (`feat(database):`, `fix(core):`, `docs:` …). A
+  breaking change (see [Versioning](docs/reference/versioning.md)) also takes `!` after the scope and a
+  `BREAKING CHANGE:` footer that says what to change; the release notes and the upgrading guide are written from
+  them.
 - Behaviour changes update the package's `docs/` and `skills/` (and core's guide pages in `docs/guide/`).
 - Changes go to this monorepo; the `plumberphp/<name>` repositories are read-only splits.

@@ -1,30 +1,27 @@
 ---
-description: "What changes when the app boots once and serves many requests: per-request state in a shared service, and splitting boot from serving so each runtime gets its own entry script."
+description: "The rules for code that boots once and serves many requests, how to test for leaks, and how to choose between the classic runtime and a FrankenPHP worker."
 ---
 
-# Worker mode: the pitfall and the boot split
+# Worker mode
 
-## The pitfall
+In **classic mode** (php-fpm, `php -S`) every request boots the app from scratch and the process ends. In
+**worker mode** a FrankenPHP worker boots the app once and serves many requests from the same process, so a
+request costs far less than a boot (numbers: [benchmarks](/reference/benchmarks#a-whole-request)). The price is
+one rule: **nothing built once may hold per-request state.**
 
-In classic mode every request boots the app from scratch. In a FrankenPHP worker the app boots once and serves
-many requests, so a service registered with `set()` lives across requests. State that belongs to one request
-must not be stored in it.
+Everything `bootstrap.php` builds lives as long as the worker: the container and its `set()` services, the
+router, middleware instances, every `static` property. Nothing throws when you break the rule: one client sees
+another's data, and only in production, because classic mode forgets everything.
+
+<ArchifyDiagram name="worker-lifetime" title="Worker mode: what lives as long as the worker, what lives for one request" :height="420" />
+
+## State on a shared object
 
 This middleware stores the caller in a shared service, and only when a header is present:
 
 ```php
-use Plumber\{App, Container\Container};
-use Psr\{Http\Message\ServerRequestInterface as Request, Http\Server\RequestHandlerInterface as Handler};
-
-final class CurrentUser
-{
-    public ?string $name = null;
-}
-
-$container = new Container();
 $container->set(CurrentUser::class, static fn(): CurrentUser => new CurrentUser());
 
-$app = new App($container);
 $app->middleware(static function (Request $request, Handler $next) use ($container) {
     $name = $request->getHeaderLine('X-User');
     if ($name !== '') {
@@ -34,89 +31,73 @@ $app->middleware(static function (Request $request, Handler $next) use ($contain
     return $next->handle($request);
 });
 $app->get('/me', static fn(CurrentUser $user): array => ['user' => $user->name]);
+// GET /me with X-User: ann → {"user":"ann"}
+// GET /me with no header    → {"user":"ann"}   an anonymous request, answered as ann
 ```
 
-```
-GET /me  X-User: ann   200 {"user":"ann"}
-GET /me                200 {"user":"ann"}   <- an anonymous request, answered as ann
-```
-
-Under `php -S` or php-fpm this looks fine, because nothing survives the request. In a worker, a later request
-can be served as the previous caller. Keep per-request data on the request instead:
+Put per-request data on the request instead, where it dies with the request:
 
 ```php
-$app = new App();
 $app->middleware(static function (Request $request, Handler $next) {
     $name = $request->getHeaderLine('X-User');
 
     return $next->handle($request->withAttribute('user', $name === '' ? null : $name));
 });
 $app->get('/me', static fn(Request $request): array => ['user' => $request->getAttribute('user')]);
+// GET /me with no header → {"user":null}
 ```
 
-```
-GET /me  X-User: ann   200 {"user":"ann"}
-GET /me                200 {"user":null}
-```
+Declare services and middleware `final readonly` where you can: the mistake then throws instead of leaking. A
+middleware class listed by name is autowired per request; binding it with `set()` makes one instance serve all.
 
-A test finds this class of bug: send two requests to the same `$app` with `$app->handle()`
-([how](/guide/recipes/requests#send-a-request-without-a-server)) and compare. See [Runtimes](/guide/runtimes) and the
-[FrankenPHP worker runtime](/frankenphp/) for what else lives across requests. A database connection keeps its
-session state too (`SET`s, temporary tables): `Database::reset()` clears most of it between requests, and the
-[per-driver table](/database/production#resetting-between-requests) lists what it leaves.
+## Other places state hides
 
-## Split boot from serving
+- **The request at boot.** `bootstrap.php` and a `set()` factory's first run happen once. Neither may read
+  `$_SERVER`, `$_GET` or a cookie: ask the request in a handler. Environment variables are fine.
+- **Statics and caches that only grow.** A static array keyed by a value the client chooses grows until the
+  worker restarts. Key it by something your code controls, such as an enum case.
+- **Connections.** A database connection outlives the request, and so does what a request leaves on it (an open
+  transaction, `SET`s, temporary tables). [`reset()`](/database/#workers-and-production) between requests rolls
+  back the transaction; `disconnect()` gives a fresh session.
+- **Code changes.** An edit needs a restart. In development run classic mode, or add `watch` to the Caddy block.
 
-For worker mode, keep the composition root (container bindings, middleware, routes) in one file that
-returns the app, and give each runtime its own small entry script:
+## Test for leaks
 
-::: code-group
+A worker is one `$app` handling many requests, so a test can boot once, send the request that sets state, then
+one that must not see it. With the shared service above the second body is `{"user":"ann"}`, and this fails:
 
-```php [bootstrap.php]
-<?php
+```php
+$app = require __DIR__ . '/../bootstrap.php'; // once, like a worker boot
+$factory = new HttpFactory();
 
-declare(strict_types=1);
+$app->handle($factory->createServerRequest('GET', '/me')->withHeader('X-User', 'ann'));
+$second = $app->handle($factory->createServerRequest('GET', '/me'));
 
-use Plumber\{App, Container\Container, Middleware\JsonBodyParser};
-
-require __DIR__ . '/vendor/autoload.php';
-
-// ClockInterface, SystemClock, RequestId and the controllers are the app's own.
-$container = new Container();
-$container->set(ClockInterface::class, static fn(): ClockInterface => new SystemClock());
-
-$app = new App($container, debug: filter_var(getenv('APP_DEBUG'), FILTER_VALIDATE_BOOL));
-$app->middleware(RequestId::class, JsonBodyParser::class);
-$app->controllers(HomeController::class, UserController::class);
-
-return $app;
+expect((string) $second->getBody())->toBe('{"user":null}');
 ```
 
-```php [public/index.php]
-<?php
+## Choosing a runtime
 
-declare(strict_types=1);
+A **runtime** builds each request from the PHP superglobals, calls the app and sends the response. The entry script
+picks it, so `bootstrap.php` returns the app and each runtime gets a small entry script:
 
-use Plumber\Runtime\SapiRuntime;
+| Runtime | Package | Serves | Boots |
+|---|---|---|---|
+| `SapiRuntime` | core | php-fpm, mod_php, `php -S`, FrankenPHP without a worker | every request |
+| `FrankenPhpWorkerRuntime` | [`plumberphp/frankenphp`](/frankenphp/) | a FrankenPHP worker script | once per worker |
 
-$app = require dirname(__DIR__) . '/bootstrap.php';
+<ArchifyDiagram name="runtimes" title="Classic vs worker runtime" :height="320" />
 
-new SapiRuntime()->run($app);
-```
+Develop in classic mode, where an edit shows on the next request; stay there on a host with only php-fpm. Move
+production to a worker once the leak test above passes. `$app->run()` uses `SapiRuntime`; the starter's worker
+script passes the other one:
 
-```php [worker.php]
-<?php
+<<< @/examples/starter/worker.php
 
-declare(strict_types=1);
+After `maxRequests` requests `run()` returns and FrankenPHP boots the script again: a safety net against slow
+leaks, not a fix for one ([maxRequests](/frankenphp/#maxrequests)). Outside a worker, `run()` throws a
+`LogicException` that points you to `SapiRuntime`. A failure around the app (a pipeline that can't be built, a
+failed emitter) is caught by `LastResort`: one log line, a bare 500, and the worker lives on.
 
-use Plumber\FrankenPhp\FrankenPhpWorkerRuntime; // composer require plumberphp/frankenphp
-
-$app = require __DIR__ . '/bootstrap.php';
-
-new FrankenPhpWorkerRuntime(maxRequests: 10_000)->run($app); // restart the worker every 10k requests; 0 = never
-```
-
-:::
-
-That is exactly how the [example app](https://github.com/plumberphp/plumber/tree/main/examples/app) is laid out.
-Running `php worker.php` yourself throws a `LogicException` that points you to `SapiRuntime`.
+Another server: [Writing a runtime](/guide/architecture#writing-a-runtime). The worker image:
+[Deployment](/guide/deployment).

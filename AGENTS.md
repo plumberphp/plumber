@@ -2,10 +2,12 @@
 
 Monorepo of the `plumberphp/*` packages: a strictly typed PHP 8.5 micro-framework for JSON APIs (`core`: its
 own PSR-7/17 messages, PSR-15 middleware, a PSR-11 container, PSR-3 logging, `$app->extend()` for packages)
-and its extensions (events, database, frankenphp, mcp, rabbitmq, redis). Everything else is `examples/` (each one self-contained, Docker
+and its extensions (codegen, events, database, frankenphp, mcp, rabbitmq, redis). Everything else is `examples/` (each one self-contained, Docker
 files included: `app/`, the showcase on a Composer path repository to `packages/`, built from the repository root;
-`fly/`, a standalone Packagist project shown on `/guide/deployment`), benchmarks (`bench/`) and the docs site
-(`docs/`).
+`feed/` and `encryption/`, the code of two database pages, set up the same way; `starter/`, the template published
+as `plumberphp/starter`, a standalone Packagist project that CI resolves against
+`packages/` with `bin/starter-against-packages.sh`, shown on `/guide/deployment`), benchmarks (`bench/`) and the
+docs site (`docs/`).
 
 ## Layout
 
@@ -15,7 +17,7 @@ files included: `app/`, the showcase on a Composer path repository to `packages/
 - Each package is published from a read-only split (`.github/workflows/split.yml` →
   `github.com/plumberphp/<name>`). Never add a file a package needs outside its folder.
 - Tooling lives at the root only: one `composer.json` (merged autoload, `replace` of every package), one
-  `mago.toml`, one test config with a testsuite per package (plus `example`, for `examples/app/` and `examples/fly/`). A
+  `mago.toml`, one test config with a testsuite per package (plus `example`, for `examples/*/tests`). A
   new package adds its paths to all three, its name and key to `split.yml`'s matrix (plus a `plumberphp/<name>` repo,
   a write deploy key and the `SPLIT_KEY_<NAME>` secret, then the repo on Packagist), and its docs to `packages` in
   `docs/.vitepress/config.ts`.
@@ -43,15 +45,24 @@ CI also enforces **98% line coverage** (`composer coverage`, needs pcov or Xdebu
   `docs/guide/` pages that mention it.
 - Deprecate a public API (post-1.0, when backward compatibility is owed) with the native
   `#[\Deprecated(message: 'use X', since: '<version>')]` attribute, never a `@deprecated` docblock: it warns
-  callers' tooling at analysis time and emits `E_USER_DEPRECATED` at runtime. Keep the old entry point one
-  minor, delegating to the new one, then remove it.
+  callers' tooling at analysis time and emits `E_USER_DEPRECATED` at runtime. Keep the old entry point,
+  delegating to the new one, until the next major removes it: a minor never removes public API
+  (`docs/reference/versioning.md` is the promise).
 
 ## Docs site (VitePress → GitHub Pages, plumberphp.dev)
 
 - pnpm project at the root: `pnpm install && pnpm docs:dev`. `pnpm docs:build` fails on dead links.
+- The site documents the latest stable release: pushes to `main` and pull requests only build it, a stable `v*`
+  tag deploys it. A README or other file that is live on push links a new page only once a release serves it.
 - `srcDir` is the repository root: `docs/*` is served at `/`, `packages/<name>/docs/*` at `/<name>/`
   (`rewrites` in `docs/.vitepress/config.ts`). Write links by their served path (`/database/`,
-  `/guide/runtimes`), not relative to the source file.
+  `/guide/worker-mode`), not relative to the source file. A page that moves keeps its old URL as a stub: add it to
+  `redirects` in `config.ts`.
+- Budgets (`php bin/docs-budget.php`, in docs.yml): at most 22,000 words in all, 1,500 per page; no typed ```php
+  block over 15 lines. Longer code is imported from a tested example (`<<< @/examples/app/…#region{php}`,
+  markers `// #region name` / `// #endregion name`); the cookbook (`docs/cookbook/`) is built that way.
+- `/reference/api/<package>` is generated: `php bin/api-surface.php` after a public API change (docs.yml runs
+  `--check`).
 - Benchmark numbers come from `pnpm bench`, never typed by hand.
 - Magic-move steps: `docs/.vitepress/theme/magic-move/<set>/*.php`, first line `// Label | caption`,
   tokenized at build time and never executed, so check them against the real API. Keep lines within 78
@@ -78,6 +89,8 @@ revision). A Stop hook asks for a sync when public API changed but no docs surfa
 
 ## Commits and releases
 
-Conventional commits with the package as scope (`feat(database):`, `fix(core):`, `docs:` …): release notes
-are generated from them. A pushed `v*` tag runs the checks, creates the GitHub release, rebuilds the docs site
-(its version menu names the tag) and pushes the tag to every split; Packagist picks it up from there.
+Conventional commits with the package as scope (`feat(database):`, `fix(core):`, `docs:` …). A breaking change
+also takes `!` after the scope (`feat(core)!:`) and a `BREAKING CHANGE:` footer that says what to change: the
+release notes and `docs/guide/upgrading.md` are written from them. A pushed `v*` tag runs the checks, pushes the
+tag to every split (Packagist picks it up from there), creates the GitHub release and, for a stable tag (no
+hyphen), deploys the docs site from that tag; its version menu names the tag.

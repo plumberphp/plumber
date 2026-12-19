@@ -90,7 +90,7 @@
                     {
                         "knob": "FrankenPhpWorkerRuntime (plumberphp/frankenphp) in the worker",
                         "why": "The documented production runtime of a worker: the app boots once and the runtime owns the request loop, with the last-resort 500 around every request. It calls gc_collect_cycles() after every request (measured at 24-100 ns, negligible), kept as documented. The default worker here loops around SapiRuntime instead. Classic mode keeps SapiRuntime, the documented one there. Its maxRequests stays 0: it restarts the worker to release memory, it buys no speed, and a restart in the middle of a measurement would only add noise.",
-                        "source": "https://plumberphp.dev/guide/runtimes"
+                        "source": "https://plumberphp.dev/guide/worker-mode#choosing-a-runtime"
                     },
                     {
                         "knob": "Container::share(Controller::class), share(Greeter::class)",
@@ -143,7 +143,7 @@
                         "item": "FrankenPhpWorkerRuntime",
                         "verdict": "used",
                         "why": "The documented worker runtime. It runs gc_collect_cycles() after every request, measured at 24-100 ns: kept as documented.",
-                        "source": "https://plumberphp.dev/guide/runtimes"
+                        "source": "https://plumberphp.dev/guide/worker-mode#choosing-a-runtime"
                     },
                     {
                         "item": "share() for the controller and its dependency",
@@ -160,8 +160,8 @@
                     {
                         "item": "Lazy proxy (newLazyProxy) for a hot-path service",
                         "verdict": "not used",
-                        "why": "Not applicable: the guide limits it to a service that is expensive to build and used by few requests. Greeter is trivial, a proxy would only add cost.",
-                        "source": "https://plumberphp.dev/guide/container#expensive-services"
+                        "why": "Not applicable: it pays off for a service that is expensive to build and used by few requests. Greeter is trivial, a proxy would only add cost.",
+                        "source": "https://www.php.net/manual/en/language.oop5.lazy-objects.php"
                     },
                     {
                         "item": "plumber-codegen routes (compiled attribute routes)",
@@ -173,7 +173,7 @@
                         "item": "Compiled route tables, pipeline and set() services built once",
                         "verdict": "in effect",
                         "why": "Automatic, nothing to configure; the same in the default setup.",
-                        "source": "https://plumberphp.dev/guide/architecture#built-once"
+                        "source": "https://plumberphp.dev/guide/worker-mode"
                     },
                     {
                         "item": "Middleware by class name (LazyMiddleware)",
@@ -188,16 +188,16 @@
                         "source": "https://plumberphp.dev/guide/error-handling"
                     },
                     {
-                        "item": "A production logger, handlePhpErrors()",
+                        "item": "A production logger, PHP error handlers",
                         "verdict": "not used",
                         "why": "About where failures go, not speed; the measured answers raise none, and a Monolog dependency would be new.",
-                        "source": "https://plumberphp.dev/guide/error-handling#a-production-logger"
+                        "source": "https://plumberphp.dev/guide/error-handling#the-logger"
                     },
                     {
                         "item": "opcache without timestamp checks, authoritative classmap (the production image)",
                         "verdict": "in effect",
                         "why": "In both setups, for all three frameworks: opcache.validate_timestamps=0 and a classmap-authoritative autoloader.",
-                        "source": "https://plumberphp.dev/guide/docker#production"
+                        "source": "https://plumberphp.dev/guide/deployment#the-image"
                     },
                     {
                         "item": "final readonly services",

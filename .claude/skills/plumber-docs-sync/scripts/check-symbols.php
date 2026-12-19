@@ -13,8 +13,10 @@ $psr4 = (require $root . '/vendor/autoload.php')->getPrefixesPsr4();
 
 $paths = array_slice($argv, 1)
 ?: [
+    'README.md',
     'docs/index.md',
     'docs/guide',
+    'docs/cookbook',
     'docs/reference',
     'docs/.vitepress/theme/magic-move',
     ...glob($root . '/packages/*/{docs,skills,README.md}', GLOB_BRACE),
@@ -27,6 +29,9 @@ foreach ($paths as $path) {
     if (is_file($path)) {
         $files[] = $path;
         continue;
+    }
+    if (!is_dir($path)) {
+        continue; // a default surface that doesn't exist (yet)
     }
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(
         $path,
