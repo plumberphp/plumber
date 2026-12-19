@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace Plumber\Database\ValueObject;
 
 use BackedEnum;
+use JsonSerializable;
 use LogicException;
 use TypeError;
 
 /**
  * One fetched row. The typed getters keep `mixed` out of the application: a column that is
  * missing or of another type is a schema mismatch, so it throws (a defect), it isn't an Err.
- * For a nullable column, ask isNull() first.
+ * For a nullable column, ask isNull() first. A Row is not a response: map it to a type of your own.
  */
-final readonly class Row
+final readonly class Row implements JsonSerializable
 {
     /**
      * @param array<string, mixed> $columns
@@ -101,6 +102,19 @@ final readonly class Row
         return array_key_exists($column, $this->columns)
             ? $this->columns[$column] === null
             : throw new LogicException("The row has no column {$column}.");
+    }
+
+    /**
+     * Encoding a Row would send every column it holds, a password hash or a token too, under a `columns` key.
+     *
+     * @throws LogicException always
+     */
+    #[\Override]
+    public function jsonSerialize(): never
+    {
+        throw new LogicException(
+            'Map the Row to a type of your own before encoding it: as is, it would send every column it holds.',
+        );
     }
 
     private function mismatch(string $column, string $type, string $hint = ''): LogicException

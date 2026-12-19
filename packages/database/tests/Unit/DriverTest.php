@@ -8,8 +8,7 @@ use Plumber\Database\Driver\Postgres;
 use Plumber\Database\Driver\Sqlite;
 use Plumber\Database\Enum\SslMode;
 use Plumber\Database\Error\ConstraintViolation;
-use Plumber\Database\Error\InvalidSetting;
-use Plumber\Database\Error\MissingSetting;
+use Plumber\Database\Exception\InvalidConfiguration;
 
 function databaseDriverPassword(MySql|Postgres $driver): string
 {
@@ -31,6 +30,18 @@ function databasePdoCodeOnly(string $sqlState): PDOException
     new ReflectionProperty(Exception::class, 'code')->setValue($e, $sqlState);
 
     return $e;
+}
+
+/** The InvalidConfiguration $build throws: fails the test when it throws nothing. */
+function databaseConfigurationError(Closure $build): InvalidConfiguration
+{
+    try {
+        $build();
+    } catch (InvalidConfiguration $e) {
+        return $e;
+    }
+
+    throw new LogicException('Expected an InvalidConfiguration.');
 }
 
 /**
@@ -73,7 +84,7 @@ describe('fromEnvironment()', function (): void {
     $required = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'root', 'DB_PASSWORD' => 'secret'];
 
     it('defaults host and port', function (string $driver, int $port) use ($required): void {
-        $config = $driver::fromEnvironment($required)->unwrap();
+        $config = $driver::fromEnvironment($required);
         $matchedRows = $driver === MySql::class ? [Pdo\Mysql::ATTR_FOUND_ROWS => true] : [];
 
         expect($config->host)->toBe('localhost')
@@ -86,44 +97,40 @@ describe('fromEnvironment()', function (): void {
     })->with('server drivers');
 
     it('allows an empty password', function (string $driver) use ($required): void {
-        expect(databaseDriverPassword($driver::fromEnvironment([...$required, 'DB_PASSWORD' => ''])->unwrap()))->toBe('');
+        expect(databaseDriverPassword($driver::fromEnvironment([...$required, 'DB_PASSWORD' => ''])))->toBe('');
     })->with('server drivers');
 
-    it('reports a missing required setting', function (string $driver, int $_, string $missing) use ($required): void {
+    it('names a missing required setting', function (string $driver, int $_, string $missing) use ($required): void {
         $env = $required;
         unset($env[$missing]);
 
-        $result = $driver::fromEnvironment($env);
+        $error = databaseConfigurationError(static fn(): object => $driver::fromEnvironment($env));
 
-        expect($result->isErr())->toBeTrue()
-            ->and($result->unwrapErr())->toBeInstanceOf(MissingSetting::class)
-            ->and($result->unwrapErr()->name)->toBe($missing)
-            ->and($result->unwrapErr()->message)->toBe("Set the {$missing} environment variable.");
+        expect($error->setting)->toBe($missing)
+            ->and($error->getMessage())->toBe("Set the {$missing} environment variable.");
     })->with('server drivers')->with(['DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD']);
 
-    it('reports a port it cannot use', function (string $driver, int $_, string $port) use ($required): void {
-        $error = $driver::fromEnvironment([...$required, 'DB_PORT' => $port])->unwrapErr();
+    it('names a port it cannot use', function (string $driver, int $_, string $port) use ($required): void {
+        $error = databaseConfigurationError(static fn(): object => $driver::fromEnvironment([...$required, 'DB_PORT' => $port]));
 
-        expect($error)->toBeInstanceOf(InvalidSetting::class)
-            ->and($error->name)->toBe('DB_PORT')
-            ->and($error->message)->toBe('The DB_PORT environment variable must be a port number, 1 to 65535.');
+        expect($error->setting)->toBe('DB_PORT')
+            ->and($error->getMessage())->toBe('The DB_PORT environment variable must be a port number, 1 to 65535.');
     })->with('server drivers')->with(['', 'abc', '0', '65536', '3306x']);
 
     it('reads a valid port', function (string $driver) use ($required): void {
-        expect($driver::fromEnvironment([...$required, 'DB_PORT' => '6543'])->unwrap()->port)->toBe(6_543);
+        expect($driver::fromEnvironment([...$required, 'DB_PORT' => '6543'])->port)->toBe(6_543);
     })->with('server drivers');
 
-    it('reports a value that would inject a connection parameter, without quoting it', function (
+    it('names a value that would inject a connection parameter, without quoting it', function (
         string $driver,
         int $_,
         string $name,
         string $value,
     ) use ($required): void {
-        $error = $driver::fromEnvironment([...$required, $name => $value])->unwrapErr();
+        $error = databaseConfigurationError(static fn(): object => $driver::fromEnvironment([...$required, $name => $value]));
 
-        expect($error)->toBeInstanceOf(InvalidSetting::class)
-            ->and($error->name)->toBe($name)
-            ->and($error->reason)->not->toContain('leak');
+        expect($error->setting)->toBe($name)
+            ->and($error->getMessage())->not->toContain('leak');
     })->with('server drivers')->with(['DB_HOST', 'DB_DATABASE'])->with(['x;password=leak', "x\0password=leak"]);
 
     it('reads getenv() when no environment is given', function (string $driver) use ($required): void {
@@ -133,7 +140,7 @@ describe('fromEnvironment()', function (): void {
         }
 
         try {
-            expect($driver::fromEnvironment()->unwrap()->username)->toBe('root');
+            expect($driver::fromEnvironment()->username)->toBe('root');
         } finally {
             foreach (array_keys($required) as $name) {
                 isset($previous[$name]) ? putenv("{$name}={$previous[$name]}") : putenv($name);
@@ -191,12 +198,12 @@ describe('MySql', function (): void {
 
     it('verifies the server certificate over TLS when given a CA bundle', function (): void {
         $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'root', 'DB_PASSWORD' => '', 'DB_SSL_CA' => '/etc/ssl/ca.pem'];
-        $tls = MySql::fromEnvironment($env)->unwrap();
+        $tls = MySql::fromEnvironment($env);
 
         expect($tls->sslCa)->toBe('/etc/ssl/ca.pem')
             ->and($tls->attributes[Pdo\Mysql::ATTR_SSL_CA])->toBe('/etc/ssl/ca.pem')
             ->and($tls->attributes[Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT])->toBeTrue()
-            ->and(MySql::fromEnvironment([...$env, 'DB_SSL_CA' => ''])->unwrap()->sslCa)->toBeNull()
+            ->and(MySql::fromEnvironment([...$env, 'DB_SSL_CA' => ''])->sslCa)->toBeNull()
             ->and(new MySql('app', 'root', '')->attributes)->not->toHaveKey(Pdo\Mysql::ATTR_SSL_CA);
     });
 
@@ -225,7 +232,7 @@ describe('MySql', function (): void {
             'DB_CHARSET' => 'latin1',
         ];
 
-        expect(MySql::fromEnvironment($env)->unwrap()->dsn)->toBe('mysql:host=db.internal;port=3307;dbname=app;charset=latin1')
+        expect(MySql::fromEnvironment($env)->dsn)->toBe('mysql:host=db.internal;port=3307;dbname=app;charset=latin1')
             ->and(new MySql('app', 'root', '')->dsn)->toBe('mysql:host=localhost;port=3306;dbname=app;charset=utf8mb4');
     });
 
@@ -234,14 +241,19 @@ describe('MySql', function (): void {
         string $name,
         string $value,
     ): void {
-        expect(fn() => new MySql(...['database' => 'app', 'username' => 'u', 'password' => 'p', $name => $value]))
-            ->toThrow(InvalidArgumentException::class, "{$name} must not contain \";\" or NUL bytes.");
+        $error = databaseConfigurationError(
+            static fn(): object => new MySql(...['database' => 'app', 'username' => 'u', 'password' => 'p', $name => $value]),
+        );
+
+        expect($error)->toBeInstanceOf(InvalidArgumentException::class)
+            ->and($error->setting)->toBe($name)
+            ->and($error->getMessage())->toBe("{$name} must not contain \";\" or NUL bytes.");
     })->with(['host', 'database', 'charset'])->with(['x;y=z', "x\0y"]);
 
     it('reports an unsafe DB_CHARSET', function (): void {
         $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => '', 'DB_CHARSET' => 'utf8;x=y'];
 
-        expect(MySql::fromEnvironment($env)->unwrapErr()->name)->toBe('DB_CHARSET');
+        expect(databaseConfigurationError(static fn(): object => MySql::fromEnvironment($env))->setting)->toBe('DB_CHARSET');
     });
 
     it('tells a lost connection from a failed statement', function (PDOException $e, bool $lost): void {
@@ -249,6 +261,8 @@ describe('MySql', function (): void {
     })->with([
         'gone away (2006)' => [databasePdoError('HY000', 2_006), true],
         'lost during query (2013)' => [databasePdoError('HY000', 2_013), true],
+        'MariaDB connection killed (1927)' => [databasePdoError('HY000', 1_927), true],
+        'lost connection, extended (2055)' => [databasePdoError('HY000', 2_055), true],
         'MariaDB idle disconnect (4031)' => [databasePdoError('HY000', 4_031), true],
         'SQLSTATE class 08' => [databasePdoError('08S01', 2_002), true],
         'syntax error' => [databasePdoError('42000', 1_064), false],
@@ -272,8 +286,8 @@ describe('Postgres', function (): void {
 
     it('reads DB_SSLMODE and DB_SSL_CA, leaving them to libpq when unset or empty', function (): void {
         $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => ''];
-        $tls = Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => 'verify-full', 'DB_SSL_CA' => '/ca.pem'])->unwrap();
-        $empty = Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => '', 'DB_SSL_CA' => ''])->unwrap();
+        $tls = Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => 'verify-full', 'DB_SSL_CA' => '/ca.pem']);
+        $empty = Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => '', 'DB_SSL_CA' => '']);
 
         expect($tls->sslMode)->toBe(SslMode::VerifyFull)
             ->and($tls->sslRootCert)->toBe('/ca.pem')
@@ -286,7 +300,7 @@ describe('Postgres', function (): void {
     // which encrypts when it can and verifies nothing, while MySql verifies as soon as it has a CA.
     it('verifies the server certificate when given a CA bundle and no mode', function (): void {
         $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => '', 'DB_SSL_CA' => '/ca.pem'];
-        $fromEnvironment = Postgres::fromEnvironment($env)->unwrap();
+        $fromEnvironment = Postgres::fromEnvironment($env);
         $constructed = new Postgres('app', 'u', '', sslRootCert: '/ca.pem');
 
         expect($fromEnvironment->sslMode)->toBe(SslMode::VerifyFull)
@@ -298,23 +312,26 @@ describe('Postgres', function (): void {
     it('keeps a mode of your own next to a CA bundle', function (SslMode $mode): void {
         $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => '', 'DB_SSL_CA' => '/ca.pem'];
 
-        expect(Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => $mode->value])->unwrap()->sslMode)->toBe($mode)
+        expect(Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => $mode->value])->sslMode)->toBe($mode)
             ->and(new Postgres('app', 'u', '', sslMode: $mode, sslRootCert: '/ca.pem')->sslMode)->toBe($mode);
     })->with(SslMode::cases());
 
-    it('reports a DB_SSLMODE libpq does not know, and an unsafe DB_SSL_CA', function (): void {
+    it('names a DB_SSLMODE libpq does not know, and an unsafe DB_SSL_CA', function (): void {
         $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'u', 'DB_PASSWORD' => ''];
-        $mode = Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => 'on'])->unwrapErr();
+        $mode = databaseConfigurationError(static fn(): object => Postgres::fromEnvironment([...$env, 'DB_SSLMODE' => 'on']));
+        $ca = databaseConfigurationError(
+            static fn(): object => Postgres::fromEnvironment([...$env, 'DB_SSL_CA' => '/ca.pem sslmode=disable']),
+        );
 
-        expect($mode->name)->toBe('DB_SSLMODE')
-            ->and($mode->reason)->toBe('must be one of disable, allow, prefer, require, verify-ca, verify-full')
-            ->and(Postgres::fromEnvironment([...$env, 'DB_SSL_CA' => '/ca.pem sslmode=disable'])->unwrapErr()->name)
-            ->toBe('DB_SSL_CA');
+        expect($mode->setting)->toBe('DB_SSLMODE')
+            ->and($mode->getMessage())
+            ->toBe('The DB_SSLMODE environment variable must be one of disable, allow, prefer, require, verify-ca, verify-full.')
+            ->and($ca->setting)->toBe('DB_SSL_CA');
     });
 
     it('rejects characters that would inject a connection parameter', function (string $name, string $value): void {
         expect(fn() => new Postgres(...['database' => 'app', 'username' => 'u', 'password' => 'p', $name => $value]))
-            ->toThrow(InvalidArgumentException::class, "{$name} must not contain");
+            ->toThrow(InvalidConfiguration::class, "{$name} must not contain");
     })->with(['host', 'database', 'sslRootCert'])->with([
         'x;sslmode=disable',
         'x sslmode=disable',
@@ -333,6 +350,7 @@ describe('Postgres', function (): void {
         'crash shutdown' => [databasePdoError('57P02', 7), true],
         'cannot connect now' => [databasePdoError('57P03', 7), true],
         'idle session timeout' => [databasePdoError('57P05', 7), true],
+        'idle in transaction session timeout' => [databasePdoError('25P03', 7), true],
         'SQLSTATE class 08' => [databasePdoError('08006', 7), true],
         'syntax error' => [databasePdoError('42601', 7), false],
         'unique violation' => [databasePdoError('23505', 7), false],
@@ -394,6 +412,15 @@ describe('Sqlite', function (): void {
         } finally {
             unlink($path);
         }
+    });
+
+    it('reads DB_PATH, and requires it: a missing one would fall back to a database lost on restart', function (): void {
+        expect(Sqlite::fromEnvironment(['DB_PATH' => '/var/lib/app.sqlite'])->path)->toBe('/var/lib/app.sqlite')
+            ->and(Sqlite::fromEnvironment(['DB_PATH' => ':memory:'])->path)->toBe(':memory:')
+            ->and(databaseConfigurationError(static fn(): object => Sqlite::fromEnvironment([]))->getMessage())
+            ->toBe('Set the DB_PATH environment variable.')
+            ->and(databaseConfigurationError(static fn(): object => Sqlite::fromEnvironment(['DB_PATH' => '']))->setting)
+            ->toBe('DB_PATH');
     });
 
     it('never reports a lost connection', function (): void {

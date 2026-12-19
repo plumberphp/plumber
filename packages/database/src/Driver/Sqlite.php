@@ -9,6 +9,7 @@ use PDO;
 use PDOException;
 use Plumber\Database\Contract\DriverInterface;
 use Plumber\Database\Database;
+use Plumber\Database\Exception\InvalidConfiguration;
 use Plumber\Database\Internal\SqlState;
 use RuntimeException;
 use WeakMap;
@@ -36,6 +37,23 @@ final readonly class Sqlite implements DriverInterface
         public array $options = [],
     ) {
         $this->locks = new WeakMap();
+    }
+
+    /**
+     * Reads DB_PATH, the database file. It is required: an app that configures itself from the environment wants
+     * its data kept, and a missing setting falling back to `:memory:` would lose it on every restart. Pass
+     * `:memory:` to ask for it.
+     *
+     * @param array<string, string>|null $env defaults to getenv()
+     *
+     * @throws InvalidConfiguration when DB_PATH is missing or empty
+     */
+    public static function fromEnvironment(?array $env = null): self
+    {
+        $env ??= getenv();
+        $path = $env['DB_PATH'] ?? '';
+
+        return $path === '' ? throw InvalidConfiguration::missingVariable('DB_PATH') : new self($path);
     }
 
     #[Override]

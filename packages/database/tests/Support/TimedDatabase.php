@@ -10,7 +10,8 @@ use Plumber\Database\Contract\RowsInterface;
 use Plumber\Result\Result;
 
 /**
- * The TimedDatabase of the "Timing queries" section of docs/query.md, verbatim.
+ * The decorator the "Timing queries" section of docs/query.md links to: it times every statement, those of the work
+ * of transaction() and lock() too.
  */
 final class TimedDatabase implements DatabaseInterface
 {
@@ -54,9 +55,14 @@ final class TimedDatabase implements DatabaseInterface
         return $this->db->lock($name, fn(): Result => $work($this), $timeout);
     }
 
-    public function lastInsertId(?string $sequence = null): string
+    public function lastInsertId(?string $sequence = null): int
     {
         return $this->db->lastInsertId($sequence);
+    }
+
+    public function script(string $sql): void
+    {
+        $this->timed($sql, fn() => $this->db->script($sql));
     }
 
     public function connect(): void

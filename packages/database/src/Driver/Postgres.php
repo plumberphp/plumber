@@ -4,20 +4,14 @@ declare(strict_types=1);
 
 namespace Plumber\Database\Driver;
 
-use InvalidArgumentException;
 use Override;
 use PDO;
 use PDOException;
 use Plumber\Database\Contract\ResettableDriverInterface;
 use Plumber\Database\Database;
 use Plumber\Database\Enum\SslMode;
-use Plumber\Database\Error\InvalidSetting;
-use Plumber\Database\Error\MissingSetting;
+use Plumber\Database\Exception\InvalidConfiguration;
 use Plumber\Database\Internal\SqlState;
-use Plumber\Result\Result;
-
-use function Plumber\Result\err;
-use function Plumber\Result\ok;
 
 /**
  * PostgreSQL, through pdo_pgsql. lastInsertId() needs no sequence name: it returns LASTVAL(). The password is kept
@@ -28,9 +22,13 @@ final class Postgres implements ResettableDriverInterface
     // libpq's connect_timeout in seconds, unless $options sets PDO::ATTR_TIMEOUT: without one libpq waits forever.
     private const int CONNECT_TIMEOUT = 10;
 
-    // admin_shutdown (pg_terminate_backend), crash_shutdown, cannot_connect_now (starting up or shutting down),
-    // idle_session_timeout
-    private const array CONNECTION_LOST = ['57P01', '57P02', '57P03', '57P05'];
+    private const array CONNECTION_LOST = [
+        SqlState::ADMIN_SHUTDOWN,
+        SqlState::CRASH_SHUTDOWN,
+        SqlState::CANNOT_CONNECT_NOW,
+        SqlState::IDLE_SESSION_TIMEOUT,
+        SqlState::IDLE_IN_TRANSACTION_SESSION_TIMEOUT,
+    ];
 
     // PGRES_FATAL_ERROR: with SQLSTATE HY000, libpq failed on its side ("server closed the connection
     // unexpectedly", "no connection to the server") and no server error came back.
@@ -76,7 +74,7 @@ final class Postgres implements ResettableDriverInterface
      * @param ?string $sslRootCert path to the CA bundle that signed the server's certificate; null leaves it to
      * libpq: PGSSLROOTCERT, else ~/.postgresql/root.crt
      *
-     * @throws InvalidArgumentException when $host, $database or $sslRootCert holds a ";", whitespace, a quote or a
+     * @throws InvalidConfiguration when $host, $database or $sslRootCert holds a ";", whitespace, a quote or a
      * backslash, which would add a connection parameter of its own (pdo_pgsql turns ";" into a space for libpq), or a
      * NUL byte, which would cut the DSN short and drop the sslmode and sslrootcert after it
      */
@@ -95,7 +93,7 @@ final class Postgres implements ResettableDriverInterface
         $this->sslMode = $sslMode ?? ($sslRootCert === null ? null : SslMode::VerifyFull);
         $unsafe = self::firstUnsafe(['host' => $host, 'database' => $database, 'sslRootCert' => $sslRootCert ?? '']);
         if ($unsafe !== null) {
-            throw new InvalidArgumentException("{$unsafe} " . self::UNSAFE_REASON . '.');
+            throw InvalidConfiguration::invalidArgument($unsafe, self::UNSAFE_REASON);
         }
     }
 
@@ -107,14 +105,14 @@ final class Postgres implements ResettableDriverInterface
      *
      * @param array<string, string>|null $env defaults to getenv()
      *
-     * @return Result<self, MissingSetting|InvalidSetting>
+     * @throws InvalidConfiguration naming the first variable that is missing or unusable
      */
-    public static function fromEnvironment(?array $env = null): Result
+    public static function fromEnvironment(?array $env = null): self
     {
         $env ??= getenv();
         foreach (['DB_DATABASE', 'DB_USERNAME', 'DB_PASSWORD'] as $name) {
             if (!array_key_exists($name, $env)) {
-                return err(new MissingSetting($name));
+                throw InvalidConfiguration::missingVariable($name);
             }
         }
 
@@ -126,37 +124,33 @@ final class Postgres implements ResettableDriverInterface
             'DB_SSL_CA' => $sslRootCert ?? '',
         ]);
         if ($unsafe !== null) {
-            return err(new InvalidSetting($unsafe, self::UNSAFE_REASON));
+            throw InvalidConfiguration::invalidVariable($unsafe, self::UNSAFE_REASON);
         }
 
         $port = filter_var($env['DB_PORT'] ?? '5432', FILTER_VALIDATE_INT, [
             'options' => ['min_range' => 1, 'max_range' => 65_535],
         ]);
         if ($port === false) {
-            return err(new InvalidSetting('DB_PORT', 'must be a port number, 1 to 65535'));
+            throw InvalidConfiguration::invalidVariable('DB_PORT', 'must be a port number, 1 to 65535');
         }
 
         $rawSslMode = $env['DB_SSLMODE'] ?? '';
         $sslMode = $rawSslMode === '' ? null : SslMode::tryFrom($rawSslMode);
         if ($rawSslMode !== '' && $sslMode === null) {
-            return err(
-                new InvalidSetting(
-                    'DB_SSLMODE',
-                    'must be one of ' . implode(', ', array_column(SslMode::cases(), 'value')),
-                ),
+            throw InvalidConfiguration::invalidVariable(
+                'DB_SSLMODE',
+                'must be one of ' . implode(', ', array_column(SslMode::cases(), 'value')),
             );
         }
 
-        return ok(
-            new self(
-                $env['DB_DATABASE'],
-                $env['DB_USERNAME'],
-                $env['DB_PASSWORD'],
-                $host,
-                $port,
-                sslMode: $sslMode,
-                sslRootCert: $sslRootCert,
-            ),
+        return new self(
+            $env['DB_DATABASE'],
+            $env['DB_USERNAME'],
+            $env['DB_PASSWORD'],
+            $host,
+            $port,
+            sslMode: $sslMode,
+            sslRootCert: $sslRootCert,
         );
     }
 

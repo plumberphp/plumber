@@ -69,6 +69,12 @@ final class ScriptedPdo extends PDO
 
     public bool $lastInsertIdReturnsFalse = false;
 
+    /** exec() calls: only script() sends one */
+    public int $execs = 0;
+
+    /** Thrown by every exec(), after it is counted */
+    public ?PDOException $execFailure = null;
+
     private bool $aborted = false;
 
     public function __construct()
@@ -210,6 +216,17 @@ final class ScriptedPdo extends PDO
         $this->aborted = false;
 
         return parent::rollBack();
+    }
+
+    #[\Override]
+    public function exec(string $statement): int|false
+    {
+        ++$this->execs;
+        if ($this->execFailure !== null) {
+            throw $this->execFailure;
+        }
+
+        return parent::exec($statement);
     }
 
     #[\Override]

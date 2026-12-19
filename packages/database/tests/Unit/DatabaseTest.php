@@ -432,27 +432,72 @@ describe('queries', function (): void {
         $db->execute('INSERT INTO users (email) VALUES (?)', ['a'])->unwrap();
         $db->execute('INSERT INTO users (email) VALUES (?)', ['b'])->unwrap();
 
-        expect($db->lastInsertId())->toBe('2');
+        expect($db->lastInsertId())->toBe(2);
     });
 
     it('asks the driver for the sequence it was given', function (): void {
         $db = new Database(new Sqlite());
         $pdo = new ScriptedPdo();
         databaseInjectPdo($db, $pdo);
+        $pdo->exec('CREATE TABLE users (id INTEGER PRIMARY KEY); INSERT INTO users DEFAULT VALUES');
 
-        expect($db->lastInsertId('users_id_seq'))->toBe('0')
+        expect($db->lastInsertId('users_id_seq'))->toBe(1)
             ->and($pdo->lastInsertIdName)->toBe('users_id_seq')
-            ->and($db->lastInsertId())->toBe('0')
+            ->and($db->lastInsertId())->toBe(1)
             ->and($pdo->lastInsertIdName)->toBeNull();
     });
 
-    it('throws when the driver reports no insert id', function (): void {
+    it('throws when there is no generated id to read', function (bool $returnsFalse, string $reported): void {
         $db = new Database(new Sqlite());
-        $pdo = new ScriptedPdo();
-        $pdo->lastInsertIdReturnsFalse = true;
+        $pdo = new ScriptedPdo(); // nothing inserted: SQLite reports "0", as MySQL does
+        $pdo->lastInsertIdReturnsFalse = $returnsFalse;
         databaseInjectPdo($db, $pdo);
 
-        expect(fn() => $db->lastInsertId())->toThrow(LogicException::class, 'The driver reported no insert ID.');
+        expect(fn() => $db->lastInsertId())->toThrow(
+            LogicException::class,
+            "No generated id to read (the driver reported {$reported}): read it right after an INSERT that affected a"
+            . ' row, or use INSERT ... RETURNING.',
+        );
+    })->with(['no id' => [true, 'none'], '"0"' => [false, '"0"']]);
+
+    it('runs a script of several statements on the managed connection, :memory: too', function (): void {
+        $db = new Database(new Sqlite());
+        $db->script(<<<'SQL'
+            CREATE TABLE a (id INTEGER PRIMARY KEY);
+            CREATE TABLE b (a_id INTEGER REFERENCES a (id));
+            INSERT INTO a DEFAULT VALUES;
+            SQL);
+
+        expect($db->execute('INSERT INTO b (a_id) VALUES (1)')->unwrap())->toBe(1)
+            ->and($db->fetchOne('SELECT count(*) AS n FROM a')->unwrap()->int('n'))->toBe(1);
+    });
+
+    it('stops a script at the failing statement and throws it, keeping what ran before (SQLite)', function (): void {
+        $db = new Database(new Sqlite());
+
+        expect(fn() => $db->script('CREATE TABLE a (id INTEGER); INSERT INTO missing DEFAULT VALUES; CREATE TABLE b (id INTEGER)'))
+            ->toThrow(PDOException::class, 'no such table: missing');
+        expect(array_map(
+            static fn(Row $row): string => $row->string('name'),
+            $db->fetchAll("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name"),
+        ))->toBe(['a']);
+    });
+
+    it('drops a connection lost under a script, and does not run it again', function (): void {
+        $driver = new ScriptedDriver();
+        $db = new Database($driver);
+        $pdo = new ScriptedPdo();
+        $pdo->execFailure = ScriptedPdo::lost();
+        databaseInjectPdo($db, $pdo);
+
+        expect(fn() => $db->script('CREATE TABLE t (id INTEGER)'))->toThrow(PDOException::class)
+            ->and($pdo->execs)->toBe(1)
+            ->and($driver->connects)->toBe(0)
+            ->and($db->isConnected)->toBeFalse();
+
+        $db->script('CREATE TABLE t (id INTEGER)');
+
+        expect($driver->connects)->toBe(1);
     });
 
     it('throws when prepare() returns false', function (): void {

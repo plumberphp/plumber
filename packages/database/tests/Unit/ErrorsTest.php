@@ -3,21 +3,15 @@
 declare(strict_types=1);
 
 use Plumber\Database\Error\ConstraintViolation;
-use Plumber\Database\Error\InvalidSetting;
-use Plumber\Database\Error\MissingSetting;
 use Plumber\Database\Error\RowNotFound;
+use Plumber\Database\Exception\InvalidConfiguration;
 
 describe('database errors', function (): void {
     it('carries the details', function (): void {
-        $missing = new MissingSetting('DB_HOST');
-        $invalid = new InvalidSetting('DB_PORT', 'must be a port number');
         $notFound = new RowNotFound('SELECT 1', ['a', 1, null]);
         $violation = new ConstraintViolation('23000', 'dup');
 
-        expect($missing->name)->toBe('DB_HOST')
-            ->and($invalid->name)->toBe('DB_PORT')
-            ->and($invalid->reason)->toBe('must be a port number')
-            ->and($notFound->sql)->toBe('SELECT 1')
+        expect($notFound->sql)->toBe('SELECT 1')
             ->and($notFound->params)->toBe(['a', 1, null])
             ->and($violation->sqlState)->toBe('23000')
             ->and($violation->message)->toBe('dup');
@@ -42,10 +36,18 @@ describe('database errors', function (): void {
         expect(ConstraintViolation::from(new PDOException('violation', 23_000))?->driverCode)->toBeNull();
     });
 
-    it('says what to do about a setting, ready for an exception', function (): void {
-        expect(new MissingSetting('DB_USERNAME')->message)->toBe('Set the DB_USERNAME environment variable.')
-            ->and(new InvalidSetting('DB_PORT', 'must be a port number, 1 to 65535')->message)
-            ->toBe('The DB_PORT environment variable must be a port number, 1 to 65535.');
+    it('says what to do about a setting, and names it', function (): void {
+        $missing = InvalidConfiguration::missingVariable('DB_USERNAME');
+        $invalid = InvalidConfiguration::invalidVariable('DB_PORT', 'must be a port number, 1 to 65535');
+        $argument = InvalidConfiguration::invalidArgument('host', 'must not contain ";" or NUL bytes');
+
+        expect($missing->getMessage())->toBe('Set the DB_USERNAME environment variable.')
+            ->and($missing->setting)->toBe('DB_USERNAME')
+            ->and($invalid->getMessage())->toBe('The DB_PORT environment variable must be a port number, 1 to 65535.')
+            ->and($invalid->setting)->toBe('DB_PORT')
+            ->and($argument->getMessage())->toBe('host must not contain ";" or NUL bytes.')
+            ->and($argument->setting)->toBe('host')
+            ->and($argument)->toBeInstanceOf(InvalidArgumentException::class);
     });
 
     it('maps only SQLSTATE class 23 to a ConstraintViolation', function (string|int $code, bool $isViolation): void {

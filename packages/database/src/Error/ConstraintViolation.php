@@ -6,6 +6,7 @@ namespace Plumber\Database\Error;
 
 use JsonSerializable;
 use PDOException;
+use Plumber\Database\Internal\SqlState;
 
 /**
  * An integrity constraint failed (SQLSTATE class 23: unique, foreign key, not null, check).
@@ -39,11 +40,13 @@ final readonly class ConstraintViolation implements JsonSerializable
     {
         $sqlState = (string) $e->getCode(); // PDOException's code is the SQLSTATE
         $driverCode = is_int($e->errorInfo[1] ?? null) ? $e->errorInfo[1] : null;
-        if ($sqlState === 'HY000' && $driverCode === self::MYSQL_CHECK_VIOLATED) {
-            $sqlState = '23000';
+        if ($sqlState === SqlState::GENERAL_ERROR && $driverCode === self::MYSQL_CHECK_VIOLATED) {
+            $sqlState = SqlState::INTEGRITY_CONSTRAINT_VIOLATION;
         }
 
-        return str_starts_with($sqlState, '23') ? new self($sqlState, $e->getMessage(), $driverCode) : null;
+        return str_starts_with($sqlState, SqlState::INTEGRITY_CONSTRAINT_CLASS)
+            ? new self($sqlState, $e->getMessage(), $driverCode)
+            : null;
     }
 
     /**

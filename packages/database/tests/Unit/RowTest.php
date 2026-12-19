@@ -91,6 +91,12 @@ describe('Row', function (): void {
             'Column digits holds string, not a value of DatabaseRowLevel.',
         ],
     ]);
+
+    // A response would otherwise carry {"columns": {...}}: every column, a password hash too.
+    it('refuses to be encoded as JSON, nested in a response body too', function (): void {
+        expect(fn() => json_encode(['user' => databaseRow()], JSON_THROW_ON_ERROR))
+            ->toThrow(LogicException::class, 'Map the Row to a type of your own before encoding it');
+    });
 });
 
 function databaseRow(): Row
