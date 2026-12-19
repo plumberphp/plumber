@@ -8,7 +8,7 @@ x-limits: &limits
 
 services:
   db:
-    image: postgres:18
+    image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     container_name: putra-db
     environment:
       POSTGRES_USER: bench
@@ -45,7 +45,7 @@ services:
     <<: *limits
 
   k6:
-    image: grafana/k6:1.4.2
+    image: grafana/k6:1.4.2@sha256:3656673de3f30424e8ebcfa46acd9558d83b6a43612d0f668ffeac953950c6c7
     profiles: [load]
     command: ['run', '--out', 'experimental-prometheus-rw', '--tag', 'testid=${APP_FRAMEWORK:-plumber}-${TEST:-get}', '/k6/test.js']
     environment:
@@ -59,16 +59,21 @@ services:
     cpus: '4'
 
   prometheus:
-    image: prom/prometheus:v3.8.0
+    image: prom/prometheus:v3.8.0@sha256:d936808bdea528155c0154a922cd42fd75716b8bb7ba302641350f9f3eaeba09
     command: ['--config.file=/etc/prometheus/prometheus.yml', '--web.enable-remote-write-receiver']
     volumes:
       - ./prometheus:/etc/prometheus:ro
     ports:
       - 127.0.0.1:9090:9090
 
+  # Reads each container's cgroup through /sys, unprivileged: CPU and memory need no more. The Docker socket under
+  # /var/run names the containers (the dashboard selects putra-app by name), and it is root on this machine whatever
+  # the mount says: run the stack only on a machine of your own.
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:v0.52.1
-    privileged: true
+    image: gcr.io/cadvisor/cadvisor:v0.52.1@sha256:f40e65878e25c2e78ea037f73a449527a0fb994e303dc3e34cb6b187b4b91435
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
     volumes:
       - /:/rootfs:ro
       - /var/run:/var/run:ro
@@ -76,7 +81,7 @@ services:
       - /var/lib/docker/:/var/lib/docker:ro
 
   grafana:
-    image: grafana/grafana:12.3.0
+    image: grafana/grafana:12.3.0@sha256:70d9599b186ce287be0d2c5ba9a78acb2e86c1a68c9c41449454d0fc3eeb84e8
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: 'true'
       GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
