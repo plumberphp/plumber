@@ -224,6 +224,8 @@ it('answers 404 for a missing user', function (): void {
 - **Middleware order**: `$app->middleware(A::class, B::class)` runs A outside B. Error responses (a 404, an
   `HttpException`, a 500) skip global middleware, so their headers are missing. Headers every response needs (CORS,
   a request id) go in `$app->outerMiddleware()`, which runs outside error handling and must not throw.
+- **Headers and cookies go on the response** (`->withHeader()`, `->withAddedHeader('Set-Cookie', …)`), never
+  through `header()` or `setcookie()`: an error response drops those, and a test's `$app->handle()` never sees them.
 - **Route parameters arrive percent-decoded and client-controlled**: any parameter can hold `/`, `..` and NUL.
   Before using one as a file path, `realpath()` it and check the base directory, or constrain it:
   `{id:[A-Za-z0-9_-]+}`.

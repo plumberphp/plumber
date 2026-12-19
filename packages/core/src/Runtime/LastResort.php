@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Plumber\Runtime;
 
 use Closure;
-use Plumber\Http\Enum\Status;
+use Plumber\Runtime\Internal\RawHeaders;
 use Psr\Log\LoggerInterface;
 use Throwable;
 
@@ -28,17 +28,10 @@ final class LastResort
             $serve();
         } catch (Throwable $throwable) {
             self::log($throwable, $logger);
-
-            if (!headers_sent()) {
-                // Drop what the failed request set (a Set-Cookie, a Content-Type): the 500 is not that response.
-                // http_response_code() would be ignored once a status line was sent with header().
-                header_remove();
-                header(
-                    'HTTP/1.1 500 Internal Server Error',
-                    replace: true,
-                    response_code: Status::InternalServerError->value,
-                );
-            }
+            // Freed first: a destructor among its trace's arguments may still set a cookie.
+            unset($throwable);
+            // Drop what the failed request set (a Set-Cookie, a Content-Type): the 500 is not that response.
+            RawHeaders::serverError();
         }
     }
 

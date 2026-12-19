@@ -16,7 +16,9 @@ catches whatever escapes it.
 |---|---|
 | an exception that is not an `HttpException` | `500 {"error":"Internal Server Error"}`; the message is logged with the trace, never sent |
 | an `HttpException` | its status, message and headers, as given |
+| a header set with `header()` or `setcookie()`, by the failed request, the entry script or PHP (a session cookie) | dropped from the error response unless output has started. Put headers on the response, never through `header()` |
 | a failure outside the pipeline (container, emitter) | `LastResort` logs it and answers 500; a worker keeps serving |
+| a fatal error, an exception that escapes your own runtime | logged as critical; a bare 500 unless output has started, which `display_errors = On` does |
 | a route constraint hitting PCRE's limits | a logged 500, never a silent 404 |
 | a lost database connection | dropped; the next query reconnects. Only a failed prepare is retried, never an executed statement |
 

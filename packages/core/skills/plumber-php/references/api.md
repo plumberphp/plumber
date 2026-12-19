@@ -15,7 +15,7 @@ Core namespace `Plumber`. PHP ≥ 8.5. Full guide: https://plumberphp.dev/
 | `group(string $prefix, Closure(Router): void $routes, array $middleware = []): void` | shared prefix and middleware; nests |
 | `controllers(string ...$classes): void` | registers `#[Route]` methods; `LogicException` for a class with none |
 | `extend(ExtensionInterface ...$extensions): static` | plugs packages in (`plumberphp/events`, …): each registers its services |
-| `run(RuntimeInterface $runtime = new SapiRuntime()): void` | the entry script's one call, once per process: installs PHP's error handlers (a warning or notice becomes a logged 500, a deprecation a `warning` line, an uncaught exception or fatal a `critical` one), builds the pipeline, checks the route table, serves with the app's logger |
+| `run(RuntimeInterface $runtime = new SapiRuntime()): void` | the entry script's one call, once per process: installs PHP's error handlers (a warning or notice becomes a logged 500, a deprecation a `warning` line, an uncaught exception or fatal a `critical` one and a bare 500), builds the pipeline, checks the route table, serves with the app's logger |
 | `handle(ServerRequestInterface): ResponseInterface` | PSR-15; tests call it directly (no PHP error handlers, no runtime) |
 | `public readonly Container $container`, `Router $router` | for bootstrap.php and tests |
 

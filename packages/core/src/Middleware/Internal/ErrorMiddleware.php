@@ -10,6 +10,7 @@ use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Message\Response;
 use Plumber\Http\Message\Stream;
 use Plumber\Http\Responder;
+use Plumber\Runtime\Internal\RawHeaders;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\MiddlewareInterface;
@@ -20,6 +21,7 @@ use Throwable;
 /**
  * Outermost middleware: turns every Throwable into a JSON `{"error": "..."}` response. An HttpException keeps its
  * status and headers; anything else is a 500. Unexpected failures are logged; debug mode adds exception details.
+ * Headers set the PHP way (header(), setcookie()) are dropped: the answer carries only its own.
  *
  * @internal
  */
@@ -37,27 +39,38 @@ final readonly class ErrorMiddleware implements MiddlewareInterface
         try {
             return $handler->handle($request);
         } catch (Throwable $e) {
-            try {
-                return $this->render($e, $request);
-            } catch (Throwable $renderFailure) {
-                // The logger or the responder failed too: a bare 500 is all that is left. Name the original failure
-                // as well, since the logger may never have recorded it. Control characters escaped: one line.
-                error_log(sprintf(
-                    '[plumber] rendering an error failed: %s; the error was %s: %s in %s:%d',
-                    addcslashes($renderFailure->getMessage(), characters: "\0..\37\177"),
-                    $e::class,
-                    addcslashes($e->getMessage(), characters: "\0..\37\177"),
-                    $e->getFile(),
-                    $e->getLine(),
-                ));
+            $response = $this->answer($e, $request);
+        }
 
-                // Not through the responder: its factories may be what failed.
-                return new Response(
-                    Status::InternalServerError->value,
-                    ['Content-Type' => 'text/plain; charset=utf-8'],
-                    Stream::fromString('Internal Server Error'),
-                );
-            }
+        // Only now: freeing $e frees its trace's arguments, and a destructor among them may still set a cookie.
+        unset($e);
+        RawHeaders::drop();
+
+        return $response;
+    }
+
+    private function answer(Throwable $e, ServerRequestInterface $request): ResponseInterface
+    {
+        try {
+            return $this->render($e, $request);
+        } catch (Throwable $renderFailure) {
+            // The logger or the responder failed too: a bare 500 is all that is left. Name the original failure as
+            // well, since the logger may never have recorded it. Control characters escaped: one line.
+            error_log(sprintf(
+                '[plumber] rendering an error failed: %s; the error was %s: %s in %s:%d',
+                addcslashes($renderFailure->getMessage(), characters: "\0..\37\177"),
+                $e::class,
+                addcslashes($e->getMessage(), characters: "\0..\37\177"),
+                $e->getFile(),
+                $e->getLine(),
+            ));
+
+            // Not through the responder: its factories may be what failed.
+            return new Response(
+                500,
+                ['Content-Type' => 'text/plain; charset=utf-8'],
+                Stream::fromString('Internal Server Error'),
+            );
         }
     }
 
