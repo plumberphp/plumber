@@ -261,6 +261,25 @@ describe('GET /feeds/products', function (): void {
     });
 });
 
+describe('the download\'s time limit', function (): void {
+    it('is one of its own while the feed streams, generous but never none, and the old one after', function (int $limit): void {
+        [, $path] = feedDatabase(5);
+        set_time_limit($limit);
+
+        try {
+            $body = feedApp($path)->handle(Requests::make('GET', '/feeds/products'))->getBody();
+            $body->read(1); // the feed has started
+            $during = (int) ini_get('max_execution_time');
+            $body->getContents();
+
+            expect($during)->toBeGreaterThanOrEqual(600)->toBeLessThanOrEqual(3_600)
+                ->and(ini_get('max_execution_time'))->toBe((string) $limit);
+        } finally {
+            set_time_limit(0);
+        }
+    })->with(['the image\'s limit' => [99], 'none' => [0]]);
+});
+
 describe('FeedVersion', function (): void {
     it('moves on every insert, update and delete of a product, and only then', function (): void {
         [$db] = feedDatabase(2);

@@ -52,13 +52,14 @@ $app->get('/feeds/products', static function (Request $request, ProductFeed $fee
         return new Response(304, $version->headers());
     }
 
-    // The download takes as long as the slowest client: under FrankenPHP, max_execution_time counts wall-clock time,
-    // and a slow line would hit it halfway through. Lifted for this response only: the limit is a setting of the
-    // worker, which keeps it for its next requests, so `finally` puts it back however the stream ends.
+    // The download takes as long as the client reads: under FrankenPHP, max_execution_time counts wall-clock time,
+    // and a slow line would hit it halfway through. So it gets 15 minutes, generous but a limit: a client that reads a
+    // byte a second can't hold the worker for ever. A feed that needs longer is a file (bin/build-feed.php). The limit
+    // is a setting of the worker, which keeps it for its next requests, so `finally` puts it back however it ends.
     $limit = (int) ini_get('max_execution_time');
     /** @return Generator<int, string> */
     $chunks = static function () use ($feed, $limit): Generator {
-        set_time_limit(0);
+        set_time_limit(900);
         try {
             yield from $feed->chunks();
         } finally {
