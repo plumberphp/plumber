@@ -3,8 +3,8 @@ name: Split
 # Publishes every packages/<name> (and examples/starter) to its read-only repository github.com/plumberphp/<name>: the
 # branch once the Tests run of a push to main succeeded, the tag on each v* tag (called by release.yml once the checks
 # passed, so a tag that fails them never reaches Packagist). Packagist reads those repositories. Each split repository
-# has a write deploy key; its private half is this repository's secret SPLIT_KEY_<NAME>, so a key can push to one
-# split only.
+# has a write deploy key; its private half is the secret SPLIT_KEY_<NAME>, so a key can push to one split only. The keys
+# belong to the release environment, not to the repository, whose secrets a workflow on any branch can read.
 on:
   workflow_run:
     workflows: [Tests]
@@ -34,7 +34,9 @@ jobs:
     # Only main and v* tags are published: a manual run from any other ref would push that branch as the split's main.
     # A workflow_run runs on the default branch whatever commit it follows, so it also needs a green push to main of
     # this repository (a fork's pull request runs Tests too). A guard against a slip, not a security boundary: whoever
-    # can push a branch can edit this file there.
+    # can push a branch can edit this file there. The boundary is the release environment once it holds the keys: its
+    # deployment rule admits main and v* tags, so a run from another branch gets no key. A new v* tag passes that rule
+    # too, so creating v* tags has to be restricted as well.
     if: >-
       github.repository == 'plumberphp/plumber'
       && (
@@ -48,21 +50,22 @@ jobs:
       )
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: release
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { package: codegen, key: SPLIT_KEY_CODEGEN }
-          - { package: core, key: SPLIT_KEY_CORE }
-          - { package: database, key: SPLIT_KEY_DATABASE }
-          - { package: events, key: SPLIT_KEY_EVENTS }
-          - { package: rabbitmq, key: SPLIT_KEY_RABBITMQ }
-          - { package: redis, key: SPLIT_KEY_REDIS }
-          - { package: frankenphp, key: SPLIT_KEY_FRANKENPHP }
-          - { package: mcp, key: SPLIT_KEY_MCP }
-          - { package: starter, prefix: examples/starter, key: SPLIT_KEY_STARTER }
+          - { package: codegen }
+          - { package: core }
+          - { package: database }
+          - { package: events }
+          - { package: rabbitmq }
+          - { package: redis }
+          - { package: frankenphp }
+          - { package: mcp }
+          - { package: starter, prefix: examples/starter }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -75,8 +78,23 @@ jobs:
           PREFIX: ${{ matrix.prefix || format('packages/{0}', matrix.package) }}
           REF_TYPE: ${{ github.ref_type }}
           REF_NAME: ${{ github.ref_name }}
-          SPLIT_KEY: ${{ secrets[matrix.key] }}
+          # Static references: an index computed at run time (secrets[matrix.key]) makes GitHub send the runner every
+          # secret the run can read. These send it the nine keys, and only this package's reaches the step.
+          SPLIT_KEY: |-
+            ${{ case(
+              matrix.package == 'codegen', secrets.SPLIT_KEY_CODEGEN,
+              matrix.package == 'core', secrets.SPLIT_KEY_CORE,
+              matrix.package == 'database', secrets.SPLIT_KEY_DATABASE,
+              matrix.package == 'events', secrets.SPLIT_KEY_EVENTS,
+              matrix.package == 'rabbitmq', secrets.SPLIT_KEY_RABBITMQ,
+              matrix.package == 'redis', secrets.SPLIT_KEY_REDIS,
+              matrix.package == 'frankenphp', secrets.SPLIT_KEY_FRANKENPHP,
+              matrix.package == 'mcp', secrets.SPLIT_KEY_MCP,
+              matrix.package == 'starter', secrets.SPLIT_KEY_STARTER,
+              ''
+            ) }}
         run: |
+          [ -n "$SPLIT_KEY" ] || { echo "::error::Empty SPLIT_KEY for $PACKAGE: check the case() above and the release environment"; exit 1; }
           key="$RUNNER_TEMP/split_key"
           printf '%s\n' "$SPLIT_KEY" > "$key" && chmod 600 "$key"
           # GitHub's published host key (api.github.com/meta), pinned instead of trusted on first use.
