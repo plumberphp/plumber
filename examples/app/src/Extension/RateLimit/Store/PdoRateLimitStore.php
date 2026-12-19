@@ -18,7 +18,7 @@ final readonly class PdoRateLimitStore implements RateLimitStore
     ) {}
 
     #[\Override]
-    public function hit(string $bucket, int $windowStart): int
+    public function hit(string $bucket, int $windowStart, int $window): int
     {
         if (!$this->increment($bucket, $windowStart)) {
             $inserted = $this->db->execute(

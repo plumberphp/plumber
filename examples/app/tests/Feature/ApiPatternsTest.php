@@ -205,7 +205,7 @@ describe('RateLimitStore', function (): void {
         /** @var RateLimitStore $store */
         $store = $make();
 
-        expect([$store->hit('a', 60), $store->hit('a', 60), $store->hit('b', 60), $store->hit('a', 120)])
+        expect([$store->hit('a', 60, 60), $store->hit('a', 60, 60), $store->hit('b', 60, 60), $store->hit('a', 120, 60)])
             ->toBe([1, 2, 1, 1]);
     })->with('rate limit stores');
 });

@@ -39,7 +39,7 @@ final readonly class Throttle implements Middleware
         $start = $now - ($now % $this->window);
         $reset = $start + $this->window - $now;
 
-        $hits = $this->store->hit($this->bucket($request), $start);
+        $hits = $this->store->hit($this->bucket($request), $start, $this->window);
         $headers = [
             'RateLimit-Policy' => "\"default\";q={$this->limit};w={$this->window}",
             'RateLimit' => '"default";r=' . max(0, $this->limit - $hits) . ";t={$reset}",
