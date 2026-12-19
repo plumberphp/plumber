@@ -82,7 +82,7 @@ final readonly class Subscriber
 
 ### `Worker`
 
-Runs jobs from a queue, one at a time. A job that throws is retried as $retry says (by default 3 runs in all, 1 s then 2 s apart, see RetryPolicy), then parked in `<queue>.failed`; the worker keeps going. A job the broker redelivers (the worker died mid-run: out of memory, a kill, a deploy) counts as one run that failed, and is retried or parked the same way instead of being run again at once. Jobs come from the container on every run, so they may take services as constructor arguments; a message naming a class that is not a JobInterface is parked before the container builds anything.
+Runs jobs from a queue, one at a time. A job that throws is retried as $retry says (by default 3 runs in all, 1 s then 2 s apart, see RetryPolicy), then parked in `<queue>.failed`; the worker keeps going. A job the broker redelivers (the worker died mid-run: out of memory, a kill, a deploy) counts as one run that failed, and is retried or parked the same way instead of being run again at once. Jobs come from the container on every run, so they may take services as constructor arguments; a message naming a class that is not a JobInterface is parked before the container builds anything. Retries and parked copies go to the queue the worker reads, never to the one a message names.
 
 ```php
 final readonly class Worker
