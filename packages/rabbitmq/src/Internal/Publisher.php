@@ -71,7 +71,13 @@ final readonly class Publisher
 
         $this->connection->run(static function (AMQPChannel $channel) use ($envelope, $error, $failed): void {
             $channel->queue_declare($failed, durable: true, auto_delete: false);
-            $channel->basic_publish(self::message(['error' => $error] + $envelope), '', $failed);
+            // The error is any exception's message, cut mid-character as often as not: a park that threw would
+            // hand the message back to the head of the queue, and the worker would die on it at every start.
+            $channel->basic_publish(
+                self::message(['error' => $error] + $envelope, JSON_INVALID_UTF8_SUBSTITUTE),
+                '',
+                $failed,
+            );
             $channel->wait_for_pending_acks();
         });
     }
@@ -92,10 +98,11 @@ final readonly class Publisher
 
     /**
      * @param array<string, mixed> $body
+     * @param int $flags json_encode() flags on top of JSON_THROW_ON_ERROR
      */
-    private static function message(array $body): AMQPMessage
+    private static function message(array $body, int $flags = 0): AMQPMessage
     {
-        return new AMQPMessage(json_encode($body, JSON_THROW_ON_ERROR), [
+        return new AMQPMessage(json_encode($body, JSON_THROW_ON_ERROR | $flags), [
             'content_type' => 'application/json',
             'delivery_mode' => AMQPMessage::DELIVERY_MODE_PERSISTENT,
         ]);

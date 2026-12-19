@@ -283,6 +283,45 @@ it('parks an event whose callback throws and keeps listening', function (): void
         ->and($this->connection->channel()->basic_get("{$queue}.failed", true))->not->toBeNull();
 });
 
+it('parks an event whose callback fails with a message that is not UTF-8, once, and keeps listening', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('cut'), "{$queue}.failed"];
+    $subscriber = new Subscriber($this->connection);
+    $subscriber->run($queue, '#', static fn() => null, idle: 0.2);
+    $this->app->container->make(EventPublisher::class)(new stdClass());
+    $runs = 0;
+    // A listener quoting user input cut mid-character: 'é' is two bytes, substr() keeps the first.
+    $listener = static function () use (&$runs): never {
+        ++$runs;
+
+        throw new RuntimeException('Unknown SKU ' . substr('aé', 0, 2));
+    };
+
+    expect($subscriber->run($queue, '#', $listener, maxEvents: 1, idle: 3.0))->toBe(1)
+        ->and($runs)->toBe(1)
+        ->and($this->connection->channel()->basic_get($queue))->toBeNull()
+        ->and(json_decode($this->connection->channel()->basic_get("{$queue}.failed", true)?->getBody() ?? '', true))
+        ->toMatchArray(['error' => "RuntimeException: Unknown SKU a\u{FFFD}"]);
+});
+
+it('parks a job that fails with a message that is not UTF-8 with its error, not as a crashed run', function (): void {
+    $this->queues = [$queue = rabbitmqQueueName('cut-job'), "{$queue}.failed"];
+    $this->app->container->instance(Explode::class, new class implements JobInterface {
+        public function __invoke(array $payload): never
+        {
+            ++Explode::$runs;
+
+            throw new RuntimeException('Unknown SKU ' . substr('aé', 0, 2));
+        }
+    });
+    $this->jobs->dispatch(Explode::class, [], $queue);
+    $worker = new Worker($this->connection, $this->app->container, $this->logger, maxAttempts: 1);
+
+    expect($worker->run($queue, maxJobs: 1, idle: 3.0))->toBe(1)
+        ->and(Explode::$runs)->toBe(1)
+        ->and(json_decode($this->connection->channel()->basic_get("{$queue}.failed", true)?->getBody() ?? '', true))
+        ->toMatchArray(['error' => "RuntimeException: Unknown SKU a\u{FFFD}", 'attempts' => 1]);
+});
+
 it('reconnects after the connection is closed', function (): void {
     $first = $this->connection->channel();
     $this->connection->close();
