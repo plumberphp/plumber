@@ -355,6 +355,23 @@ describe('WebSocket Server', function (): void {
         $server->close();
     });
 
+    it('drops a client that has not finished its handshake in time, however it trickles bytes', function (): void {
+        $server = new Server('tcp://127.0.0.1:0', EXAMPLE_WS_TOKEN, handshakeTimeout: 0.2);
+        $slow = new WsClient($server, '', request: "GET /json HTTP/1.1\r\nHost: x\r\n");
+        $done = new WsClient($server, '/json');
+        $done->head();
+        $done->frame();
+
+        // A header byte every 100 ms keeps it from being idle, never from being late.
+        for ($i = 0; $i < 6 && !$slow->closed(); $i++) {
+            usleep(100_000);
+            @fwrite($slow->socket, 'X');
+        }
+
+        expect($slow->closed())->toBeTrue()->and($done->closed())->toBeFalse();
+        $server->close();
+    });
+
     it('drops a client that hangs up and refuses to bind a taken address', function (): void {
         $server = wsServer();
         $c = new WsClient($server, '/json');

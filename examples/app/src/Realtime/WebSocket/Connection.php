@@ -26,6 +26,9 @@ final class Connection
     /** Unix time of the last bytes received. */
     public int $seenAt;
 
+    /** hrtime() when it connected: its handshake is due a fixed time after, however it trickles bytes. */
+    public readonly int $openedAt;
+
     private ?Opcode $fragmentOpcode = null;
 
     private string $fragments = '';
@@ -38,6 +41,7 @@ final class Connection
         public readonly mixed $socket,
     ) {
         $this->seenAt = time();
+        $this->openedAt = (int) hrtime(true);
     }
 
     /**
