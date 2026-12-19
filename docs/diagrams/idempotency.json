@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "9961fbcb87411e72411a84e4495f20928ed6af92"
+      "revision": "6864b6ef4443e5522d9fd56eb40d5429d04cdb99"
     },
     "legend": {
       "entries": {
@@ -66,8 +66,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
-          "line": 53,
-          "end_line": 59
+          "line": 55,
+          "end_line": 67
         }
       ]
     },
@@ -81,8 +81,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
-          "line": 61,
-          "end_line": 66
+          "line": 69,
+          "end_line": 74
         }
       ],
       "explanation": "Keys belong to the caller Authenticate put on the request. Mounted without Authenticate, a keyed request throws instead of sharing one set of keys with every other client."
@@ -98,8 +98,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
-          "line": 68,
-          "end_line": 82
+          "line": 76,
+          "end_line": 90
         },
         {
           "path": "examples/app/src/Extension/Idempotency/Store/PdoIdempotencyStore.php",
@@ -118,8 +118,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
-          "line": 88,
-          "end_line": 94
+          "line": 96,
+          "end_line": 102
         }
       ]
     },
@@ -133,8 +133,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
-          "line": 102,
-          "end_line": 104
+          "line": 110,
+          "end_line": 112
         },
         {
           "path": "examples/app/src/Extension/Idempotency/Store/PdoIdempotencyStore.php",
@@ -153,8 +153,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
-          "line": 102,
-          "end_line": 104
+          "line": 110,
+          "end_line": 112
         }
       ]
     },
@@ -168,8 +168,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
-          "line": 84,
-          "end_line": 86
+          "line": 92,
+          "end_line": 94
         }
       ]
     },
@@ -183,8 +183,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
-          "line": 72,
-          "end_line": 76
+          "line": 80,
+          "end_line": 84
         }
       ]
     },
@@ -198,8 +198,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
-          "line": 77,
-          "end_line": 80
+          "line": 85,
+          "end_line": 88
         }
       ]
     },
@@ -214,8 +214,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
-          "line": 90,
-          "end_line": 100
+          "line": 98,
+          "end_line": 108
         }
       ]
     }

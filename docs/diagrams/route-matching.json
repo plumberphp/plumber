@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
+      "revision": "6864b6ef4443e5522d9fd56eb40d5429d04cdb99"
     },
     "legend": {
       "entries": {
@@ -67,8 +67,8 @@
       "sources": [
         {
           "path": "packages/core/src/Routing/Router.php",
-          "line": 168,
-          "end_line": 189
+          "line": 179,
+          "end_line": 199
         }
       ]
     },
@@ -89,7 +89,7 @@
         },
         {
           "path": "packages/core/src/Routing/Internal/MethodTable.php",
-          "line": 41,
+          "line": 40,
           "end_line": 56
         }
       ]
@@ -203,8 +203,8 @@
         },
         {
           "path": "packages/core/src/Routing/Router.php",
-          "line": 179,
-          "end_line": 189
+          "line": 189,
+          "end_line": 199
         }
       ],
       "explanation": "One lookup in a table of every route, whatever its method, rules a 405 out for most unmatched paths. Only when some route matches the path are the other methods' tables asked, to fill the Allow header."
@@ -218,9 +218,9 @@
       "sublabel": "MethodNotAllowed",
       "sources": [
         {
-          "path": "packages/core/src/Middleware/RoutingMiddleware.php",
-          "line": 35,
-          "end_line": 42
+          "path": "packages/core/src/Middleware/Internal/RoutingMiddleware.php",
+          "line": 38,
+          "end_line": 45
         }
       ]
     },
@@ -233,9 +233,9 @@
       "sublabel": "RouteNotFound",
       "sources": [
         {
-          "path": "packages/core/src/Middleware/RoutingMiddleware.php",
-          "line": 35,
-          "end_line": 42
+          "path": "packages/core/src/Middleware/Internal/RoutingMiddleware.php",
+          "line": 38,
+          "end_line": 45
         }
       ]
     }

@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "7ef5ebae8e95ec489eadbe6e13c949c6e9bdc7c7"
+      "revision": "6864b6ef4443e5522d9fd56eb40d5429d04cdb99"
     },
     "legend": {
       "entries": {
@@ -70,8 +70,8 @@
       "sources": [
         {
           "path": "packages/core/src/Middleware/JsonBodyParser.php",
-          "line": 43,
-          "end_line": 79
+          "line": 44,
+          "end_line": 84
         }
       ]
     },
@@ -85,8 +85,8 @@
       "sources": [
         {
           "path": "examples/app/src/Http/Controller/UserController.php",
-          "line": 71,
-          "end_line": 87
+          "line": 76,
+          "end_line": 96
         }
       ]
     },
@@ -115,8 +115,8 @@
       "sources": [
         {
           "path": "examples/app/src/User/Dto/NewUser.php",
-          "line": 26,
-          "end_line": 35
+          "line": 27,
+          "end_line": 36
         }
       ]
     },
@@ -191,8 +191,8 @@
       "sources": [
         {
           "path": "examples/app/src/Http/Controller/UserController.php",
-          "line": 80,
-          "end_line": 82
+          "line": 88,
+          "end_line": 90
         }
       ]
     },
@@ -206,8 +206,8 @@
       "sources": [
         {
           "path": "examples/app/src/Http/Controller/UserController.php",
-          "line": 80,
-          "end_line": 83
+          "line": 91,
+          "end_line": 93
         }
       ]
     },
@@ -221,8 +221,8 @@
       "sources": [
         {
           "path": "examples/app/src/Http/Controller/UserController.php",
-          "line": 76,
-          "end_line": 79
+          "line": 81,
+          "end_line": 86
         }
       ]
     },
@@ -236,8 +236,8 @@
       "sources": [
         {
           "path": "packages/database/src/Database.php",
-          "line": 365,
-          "end_line": 438
+          "line": 386,
+          "end_line": 459
         }
       ]
     },
@@ -250,9 +250,9 @@
       "sublabel": "logged, JSON {error}",
       "sources": [
         {
-          "path": "packages/core/src/Middleware/ErrorMiddleware.php",
-          "line": 61,
-          "end_line": 88
+          "path": "packages/core/src/Middleware/Internal/ErrorMiddleware.php",
+          "line": 77,
+          "end_line": 104
         }
       ]
     }
