@@ -231,6 +231,19 @@ describe('WebSocket Server', function (): void {
         'one nested in the message' => ['{"a":[1,{"b":1E400}]}'],
     ]);
 
+    it('stays near half of memory_limit when clients flood it, and still lets a new one in', function (string $flood): void {
+        $script = __DIR__ . '/../Support/ws-flood.php';
+        exec(PHP_BINARY . ' -d memory_limit=64M ' . escapeshellarg($script) . " {$flood} 2>&1", $output, $exit);
+        $result = json_decode((string) end($output), associative: true);
+
+        expect($exit)->toBe(0, implode("\n", $output))
+            ->and($result['welcome'] ?? null)->toBeTrue()
+            ->and($result['memory'] ?? null)->toBeLessThanOrEqual(36 * 1_048_576); // the budget, 32 MiB, and a read
+    })->with([
+        'clients that never read what is broadcast' => ['out'],
+        'clients that never finish their message' => ['in'],
+    ]);
+
     it('closes a message that grows past the limit over fragments, and a data frame inside one', function (): void {
         $server = wsServer(150);
         $c = new WsClient($server, '/json');

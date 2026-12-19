@@ -16,7 +16,8 @@ use UnexpectedValueException;
  *
  * Each path is a wire format (see Endpoint): /json speaks JSON in text frames, /cbor speaks CBOR in binary
  * frames only. A message sent to either is decoded, wrapped as `{from, data}` and sent to every client of the
- * same path, in that path's format.
+ * same path, in that path's format. Past its memory budget (half of memory_limit), it drops the connections that
+ * hold the most bytes: a flood of clients that never read, or never finish a message, ends them, not the process.
  *
  * It is a separate long-running process on purpose: a request-per-worker runtime (php-fpm, FrankenPHP) holds a
  * worker for as long as a socket stays open. Run it with `php examples/app/bin/ws-server.php`.
@@ -31,6 +32,9 @@ final class Server
     /** Queued output a peer may fall behind by before it is dropped. */
     private const int MAX_OUT = 4_194_304;
 
+    /** Memory budget when PHP has no memory_limit. */
+    private const int DEFAULT_BUDGET = 67_108_864;
+
     private const int MAX_CONNECTIONS = 1_024;
 
     /** Seconds of silence after which a connection is dropped. */
@@ -44,9 +48,13 @@ final class Server
 
     private int $nextId = 1;
 
+    /** Bytes of memory in use past which the connections holding the most are dropped. */
+    private readonly int $memoryBudget;
+
     /**
      * @param list<string> $allowedOrigins Origin header values a browser client may come from; empty allows any.
      *                                     Clients that send no Origin (not browsers) are always let in.
+     * @param ?int $memoryBudget bytes of memory in use the server keeps under (default: half of memory_limit)
      *
      * @throws RuntimeException if the address cannot be bound
      */
@@ -54,7 +62,10 @@ final class Server
         string $address = 'tcp://127.0.0.1:8081',
         private readonly int $maxPayload = 1_048_576,
         private readonly array $allowedOrigins = [],
+        ?int $memoryBudget = null,
     ) {
+        $limit = ini_parse_quantity(ini_get('memory_limit'));
+        $this->memoryBudget = $memoryBudget ?? ($limit > 0 ? intdiv($limit, 2) : self::DEFAULT_BUDGET);
         $code = 0;
         $message = '';
         // The failure is reported through $code and $message: keep the warning out of the log.
@@ -222,6 +233,11 @@ final class Server
 
         $connection->seenAt = time();
         $connection->in .= $data;
+        $this->shed();
+
+        if (!isset($this->connections[$connection->id])) {
+            return; // dropped to stay within the memory budget
+        }
 
         try {
             if ($connection->endpoint === null && !$this->handshake($connection)) {
@@ -263,8 +279,41 @@ final class Server
 
     private function drop(Connection $connection): void
     {
+        if (!isset($this->connections[$connection->id])) {
+            return;
+        }
+
         unset($this->connections[$connection->id]);
+        // A broadcast in progress or receive() may still hold it: closing makes them leave it alone, and its
+        // buffers go now, not when the last of them lets go.
+        $connection->closing = true;
+        $connection->free();
         self::quietly(fn(): bool => fclose($connection->socket));
+    }
+
+    /**
+     * Per-peer bounds don't bound the process: past the memory budget, the connections holding the most bytes
+     * (unparsed input, a message in assembly, unwritten output) are dropped until the server is back under it. A
+     * broadcast is one string every peer shares until a peer that falls behind needs a copy of its own, so
+     * memory_get_usage() is the measure, not a sum of buffer lengths.
+     */
+    private function shed(): void
+    {
+        while (memory_get_usage() > $this->memoryBudget) {
+            $biggest = null;
+
+            foreach ($this->connections as $connection) {
+                if ($biggest === null || $connection->size() > $biggest->size()) {
+                    $biggest = $connection;
+                }
+            }
+
+            if ($biggest === null || $biggest->size() === 0) {
+                return; // the connections hold nothing: the memory is in use elsewhere
+            }
+
+            $this->drop($biggest);
+        }
     }
 
     /**
@@ -384,11 +433,16 @@ final class Server
      */
     private function queue(Connection $connection, string $bytes): void
     {
+        if (!isset($this->connections[$connection->id])) {
+            return; // dropped
+        }
+
         $connection->send($bytes);
 
         if (strlen($connection->out) > self::MAX_OUT) {
-            $connection->closing = true; // receive() stops reading a dropped connection's buffered frames
             $this->drop($connection);
         }
+
+        $this->shed();
     }
 }
