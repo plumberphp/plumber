@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Routing\ValueObject\RouteMatch;
 use Psr\Http\Message\{ResponseInterface as Response, ServerRequestInterface as Request};
@@ -36,7 +37,7 @@ final readonly class VerifyOrderSignature implements Middleware
         $expected = base64_encode(hash_hmac('sha256', $body, $secret, binary: true));
 
         if ($secret === '' || $body === '' || !hash_equals($expected, $request->getHeaderLine('X-Signature'))) {
-            throw new HttpException(401, 'The order must be signed by its marketplace.', [
+            throw new HttpException(Status::Unauthorized, 'The order must be signed by its marketplace.', [
                 'WWW-Authenticate' => 'HMAC-SHA256 realm="orders"',
             ]);
         }
