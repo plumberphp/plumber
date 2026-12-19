@@ -39,7 +39,7 @@ $queue->run('mail', maxJobs: 1_000);     // then restart the process now and the
 ```
 
 - A failing job retries as the `RetryPolicy` says (`backoffMs`, doubling, capped at `maxBackoffMs`), then is parked in
-  `failed`: read it with `$queue->failed('mail')`. A crash counts as an attempt, so a job that keeps killing its
+  `failed`: read it with `$queue->failed('mail')` (it keeps the newest 10,000). A crash counts as an attempt, so a job that keeps killing its
   worker ends in `failed`. An entry that is not a job envelope (a negative attempt count and a number JSON can't
   hold included), or names a class that is not a job, is parked as `{raw, error}` before the container builds
   anything. Whoever can write to the queue runs any job with any payload: producers and workers get their own Redis

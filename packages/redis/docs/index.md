@@ -54,7 +54,7 @@ $queue->run('mail', maxJobs: 1_000);           // bin/queue-worker.php, a separa
 
 Per queue `q` it keeps `plumber:queue:q` (waiting), `:processing` (the job being run, removed when the handler
 finishes), `:delayed` (a sorted set by due time) and `:failed` (jobs out of attempts, with the error:
-`$queue->failed('q')`).
+`$queue->failed('q')`; the newest 10,000, so a flood of failures can't fill Redis).
 
 - **At least once.** A crash after the handler and before removal runs the job again: make handlers idempotent.
 - **Recovery.** After a crash, call `$queue->recover('q')` once at start-up to put the half-done job back, with one

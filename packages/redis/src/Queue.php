@@ -23,7 +23,8 @@ use Throwable;
  * - `plumber:queue:q:processing`: the job being run. It leaves only when the handler finishes, so a crash loses
  *   nothing; call recover() once at start-up, with one worker per queue, to put such a job back.
  * - `plumber:queue:q:delayed`: a sorted set of jobs waiting for their time (delays and retry backoff)
- * - `plumber:queue:q:failed`: jobs that ran out of attempts, with the error, and jobs no worker can run
+ * - `plumber:queue:q:failed`: jobs that ran out of attempts, with the error, and jobs no worker can run; the newest
+ *   10,000, so a flood of failures can't fill Redis
  *
  * Delivery is at least once: a job can run twice (a crash after the handler, before the removal), so handlers
  * must be idempotent. A failing job is retried as $retry says (by default 3 runs in all, 1 s then 2 s apart, see
@@ -39,6 +40,9 @@ final readonly class Queue
 {
     /** Most delayed jobs moved to the queue per promotion. */
     private const int PROMOTE_BATCH = 100;
+
+    /** Entries `failed` keeps: the newest, the oldest beyond them dropped. */
+    private const int MAX_FAILED = 10_000;
 
     public function __construct(
         private ClientInterface $redis,
@@ -85,9 +89,7 @@ final readonly class Queue
                 $this->redis->rpush($this->prefix . $queue, [$raw]); // handle() parks what nobody can read
                 ++$recovered;
             } elseif (++$envelope['attempts'] >= $this->retry->maxAttempts) {
-                $this->redis->lpush("{$this->prefix}{$queue}:failed", [
-                    json_encode($envelope + ['error' => 'The worker died while running the job.'], JSON_THROW_ON_ERROR),
-                ]);
+                $this->fail($queue, $envelope + ['error' => 'The worker died while running the job.']);
             } else {
                 $this->redis->rpush($this->prefix . $queue, [json_encode($envelope, JSON_THROW_ON_ERROR)]);
                 ++$recovered;
@@ -250,9 +252,19 @@ final readonly class Queue
     private function park(string $queue, array $entry, string $message, array $context): void
     {
         $this->logger->error($message, $context);
-        $this->redis->lpush("{$this->prefix}{$queue}:failed", [
-            json_encode($entry, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE),
-        ]);
+        $this->fail($queue, $entry);
+    }
+
+    /**
+     * Pushes onto `failed`, then drops what lies beyond its newest MAX_FAILED.
+     *
+     * @param array<string, mixed> $entry
+     */
+    private function fail(string $queue, array $entry): void
+    {
+        $failed = "{$this->prefix}{$queue}:failed";
+        $this->redis->lpush($failed, [json_encode($entry, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE)]);
+        $this->redis->ltrim($failed, 0, self::MAX_FAILED - 1);
     }
 
     /**

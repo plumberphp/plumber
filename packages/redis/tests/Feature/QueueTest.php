@@ -263,6 +263,22 @@ it('parks an envelope it could not write back, a number JSON cannot hold, withou
         ->and($this->queue->failed()[0]['raw'])->toBe($raw);
 });
 
+it('keeps the newest 10,000 entries in failed, whoever parks them', function (): void {
+    $failed = "{$this->prefix}default:failed";
+    $this->redis->lpush($failed, array_map(static fn(int $n): string => json_encode(['n' => $n]), range(1, 10_000)));
+    $this->redis->lpush("{$this->prefix}default:processing", [
+        json_encode(['id' => 'r', 'job' => RedisBoom::class, 'payload' => [], 'attempts' => 2]),
+    ]);
+    $this->redis->lpush("{$this->prefix}default", ['{not json']);
+
+    expect($this->queue->recover())->toBe(0) // out of attempts: parked by recover()
+        ->and($this->queue->run(maxJobs: 1))->toBe(1) // unreadable: parked by the worker
+        ->and($this->redis->llen($failed))->toBe(10_000)
+        ->and(json_decode($this->redis->lindex($failed, 0), true)['raw'])->toBe('{not json')
+        ->and(json_decode($this->redis->lindex($failed, 1), true)['id'])->toBe('r')
+        ->and($this->redis->lindex($failed, -1))->toBe('{"n":3}');
+});
+
 it('resets the shared connection after every job: a MULTI or SELECT a job left derails neither the worker nor the next job', function (): void {
     $container = new Container();
     $container->instance(Predis\ClientInterface::class, $this->redis);
