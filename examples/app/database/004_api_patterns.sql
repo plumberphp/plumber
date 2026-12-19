@@ -11,9 +11,11 @@ CREATE TABLE idempotency_keys (
     PRIMARY KEY (principal, idempotency_key)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;
 
--- Fixed-window rate limits, shared by every worker: hits in the window that started at window_start.
+-- Fixed-window rate limits, shared by every worker: hits in the window that started at window_start. Rows of ended
+-- windows are deleted by window_start.
 CREATE TABLE rate_limits (
     bucket VARCHAR(191) NOT NULL PRIMARY KEY,
     window_start BIGINT NOT NULL,
-    hits INT NOT NULL
+    hits INT NOT NULL,
+    KEY rate_limits_age (window_start)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin;

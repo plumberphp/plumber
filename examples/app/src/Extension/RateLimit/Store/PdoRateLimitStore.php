@@ -9,7 +9,10 @@ use Plumber\Database\Contract\DatabaseInterface as Database;
 
 /**
  * Counters in the rate_limits table (database/004_api_patterns.sql), shared by every worker. Portable SQL, one row
- * per bucket: the UPDATE counts the hit atomically, and starts the count again when the window has moved on.
+ * per bucket: the UPDATE counts the hit atomically, and starts the count again when the window has moved on. A new
+ * bucket first deletes the rows whose window has ended, so the table holds the callers of the current window, not
+ * every caller ever seen. That takes one window length per table: RateLimiting gives its Throttle and StreamThrottle
+ * the same.
  */
 final readonly class PdoRateLimitStore implements RateLimitStore
 {
@@ -21,6 +24,18 @@ final readonly class PdoRateLimitStore implements RateLimitStore
     public function hit(string $bucket, int $windowStart, int $window): int
     {
         if (!$this->increment($bucket, $windowStart)) {
+            $this->db
+                ->execute(
+                    <<<'SQL'
+                        DELETE FROM
+                          rate_limits
+                        WHERE 1=1
+                          AND window_start <= :ended
+                        SQL,
+                    ['ended' => $windowStart - $window],
+                )
+                ->expect('A DELETE from rate_limits violates no constraint.');
+
             $inserted = $this->db->execute(
                 <<<'SQL'
                     INSERT INTO
