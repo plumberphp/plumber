@@ -9,8 +9,7 @@ use App\Extension\Idempotency\Contract\IdempotencyStoreInterface as IdempotencyS
 use App\Extension\Idempotency\Error\{KeyReused, RequestInProgress};
 use App\Extension\Idempotency\ValueObject\StoredResponse;
 use App\Shared\Contract\ClockInterface as Clock;
-use Plumber\Http\Enum\Method;
-use Plumber\Http\Enum\Status;
+use LogicException;
 use Plumber\Http\Exception\HttpException;
 use Psr\Http\Message\{
     ResponseFactoryInterface as ResponseFactory,
@@ -31,7 +30,8 @@ use Throwable;
  * - a request that throws or answers 5xx frees its key, so the retry runs it again.
  *
  * Errors are thrown inside the group, so only responses are kept: a fixed retry of a 422 can reuse its key.
- * Requests without the header pass through.
+ * Requests without the header pass through. A keyed request that comes without a Principal (Authenticate isn't in
+ * front) is a wiring mistake: it throws.
  */
 final readonly class Idempotent implements Middleware
 {
@@ -64,7 +64,10 @@ final readonly class Idempotent implements Middleware
             );
         }
 
-        $caller = Principal::of($request)->name ?? '';
+        // Keys are per caller: without one, every client would share them, and read each other's responses.
+        $caller = Principal::of($request)->name ?? throw new LogicException(
+            'Idempotent needs Authenticate to run first, on the route or its group.',
+        );
         // The same key must come with the same request: method, path and body, byte for byte.
         $fingerprint = hash('sha256', "{$request->getMethod()} {$request->getUri()->getPath()}\n{$request->getBody()}");
 

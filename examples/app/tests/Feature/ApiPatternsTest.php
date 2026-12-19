@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Extension\Idempotency\Contract\IdempotencyStoreInterface as IdempotencyStore;
 use App\Extension\Idempotency\Error\{KeyReused, RequestInProgress};
+use App\Extension\Idempotency\Middleware\Idempotent;
 use App\Extension\Idempotency\Store\{InMemoryIdempotencyStore, PdoIdempotencyStore};
 use App\Extension\Idempotency\ValueObject\StoredResponse;
 use App\Extension\RateLimit\Contract\RateLimitStoreInterface as RateLimitStore;
@@ -125,6 +126,22 @@ describe('Idempotency-Key', function (): void {
 
         expect($create('key-a', 'a@example.com')->getStatusCode())->toBe(201)
             ->and($create('key-b', 'b@example.com')->getHeaderLine('Location'))->toBe('/v1/users/2');
+    });
+
+    it('refuses to run without Authenticate before it, so callers never share keys', function (): void {
+        $idempotent = new Idempotent(
+            new InMemoryIdempotencyStore(),
+            new ExampleSettableClock(1_000),
+            new HttpFactory(),
+            new HttpFactory(),
+        );
+        $handler = new CallbackHandler();
+        $post = Requests::make('POST', '/v1/users', ['Idempotency-Key' => 'k1'], '{}');
+
+        expect(static fn(): Response => $idempotent->process($post, $handler))
+            ->toThrow(LogicException::class, 'Idempotent needs Authenticate')
+            ->and($idempotent->process(Requests::make('GET', '/v1/users'), $handler)->getStatusCode())->toBe(200)
+            ->and($handler->requests)->toHaveCount(1);
     });
 });
 
