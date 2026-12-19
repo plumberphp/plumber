@@ -74,8 +74,13 @@ For example, `match_route` with `{"method": "DELETE", "path": "/users/42"}` on a
   the `content-type` header, or the handler sees no input.
 - **A 500 body is only `{"error":"Internal Server Error"}`**; the cause goes to the app's logger (STDERR by
   default). With `debug: true` the body carries the exception and trace.
+- **Credentials in exception text come back as `***`**: a URL's `user:password@` and a password key's value
+  (`password=`, `DB_PASSWORD=`, `"password":`) in a container error or a 5xx body, and traces list no argument
+  values. Other secrets are not recognised: keep them out of exception messages. Responses below 500 come back as
+  the app sent them, and the app's STDERR (its log lines) is not masked.
 - **The body is cut at 64 KiB** (`truncated`); a body that is not UTF-8 text is base64 and `encoding` says so.
-- **Anything the app prints is dropped**: STDOUT carries the protocol.
+- **Anything the app prints is dropped**, and PHP reports its errors (a bootstrap that throws) on STDERR: STDOUT
+  carries the protocol.
 
 Every tool with a worked example: [Plumber PHP → MCP server](https://plumberphp.dev/mcp/).
 

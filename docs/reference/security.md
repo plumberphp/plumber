@@ -61,6 +61,16 @@ $app->get('/files/{name:[A-Za-z0-9_-]+\.txt}', static fn(string $name): array =>
 `ErrorLogger` escapes control characters in messages, context and exception messages, so a user value can't forge
 a log line.
 
+## MCP server
+
+[`plumber-mcp`](/mcp/) serves the app over STDIO to the agent that started it; it opens no port.
+
+Its answers mask the credentials in exception text as `***`, a URL's `user:password@` and a password key's value
+(`password=`, `DB_PASSWORD=`, `"password":`): in container errors and in 5xx bodies, where a debug app puts the
+exception. Traces list calls without their arguments. It recognises those shapes only: keep other secrets, such as
+API keys, out of exception messages. Responses below 500 come back as the app sent them, and the app's STDERR (its
+log lines, PHP's errors) is not masked: an MCP client may keep it in its logs.
+
 ## Database
 
 Every query is a prepared statement with bound parameters. Never build SQL from request data; bind it. A column

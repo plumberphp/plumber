@@ -22,6 +22,7 @@ final class McpServer
         Use list_routes before adding or changing a route, match_route to see which handler a request
         reaches, route_url for a named route's URL, resolve_service when the container can't build a
         class, and send_request to try an endpoint. send_request runs the real app: writes are real.
+        Credentials in an exception's text (a container error, a 5xx body) come back as ***.
         The app is loaded once: restart the MCP server after changing bootstrap.php or a route.
         TEXT;
 

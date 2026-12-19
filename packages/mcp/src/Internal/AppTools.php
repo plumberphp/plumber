@@ -147,7 +147,7 @@ final readonly class AppTools
 
     /**
      * Builds the service as the app would (a set() factory runs once and is kept), so a misconfigured binding or an
-     * unresolvable constructor parameter shows the container's own error.
+     * unresolvable constructor parameter shows the container's own error, with the credentials it carries masked.
      *
      * @param string $id the id to resolve: an interface, a class name or a string id
      *
@@ -164,7 +164,7 @@ final readonly class AppTools
 
             return ['id' => $id, 'has' => $has, 'type' => get_debug_type($value)];
         } catch (Throwable $e) {
-            return ['id' => $id, 'has' => $has, 'error' => $e::class, 'message' => $e->getMessage()];
+            return ['id' => $id, 'has' => $has, 'error' => $e::class, 'message' => Credentials::mask($e->getMessage())];
         }
     }
 
@@ -175,7 +175,8 @@ final readonly class AppTools
      *
      * The body is the first MAX_BODY bytes, cut between characters. When that is not UTF-8 text (an image, a gzip)
      * it is base64 and `encoding` says so. A header value that is not UTF-8 has its non-ASCII bytes written as
-     * octal escapes (`caf\351`), so the response is still JSON.
+     * octal escapes (`caf\351`), so the response is still JSON. A 5xx body, where a debug app puts the exception, has
+     * its credentials masked; below 500 the answer is the app's own.
      *
      * @param string $method the HTTP method, e.g. POST
      * @param string $uri the path, starting with "/", with an optional query string, e.g. /users?after=50; never a
@@ -204,10 +205,15 @@ final readonly class AppTools
             $response = Quiet::run(fn(): ResponseInterface => $this->app->handle($request));
         } catch (Throwable $e) {
             // handle() throws only when the pipeline can't be built (a Responder or logger binding that fails): say why.
-            throw new ToolCallException($e::class . ': ' . $e->getMessage(), previous: $e);
+            throw new ToolCallException($e::class . ': ' . Credentials::mask($e->getMessage()), previous: $e);
         }
 
         $content = (string) $response->getBody();
+        if ($response->getStatusCode() >= 500) {
+            // A debug app's error body carries the exception's message. Masked whole, before the cut: a credential the
+            // limit would split is masked too. Below 500 the answer is the app's own, designed for its clients.
+            $content = Credentials::mask($content);
+        }
 
         $responseHeaders = [];
         foreach ($response->getHeaders() as $name => $values) {
