@@ -6,6 +6,7 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  workflow_call: # release.yml: the tag runs every job of this file
 
 permissions: {}
 
@@ -53,6 +54,15 @@ jobs:
       - run: composer validate-packages
       - run: composer check-versions
       - run: composer coverage
+      # CI resolves the root fresh, so only a committed example lock can hold a version with a known advisory.
+      - run: composer audit
+      - name: Audit the examples' locks
+        run: |
+          shopt -s nullglob
+          for lock in examples/*/composer.lock; do
+            echo "== ${lock%/composer.lock}"
+            composer audit --locked --working-dir="$(dirname "$lock")"
+          done
 
   # The suite against the lowest versions the constraints allow: a floor that is too low shows up here, not in
   # a user's install. No lock file, so composer resolves from composer.json alone.
@@ -71,6 +81,29 @@ jobs:
           tools: composer
       - run: composer update --prefer-lowest --no-interaction --no-progress --prefer-dist
       - run: composer test
+
+  # examples/starter as `composer create-project plumberphp/starter` gives it: its own install and test suite, on its
+  # ^1.x constraints, here resolved to this checkout's packages (bin/starter-against-packages.sh).
+  starter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          tools: composer
+      - run: bin/starter-against-packages.sh "$RUNNER_TEMP/starter"
+      - run: composer install --no-interaction --no-progress --prefer-dist
+        working-directory: ${{ runner.temp }}/starter
+      - run: composer test
+        working-directory: ${{ runner.temp }}/starter
+      - name: No monorepo test support in the template
+        run: "! grep -rnF 'Plumber\\Tests' examples/starter"
 
   # The database package against real servers (Docker Compose on the runner): the drivers' TLS settings (the
   # connect() arguments, a foreign CA, a wrong host name, a plaintext attempt) and the behaviour the scripted unit

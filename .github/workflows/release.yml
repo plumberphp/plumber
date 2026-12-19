@@ -1,6 +1,7 @@
-# A pushed v* tag runs the checks again, then pushes the tag to every split, creates the GitHub release with notes
-# generated from the conventional commits since the previous tag, and rebuilds the docs site. Packagist picks the tag up through its
-# GitHub webhook.
+# A pushed v* tag must be on main and match the packages' branch alias, runs every check of tests.yml, then pushes the
+# tag to every split, creates the GitHub release (notes from the conventional commits, bin/release-notes.php) and, for
+# a stable tag, deploys the docs site from it. Packagist picks the tag up through its GitHub webhook. A tag with a
+# hyphen (v1.0.0-RC1) is a pre-release: GitHub doesn't mark it latest and the site stays on the last stable release.
 name: Release
 
 on:
@@ -10,73 +11,93 @@ on:
 permissions: {}
 
 jobs:
-  check:
+  # The tag is a release only if its commit is on main and its minor is the one the packages' branch alias names.
+  gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     permissions:
       contents: read
-    # The same servers as in tests.yml: without them the rabbitmq and redis feature tests skip, and coverage falls
-    # below the floor.
-    services:
-      rabbitmq:
-        image: rabbitmq:4.1
-        ports: ['55672:5672']
-        env:
-          RABBITMQ_DEFAULT_USER: plumber
-          RABBITMQ_DEFAULT_PASS: plumber
-        options: >-
-          --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-timeout 5s
-          --health-retries 20 --health-start-period 15s
-      redis:
-        image: redis:8-alpine
-        ports: ['56379:6379']
-        options: >-
-          --health-cmd "redis-cli ping" --health-interval 3s --health-timeout 3s --health-retries 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0 # the whole history, so the tagged commit can be found in main's
           persist-credentials: false
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: '8.5'
-          coverage: pcov
-          tools: composer
-      - run: composer install --no-interaction --no-progress --prefer-dist
-      - run: composer check
-      # `check` runs the suite without a coverage driver; the 98% floor is its own script (a tag needs no green Tests run).
-      - run: composer coverage
+      - name: The tagged commit is on main
+        run: |
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+      - name: The tag matches the branch alias
+        run: php bin/check-versions.php --tag "$GITHUB_REF_NAME"
+
+  # The tag gate is the main gate: every job of tests.yml (check, coverage, prefer-lowest, tls, the examples).
+  check:
+    needs: gate
+    permissions:
+      contents: read
+    uses: ./.github/workflows/tests.yml
 
   # The tag reaches the split repositories, and so Packagist, only after the checks passed.
   split:
-    needs: check
+    needs: [gate, check]
     permissions:
       contents: read
     uses: ./.github/workflows/split.yml
-    secrets: inherit
+    secrets:
+      SPLIT_KEY_CODEGEN: ${{ secrets.SPLIT_KEY_CODEGEN }}
+      SPLIT_KEY_CORE: ${{ secrets.SPLIT_KEY_CORE }}
+      SPLIT_KEY_DATABASE: ${{ secrets.SPLIT_KEY_DATABASE }}
+      SPLIT_KEY_EVENTS: ${{ secrets.SPLIT_KEY_EVENTS }}
+      SPLIT_KEY_RABBITMQ: ${{ secrets.SPLIT_KEY_RABBITMQ }}
+      SPLIT_KEY_REDIS: ${{ secrets.SPLIT_KEY_REDIS }}
+      SPLIT_KEY_FRANKENPHP: ${{ secrets.SPLIT_KEY_FRANKENPHP }}
+      SPLIT_KEY_MCP: ${{ secrets.SPLIT_KEY_MCP }}
+      SPLIT_KEY_STARTER: ${{ secrets.SPLIT_KEY_STARTER }}
 
   release:
-    needs: split
+    needs: [gate, split]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the notes walk the commits since the previous tag
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
       - name: Create the GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --generate-notes --verify-tag
+        run: |
+          # The previous release: the nearest tag before this one. A stable tag skips the pre-releases, so v1.0.0's
+          # notes cover everything since v0.8.2, the RCs' commits included.
+          exclude=()
+          if [[ "$TAG" != *-* ]]; then exclude+=(--exclude '*-*'); fi
+          previous=$(git describe --tags --abbrev=0 --match 'v*' "${exclude[@]}" "$TAG^" 2>/dev/null || true)
+          if [[ -z "$previous" ]]; then previous=$(git rev-list --max-parents=0 "$TAG" | tail -n 1); fi
+          php bin/release-notes.php "$previous" "$TAG" > "$RUNNER_TEMP/notes.md"
+          flags=()
+          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" --verify-tag "${flags[@]}"
 
-  # The site's version menu and footer name the latest tag: rebuild it from main now that the tag exists.
-  # (The github-pages environment only deploys from main, so the tag itself can't trigger the docs workflow.)
+  # The site documents the latest stable release: deploy it from the tag now that the release exists. The run stays
+  # on main, the only branch the github-pages environment deploys from, and docs.yml checks the tag out.
   docs:
     needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       actions: write
     steps:
-      - name: Rebuild the docs site
+      - name: Deploy the docs site
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main
+          TAG: ${{ github.ref_name }}
+        run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"

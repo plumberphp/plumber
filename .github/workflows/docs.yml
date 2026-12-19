@@ -1,42 +1,57 @@
 name: Docs
 
-# Builds the VitePress site (docs/ plus every packages/*/docs) and deploys it to GitHub Pages: https://plumberphp.dev/
-# The benchmark numbers on the site are measured here, on the deployed code, before every build; code changes
-# redeploy so they never go stale. A pull request runs the same bench and build (dead links, the VitePress config,
-# bench/*.php) but never deploys.
+# Builds the VitePress site (docs/ plus every packages/*/docs) and, for a stable release, deploys it to GitHub Pages:
+# https://plumberphp.dev/. The site documents the latest stable release, never main: a push to main or a pull request
+# runs the same gates, bench and build (dead links, the VitePress config, bench/*.php) but never deploys. release.yml
+# dispatches this workflow on main (the only branch the github-pages environment deploys from) with the tag, and the
+# build checks that tag out, so the benchmark numbers are measured on the released code. Redeploy a release by hand:
+# gh workflow run docs.yml --ref main -f tag=v1.2.3
 on:
   push:
     branches: [main]
     paths:
       - docs/**
       - packages/*/docs/**
-      - packages/core/src/**
+      - packages/*/skills/**
+      - packages/*/src/**
       - bench/**
+      - bin/**
       - examples/**
+      - README.md
       - package.json
       - pnpm-lock.yaml
       - composer.json
+      - .claude/skills/plumber-docs-sync/scripts/**
       - .github/workflows/docs.yml
   pull_request:
     paths:
       - docs/**
       - packages/*/docs/**
-      - packages/core/src/**
+      - packages/*/skills/**
+      - packages/*/src/**
       - bench/**
+      - bin/**
       - examples/**
+      - README.md
       - package.json
       - pnpm-lock.yaml
       - composer.json
+      - .claude/skills/plumber-docs-sync/scripts/**
       - .github/workflows/docs.yml
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Stable release tag to build and deploy (vX.Y.Z)
+        required: true
+        type: string
 
 permissions: {}
 
-# One deployment at a time; never cancel a deployment in progress. A pull request has its own group, so it cannot
-# queue behind or replace a pending deployment.
+# One deployment at a time; never cancel a deployment in progress. Builds that don't deploy (pushes, pull requests)
+# have a group per ref, so they cannot queue behind or replace a pending deployment.
 concurrency:
-  group: ${{ github.event_name == 'pull_request' && format('docs-{0}', github.ref) || 'pages' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ${{ github.event_name == 'workflow_dispatch' && 'pages' || format('docs-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name != 'workflow_dispatch' }}
 
 jobs:
   build:
@@ -45,8 +60,19 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Only a stable release deploys: refuse a pre-release, a branch or anything else before checking it out.
+      - name: Check the release tag
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo '::error::The tag input takes a stable release tag: vX.Y.Z.'
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || '' }}
           fetch-depth: 0 # lastUpdated timestamps come from git history
           persist-credentials: false
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -54,7 +80,7 @@ jobs:
         with:
           node-version: 24
           package-manager-cache: false # the artifact is published; do not restore shared caches
-      - if: github.event_name != 'pull_request'
+      - if: github.event_name == 'workflow_dispatch'
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
@@ -62,17 +88,24 @@ jobs:
           coverage: none
           tools: composer
       - run: composer install --no-dev --no-interaction --no-progress --prefer-dist
+      # The docs gates: the word and code-block budget and the imports (bin/docs-budget.php), the generated API
+      # reference matches the code, no page names a class or function that doesn't exist, and no diagram links to code
+      # that moved since its pinned revision.
+      - run: php bin/docs-budget.php
+      - run: php bin/api-surface.php --check
+      - run: php .claude/skills/plumber-docs-sync/scripts/check-symbols.php
+      - run: php .claude/skills/plumber-docs-sync/scripts/stale-diagrams.php
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm run bench
       - run: pnpm run docs:build
-      - if: github.event_name != 'pull_request'
+      - if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: docs/.vitepress/dist
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
