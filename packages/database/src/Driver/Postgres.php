@@ -12,6 +12,7 @@ use Plumber\Database\Database;
 use Plumber\Database\Enum\SslMode;
 use Plumber\Database\Exception\InvalidConfiguration;
 use Plumber\Database\Internal\SqlState;
+use Plumber\Database\Internal\Tls;
 
 /**
  * PostgreSQL, through pdo_pgsql. lastInsertId() needs no sequence name: it returns LASTVAL(). The password is kept
@@ -68,9 +69,9 @@ final class Postgres implements ResettableDriverInterface
      * @param array<int, mixed> $options PDO attributes, merged over a 10-second connect timeout (PDO::ATTR_TIMEOUT,
      * libpq's connect_timeout) and Database::PDO_DEFAULTS
      * @param ?SslMode $sslMode without a $sslRootCert, null leaves it to libpq: PGSSLMODE, else `prefer` (TLS when
-     * offered, unverified). With one, null means VerifyFull: libpq reads the CA bundle only for verify-ca and
-     * verify-full, so a bundle that went unread would look like verification and give none. A mode of your own
-     * (even `prefer`) is kept.
+     * offered, unverified), to any host: only fromEnvironment() refuses that for a host off this machine. With one,
+     * null means VerifyFull: libpq reads the CA bundle only for verify-ca and verify-full, so a bundle that went
+     * unread would look like verification and give none. A mode of your own (even `prefer`) is kept.
      * @param ?string $sslRootCert path to the CA bundle that signed the server's certificate; null leaves it to
      * libpq: PGSSLROOTCERT, else ~/.postgresql/root.crt
      *
@@ -99,13 +100,16 @@ final class Postgres implements ResettableDriverInterface
 
     /**
      * Reads DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD, DB_SSLMODE (libpq's sslmode) and DB_SSL_CA
-     * (the CA bundle, libpq's sslrootcert). An empty password is allowed; a missing one isn't. An unset or empty
-     * DB_SSLMODE or DB_SSL_CA leaves it to libpq; a DB_SSL_CA without a DB_SSLMODE verifies (verify-full), like
-     * MySql.
+     * (the CA bundle, libpq's sslrootcert). An empty password is allowed; a missing one isn't. A DB_SSL_CA without a
+     * DB_SSLMODE verifies (verify-full), like MySql; DB_SSLMODE=disable next to one throws. With neither (an empty one
+     * counts as unset), libpq would use `prefer`, which accepts any certificate: that is allowed for localhost, a
+     * loopback address or a socket directory (every host of a list), and throws for any other host, or when libpq's
+     * PGHOSTADDR (off this machine) or PGSERVICE, which it reads from the process environment, sends it elsewhere.
      *
      * @param array<string, string>|null $env defaults to getenv()
      *
-     * @throws InvalidConfiguration naming the first variable that is missing or unusable
+     * @throws InvalidConfiguration naming the first variable that is missing or unusable, or DB_SSL_CA for a host off
+     * this machine with neither DB_SSL_CA nor DB_SSLMODE
      */
     public static function fromEnvironment(?array $env = null): self
     {
@@ -142,6 +146,8 @@ final class Postgres implements ResettableDriverInterface
                 'must be one of ' . implode(', ', array_column(SslMode::cases(), 'value')),
             );
         }
+
+        Tls::check($rawSslMode, $sslRootCert, Tls::isLocalToLibpq($host));
 
         return new self(
             $env['DB_DATABASE'],

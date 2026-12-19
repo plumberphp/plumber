@@ -69,8 +69,13 @@ parameters: both are for logs, so map them to an error of your own before answer
 
 The drivers refuse a `;` or NUL byte in connection settings, and `fromEnvironment()` throws an
 `InvalidConfiguration` naming the variable, never its value. The password sits in a `SensitiveParameterValue`, so
-a dumped driver never shows it. With a CA bundle (`DB_SSL_CA`) they verify the server certificate; without one MySQL
-connects without TLS. See the
+a dumped driver never shows it. With a CA bundle (`DB_SSL_CA`) they verify the server certificate. Without one,
+`fromEnvironment()` connects only to this machine (`localhost`, a loopback address, a PostgreSQL socket directory) and
+throws for any other `DB_HOST`: MySQL would send everything in plain text, and PostgreSQL would accept any certificate
+(libpq's `prefer`); libpq's `PGHOSTADDR` and `PGSERVICE` count as hosts too. `DB_SSLMODE=disable` opts out on a
+network you trust, and throws next to `DB_SSL_CA`. Any other mode you set is taken as it is, even one that verifies
+nothing (`prefer`, `require`). The constructors don't check: a driver built without `sslCa` (MySQL) or `sslMode` and
+`sslRootCert` (PostgreSQL) connects that way to any host. See the
 [production checklist](/database/#workers-and-production) and [deployment](/guide/deployment) for secrets, a
 read-only container and `TRUSTED_PROXY=off`.
 

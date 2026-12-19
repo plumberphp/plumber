@@ -11,6 +11,7 @@ use PDOException;
 use Plumber\Database\Contract\DriverInterface;
 use Plumber\Database\Database;
 use Plumber\Database\Exception\InvalidConfiguration;
+use Plumber\Database\Internal\Tls;
 
 /**
  * MySQL and MariaDB, through pdo_mysql. The password is kept in a SensitiveParameterValue, so dumping, logging or
@@ -51,7 +52,8 @@ final class MySql implements DriverInterface
 
     /**
      * @param ?string $sslCa path to the CA bundle that signed the server's certificate: connects over TLS and
-     * verifies the certificate. Null connects without TLS.
+     * verifies the certificate. Null connects without TLS, to any host: only fromEnvironment() refuses that for a host
+     * off this machine.
      * @param array<int, mixed> $options PDO attributes, merged over the TLS settings, a 10-second connect timeout
      * (PDO::ATTR_TIMEOUT), Pdo\Mysql::ATTR_FOUND_ROWS (on: execute() counts the rows an UPDATE matched, as PostgreSQL
      * and SQLite do, not only the ones it changed) and Database::PDO_DEFAULTS
@@ -78,13 +80,16 @@ final class MySql implements DriverInterface
     }
 
     /**
-     * Reads DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD, DB_CHARSET and DB_SSL_CA (a CA bundle: TLS
-     * with a verified server certificate; unset or empty: no TLS). An empty password is allowed; a missing one
-     * isn't.
+     * Reads DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME, DB_PASSWORD, DB_CHARSET, DB_SSL_CA (a CA bundle: TLS with a
+     * verified server certificate) and DB_SSLMODE (`verify` requires DB_SSL_CA; `disable` turns TLS off, and throws
+     * next to one). With neither, it connects without TLS to localhost, a loopback address or an empty DB_HOST (the
+     * client's default), and throws for any other host. An empty DB_SSL_CA or DB_SSLMODE counts as unset; an empty
+     * password is allowed, a missing one isn't.
      *
      * @param array<string, string>|null $env defaults to getenv()
      *
-     * @throws InvalidConfiguration naming the first variable that is missing or unusable
+     * @throws InvalidConfiguration naming the first variable that is missing or unusable, or DB_SSL_CA for a host off
+     * this machine with neither DB_SSL_CA nor DB_SSLMODE
      */
     public static function fromEnvironment(?array $env = null): self
     {
@@ -113,6 +118,16 @@ final class MySql implements DriverInterface
             throw InvalidConfiguration::invalidVariable('DB_PORT', 'must be a port number, 1 to 65535');
         }
 
+        $sslCa = ($env['DB_SSL_CA'] ?? '') === '' ? null : $env['DB_SSL_CA'];
+        $sslMode = $env['DB_SSLMODE'] ?? '';
+        Tls::check($sslMode, $sslCa, Tls::isLocal($host));
+        $sslCa = match ($sslMode) {
+            '' => $sslCa,
+            'verify' => $sslCa ?? throw InvalidConfiguration::missingVariable('DB_SSL_CA'),
+            'disable' => null,
+            default => throw InvalidConfiguration::invalidVariable('DB_SSLMODE', 'must be one of disable, verify'),
+        };
+
         return new self(
             $env['DB_DATABASE'],
             $env['DB_USERNAME'],
@@ -120,7 +135,7 @@ final class MySql implements DriverInterface
             $host,
             $port,
             $charset,
-            sslCa: ($env['DB_SSL_CA'] ?? '') === '' ? null : $env['DB_SSL_CA'],
+            sslCa: $sslCa,
         );
     }
 

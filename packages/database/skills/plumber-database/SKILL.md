@@ -23,7 +23,7 @@ on a driver.
 | `lock()` cannot take the lock in time | `Err(LockNotAcquired)` |
 | the work of `transaction()` returns an `Err` | rollback, and that `Err` is returned |
 | bad SQL, a dead server, a parameter that cannot be bound | an exception (`PDOException`, `InvalidArgumentException`) |
-| `fromEnvironment()` finds an unset or unusable variable | `Exception\InvalidConfiguration`, naming it |
+| `fromEnvironment()` finds an unset or unusable variable, or a `DB_HOST` off this machine without `DB_SSL_CA` or `DB_SSLMODE` | `Exception\InvalidConfiguration`, naming it (`DB_SSL_CA`) |
 | a `Row` getter on a missing column or another type, or `json_encode()` of a `Row` | `LogicException` |
 
 ## Bind it once
@@ -34,8 +34,8 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
 
 | Driver (`Driver\…`) | Extension | `fromEnvironment()` reads |
 | --- | --- | --- |
-| `MySql` (MySQL, MariaDB) | `pdo_mysql` | `DB_HOST` (`localhost`), `DB_PORT` (3306), `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_CHARSET` (`utf8mb4`), `DB_SSL_CA` |
-| `Postgres` | `pdo_pgsql` | the same, no `DB_CHARSET`, port 5432, plus `DB_SSLMODE` |
+| `MySql` (MySQL, MariaDB) | `pdo_mysql` | `DB_HOST` (`localhost`), `DB_PORT` (3306), `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_CHARSET` (`utf8mb4`), `DB_SSL_CA`, `DB_SSLMODE` (`disable`, `verify`) |
+| `Postgres` | `pdo_pgsql` | the same, no `DB_CHARSET`, port 5432, `DB_SSLMODE` is libpq's `sslmode` |
 | `Sqlite` | `pdo_sqlite` | `DB_PATH` (required); `new Sqlite()` is in-memory, for tests |
 
 - `fromEnvironment(?array $env = null)` throws `Exception\InvalidConfiguration` (an `InvalidArgumentException`;
@@ -46,8 +46,11 @@ $container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new 
   on `Sqlite` it is how long a statement waits for another connection's write. `MySql` sets
   `Pdo\Mysql::ATTR_FOUND_ROWS`, so `execute()` counts the rows an `UPDATE` matched, changed or not.
 - TLS: `DB_SSL_CA` / `sslCa:` verifies the MySQL certificate; PostgreSQL `DB_SSL_CA` / `sslRootCert:` verifies with
-  `verify-full`, and `DB_SSLMODE` / `sslMode: SslMode::VerifyCa` (`Enum\SslMode`) changes the mode. Use `DB_SSL_CA` in
-  production. An empty variable counts as unset.
+  `verify-full`, and `DB_SSLMODE` / `sslMode: SslMode::VerifyCa` (`Enum\SslMode`) changes the mode. Without either,
+  `fromEnvironment()` throws for a `DB_HOST` other than `localhost`, a loopback address or a PostgreSQL socket
+  directory, and for libpq's `PGHOSTADDR` off this machine or any `PGSERVICE`: set `DB_SSL_CA`, or
+  `DB_SSLMODE=disable` on a network you trust (a Compose network), never both. Constructors don't check the host. An
+  empty `DB_SSL_CA` or `DB_SSLMODE` counts as unset.
 - The password is a `SensitiveParameterValue`. The connection opens on the first query. `connect()`,
   `disconnect()`, `reset()` and `isConnected` are on the interface; `disconnect()` throws `LogicException` inside
   `transaction()` or `lock()`.

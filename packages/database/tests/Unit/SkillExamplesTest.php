@@ -9,7 +9,9 @@ use Plumber\Result\Result;
 use Plumber\Database\Contract\DatabaseInterface;
 use Plumber\Database\Database;
 use Plumber\Database\Driver\MySql;
+use Plumber\Database\Driver\Postgres;
 use Plumber\Database\Driver\Sqlite;
+use Plumber\Database\Enum\SslMode;
 use Plumber\Database\Error\ConstraintViolation;
 use Plumber\Database\Error\LockNotAcquired;
 use Plumber\Database\Error\RowNotFound;
@@ -392,5 +394,20 @@ describe('plumber-database skill: bind it once', function (): void {
             ->toThrow(InvalidConfiguration::class, 'Set the DB_USERNAME environment variable.')
             ->and(static fn() => $boot($env + ['DB_PORT' => '0']))
             ->toThrow(InvalidConfiguration::class, 'The DB_PORT environment variable must be a port number, 1 to 65535.');
+    });
+
+    it('throws, naming DB_SSL_CA, for a host off this machine without TLS settings, and lets DB_SSLMODE=disable in', function (): void {
+        $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'app', 'DB_PASSWORD' => 'secret', 'DB_HOST' => 'db'];
+
+        expect(static fn() => MySql::fromEnvironment($env))->toThrow(InvalidConfiguration::class, 'Set the DB_SSL_CA environment variable')
+            ->and(static fn() => Postgres::fromEnvironment($env))->toThrow(InvalidConfiguration::class, 'Set the DB_SSL_CA environment variable')
+            ->and(MySql::fromEnvironment($env + ['DB_SSLMODE' => 'disable'])->sslCa)->toBeNull()
+            ->and(Postgres::fromEnvironment($env + ['DB_SSLMODE' => 'disable'])->sslMode)->toBe(SslMode::Disable)
+            ->and(Postgres::fromEnvironment(['DB_HOST' => '/var/run/postgresql'] + $env)->sslMode)->toBeNull()
+            ->and(static fn() => MySql::fromEnvironment($env + ['DB_SSLMODE' => 'verify']))
+            ->toThrow(InvalidConfiguration::class, 'Set the DB_SSL_CA environment variable.')
+            ->and(static fn() => Postgres::fromEnvironment($env + ['DB_SSLMODE' => 'disable', 'DB_SSL_CA' => '/ca.pem']))
+            ->toThrow(InvalidConfiguration::class, 'must not be disable next to DB_SSL_CA')
+            ->and(new MySql('app', 'app', '', host: 'db')->sslCa)->toBeNull();
     });
 });

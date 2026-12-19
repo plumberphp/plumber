@@ -184,6 +184,39 @@ describe('the documented configuration', function (): void {
             ->and(MySql::fromEnvironment($env)->attributes)->not->toHaveKey(Pdo\Mysql::ATTR_SSL_CA);
     });
 
+    it('connects without TLS only to this machine, unless DB_SSLMODE=disable trusts the network', function (): void {
+        $env = ['DB_DATABASE' => 'app', 'DB_USERNAME' => 'app', 'DB_PASSWORD' => ''];
+        $remote = $env + ['DB_HOST' => 'db.example.net'];
+
+        foreach ([MySql::class, Postgres::class] as $driver) {
+            expect(static fn() => $driver::fromEnvironment($remote))
+                ->toThrow(InvalidConfiguration::class, 'Set the DB_SSL_CA environment variable to the CA bundle')
+                ->and($driver::fromEnvironment($remote + ['DB_SSLMODE' => 'disable'])->host)->toBe('db.example.net')
+                ->and($driver::fromEnvironment($env + ['DB_HOST' => '127.0.0.1'])->host)->toBe('127.0.0.1')
+                ->and($driver::fromEnvironment($env + ['DB_HOST' => '::1'])->host)->toBe('::1')
+                ->and(new $driver('app', 'app', '', host: 'db.example.net')->host)->toBe('db.example.net');
+        }
+
+        expect(Postgres::fromEnvironment($env + ['DB_HOST' => '/var/run/postgresql'])->sslMode)->toBeNull()
+            ->and(static fn() => Postgres::fromEnvironment($remote + ['DB_SSL_CA' => '/ca.pem', 'DB_SSLMODE' => 'disable']))
+            ->toThrow(InvalidConfiguration::class, 'must not be disable next to DB_SSL_CA')
+            ->and(static fn() => MySql::fromEnvironment($remote + ['DB_SSL_CA' => '/ca.pem', 'DB_SSLMODE' => 'disable']))
+            ->toThrow(InvalidConfiguration::class, 'must not be disable next to DB_SSL_CA')
+            ->and(MySql::fromEnvironment($remote + ['DB_SSL_CA' => '/ca.pem', 'DB_SSLMODE' => 'verify'])->sslCa)->toBe('/ca.pem')
+            ->and(fn() => MySql::fromEnvironment($remote + ['DB_SSLMODE' => 'verify']))
+            ->toThrow(InvalidConfiguration::class, 'Set the DB_SSL_CA environment variable.');
+
+        // libpq's PGHOSTADDR, read from the process environment, decides where it connects
+        $previous = getenv('PGHOSTADDR', true);
+        putenv('PGHOSTADDR=10.0.0.5');
+        try {
+            expect(static fn() => Postgres::fromEnvironment($env + ['DB_HOST' => '127.0.0.1']))
+                ->toThrow(InvalidConfiguration::class, 'Set the DB_SSL_CA environment variable to the CA bundle');
+        } finally {
+            putenv($previous === false ? 'PGHOSTADDR' : "PGHOSTADDR={$previous}");
+        }
+    });
+
     it('connects on the first query, and gives a server 10 seconds to accept the connection', function (): void {
         $db = new Database(new Sqlite());
 

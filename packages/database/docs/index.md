@@ -62,8 +62,8 @@ behind it.
 
 | Driver | PHP extension | `fromEnvironment()` reads |
 | --- | --- | --- |
-| `Driver\MySql` (MySQL, MariaDB) | `ext-pdo_mysql` | `DB_HOST`, `DB_PORT` (3306), `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_CHARSET`, `DB_SSL_CA` |
-| `Driver\Postgres` | `ext-pdo_pgsql` | the same without `DB_CHARSET`, port 5432, plus `DB_SSLMODE` |
+| `Driver\MySql` (MySQL, MariaDB) | `ext-pdo_mysql` | `DB_HOST`, `DB_PORT` (3306), `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `DB_CHARSET`, `DB_SSL_CA`, `DB_SSLMODE` |
+| `Driver\Postgres` | `ext-pdo_pgsql` | the same without `DB_CHARSET`, port 5432 |
 | `Driver\Sqlite` | `ext-pdo_sqlite` | `DB_PATH`; `new Sqlite()` is in memory, for tests |
 
 A required variable left unset, or one it can't use, throws `Exception\InvalidConfiguration` naming it, never its
@@ -72,9 +72,18 @@ in `options`, merged over `Database::PDO_DEFAULTS`. The connection opens on the 
 
 ### TLS
 
-`DB_SSL_CA` is the CA bundle that signed the server's certificate: set, it turns TLS on and verifies the certificate.
-Unset, MySQL connects without TLS and PostgreSQL leaves the choice to libpq. PostgreSQL with a bundle and no
-`DB_SSLMODE` uses `verify-full`.
+`DB_SSL_CA` is the CA bundle that signed the server's certificate: set, it turns TLS on and verifies the certificate
+(PostgreSQL uses `verify-full` unless `DB_SSLMODE` names another mode). Without it, `fromEnvironment()` connects only
+to this machine: `localhost`, a loopback address (`127.0.0.1`, `::1`) or, on PostgreSQL, a socket directory. Any other
+`DB_HOST` throws an `InvalidConfiguration` naming `DB_SSL_CA`: MySQL would send queries and the password in plain
+text, and PostgreSQL would accept any certificate (libpq's `prefer`). So does a `PGHOSTADDR` off this machine, or any
+`PGSERVICE`, in the process environment: libpq connects where they say, whatever `DB_HOST` is.
+
+On a network you trust, such as a Compose network, set `DB_SSLMODE=disable` instead. `DB_SSLMODE` is libpq's
+`sslmode` on PostgreSQL (its own `PGSSLMODE` doesn't count here), and `disable` or `verify` (which needs `DB_SSL_CA`)
+on MySQL. A mode you set is kept, but `disable` next to `DB_SSL_CA` throws: it would ignore the bundle. The
+constructors don't check the host: without `sslCa`, `new MySql(…)` connects in plain text, and without `sslMode` or
+`sslRootCert`, `new Postgres(…)` leaves the choice to libpq.
 
 ### Your own driver
 
@@ -104,7 +113,8 @@ The `finally` runs before the emitter sends the response, so read `Rows` into th
 
 ### Production checklist
 
-- **TLS.** Without it MySQL sends queries and the password in plain text: set `DB_SSL_CA`.
+- **TLS.** Set `DB_SSL_CA` for a database on another machine. `fromEnvironment()` refuses one without it unless
+  `DB_SSLMODE=disable` says the network is trusted; a driver you construct doesn't check.
 - **Credentials** come from the environment. The runtime user gets only the statements the app runs; migrations run
   as another user (the package runs none).
 - **Timeouts.** Connecting gives up after 10 seconds (`PDO::ATTR_TIMEOUT`). Bound statements on the server:

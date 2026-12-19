@@ -16,6 +16,8 @@ services:
       - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
     environment:
       DB_HOST: db
+      # db is on this Compose network: no TLS. A database elsewhere needs DB_SSL_CA (the CA bundle) instead.
+      DB_SSLMODE: disable
       DB_DATABASE: ${DB_DATABASE:-plumber}
       DB_USERNAME: ${DB_USERNAME:-plumber}
       DB_PASSWORD: ${DB_PASSWORD:-plumber}
@@ -79,6 +81,7 @@ services:
       USER_STORAGE: ${USER_STORAGE:-pdo}
       API_KEY: ${API_KEY:-change-me}
       DB_HOST: db
+      DB_SSLMODE: disable # db is on this Compose network, as for the app
       DB_DATABASE: ${DB_DATABASE:-plumber}
       DB_USERNAME: ${DB_USERNAME:-plumber}
       DB_PASSWORD: ${DB_PASSWORD:-plumber}

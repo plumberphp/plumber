@@ -32,6 +32,20 @@ final class InvalidConfiguration extends InvalidArgumentException
         return new self($name, "The {$name} environment variable {$reason}.");
     }
 
+    /**
+     * "Set the DB_SSL_CA environment variable to the CA bundle…": fromEnvironment() was pointed at a database off this
+     * machine with neither DB_SSL_CA nor DB_SSLMODE set.
+     */
+    public static function missingTls(): self
+    {
+        return new self(
+            'DB_SSL_CA',
+            'Set the DB_SSL_CA environment variable to the CA bundle that signed the database server\'s certificate: '
+            . 'without TLS settings, only a database on this machine is allowed. On a network you trust, set '
+            . 'DB_SSLMODE=disable instead.',
+        );
+    }
+
     /** "host must not contain ";" or NUL bytes." */
     public static function invalidArgument(string $parameter, string $reason): self
     {
