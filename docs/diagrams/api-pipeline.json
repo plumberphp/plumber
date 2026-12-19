@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "9961fbcb87411e72411a84e4495f20928ed6af92"
+      "revision": "6864b6ef4443e5522d9fd56eb40d5429d04cdb99"
     },
     "legend": {
       "entries": {
@@ -69,8 +69,8 @@
         },
         {
           "path": "examples/app/bootstrap.php",
-          "line": 218,
-          "end_line": 231
+          "line": 220,
+          "end_line": 233
         }
       ]
     },
@@ -85,8 +85,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
-          "line": 34,
-          "end_line": 60
+          "line": 35,
+          "end_line": 61
         }
       ]
     },
@@ -100,8 +100,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/ApiAuth/Middleware/Authenticate.php",
-          "line": 23,
-          "end_line": 39
+          "line": 24,
+          "end_line": 42
         }
       ]
     },
@@ -116,8 +116,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
-          "line": 34,
-          "end_line": 60
+          "line": 35,
+          "end_line": 61
         }
       ]
     },
@@ -147,8 +147,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
-          "line": 50,
-          "end_line": 105
+          "line": 52,
+          "end_line": 113
         }
       ]
     },
@@ -192,8 +192,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/ApiAuth/Middleware/Authenticate.php",
-          "line": 31,
-          "end_line": 36
+          "line": 32,
+          "end_line": 39
         }
       ]
     },
@@ -207,8 +207,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
-          "line": 47,
-          "end_line": 52
+          "line": 48,
+          "end_line": 53
         }
       ]
     },
@@ -237,8 +237,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Idempotency/Middleware/Idempotent.php",
-          "line": 68,
-          "end_line": 86
+          "line": 76,
+          "end_line": 94
         }
       ]
     },
@@ -252,8 +252,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/RateLimit/Middleware/Throttle.php",
-          "line": 47,
-          "end_line": 52
+          "line": 48,
+          "end_line": 53
         }
       ]
     }

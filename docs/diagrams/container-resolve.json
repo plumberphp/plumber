@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
+      "revision": "6864b6ef4443e5522d9fd56eb40d5429d04cdb99"
     },
     "legend": {
       "entries": {
@@ -63,13 +63,13 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 144,
-          "end_line": 185
+          "line": 174,
+          "end_line": 213
         },
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 195,
-          "end_line": 203
+          "line": 225,
+          "end_line": 233
         }
       ]
     },
@@ -84,18 +84,18 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 45,
-          "end_line": 45
+          "line": 48,
+          "end_line": 48
         },
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 152,
-          "end_line": 154
+          "line": 182,
+          "end_line": 184
         },
         {
           "path": "packages/core/src/App.php",
-          "line": 61,
-          "end_line": 84
+          "line": 64,
+          "end_line": 89
         }
       ]
     },
@@ -110,13 +110,13 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 156,
-          "end_line": 164
+          "line": 186,
+          "end_line": 194
         },
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 180,
-          "end_line": 182
+          "line": 210,
+          "end_line": 212
         }
       ]
     },
@@ -130,8 +130,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 167,
-          "end_line": 168
+          "line": 197,
+          "end_line": 198
         }
       ]
     },
@@ -145,18 +145,18 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 168,
-          "end_line": 170
+          "line": 198,
+          "end_line": 200
         },
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 172,
-          "end_line": 176
+          "line": 202,
+          "end_line": 206
         },
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 47,
-          "end_line": 67
+          "line": 50,
+          "end_line": 70
         }
       ],
       "explanation": "A set() value lives as long as the container: in worker mode, as long as the worker. Never keep per-request state in one."
@@ -180,13 +180,13 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 213,
-          "end_line": 213
+          "line": 243,
+          "end_line": 243
         },
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 253,
-          "end_line": 283
+          "line": 288,
+          "end_line": 318
         }
       ]
     },
@@ -201,8 +201,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 210,
-          "end_line": 238
+          "line": 240,
+          "end_line": 273
         }
       ]
     },
@@ -217,8 +217,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 242,
-          "end_line": 245
+          "line": 277,
+          "end_line": 280
         }
       ]
     },
@@ -232,8 +232,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 156,
-          "end_line": 162
+          "line": 186,
+          "end_line": 192
         }
       ]
     },
@@ -248,8 +248,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 255,
-          "end_line": 263
+          "line": 290,
+          "end_line": 298
         }
       ]
     },
@@ -263,8 +263,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 229,
-          "end_line": 239
+          "line": 264,
+          "end_line": 274
         }
       ]
     }

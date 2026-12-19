@@ -1,238 +1,238 @@
 {
-    "schema_version": 2,
-    "diagram_type": "workflow",
-    "meta": {
-        "title": "bin/rotate-keys.php: every order onto the current key",
-        "locale": "en",
-        "output": "docs/public/diagrams/database-encryption-rotation.html",
-        "quality_profile": "showcase",
-        "repository": {
-            "url": "https://github.com/plumberphp/plumber",
-            "provider": "github",
-            "revision": "8f852f1343b6dd9dd8bbde4e771561072c182879"
-        },
-        "legend": {
-            "entries": {
-                "cloud": {
-                    "label": "Database call"
-                },
-                "security": {
-                    "label": "Keyring"
-                },
-                "frontend": {
-                    "label": "Printed, exit 0"
-                },
-                "external": {
-                    "label": "Err: nothing changed"
-                }
-            }
-        }
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "bin/rotate-keys.php: every order onto the current key",
+    "locale": "en",
+    "output": "docs/public/diagrams/database-encryption-rotation.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/plumberphp/plumber",
+      "provider": "github",
+      "revision": "6864b6ef4443e5522d9fd56eb40d5429d04cdb99"
     },
-    "lanes": [
-        {
-            "id": "skip",
-            "label": "Compare-and-set lost: someone else moved the row",
-            "variant": "exception"
+    "legend": {
+      "entries": {
+        "cloud": {
+          "label": "Database call"
         },
-        {
-            "id": "main",
-            "label": "rotate(500), inside the advisory lock"
+        "security": {
+          "label": "Keyring"
         },
-        {
-            "id": "busy",
-            "label": "Err(LockNotAcquired): exit 1",
-            "variant": "exception"
+        "frontend": {
+          "label": "Printed, exit 0"
+        },
+        "external": {
+          "label": "Err: nothing changed"
         }
-    ],
-    "mainPath": [
-        "lock",
-        "batch",
-        "reseal",
-        "update",
-        "usage"
-    ],
-    "nodes": [
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "skip",
+      "label": "Compare-and-set lost: someone else moved the row",
+      "variant": "exception"
+    },
+    {
+      "id": "main",
+      "label": "rotate(500), inside the advisory lock"
+    },
+    {
+      "id": "busy",
+      "label": "Err(LockNotAcquired): exit 1",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "lock",
+    "batch",
+    "reseal",
+    "update",
+    "usage"
+  ],
+  "nodes": [
+    {
+      "id": "lock",
+      "lane": "main",
+      "col": 0,
+      "type": "cloud",
+      "label": "lock()",
+      "sublabel": "marketplace-orders-rotate",
+      "explanation": "The run holds the advisory lock marketplace-orders-rotate (GET_LOCK on MySQL and MariaDB, pg_try_advisory_lock on PostgreSQL, a lock file on SQLite) for as long as it moves rows, so two rotations never work at once. The app keeps serving: it doesn't take this lock.",
+      "sources": [
         {
-            "id": "lock",
-            "lane": "main",
-            "col": 0,
-            "type": "cloud",
-            "label": "lock()",
-            "sublabel": "marketplace-orders-rotate",
-            "explanation": "The run holds the advisory lock marketplace-orders-rotate (GET_LOCK on MySQL and MariaDB, pg_try_advisory_lock on PostgreSQL, a lock file on SQLite) for as long as it moves rows, so two rotations never work at once. The app keeps serving: it doesn't take this lock.",
-            "sources": [
-                {
-                    "path": "examples/encryption/src/Order/MarketplaceOrders.php",
-                    "line": 128,
-                    "end_line": 131
-                },
-                {
-                    "path": "examples/encryption/bin/rotate-keys.php",
-                    "line": 16,
-                    "end_line": 27
-                }
-            ]
+          "path": "examples/encryption/src/Order/MarketplaceOrders.php",
+          "line": 132,
+          "end_line": 135
         },
         {
-            "id": "batch",
-            "lane": "main",
-            "col": 1,
-            "type": "cloud",
-            "label": "Next 500 on an old key",
-            "sublabel": "key_id <> current AND id > :after",
-            "explanation": "Keyset paging: the rows still sealed with another key than the current one, after the last id handled, in id order. A run stopped halfway finds what is left on the next run, since moved rows no longer match.",
-            "sources": [
-                {
-                    "path": "examples/encryption/src/Order/MarketplaceOrders.php",
-                    "line": 133,
-                    "end_line": 153
-                }
-            ]
-        },
-        {
-            "id": "reseal",
-            "lane": "main",
-            "col": 2,
-            "type": "security",
-            "label": "Open, seal again",
-            "sublabel": "old key in, current key out",
-            "explanation": "decrypt() with the row's key and context, then encrypt() with the current key and a fresh nonce. The associated data includes the key id, so the new ciphertext is bound to the new key.",
-            "sources": [
-                {
-                    "path": "examples/encryption/src/Order/MarketplaceOrders.php",
-                    "line": 154,
-                    "end_line": 157
-                }
-            ]
-        },
-        {
-            "id": "update",
-            "lane": "main",
-            "col": 3,
-            "type": "cloud",
-            "label": "UPDATE … AND key_id = :old_key",
-            "sublabel": "compare-and-set, counts the rows",
-            "explanation": "The write only lands while the row is still on the key it was read with. The affected-row count (1 or 0) is added to the number of moved orders.",
-            "sources": [
-                {
-                    "path": "examples/encryption/src/Order/MarketplaceOrders.php",
-                    "line": 158,
-                    "end_line": 180
-                }
-            ]
-        },
-        {
-            "id": "usage",
-            "lane": "main",
-            "col": 4,
-            "type": "frontend",
-            "label": "Moved N; orders per key",
-            "sublabel": "keyUsage(): GROUP BY key_id",
-            "explanation": "Printed after the lock is released: how many orders moved, then how many orders each key seals. A key with none can leave ENCRYPTION_KEYS; keep a copy while older backups exist.",
-            "sources": [
-                {
-                    "path": "examples/encryption/src/Order/MarketplaceOrders.php",
-                    "line": 191,
-                    "end_line": 209
-                },
-                {
-                    "path": "examples/encryption/bin/rotate-keys.php",
-                    "line": 19,
-                    "end_line": 32
-                }
-            ]
-        },
-        {
-            "id": "another",
-            "lane": "busy",
-            "col": 0,
-            "type": "external",
-            "label": "Another rotation is running.",
-            "sublabel": "stops at once, exit 1"
-        },
-        {
-            "id": "lost",
-            "lane": "skip",
-            "col": 3,
-            "type": "external",
-            "label": "0 rows: skipped",
-            "sublabel": "not counted as moved"
+          "path": "examples/encryption/bin/rotate-keys.php",
+          "line": 16,
+          "end_line": 27
         }
-    ],
-    "edges": [
+      ]
+    },
+    {
+      "id": "batch",
+      "lane": "main",
+      "col": 1,
+      "type": "cloud",
+      "label": "Next 500 on an old key",
+      "sublabel": "key_id <> current AND id > :after",
+      "explanation": "Keyset paging: the rows still sealed with another key than the current one, after the last id handled, in id order. A run stopped halfway finds what is left on the next run, since moved rows no longer match.",
+      "sources": [
         {
-            "id": "e-batch",
-            "from": "lock",
-            "to": "batch",
-            "label": "lock held",
-            "variant": "emphasis"
-        },
-        {
-            "id": "e-reseal",
-            "from": "batch",
-            "to": "reseal",
-            "label": "each row",
-            "variant": "emphasis"
-        },
-        {
-            "id": "e-update",
-            "from": "reseal",
-            "to": "update",
-            "label": "new ciphertext",
-            "variant": "emphasis"
-        },
-        {
-            "id": "e-usage",
-            "from": "update",
-            "to": "usage",
-            "label": "batch < 500",
-            "variant": "emphasis"
-        },
-        {
-            "id": "e-again",
-            "from": "update",
-            "to": "batch",
-            "label": "full batch: next page",
-            "role": "return",
-            "variant": "dashed",
-            "fromSide": "bottom",
-            "toSide": "bottom"
-        },
-        {
-            "id": "e-another",
-            "from": "lock",
-            "to": "another",
-            "label": "held elsewhere",
-            "role": "error",
-            "variant": "security"
-        },
-        {
-            "id": "e-lost",
-            "from": "update",
-            "to": "lost",
-            "label": "key_id changed",
-            "role": "error",
-            "variant": "security"
+          "path": "examples/encryption/src/Order/MarketplaceOrders.php",
+          "line": 137,
+          "end_line": 157
         }
-    ],
-    "cards": [
+      ]
+    },
+    {
+      "id": "reseal",
+      "lane": "main",
+      "col": 2,
+      "type": "security",
+      "label": "Open, seal again",
+      "sublabel": "old key in, current key out",
+      "explanation": "decrypt() with the row's key and context, then encrypt() with the current key and a fresh nonce. The associated data includes the key id, so the new ciphertext is bound to the new key.",
+      "sources": [
         {
-            "dot": "emerald",
-            "title": "Safe while the app serves",
-            "items": [
-                "Each row is one UPDATE: no long transaction",
-                "Readers open old and new rows alike: every key in ENCRYPTION_KEYS opens",
-                "New orders are already sealed with the current key"
-            ]
+          "path": "examples/encryption/src/Order/MarketplaceOrders.php",
+          "line": 158,
+          "end_line": 161
+        }
+      ]
+    },
+    {
+      "id": "update",
+      "lane": "main",
+      "col": 3,
+      "type": "cloud",
+      "label": "UPDATE … AND key_id = :old_key",
+      "sublabel": "compare-and-set, counts the rows",
+      "explanation": "The write only lands while the row is still on the key it was read with. The affected-row count (1 or 0) is added to the number of moved orders.",
+      "sources": [
+        {
+          "path": "examples/encryption/src/Order/MarketplaceOrders.php",
+          "line": 162,
+          "end_line": 184
+        }
+      ]
+    },
+    {
+      "id": "usage",
+      "lane": "main",
+      "col": 4,
+      "type": "frontend",
+      "label": "Moved N; orders per key",
+      "sublabel": "keyUsage(): GROUP BY key_id",
+      "explanation": "Printed after the lock is released: how many orders moved, then how many orders each key seals. A key with none can leave ENCRYPTION_KEYS; keep a copy while older backups exist.",
+      "sources": [
+        {
+          "path": "examples/encryption/src/Order/MarketplaceOrders.php",
+          "line": 197,
+          "end_line": 215
         },
         {
-            "dot": "cyan",
-            "title": "Before the run",
-            "items": [
-                "Deploy the new key last (1:old,2:new): every instance can read it",
-                "Then first (2:new,1:old): new orders use it",
-                "Then run the script; drop the old key once it seals nothing"
-            ]
+          "path": "examples/encryption/bin/rotate-keys.php",
+          "line": 19,
+          "end_line": 32
         }
-    ]
+      ]
+    },
+    {
+      "id": "another",
+      "lane": "busy",
+      "col": 0,
+      "type": "external",
+      "label": "Another rotation is running.",
+      "sublabel": "stops at once, exit 1"
+    },
+    {
+      "id": "lost",
+      "lane": "skip",
+      "col": 3,
+      "type": "external",
+      "label": "0 rows: skipped",
+      "sublabel": "not counted as moved"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e-batch",
+      "from": "lock",
+      "to": "batch",
+      "label": "lock held",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-reseal",
+      "from": "batch",
+      "to": "reseal",
+      "label": "each row",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-update",
+      "from": "reseal",
+      "to": "update",
+      "label": "new ciphertext",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-usage",
+      "from": "update",
+      "to": "usage",
+      "label": "batch < 500",
+      "variant": "emphasis"
+    },
+    {
+      "id": "e-again",
+      "from": "update",
+      "to": "batch",
+      "label": "full batch: next page",
+      "role": "return",
+      "variant": "dashed",
+      "fromSide": "bottom",
+      "toSide": "bottom"
+    },
+    {
+      "id": "e-another",
+      "from": "lock",
+      "to": "another",
+      "label": "held elsewhere",
+      "role": "error",
+      "variant": "security"
+    },
+    {
+      "id": "e-lost",
+      "from": "update",
+      "to": "lost",
+      "label": "key_id changed",
+      "role": "error",
+      "variant": "security"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Safe while the app serves",
+      "items": [
+        "Each row is one UPDATE: no long transaction",
+        "Readers open old and new rows alike: every key in ENCRYPTION_KEYS opens",
+        "New orders are already sealed with the current key"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Before the run",
+      "items": [
+        "Deploy the new key last (1:old,2:new): every instance can read it",
+        "Then first (2:new,1:old): new orders use it",
+        "Then run the script; drop the old key once it seals nothing"
+      ]
+    }
+  ]
 }

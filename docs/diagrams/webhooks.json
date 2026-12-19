@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "9961fbcb87411e72411a84e4495f20928ed6af92"
+      "revision": "6864b6ef4443e5522d9fd56eb40d5429d04cdb99"
     },
     "legend": {
       "entries": {
@@ -146,8 +146,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Webhooks/Middleware/VerifyWebhook.php",
-          "line": 37,
-          "end_line": 70
+          "line": 38,
+          "end_line": 73
         }
       ],
       "explanation": "Verifies the signature first, then adds the webhook-id to a SeenSet (a table, Redis or memory) that keeps it four days. An id it has let through already, a retry signed again with a new timestamp or a replay, is acknowledged with 204 and not handled again. A handler that throws or answers 5xx frees the id for the retry."
@@ -209,8 +209,8 @@
       "sources": [
         {
           "path": "examples/app/src/Extension/Webhooks/Middleware/VerifyWebhook.php",
-          "line": 40,
-          "end_line": 50
+          "line": 41,
+          "end_line": 53
         }
       ]
     }

@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "62f974dd27d577bd64ec477c80eb1c3da67c9f9b"
+      "revision": "6864b6ef4443e5522d9fd56eb40d5429d04cdb99"
     }
   },
   "participants": [
@@ -26,8 +26,8 @@
         },
         {
           "path": "packages/core/src/App.php",
-          "line": 117,
-          "end_line": 131
+          "line": 130,
+          "end_line": 144
         }
       ]
     },
@@ -40,13 +40,13 @@
       "sources": [
         {
           "path": "packages/core/src/App.php",
-          "line": 151,
-          "end_line": 157
+          "line": 164,
+          "end_line": 170
         },
         {
-          "path": "packages/core/src/Middleware/Pipeline.php",
-          "line": 59,
-          "end_line": 65
+          "path": "packages/core/src/Middleware/Internal/Pipeline.php",
+          "line": 61,
+          "end_line": 67
         }
       ]
     },
@@ -57,14 +57,14 @@
       "sublabel": "always added by the app",
       "sources": [
         {
-          "path": "packages/core/src/Middleware/ErrorMiddleware.php",
-          "line": 31,
-          "end_line": 59
+          "path": "packages/core/src/Middleware/Internal/ErrorMiddleware.php",
+          "line": 36,
+          "end_line": 75
         },
         {
           "path": "packages/core/src/App.php",
-          "line": 233,
-          "end_line": 233
+          "line": 247,
+          "end_line": 247
         }
       ]
     },
@@ -76,8 +76,8 @@
       "sources": [
         {
           "path": "packages/core/src/App.php",
-          "line": 136,
-          "end_line": 142
+          "line": 149,
+          "end_line": 155
         }
       ]
     },
@@ -88,9 +88,9 @@
       "sublabel": "finds the route",
       "sources": [
         {
-          "path": "packages/core/src/Middleware/RoutingMiddleware.php",
-          "line": 29,
-          "end_line": 45
+          "path": "packages/core/src/Middleware/Internal/RoutingMiddleware.php",
+          "line": 32,
+          "end_line": 48
         }
       ]
     },
@@ -102,9 +102,9 @@
       "explanation": "RouteHandler builds a second pipeline from the matched route's middleware (group first, then the route), with the handler as its final step.",
       "sources": [
         {
-          "path": "packages/core/src/Middleware/RouteHandler.php",
-          "line": 33,
-          "end_line": 83
+          "path": "packages/core/src/Middleware/Internal/RouteHandler.php",
+          "line": 35,
+          "end_line": 85
         }
       ]
     },
@@ -115,9 +115,9 @@
       "sublabel": "controller or closure",
       "sources": [
         {
-          "path": "packages/core/src/Routing/HandlerInvoker.php",
-          "line": 54,
-          "end_line": 95
+          "path": "packages/core/src/Routing/Internal/HandlerInvoker.php",
+          "line": 58,
+          "end_line": 99
         }
       ]
     }

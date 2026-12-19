@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "9961fbcb87411e72411a84e4495f20928ed6af92"
+      "revision": "6864b6ef4443e5522d9fd56eb40d5429d04cdb99"
     },
     "legend": {
       "entries": {
@@ -71,8 +71,8 @@
       "sources": [
         {
           "path": "examples/encryption/bootstrap.php",
-          "line": 39,
-          "end_line": 47
+          "line": 40,
+          "end_line": 48
         }
       ]
     },
@@ -160,8 +160,8 @@
       "sources": [
         {
           "path": "examples/encryption/bootstrap.php",
-          "line": 59,
-          "end_line": 72
+          "line": 60,
+          "end_line": 73
         }
       ]
     },
@@ -175,8 +175,8 @@
       "sources": [
         {
           "path": "examples/encryption/bootstrap.php",
-          "line": 67,
-          "end_line": 71
+          "line": 68,
+          "end_line": 72
         }
       ]
     },
@@ -212,8 +212,8 @@
         },
         {
           "path": "examples/encryption/bootstrap.php",
-          "line": 82,
-          "end_line": 94
+          "line": 83,
+          "end_line": 95
         }
       ]
     },

@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "79c03f0cf3e1f3cf7bbb150f0bab53b8917f8c88"
+      "revision": "6864b6ef4443e5522d9fd56eb40d5429d04cdb99"
     }
   },
   "layout": {
@@ -29,7 +29,7 @@
       "sublabel": "HTTPS, starts and stops the Machine",
       "sources": [
         {
-          "path": "examples/fly/fly.toml",
+          "path": "examples/starter/fly.toml",
           "line": 11,
           "end_line": 19
         }
@@ -43,14 +43,14 @@
       "sublabel": "shared-cpu-1x, 512 MB, :8080",
       "sources": [
         {
-          "path": "examples/fly/fly.toml",
+          "path": "examples/starter/fly.toml",
           "line": 35,
           "end_line": 37
         },
         {
-          "path": "examples/fly/Dockerfile",
-          "line": 4,
-          "end_line": 35
+          "path": "examples/starter/Dockerfile",
+          "line": 3,
+          "end_line": 54
         }
       ]
     },
@@ -61,12 +61,12 @@
       "sublabel": "/storage/app.sqlite, 1 GB",
       "sources": [
         {
-          "path": "examples/fly/fly.toml",
+          "path": "examples/starter/fly.toml",
           "line": 7,
           "end_line": 9
         },
         {
-          "path": "examples/fly/fly.toml",
+          "path": "examples/starter/fly.toml",
           "line": 28,
           "end_line": 33
         }
@@ -80,7 +80,7 @@
       "sublabel": "API_KEY",
       "sources": [
         {
-          "path": "examples/fly/fly.toml",
+          "path": "examples/starter/fly.toml",
           "line": 6,
           "end_line": 6
         }

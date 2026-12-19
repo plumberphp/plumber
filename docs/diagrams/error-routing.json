@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "30eeacb3af239214639f038cdc955322f6dd42e2"
+      "revision": "6864b6ef4443e5522d9fd56eb40d5429d04cdb99"
     },
     "legend": {
       "entries": {
@@ -85,8 +85,8 @@
       "sources": [
         {
           "path": "examples/app/src/Http/Controller/UserController.php",
-          "line": 71,
-          "end_line": 87
+          "line": 76,
+          "end_line": 96
         }
       ]
     },
@@ -108,8 +108,8 @@
       "sources": [
         {
           "path": "packages/core/src/Http/Exception/HttpException.php",
-          "line": 15,
-          "end_line": 33
+          "line": 18,
+          "end_line": 50
         }
       ]
     },
@@ -122,9 +122,9 @@
       "sublabel": "catches every Throwable",
       "sources": [
         {
-          "path": "packages/core/src/Middleware/ErrorMiddleware.php",
-          "line": 31,
-          "end_line": 59
+          "path": "packages/core/src/Middleware/Internal/ErrorMiddleware.php",
+          "line": 36,
+          "end_line": 75
         }
       ]
     },
@@ -138,9 +138,9 @@
       "explanation": "An HttpException is a deliberate answer: only a 5xx without one, or one wrapping another exception, is logged. The body never carries the details unless debug is on.",
       "sources": [
         {
-          "path": "packages/core/src/Middleware/ErrorMiddleware.php",
-          "line": 61,
-          "end_line": 88
+          "path": "packages/core/src/Middleware/Internal/ErrorMiddleware.php",
+          "line": 77,
+          "end_line": 104
         }
       ]
     },
@@ -158,18 +158,18 @@
       "col": 1,
       "type": "backend",
       "label": "PhpErrors",
-      "sublabel": "handlePhpErrors() at boot",
+      "sublabel": "registered by App::run() at boot",
       "explanation": "Registered once at boot: the handlers are process-global and hold only the logger.",
       "sources": [
         {
-          "path": "packages/core/src/Log/PhpErrors.php",
-          "line": 27,
-          "end_line": 34
+          "path": "packages/core/src/Log/Internal/PhpErrors.php",
+          "line": 32,
+          "end_line": 39
         },
         {
-          "path": "packages/core/src/Log/PhpErrors.php",
-          "line": 39,
-          "end_line": 57
+          "path": "packages/core/src/Log/Internal/PhpErrors.php",
+          "line": 44,
+          "end_line": 62
         }
       ]
     },
@@ -182,9 +182,9 @@
       "sublabel": "warning log line, request goes on",
       "sources": [
         {
-          "path": "packages/core/src/Log/PhpErrors.php",
-          "line": 46,
-          "end_line": 54
+          "path": "packages/core/src/Log/Internal/PhpErrors.php",
+          "line": 51,
+          "end_line": 59
         }
       ]
     },
@@ -197,14 +197,14 @@
       "sublabel": "logged as critical",
       "sources": [
         {
-          "path": "packages/core/src/Log/PhpErrors.php",
-          "line": 59,
-          "end_line": 71
+          "path": "packages/core/src/Log/Internal/PhpErrors.php",
+          "line": 64,
+          "end_line": 76
         },
         {
-          "path": "packages/core/src/Log/PhpErrors.php",
-          "line": 76,
-          "end_line": 87
+          "path": "packages/core/src/Log/Internal/PhpErrors.php",
+          "line": 81,
+          "end_line": 95
         }
       ]
     },
@@ -223,8 +223,8 @@
         },
         {
           "path": "packages/core/src/App.php",
-          "line": 61,
-          "end_line": 82
+          "line": 64,
+          "end_line": 87
         }
       ]
     },
@@ -238,8 +238,8 @@
       "sources": [
         {
           "path": "packages/core/src/Runtime/LastResort.php",
-          "line": 24,
-          "end_line": 38
+          "line": 25,
+          "end_line": 36
         }
       ]
     },
@@ -253,8 +253,8 @@
       "sources": [
         {
           "path": "packages/core/src/Runtime/LastResort.php",
-          "line": 40,
-          "end_line": 65
+          "line": 38,
+          "end_line": 63
         }
       ]
     }

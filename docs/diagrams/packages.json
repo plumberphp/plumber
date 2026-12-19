@@ -9,7 +9,7 @@
     "repository": {
       "url": "https://github.com/plumberphp/plumber",
       "provider": "github",
-      "revision": "30eeacb3af239214639f038cdc955322f6dd42e2"
+      "revision": "6864b6ef4443e5522d9fd56eb40d5429d04cdb99"
     }
   },
   "layout": {
@@ -39,8 +39,8 @@
       "sources": [
         {
           "path": "packages/core/src/App.php",
-          "line": 42,
-          "end_line": 51
+          "line": 45,
+          "end_line": 54
         }
       ],
       "row": 1,
@@ -63,8 +63,8 @@
         },
         {
           "path": "packages/core/src/App.php",
-          "line": 84,
-          "end_line": 95
+          "line": 89,
+          "end_line": 100
         }
       ],
       "row": 1,
@@ -82,8 +82,8 @@
       "sources": [
         {
           "path": "packages/core/src/Container/Container.php",
-          "line": 24,
-          "end_line": 27
+          "line": 26,
+          "end_line": 30
         },
         {
           "path": "packages/core/src/Log/ErrorLogger.php",
@@ -106,8 +106,8 @@
       "sources": [
         {
           "path": "packages/core/src/Runtime/Contract/RuntimeInterface.php",
-          "line": 12,
-          "end_line": 15
+          "line": 14,
+          "end_line": 17
         }
       ],
       "row": 3,
@@ -125,7 +125,7 @@
       "sources": [
         {
           "path": "packages/core/src/Runtime/SapiRuntime.php",
-          "line": 18,
+          "line": 19,
           "end_line": 33
         }
       ],
@@ -144,18 +144,18 @@
       "sources": [
         {
           "path": "packages/core/src/Http/ServerRequestCreator.php",
-          "line": 22,
-          "end_line": 26
+          "line": 23,
+          "end_line": 27
         },
         {
           "path": "packages/core/src/Runtime/SapiEmitter.php",
-          "line": 16,
-          "end_line": 20
+          "line": 17,
+          "end_line": 21
         },
         {
           "path": "packages/core/src/Runtime/LastResort.php",
-          "line": 19,
-          "end_line": 38
+          "line": 20,
+          "end_line": 36
         }
       ],
       "row": 4,
@@ -173,8 +173,8 @@
       "sources": [
         {
           "path": "packages/events/src/Events.php",
-          "line": 32,
-          "end_line": 50
+          "line": 40,
+          "end_line": 57
         }
       ],
       "row": 1,
@@ -254,8 +254,8 @@
       "sources": [
         {
           "path": "packages/database/src/Driver/MySql.php",
-          "line": 21,
-          "end_line": 25
+          "line": 16,
+          "end_line": 20
         }
       ],
       "row": 5,
@@ -286,7 +286,7 @@
         {
           "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
           "line": 19,
-          "end_line": 75
+          "end_line": 76
         }
       ],
       "row": 3,
@@ -315,14 +315,14 @@
       "sublabel": "routes, container, requests of the app",
       "sources": [
         {
-          "path": "packages/mcp/src/McpServer.php",
-          "line": 15,
-          "end_line": 16
+          "path": "packages/mcp/src/Internal/McpServer.php",
+          "line": 17,
+          "end_line": 18
         },
         {
-          "path": "packages/mcp/src/AppTools.php",
-          "line": 30,
-          "end_line": 52
+          "path": "packages/mcp/src/Internal/AppTools.php",
+          "line": 28,
+          "end_line": 50
         }
       ],
       "row": 1,
@@ -364,8 +364,8 @@
       "sources": [
         {
           "path": "packages/redis/src/Redis.php",
-          "line": 26,
-          "end_line": 66
+          "line": 30,
+          "end_line": 93
         }
       ],
       "row": 2,
@@ -383,8 +383,8 @@
       "sources": [
         {
           "path": "packages/rabbitmq/src/RabbitMq.php",
-          "line": 25,
-          "end_line": 55
+          "line": 28,
+          "end_line": 57
         }
       ],
       "row": 0,
@@ -401,9 +401,9 @@
       "sublabel": "route constants, run in CI",
       "sources": [
         {
-          "path": "packages/codegen/src/Routes.php",
-          "line": 24,
-          "end_line": 60
+          "path": "packages/codegen/src/Internal/Routes.php",
+          "line": 26,
+          "end_line": 69
         }
       ],
       "row": 6,
