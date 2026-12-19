@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\{Realtime\Cbor, Realtime\WebSocket\Frame, Realtime\WebSocket\Opcode, Realtime\WebSocket\Server};
 
+const EXAMPLE_WS_TOKEN = 'ws-test-token';
+
 /**
  * A client on a real socket against the Server in the same process: the test pumps server->tick() between its
  * own reads and writes.
@@ -18,7 +20,7 @@ final class WsClient
     public function __construct(
         private Server $server,
         string $path,
-        string $extra = '',
+        string $extra = 'Authorization: Bearer ' . EXAMPLE_WS_TOKEN . "\r\n",
         ?string $request = null,
     ) {
         $this->socket = stream_socket_client('tcp://' . $server->address());
@@ -85,9 +87,10 @@ final class WsClient
     }
 }
 
-function wsServer(int $max = 1_048_576): Server
+/** @param list<string> $origins */
+function wsServer(int $max = 1_048_576, array $origins = []): Server
 {
-    return new Server('tcp://127.0.0.1:0', $max);
+    return new Server('tcp://127.0.0.1:0', EXAMPLE_WS_TOKEN, $max, $origins);
 }
 
 describe('WebSocket Server', function (): void {
@@ -273,11 +276,53 @@ describe('WebSocket Server', function (): void {
         $server->close();
     })->with([
         'unknown path' => ["GET /nope HTTP/1.1\r\n\r\n", '404'],
-        'plain GET' => ["GET /json HTTP/1.1\r\nHost: x\r\n\r\n", '400'],
-        'bad key' => ["GET /json HTTP/1.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: x\r\nSec-WebSocket-Version: 13\r\n\r\n", '400'],
-        'POST' => ["POST /json HTTP/1.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: " . 'a2tra2tra2tra2tra2tra2s=' . "\r\nSec-WebSocket-Version: 13\r\n\r\n", '400'],
+        'plain GET' => ["GET /json HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer " . EXAMPLE_WS_TOKEN . "\r\n\r\n", '400'],
+        'bad key' => ["GET /json HTTP/1.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: x\r\nSec-WebSocket-Version: 13\r\nAuthorization: Bearer " . EXAMPLE_WS_TOKEN . "\r\n\r\n", '400'],
+        'POST' => ["POST /json HTTP/1.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: " . 'a2tra2tra2tra2tra2tra2s=' . "\r\nSec-WebSocket-Version: 13\r\nAuthorization: Bearer " . EXAMPLE_WS_TOKEN . "\r\n\r\n", '400'],
         'endless headers' => ["GET /json HTTP/1.1\r\nX: " . str_repeat('a', 9_000), '431'],
     ]);
+
+    it('lets in only a client that sends its token', function (?string $authorization, string $status): void {
+        $server = wsServer();
+        $c = new WsClient($server, '/json', extra: $authorization === null ? '' : "Authorization: {$authorization}\r\n");
+        $head = $c->head();
+
+        expect($head)->toStartWith("HTTP/1.1 {$status}");
+        if ($status === '401') {
+            expect($head)->toContain("\r\nWWW-Authenticate: Bearer")->and($c->closed())->toBeTrue();
+        }
+        $server->close();
+    })->with([
+        'the token' => ['Bearer ' . EXAMPLE_WS_TOKEN, '101'],
+        'the token, scheme in lower case' => ['bearer ' . EXAMPLE_WS_TOKEN, '101'],
+        'none' => [null, '401'],
+        'another token' => ['Bearer not-the-token', '401'],
+        'the token and more' => ['Bearer ' . EXAMPLE_WS_TOKEN . 'x', '401'],
+        'the token, cut short' => ['Bearer ' . substr(EXAMPLE_WS_TOKEN, 0, -1), '401'],
+        'the token as Basic' => ['Basic ' . EXAMPLE_WS_TOKEN, '401'],
+        'an empty Bearer' => ['Bearer ', '401'],
+    ]);
+
+    it('refuses an Origin it does not list, so every browser by default', function (array $origins, string $origin, string $status): void {
+        $server = wsServer(origins: $origins);
+        $c = new WsClient($server, '/json', extra: 'Authorization: Bearer ' . EXAMPLE_WS_TOKEN . "\r\nOrigin: {$origin}\r\n");
+
+        expect($c->head())->toStartWith("HTTP/1.1 {$status}");
+        $server->close();
+    })->with([
+        'none listed' => [[], 'https://app.example', '403'],
+        'listed' => [['https://app.example'], 'https://app.example', '101'],
+        'another' => [['https://app.example'], 'https://evil.example', '403'],
+        'an opaque origin' => [['https://app.example'], 'null', '403'],
+    ]);
+
+    it('lets nobody in when its token is empty', function (): void {
+        $server = new Server('tcp://127.0.0.1:0', token: '');
+        $c = new WsClient($server, '/json', extra: "Authorization: Bearer \r\n");
+
+        expect($c->head())->toStartWith('HTTP/1.1 401');
+        $server->close();
+    });
 
     it('drops a client that hangs up and refuses to bind a taken address', function (): void {
         $server = wsServer();
@@ -287,7 +332,7 @@ describe('WebSocket Server', function (): void {
         $server->tick(0.01);
         $server->tick(0.01);
 
-        expect(fn() => new Server('tcp://' . $server->address()))->toThrow(RuntimeException::class);
+        expect(fn() => new Server('tcp://' . $server->address(), EXAMPLE_WS_TOKEN))->toThrow(RuntimeException::class);
         $server->close();
     });
 });

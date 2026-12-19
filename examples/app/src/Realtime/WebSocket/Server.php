@@ -16,7 +16,8 @@ use UnexpectedValueException;
  *
  * Each path is a wire format (see Endpoint): /json speaks JSON in text frames, /cbor speaks CBOR in binary
  * frames only. A message sent to either is decoded, wrapped as `{from, data}` and sent to every client of the
- * same path, in that path's format. Past its memory budget (half of memory_limit), it drops the connections that
+ * same path, in that path's format. Only a client that sends the token gets in, and none whose Origin isn't listed: a
+ * browser can't send the token, so serve one with a short-lived ticket of its own. Past its memory budget (half of memory_limit), it drops the connections that
  * hold the most bytes: a flood of clients that never read, or never finish a message, ends them, not the process.
  *
  * It is a separate long-running process on purpose: a request-per-worker runtime (php-fpm, FrankenPHP) holds a
@@ -52,14 +53,16 @@ final class Server
     private readonly int $memoryBudget;
 
     /**
-     * @param list<string> $allowedOrigins Origin header values a browser client may come from; empty allows any.
-     *                                     Clients that send no Origin (not browsers) are always let in.
+     * @param string $token the secret each client sends as `Authorization: Bearer <token>`; empty lets nobody in
+     * @param list<string> $allowedOrigins the Origin values a client may send; a client that sends another is refused
      * @param ?int $memoryBudget bytes of memory in use the server keeps under (default: half of memory_limit)
      *
      * @throws RuntimeException if the address cannot be bound
      */
     public function __construct(
-        string $address = 'tcp://127.0.0.1:8081',
+        string $address,
+        #[\SensitiveParameter]
+        private readonly string $token,
         private readonly int $maxPayload = 1_048_576,
         private readonly array $allowedOrigins = [],
         ?int $memoryBudget = null,
@@ -331,7 +334,7 @@ final class Server
             return false;
         }
 
-        $result = Handshake::parse(substr($connection->in, 0, $end), $this->allowedOrigins);
+        $result = Handshake::parse(substr($connection->in, 0, $end), $this->token, $this->allowedOrigins);
         $connection->in = substr($connection->in, $end + 4);
 
         if (is_string($result)) {

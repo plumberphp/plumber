@@ -31,7 +31,10 @@ and size the worker pool for it.
 ## WebSockets
 
 WebSockets need a process that owns its sockets, which a runtime that hands each request to a worker is not.
-`bin/ws-server.php` is one: `stream_select()`, no PHP extension, behind your proxy's WebSocket upgrade.
+`bin/ws-server.php` is one: `stream_select()`, no PHP extension, behind your proxy's WebSocket upgrade. It takes
+only clients that send `Authorization: Bearer` and its `WS_TOKEN`, and won't start without one. A request whose
+`Origin` isn't in `WS_ALLOWED_ORIGINS` is refused, so by default no browser gets in: a browser can't set that header
+on a WebSocket, so give it a short-lived ticket of its own.
 
 <ProjectTree tree="realtime" initial="examples/app/src/Realtime/WebSocket/Endpoint.php" />
 

@@ -7,7 +7,7 @@ namespace App\Realtime\WebSocket;
 use Plumber\Http\Enum\Method;
 
 /**
- * A valid client upgrade request (RFC 6455 §4.2.1) for one of the Endpoint paths.
+ * A valid client upgrade request (RFC 6455 §4.2.1) for one of the Endpoint paths, from a client that sent the token.
  */
 final readonly class Handshake
 {
@@ -18,12 +18,17 @@ final readonly class Handshake
 
     /**
      * @param string $head the request line and headers, without the final blank line
-     * @param list<string> $allowedOrigins when not empty, a request carrying another Origin is refused
+     * @param string $token what the request must send as `Authorization: Bearer <token>`; empty refuses every request
+     * @param list<string> $allowedOrigins the Origin values a request may carry; one with any other is refused
      *
-     * @return self|string the handshake, or the status line to refuse the request with
+     * @return self|string the handshake, or the status line (and any header it needs) to refuse the request with
      */
-    public static function parse(string $head, array $allowedOrigins = []): self|string
-    {
+    public static function parse(
+        string $head,
+        #[\SensitiveParameter]
+        string $token,
+        array $allowedOrigins = [],
+    ): self|string {
         $lines = explode("\r\n", $head);
         $request = explode(' ', array_shift($lines));
         $headers = [];
@@ -40,12 +45,15 @@ final readonly class Handshake
             return '404 Not Found';
         }
 
-        if (
-            $allowedOrigins !== []
-            && array_key_exists('origin', $headers)
-            && !in_array($headers['origin'], $allowedOrigins, strict: true)
-        ) {
+        // A browser always sends Origin: a page on another site can't open a socket in its visitor's name.
+        if (array_key_exists('origin', $headers) && !in_array($headers['origin'], $allowedOrigins, strict: true)) {
             return '403 Forbidden';
+        }
+
+        $m = [];
+        $presented = preg_match('/^Bearer +(\S+)$/iD', $headers['authorization'] ?? '', $m) === 1 ? $m[1] : null;
+        if ($token === '' || $presented === null || !hash_equals($token, $presented)) {
+            return "401 Unauthorized\r\nWWW-Authenticate: Bearer";
         }
 
         $key = $headers['sec-websocket-key'] ?? '';
