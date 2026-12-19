@@ -1,0 +1,7 @@
+# Copied into the image's caddyfile-server.d/, so it covers the whole site before PHP sees a request.
+# A body over PHP_POST_MAX_SIZE (the Dockerfile's ENV; Caddy reads 1M as 1,000,000 bytes) gets a 413 before it is
+# read, whether it declares its length or is chunked: it never reaches a worker thread or /tmp. To raise the limit,
+# raise PHP_POST_MAX_SIZE.
+request_body {
+	max_size {$PHP_POST_MAX_SIZE}
+}

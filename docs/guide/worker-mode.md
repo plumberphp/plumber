@@ -102,3 +102,21 @@ failed emitter) is caught by `LastResort`: one log line, a bare 500, and the wor
 
 Another server: [Writing a runtime](/guide/architecture#writing-a-runtime). The worker image:
 [Deployment](/guide/deployment).
+
+## Slow clients {#slow-clients}
+
+A worker thread takes a request as soon as its headers arrive, and PHP reads a POST body before the app runs. A
+client that sends its body slowly holds the thread until the last byte, whatever the route answers. FrankenPHP starts
+two worker threads per CPU, so as many slow uploads hold them all and every other request waits.
+
+An internet-facing worker pool needs a proxy in front that buffers each request whole before passing it on: nginx does
+by default, Caddy's `reverse_proxy` with `request_buffers`. Then no slow upload reaches a worker. Behind it, or until
+there is one:
+
+- bound bodies before PHP reads them, so a large upload is refused, not read;
+- leave thread headroom: a `max_threads` above the threads started at boot (FrankenPHP won't start with less), so
+  FrankenPHP adds threads instead of queueing. That raises the bar, it doesn't remove it.
+
+A timeout is no substitute: Caddy's `read_body` also ends a request with a body that is still running at that age,
+response included. The example images bound bodies and leave headroom; [Deployment](/guide/deployment#the-image) says
+how to raise either.

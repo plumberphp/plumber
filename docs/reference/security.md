@@ -95,8 +95,11 @@ read-only container and `TRUSTED_PROXY=off`.
 
 ## Left to you
 
-- **TLS, HSTS, request-size limits, rate limiting and trusted hosts**: the proxy in front. The app accepts any
-  well-formed `Host`.
+- **TLS, HSTS, rate limiting and trusted hosts**: the proxy in front. The app accepts any well-formed `Host`.
+- **Request size and slow clients**: in the example images the proxy is their own Caddy. It refuses a body over
+  `PHP_POST_MAX_SIZE` (1 MB) with a 413 before PHP reads it, and lets FrankenPHP add threads up to `max_threads`
+  (64 on most hosts). A slow upload still holds a worker until its last byte, so an internet-facing worker pool needs
+  a proxy that buffers whole requests in front ([slow clients](/guide/worker-mode#slow-clients)).
 - **Authentication and authorization**: middleware of your own, such as a bearer key compared with
   `hash_equals()` ([Auth and CORS](/cookbook/auth-and-cors)).
 - **Policy decisions**, such as database grants: give the runtime user only the statements it needs.

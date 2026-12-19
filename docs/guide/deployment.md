@@ -39,6 +39,12 @@ Keep these rules when you change it:
   takes the client address from the TCP peer: behind a proxy, set the preset for it.
 - The build strips the FrankenPHP binary's port-binding capability. Keep that step: with the capability, the binary
   can't start under `no-new-privileges`.
+- Caddy refuses a body over `PHP_POST_MAX_SIZE` (1 MB) with a 413 before PHP reads it
+  (`docker/caddy/request-body.caddyfile`), and an uploaded file may not exceed `PHP_UPLOAD_MAX_FILE_SIZE`: raise both
+  together, in the `Dockerfile`'s `ENV` or with `[env]` in `fly.toml`.
+- While [slow clients](/guide/worker-mode#slow-clients) hold threads, FrankenPHP adds more, about 2 MB each plus the
+  body it holds, up to `max_threads`. The `Dockerfile`'s `CMD` sets 64, or one more than FrankenPHP's 2 per CPU on a
+  host with 32 CPUs or more, since it won't start with fewer. `FRANKENPHP_CONFIG` in `[env]` replaces that.
 
 ## Run it locally {#run-it-locally}
 
