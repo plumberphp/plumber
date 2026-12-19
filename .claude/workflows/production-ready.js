@@ -151,7 +151,7 @@ missing: run \`composer install\` and \`pnpm install --frozen-lockfile\` first.
    docker run --rm -u root -v "$PWD":/app -w /app serversideup/php:8.5-cli sh -c "install-php-extensions pcov >/dev/null && composer coverage"
 3. composer audit and pnpm audit --prod
 4. pnpm docs:build (fails on dead links)
-5. examples/fly: docker compose build (the image must still build)
+5. examples/starter: docker compose build (the image must still build)
 ${repair
     ? 'If a gate is red, find the root cause and fix it (never by weakening a check), then rerun all gates. Up to 3 repair attempts.'
     : 'Do not change any file. This is the baseline: record what is red so later stages are not blamed for it.'}`

@@ -7,3 +7,5 @@ compose.yaml
 fly.toml
 Dockerfile
 .dockerignore
+phpunit.xml
+.phpunit.cache

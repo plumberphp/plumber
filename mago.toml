@@ -2,7 +2,7 @@
 php-version = "8.5.0"
 
 [source]
-paths = ["packages/codegen/src", "packages/core/src", "packages/database/src", "packages/events/src", "packages/frankenphp/src", "packages/mcp/src", "packages/rabbitmq/src", "packages/redis/src", "examples/app/src", "examples/app/bootstrap.php", "examples/app/bin", "examples/app/worker.php", "examples/app/public", "examples/fly/bootstrap.php", "examples/fly/worker.php", "examples/fly/bin", "examples/fly/public", "examples/encryption/src", "examples/encryption/bootstrap.php", "examples/encryption/worker.php", "examples/encryption/bin", "examples/encryption/public", "examples/feed/src", "examples/feed/bootstrap.php", "examples/feed/worker.php", "examples/feed/bin", "examples/feed/public", "bench", "bin"]
+paths = ["packages/codegen/src", "packages/core/src", "packages/database/src", "packages/events/src", "packages/frankenphp/src", "packages/mcp/src", "packages/rabbitmq/src", "packages/redis/src", "examples/app/src", "examples/app/bootstrap.php", "examples/app/bin", "examples/app/worker.php", "examples/app/public", "examples/starter/bootstrap.php", "examples/starter/worker.php", "examples/starter/bin", "examples/starter/public", "examples/encryption/src", "examples/encryption/bootstrap.php", "examples/encryption/worker.php", "examples/encryption/bin", "examples/encryption/public", "examples/feed/src", "examples/feed/bootstrap.php", "examples/feed/worker.php", "examples/feed/bin", "examples/feed/public", "bench", "bin"]
 # Harnesses around Slim and Flight, not the product: their own composer projects and vendors.
 excludes = ["bench/compare", "bench/putra"]
 includes = ["vendor", "packages/frankenphp/stubs"]

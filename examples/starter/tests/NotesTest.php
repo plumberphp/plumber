@@ -2,16 +2,20 @@
 
 declare(strict_types=1);
 
-use Plumber\{App, Tests\Support\Requests};
+use Plumber\App;
+use Plumber\Http\Factory\HttpFactory;
+use Plumber\Http\Message\Stream;
 use Psr\Http\Message\ResponseInterface as Response;
+use Psr\Http\Message\ServerRequestInterface as Request;
 
 /**
- * The Fly example is its own Composer project (examples/fly/vendor), so here its bootstrap runs on the root
- * autoloader: the one line that requires its own is dropped. Each call gets a fresh SQLite file with the schema.
+ * The app bootstrap.php returns, on the autoloader these tests already run on: the starter's own, or the monorepo's
+ * when its suite runs them. The one line that requires vendor/autoload.php is dropped, so either works. Each call
+ * gets a fresh SQLite file with the schema.
  */
-function flyApp(string $apiKey = 'ci-key'): App
+function starterApp(string $apiKey = 'ci-key'): App
 {
-    $file = tempnam(sys_get_temp_dir(), 'fly-notes-');
+    $file = tempnam(sys_get_temp_dir(), 'starter-notes-');
     expect($file)->toBeString();
     $db = new PDO("sqlite:{$file}");
     $db->exec((string) file_get_contents(__DIR__ . '/../database/schema.sql'));
@@ -21,7 +25,7 @@ function flyApp(string $apiKey = 'ci-key'): App
     $source = (string) file_get_contents(__DIR__ . '/../bootstrap.php');
     $bootstrap = str_replace("require __DIR__ . '/vendor/autoload.php';", '', $source, $count);
     expect($count)->toBe(1);
-    $script = tempnam(sys_get_temp_dir(), 'fly-bootstrap-');
+    $script = tempnam(sys_get_temp_dir(), 'starter-bootstrap-');
     file_put_contents($script, $bootstrap);
     $app = require $script;
     unlink($script);
@@ -30,37 +34,56 @@ function flyApp(string $apiKey = 'ci-key'): App
 }
 
 /**
+ * @param array<string, string> $headers
+ */
+function starterRequest(string $method, string $uri, array $headers = [], ?string $body = null): Request
+{
+    $request = new HttpFactory()->createServerRequest($method, $uri);
+    foreach ($headers as $name => $value) {
+        $request = $request->withHeader($name, $value);
+    }
+
+    return $body === null ? $request : $request->withBody(Stream::fromString($body));
+}
+
+/** @return array<array-key, mixed> */
+function starterDecode(Response $response): array
+{
+    /** @var array<array-key, mixed> */
+    return json_decode((string) $response->getBody(), associative: true, flags: JSON_THROW_ON_ERROR);
+}
+
+/**
  * @param array<array-key, mixed> $body
  */
-function flyPost(App $app, array $body, string $authorization = 'Bearer ci-key'): Response
+function starterPost(App $app, array $body, string $authorization = 'Bearer ci-key'): Response
 {
-    return $app->handle(
-        Requests::json('POST', '/notes', $body)->withHeader('Authorization', $authorization),
-    );
+    return $app->handle(starterRequest('POST', '/notes', [
+        'Content-Type' => 'application/json',
+        'Authorization' => $authorization,
+    ], json_encode($body, JSON_THROW_ON_ERROR)));
 }
 
 /**
  * Runs bin/migrate.php as docker/entrypoint.d/50-migrate.sh does on every start, with $env as its environment, plus
  * PHP's own settings (PHP_*, PHPRC): a container's php.ini interpolates them (`memory_limit = ${PHP_MEMORY_LIMIT}`) and
  * warns on stderr when they are missing.
- * The script requires its own vendor/autoload.php, which doesn't exist in the monorepo: it runs from a copy of the
- * project's bin/, database/ and a vendor/autoload.php that loads the root autoloader.
+ * The script requires vendor/autoload.php next to it: it runs from a copy of the project's bin/ and database/, with a
+ * vendor/autoload.php that loads the autoloader these tests run on.
  *
  * @param array<string, string> $env
  * @return array{int, string, string} exit code, stdout, stderr
  */
-function flyMigrate(array $env): array
+function starterMigrate(array $env): array
 {
-    $dir = sys_get_temp_dir() . '/fly-migrate-' . bin2hex(random_bytes(4));
+    $autoload = dirname((string) new ReflectionClass(Composer\Autoload\ClassLoader::class)->getFileName(), 2) . '/autoload.php';
+    $dir = sys_get_temp_dir() . '/starter-migrate-' . bin2hex(random_bytes(4));
     foreach (['bin', 'database', 'vendor'] as $folder) {
         mkdir("{$dir}/{$folder}", recursive: true);
     }
     copy(__DIR__ . '/../bin/migrate.php', "{$dir}/bin/migrate.php");
     copy(__DIR__ . '/../database/schema.sql', "{$dir}/database/schema.sql");
-    file_put_contents(
-        "{$dir}/vendor/autoload.php",
-        '<?php require ' . var_export(dirname(__DIR__, 3) . '/vendor/autoload.php', true) . ';',
-    );
+    file_put_contents("{$dir}/vendor/autoload.php", '<?php require ' . var_export($autoload, true) . ';');
 
     $php = array_filter(getenv(), static fn(string $name): bool => str_starts_with($name, 'PHP'), ARRAY_FILTER_USE_KEY);
 
@@ -95,41 +118,43 @@ afterEach(function (): void {
     putenv('API_KEY');
 });
 
-describe('the Fly example notes', function (): void {
+describe('the starter notes', function (): void {
     it('answers /up, the health check Fly polls, with ok', function (): void {
-        $response = flyApp()->handle(Requests::make('GET', '/up'));
+        $response = starterApp()->handle(starterRequest('GET', '/up'));
 
         expect($response->getStatusCode())->toBe(200);
-        expect(Requests::decode($response))->toBe(['status' => 'ok']);
+        expect(starterDecode($response))->toBe(['status' => 'ok']);
     });
 
+    // #region first-test
     it('stores a note and lists it', function (): void {
-        $app = flyApp();
+        $app = starterApp();
 
-        $created = flyPost($app, ['text' => '  hello  ']);
+        $created = starterPost($app, ['text' => '  hello  ']);
 
         expect($created->getStatusCode())->toBe(201);
-        expect(Requests::decode($created)['text'])->toBe('hello');
-        expect(Requests::decode($app->handle(Requests::make('GET', '/notes')))[0]['text'])->toBe('hello');
+        expect(starterDecode($created)['text'])->toBe('hello');
+        expect(starterDecode($app->handle(starterRequest('GET', '/notes')))[0]['text'])->toBe('hello');
     });
+    // #endregion first-test
 
     it('stores a note of 500 characters, counting characters and not bytes', function (string $text): void {
-        $app = flyApp();
+        $app = starterApp();
 
-        expect(flyPost($app, ['text' => $text])->getStatusCode())->toBe(201);
-        expect(Requests::decode($app->handle(Requests::make('GET', '/notes')))[0]['text'])->toBe($text);
+        expect(starterPost($app, ['text' => $text])->getStatusCode())->toBe(201);
+        expect(starterDecode($app->handle(starterRequest('GET', '/notes')))[0]['text'])->toBe($text);
     })->with([
         'ascii' => [str_repeat('x', 500)],
         'two-byte characters' => [str_repeat('é', 500)],
     ]);
 
     it('lists the newest 50 notes first', function (): void {
-        $app = flyApp();
+        $app = starterApp();
         foreach (range(1, 51) as $n) {
-            expect(flyPost($app, ['text' => "note {$n}"])->getStatusCode())->toBe(201);
+            expect(starterPost($app, ['text' => "note {$n}"])->getStatusCode())->toBe(201);
         }
 
-        $texts = array_column(Requests::decode($app->handle(Requests::make('GET', '/notes'))), 'text');
+        $texts = array_column(starterDecode($app->handle(starterRequest('GET', '/notes'))), 'text');
 
         expect($texts)->toHaveCount(50);
         expect($texts[0])->toBe('note 51');
@@ -137,10 +162,10 @@ describe('the Fly example notes', function (): void {
     });
 
     it('answers 422, and stores nothing, when text is not a string of 1 to 500 characters', function (mixed $text): void {
-        $app = flyApp();
+        $app = starterApp();
 
-        expect(flyPost($app, ['text' => $text])->getStatusCode())->toBe(422);
-        expect(Requests::decode($app->handle(Requests::make('GET', '/notes'))))->toBe([]);
+        expect(starterPost($app, ['text' => $text])->getStatusCode())->toBe(422);
+        expect(starterDecode($app->handle(starterRequest('GET', '/notes'))))->toBe([]);
     })->with([
         'missing' => [null],
         'empty' => [''],
@@ -154,22 +179,22 @@ describe('the Fly example notes', function (): void {
 
     // The entrypoint migrates on every start, so the second start finds the table, and the notes, on the volume.
     it('migrates again on a restart: the schema is safe to re-run and keeps the notes', function (): void {
-        $app = flyApp();
-        expect(flyPost($app, ['text' => 'kept'])->getStatusCode())->toBe(201);
+        $app = starterApp();
+        expect(starterPost($app, ['text' => 'kept'])->getStatusCode())->toBe(201);
 
-        [$exit, $stdout, $stderr] = flyMigrate(['DB_PATH' => (string) getenv('DB_PATH')]);
+        [$exit, $stdout, $stderr] = starterMigrate(['DB_PATH' => (string) getenv('DB_PATH')]);
 
         expect($stderr)->toBe('');
         expect($exit)->toBe(0);
         expect($stdout)->toBe('Schema applied to ' . getenv('DB_PATH') . "\n");
-        expect(array_column(Requests::decode($app->handle(Requests::make('GET', '/notes'))), 'text'))->toBe(['kept']);
+        expect(array_column(starterDecode($app->handle(starterRequest('GET', '/notes'))), 'text'))->toBe(['kept']);
     });
 
     it('creates the database file and its table on the first start', function (): void {
-        $file = sys_get_temp_dir() . '/fly-first-start-' . bin2hex(random_bytes(4)) . '.sqlite';
+        $file = sys_get_temp_dir() . '/starter-first-start-' . bin2hex(random_bytes(4)) . '.sqlite';
 
         try {
-            [$exit, , $stderr] = flyMigrate(['DB_PATH' => $file]);
+            [$exit, , $stderr] = starterMigrate(['DB_PATH' => $file]);
 
             expect($stderr)->toBe('');
             expect($exit)->toBe(0);
@@ -181,7 +206,7 @@ describe('the Fly example notes', function (): void {
     });
 
     it('stops the start, with a message, when DB_PATH is not set', function (): void {
-        [$exit, $stdout, $stderr] = flyMigrate([]);
+        [$exit, $stdout, $stderr] = starterMigrate([]);
 
         expect($exit)->toBe(1);
         expect($stdout)->toBe('');
@@ -189,7 +214,7 @@ describe('the Fly example notes', function (): void {
     });
 
     it('needs the API key to write', function (string $authorization): void {
-        $response = flyPost(flyApp(), ['text' => 'hi'], $authorization);
+        $response = starterPost(starterApp(), ['text' => 'hi'], $authorization);
 
         expect($response->getStatusCode())->toBe(401);
         expect($response->getHeaderLine('www-authenticate'))->toBe('Bearer');
@@ -199,10 +224,10 @@ describe('the Fly example notes', function (): void {
         'another scheme' => ['Basic Y2kta2V5'],
     ]);
 
-    // The failures table of docs/guide/deployment.md. `curl -d` sends a form content type, so a JSON body without
-    // the JSON header reaches the handler as a form field: PHP finds no `text` in it, and the parsed body stays empty.
-    it('answers the failures the deployment page lists', function (): void {
-        $app = flyApp();
+    // `curl -d` sends a form content type, so a JSON body without the JSON header reaches the handler as a form
+    // field: PHP finds no `text` in it, and the parsed body stays empty (docs/guide/getting-started.md says so).
+    it('answers each failure with its status and a JSON error', function (): void {
+        $app = starterApp();
         $auth = ['Authorization' => 'Bearer ci-key'];
         $json = $auth + ['Content-Type' => 'application/json'];
         $answer = static fn(Response $response): array => [
@@ -210,7 +235,7 @@ describe('the Fly example notes', function (): void {
             (string) $response->getBody(),
         ];
         $send = static fn(string $method, string $uri, array $headers = [], ?string $body = null): array => $answer(
-            $app->handle(Requests::make($method, $uri, $headers, $body)),
+            $app->handle(starterRequest($method, $uri, $headers, $body)),
         );
         $invalid = [422, '{"errors":{"text":"Between 1 and 500 characters."}}'];
 
@@ -226,7 +251,7 @@ describe('the Fly example notes', function (): void {
             ->toBe($invalid)
             ->and($send('DELETE', '/notes'))
             ->toBe([405, '{"error":"Method Not Allowed"}'])
-            ->and($app->handle(Requests::make('DELETE', '/notes'))->getHeaderLine('Allow'))
+            ->and($app->handle(starterRequest('DELETE', '/notes'))->getHeaderLine('Allow'))
             ->toBe('GET, HEAD, POST')
             ->and($send('GET', '/nope'))
             ->toBe([404, '{"error":"Not Found"}']);

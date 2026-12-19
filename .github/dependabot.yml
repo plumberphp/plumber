@@ -40,9 +40,9 @@ updates:
     commit-message:
       prefix: build
 
-  # The Fly example installs everything from Packagist.
+  # The starter installs everything from Packagist (no lock: `composer create-project` resolves it).
   - package-ecosystem: composer
-    directory: /examples/fly
+    directory: /examples/starter
     schedule:
       interval: weekly
     ignore:
@@ -53,9 +53,9 @@ updates:
     commit-message:
       prefix: build
 
-  # The digest-pinned serversideup/php base image of both examples' Dockerfiles.
+  # The digest-pinned serversideup/php base image of every example's Dockerfile.
   - package-ecosystem: docker
-    directories: [/examples/app, /examples/fly]
+    directories: [/examples/app, /examples/starter, /examples/feed, /examples/encryption]
     schedule:
       interval: weekly
     groups:

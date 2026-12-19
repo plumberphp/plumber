@@ -16,6 +16,7 @@ services:
       - /config
       - /data
     cap_drop: [ALL]
+    cap_add: [CHOWN, SETUID, SETGID] # docker/start.sh: give the volume to www-data, then drop root
     security_opt: [no-new-privileges:true]
 
 volumes:
