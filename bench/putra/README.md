@@ -61,5 +61,6 @@ Knobs, as environment variables:
 - The k6 container runs on the same machine as the app, unlike his dedicated client nodes. Its CPU is capped at 4
   cores, but at the top of the ramp the client competes with the server. Read the knee of the curves (where p99 and
   errors turn up), not the absolute peak.
-- Check the image tags in `compose.yaml` (k6, Prometheus, cAdvisor, Grafana) are current. cAdvisor on Docker Desktop for
-  macOS sees the Linux VM's containers, which is what we want.
+- Every image (`compose.yaml`, `Dockerfile`) is pinned by digest, so a moved tag can't change the numbers. To move
+  one, pull the new tag and write its digest next to it: `docker image inspect --format '{{index .RepoDigests 0}}'
+  <image>:<tag>`. cAdvisor on Docker Desktop for macOS sees the Linux VM's containers, which is what we want.

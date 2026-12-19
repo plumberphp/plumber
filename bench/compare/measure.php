@@ -14,8 +14,8 @@ use Bench\Plan;
 
 require __DIR__ . '/vendor/autoload.php';
 
-const IMAGE = 'dunglas/frankenphp:1-php8.5';
-const OHA = 'ghcr.io/hatoo/oha:1.17.0';
+const IMAGE = 'dunglas/frankenphp:1-php8.5@sha256:94e4b93b374810913d093166f516a04622bb93129808e6fa7ebbe1f20a2e6a7b';
+const OHA = 'ghcr.io/hatoo/oha:1.17.0@sha256:9e8cd7468794d692acda410de42738aa1d2fa0268a5c56d1d58581874ee2b0eb';
 // A second run beside a measurement (a smoke test) sets its own: BENCH_CONTAINER and BENCH_PORT.
 define('CONTAINER', getenv('BENCH_CONTAINER') ?: 'bench-compare');
 define('PROBE_PORT', (int) (getenv('BENCH_PORT') ?: 29_600));
