@@ -17,8 +17,9 @@ use Psr\SimpleCache\CacheInterface;
 /**
  * Redis for an app. register() binds, unless the id is already bound, Predis's ClientInterface, the PSR-16
  * CacheInterface (Cache, keys under `<prefix>cache:`) and Queue (keys under `<prefix>queue:`): bind your own before
- * extend() to replace one. Predis connects on the first command, so a FrankenPHP worker boots without Redis.
- * The client is yours too, for anything else Redis does: counters, locks, rate limits, a key-value store.
+ * extend() to replace one. Predis connects on the first command, so a FrankenPHP worker boots without Redis; in a
+ * worker, register Middleware\ResetConnection, since one connection serves every request. The client is yours too,
+ * for anything else Redis does: counters, locks, rate limits, a key-value store.
  *
  * ```php
  * $app->extend(new Redis('redis://redis:6379/0'));

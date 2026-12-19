@@ -11,13 +11,14 @@ It needs PHP 8.5, `plumberphp/core` and Redis 6.2 or later (the queue moves jobs
 PHP: no PHP extension.
 
 ```php
-use Plumber\{Redis\Queue, Redis\Redis};
+use Plumber\{Redis\Middleware\ResetConnection, Redis\Queue, Redis\Redis};
 use Psr\SimpleCache\CacheInterface as SimpleCache;
 
 $app->extend(new Redis('redis://redis:6379/0'));
+$app->outerMiddleware(ResetConnection::class); // worker mode: no MULTI or SELECT reaches the next request
 
 $cache = $app->container->get(SimpleCache::class);
-$cache->set('user:42', ['name' => 'Ada'], 300);
+$cache->set('user.42', ['name' => 'Ada'], 300);
 
 $app->container->get(Queue::class)->dispatch(SendInvoice::class, ['order' => 42]); // a JobInterface class
 // in bin/queue-worker.php: $app->container->get(Queue::class)->run('default');
