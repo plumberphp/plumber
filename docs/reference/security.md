@@ -63,7 +63,9 @@ a log line.
 
 ## Database
 
-Every query is a prepared statement with bound parameters. Never build SQL from request data; bind it. A
+Every query is a prepared statement with bound parameters. Never build SQL from request data; bind it. A column
+name or a keyword can't be bound: map a client's sort key to SQL of your own, and escape `%` and `_` in a `LIKE`
+search ([Sort keys and search terms](/database/query#sort-keys-and-search-terms)). A
 `ConstraintViolation`'s message may quote the offending value and a `RowNotFound` carries the query's
 parameters: both are for logs, so map them to an error of your own before answering ([Errors and defects](/database/query#errors-and-defects)).
 

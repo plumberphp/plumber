@@ -197,6 +197,38 @@ describe('plumber-database skill: query, Row and parameters', function (): void 
     });
 });
 
+describe('plumber-database skill: sort keys and LIKE', function (): void {
+    it('states the match for a sort key and the LIKE escape these runs check', function (): void {
+        $skill = (string) file_get_contents(__DIR__ . '/../../skills/plumber-database/SKILL.md');
+
+        expect($skill)->toContain("strtr(\$term, ['!' => '!!', '%' => '!%', '_' => '!_'])")
+            ->toContain("LIKE :pattern ESCAPE '!'")
+            ->toContain('`ORDER BY`')
+            ->toContain('`match`');
+    });
+
+    it('finds %, _ and ! literally, and sorts only by SQL the match wrote', function (): void {
+        $db = new Database(new Sqlite());
+        $db->script("CREATE TABLE products (name TEXT NOT NULL); INSERT INTO products VALUES ('Model 500'), ('Discount 50%'), ('snake_case'), ('snakeXcase'), ('Bang!');");
+        $find = static fn(string $term): array => array_map(
+            static fn(Row $row): string => $row->string('name'),
+            $db->fetchAll("SELECT name FROM products WHERE 1=1 AND name LIKE :pattern ESCAPE '!'", [
+                'pattern' => '%' . strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%',
+            ]),
+        );
+        $orderBy = static fn(string $sort): string => match ($sort) {
+            'name' => 'name',
+            default => 'rowid',
+        };
+
+        expect($find('50%'))->toBe(['Discount 50%'])
+            ->and($find('_'))->toBe(['snake_case'])
+            ->and($find('!'))->toBe(['Bang!'])
+            ->and($orderBy('name; DROP TABLE products'))->toBe('rowid')
+            ->and($db->fetchAll('SELECT name FROM products ORDER BY ' . $orderBy('name'))[0]->string('name'))->toBe('Bang!');
+    });
+});
+
 describe('plumber-database skill: a repository', function (): void {
     it('adds, finds, renames and pages users, turning database errors into the domain\'s own', function (): void {
         $users = new UserRepository(skillDatabase());

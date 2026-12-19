@@ -186,6 +186,30 @@ describe('Against a real server', function (): void {
             ->and($violation->sqlState)->toStartWith('23');
     })->with('real servers');
 
+    // The LIKE search of the docs (query.md and the skill): `ESCAPE '!'` on every server; MySQL can't parse '\'
+    it('finds %, _ and ! literally with ESCAPE \'!\', and MySQL refuses ESCAPE \'\\\'', function (string $server): void {
+        $db = databaseTlsServer($server);
+        $db->execute('CREATE TEMPORARY TABLE products (name VARCHAR(20) NOT NULL)')->unwrap();
+        foreach (['Model 500', 'Discount 50%', 'snake_case', 'snakeXcase', 'Bang!'] as $name) {
+            $db->execute('INSERT INTO products (name) VALUES (?)', [$name])->unwrap();
+        }
+        $find = fn(string $term): array => array_map(
+            static fn(Row $row): string => $row->string('name'),
+            $db->fetchAll("SELECT name FROM products WHERE name LIKE ? ESCAPE '!'", [
+                '%' . strtr($term, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%',
+            ]),
+        );
+
+        expect($find('50%'))->toBe(['Discount 50%'])
+            ->and($find('_'))->toBe(['snake_case'])
+            ->and($find('!'))->toBe(['Bang!']);
+
+        $backslash = fn(): array => $db->fetchAll("SELECT name FROM products WHERE name LIKE ? ESCAPE '\\'", ['%!%']);
+        $server === 'mysql'
+            ? expect($backslash)->toThrow(PDOException::class, 'SQL syntax')
+            : expect($backslash())->toHaveCount(1);
+    })->with('real servers');
+
     it('counts the rows an UPDATE matched, even when it changes none', function (string $server): void {
         $db = databaseTlsServer($server);
         $db->execute('CREATE TEMPORARY TABLE people (id INT PRIMARY KEY, name VARCHAR(20) NOT NULL)')->unwrap();
