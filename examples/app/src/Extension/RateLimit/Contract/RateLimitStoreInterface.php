@@ -10,8 +10,9 @@ namespace App\Extension\RateLimit\Contract;
 interface RateLimitStoreInterface
 {
     /**
-     * Counts one hit for the bucket in the window that started at $windowStart (a Unix time), and returns the
-     * window's hits, this one included.
+     * Counts one hit for the bucket in the window that started at $windowStart (a Unix time) and lasts $window
+     * seconds, and returns the window's hits, this one included. A store that expires counters keeps each one at
+     * least until its window ends.
      */
-    public function hit(string $bucket, int $windowStart): int;
+    public function hit(string $bucket, int $windowStart, int $window): int;
 }

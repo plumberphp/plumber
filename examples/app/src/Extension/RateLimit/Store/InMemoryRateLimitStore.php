@@ -15,7 +15,7 @@ final class InMemoryRateLimitStore implements RateLimitStore
     private array $buckets = [];
 
     #[\Override]
-    public function hit(string $bucket, int $windowStart): int
+    public function hit(string $bucket, int $windowStart, int $window): int
     {
         [$start, $hits] = $this->buckets[$bucket] ?? [$windowStart, 0];
         $hits = $start === $windowStart ? $hits + 1 : 1;

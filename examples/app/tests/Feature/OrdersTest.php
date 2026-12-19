@@ -195,13 +195,21 @@ describe('with Redis', function (): void {
     });
 
     it('counts rate limit hits per window and lets the key expire', function (): void {
-        $store = new RedisRateLimitStore($this->redis, window: 1, prefix: $this->prefix);
+        $store = new RedisRateLimitStore($this->redis, prefix: $this->prefix);
 
-        expect($store->hit('key', 100))->toBe(1)
-            ->and($store->hit('key', 100))->toBe(2)
-            ->and($store->hit('key', 160))->toBe(1)
+        expect($store->hit('key', 100, 60))->toBe(1)
+            ->and($store->hit('key', 100, 60))->toBe(2)
+            ->and($store->hit('key', 160, 60))->toBe(1)
             ->and($this->redis->ttl("{$this->prefix}key:100"))->toBeGreaterThan(0);
     });
+
+    it('keeps a rate limit counter for the whole window it is given, however long', function (int $window): void {
+        $store = new RedisRateLimitStore($this->redis, prefix: $this->prefix);
+
+        $store->hit('key', 1_200, $window);
+
+        expect($this->redis->ttl("{$this->prefix}key:1200"))->toBeGreaterThanOrEqual($window);
+    })->with(['a minute' => [60], 'ten minutes' => [600], 'an hour' => [3_600]]);
 
     it('takes a webhook id once, and keeps it KEEP_SECONDS', function (): void {
         $seen = new RedisSeenSet($this->redis, $this->prefix);
