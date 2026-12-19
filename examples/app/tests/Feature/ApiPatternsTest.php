@@ -8,13 +8,16 @@ use App\Extension\Idempotency\Store\{InMemoryIdempotencyStore, PdoIdempotencySto
 use App\Extension\Idempotency\ValueObject\StoredResponse;
 use App\Extension\RateLimit\Contract\RateLimitStoreInterface as RateLimitStore;
 use App\Extension\RateLimit\Store\{InMemoryRateLimitStore, PdoRateLimitStore};
-use App\Extension\Webhooks\Contract\WebhookTransportInterface as WebhookTransport;
+use App\Extension\Webhooks\Contract\{SeenSetInterface as SeenSet, WebhookTransportInterface as WebhookTransport};
 use App\Extension\Webhooks\Error\{DeliveryFailed, InvalidSignature};
+use App\Extension\Webhooks\Middleware\VerifyWebhook;
+use App\Extension\Webhooks\Store\{InMemorySeenSet, PdoSeenSet};
 use App\Extension\Webhooks\Transport\StreamTransport;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use App\Extension\Webhooks\WebhookSender;
 use App\Shared\Contract\ClockInterface as Clock;
 use Plumber\{App, Database\Database, Database\Driver\Sqlite, Result\Result, Tests\Support\Requests};
+use Plumber\{Http\Factory\HttpFactory, Tests\Support\CallbackHandler};
 use Psr\Http\Message\ResponseInterface as Response;
 
 use function Plumber\{Result\err, Result\ok};
@@ -37,6 +40,20 @@ function exampleFixedClock(App $app, string $at = '2026-12-11 10:00:10'): void
             return new DateTimeImmutable($this->at);
         }
     });
+}
+
+/** A clock the test moves on, for services that keep the clock they were built with. */
+final class ExampleSettableClock implements Clock
+{
+    public function __construct(
+        public int $now,
+    ) {}
+
+    #[Override]
+    public function now(): DateTimeImmutable
+    {
+        return new DateTimeImmutable("@{$this->now}");
+    }
 }
 
 /**
@@ -193,6 +210,53 @@ describe('RateLimitStore', function (): void {
     })->with('rate limit stores');
 });
 
+dataset('seen sets', [
+    'in memory' => [static fn(): SeenSet => new InMemorySeenSet()],
+    'pdo (sqlite)' => [static function (): SeenSet {
+        $db = new Database(new Sqlite());
+        $db->script((string) file_get_contents(__DIR__ . '/../../database/007_webhook_seen.sql'));
+
+        return new PdoSeenSet($db);
+    }],
+]);
+
+describe('SeenSet', function (): void {
+    it('takes each id once, until it is KEEP_SECONDS old', function (Closure $make): void {
+        /** @var SeenSet $seen */
+        $seen = $make();
+        $keep = SeenSet::KEEP_SECONDS;
+
+        expect([
+            $seen->add('msg_1', 1_000),
+            $seen->add('msg_1', 1_030),
+            $seen->add('MSG_1', 1_030),
+            $seen->add('msg_2', 1_030),
+            $seen->add('msg_1', 1_000 + $keep - 1),
+            $seen->add('msg_1', 1_000 + $keep),
+            $seen->add('msg_2', 1_000 + $keep),
+        ])->toBe([true, false, true, true, false, true, false]);
+    })->with('seen sets');
+
+    it('takes any id the signature covers: long, binary or numeric', function (Closure $make): void {
+        /** @var SeenSet $seen */
+        $seen = $make();
+        $ids = [str_repeat('x', 1_000), "\xff\x00msg", '42'];
+
+        expect(array_map(static fn(string $id): bool => $seen->add($id, 1_000), $ids))->toBe([true, true, true])
+            ->and(array_map(static fn(string $id): bool => $seen->add($id, 1_001), $ids))->toBe([false, false, false]);
+    })->with('seen sets');
+
+    it('takes a forgotten id again', function (Closure $make): void {
+        /** @var SeenSet $seen */
+        $seen = $make();
+        $seen->add('msg_1', 1_000);
+        $seen->forget('msg_1');
+        $seen->forget('never seen');
+
+        expect([$seen->add('msg_1', 1_001), $seen->add('msg_1', 1_002)])->toBe([true, false]);
+    })->with('seen sets');
+});
+
 final class ExampleRecordingTransport implements WebhookTransport
 {
     /** @var list<array{url: string, headers: array<string, string>, body: string}> */
@@ -277,6 +341,70 @@ describe('webhooks', function (): void {
         expect($response->getStatusCode())->toBe(201)
             ->and($log)->toContain('Webhook user.registered for user 1 failed: receiver down');
     });
+
+    it('handles a message once: a sender\'s retry, re-signed later, and a replay are acknowledged, not handled', function (): void {
+        putenv('WEBHOOK_SECRET=' . EXAMPLE_WEBHOOK_SECRET);
+        $app = exampleApp();
+        putenv('WEBHOOK_SECRET');
+        $clock = new ExampleSettableClock(1_800_000_000);
+        $app->container->instance(Clock::class, $clock);
+        $secret = WebhookSecret::fromString(EXAMPLE_WEBHOOK_SECRET);
+        $log = '';
+        $deliver = static function (string $id, int $timestamp) use ($app, $secret, &$log): int {
+            $response = exampleSend($app, Requests::make('POST', '/webhooks/inbound', [
+                'Content-Type' => 'application/json',
+                'webhook-id' => $id,
+                'webhook-timestamp' => (string) $timestamp,
+                'webhook-signature' => $secret->sign($id, $timestamp, '{}'),
+            ], '{}'), $sent);
+            $log .= $sent;
+
+            return $response->getStatusCode();
+        };
+        $t = $clock->now;
+
+        $statuses = [$deliver('msg_1', $t), $deliver('msg_1', $t)]; // the original, and a replay of it
+        $clock->now = $t + 30;
+        $statuses[] = $deliver('msg_1', $t + 30); // the sender's retry: same id, a new timestamp, signed again
+        $statuses[] = $deliver('msg_1', $t); // the original, replayed after the retry
+        $statuses[] = $deliver('msg_2', $t + 30); // another message
+        $clock->now = $t + 125;
+        $statuses[] = $deliver('msg_1', $t); // still within the five minutes the signature allows
+
+        expect($statuses)->toBe([204, 204, 204, 204, 204, 204])
+            ->and(substr_count($log, 'Webhook msg_1 received'))->toBe(1)
+            ->and(substr_count($log, 'Webhook msg_2 received'))->toBe(1);
+    });
+
+    it('forgets a message whose handling failed, so the sender\'s retry handles it', function (Closure $fail, int $status): void {
+        $secret = WebhookSecret::fromString(EXAMPLE_WEBHOOK_SECRET);
+        $clock = new ExampleSettableClock(1_000);
+        $verify = new VerifyWebhook($secret, $clock, new InMemorySeenSet(), new HttpFactory());
+        $runs = 0;
+        $handler = new CallbackHandler(static function () use (&$runs, $fail): Response {
+            return ++$runs === 1 ? $fail() : new HttpFactory()->createResponse(200);
+        });
+        $deliver = static function (int $timestamp) use ($verify, $handler, $secret): int {
+            try {
+                return $verify->process(Requests::make('POST', '/webhooks/inbound', [
+                    'webhook-id' => 'msg_1',
+                    'webhook-timestamp' => (string) $timestamp,
+                    'webhook-signature' => $secret->sign('msg_1', $timestamp, '{}'),
+                ], '{}'), $handler)->getStatusCode();
+            } catch (RuntimeException) {
+                return 500;
+            }
+        };
+
+        $first = $deliver(1_000);
+        $clock->now = 1_005;
+
+        expect([$first, $deliver(1_005), $deliver(1_005)])->toBe([$status, 200, 204])
+            ->and($runs)->toBe(2);
+    })->with([
+        'it throws' => [static fn(): never => throw new RuntimeException('database down'), 500],
+        'it answers 5xx' => [static fn(): Response => new HttpFactory()->createResponse(503), 503],
+    ]);
 
     it('reports an unreachable receiver as a failed delivery', function (): void {
         $sender = new WebhookSender(WebhookSecret::fromString(EXAMPLE_WEBHOOK_SECRET), new StreamTransport(timeout: 1.0), 'http://127.0.0.1:1/hooks');

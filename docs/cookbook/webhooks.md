@@ -14,8 +14,10 @@ Sending adds the three headers to a JSON body:
 
 <<< @/examples/app/src/Extension/Webhooks/WebhookSender.php#send{php}
 
-Receiving, `VerifyWebhook` guards the inbound route. It checks the raw body, the bytes that were signed, and
-acknowledges a message it has passed before with a 204, so a redelivery does the work once:
+Receiving, `VerifyWebhook` guards the inbound route. It checks the raw body, the bytes that were signed. A sender's
+retry keeps the `webhook-id` but is signed again with a new timestamp, so the middleware remembers each id it lets
+through for four days (`SeenSetInterface`: a table, Redis or memory) and acknowledges one it has seen with a 204: a
+redelivery or a replay does the work once. A handler that throws or answers 5xx frees the id for the retry:
 
 <<< @/examples/app/src/Extension/Webhooks/Middleware/VerifyWebhook.php#verify{php}
 

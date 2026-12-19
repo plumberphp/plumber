@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Extension\Webhooks\Middleware;
 
-use App\Extension\RateLimit\Contract\RateLimitStoreInterface as RateLimitStore;
+use App\Extension\Webhooks\Contract\SeenSetInterface as SeenSet;
 use App\Extension\Webhooks\Error\InvalidSignature;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use App\Shared\Contract\ClockInterface as Clock;
@@ -16,12 +16,13 @@ use Psr\Http\Message\{
     ServerRequestInterface as Request
 };
 use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface as Handler};
+use Throwable;
 
 /**
  * Lets through only messages the secret signed, within five minutes: 400 for anything else. It verifies the raw
- * body, the bytes that were signed, never a re-encoding of the parsed one. A message it has passed already (same
- * webhook-id and timestamp, which the signature covers) is acknowledged with 204 and not handled again: the
- * hit counter of the rate limit store, one bucket per message, is the seen-set.
+ * body, the bytes that were signed, never a re-encoding of the parsed one. A message whose webhook-id it has let
+ * through already, a sender's retry or a replay, is acknowledged with 204 and not handled again; unless the handler
+ * failed (it threw, or answered 5xx): then the id is forgotten, and the sender's retry is handled.
  */
 final readonly class VerifyWebhook implements Middleware
 {
@@ -29,7 +30,7 @@ final readonly class VerifyWebhook implements Middleware
         #[\SensitiveParameter]
         private WebhookSecret $secret,
         private Clock $clock,
-        private RateLimitStore $seen,
+        private SeenSet $seen,
         private ResponseFactory $responses,
     ) {}
 
@@ -37,25 +38,38 @@ final readonly class VerifyWebhook implements Middleware
     #[\Override]
     public function process(Request $request, Handler $handler): Response
     {
+        $id = $request->getHeaderLine('webhook-id');
+        $now = $this->clock->now()->getTimestamp();
         $this->secret
             ->verify(
-                $request->getHeaderLine('webhook-id'),
+                $id,
                 $request->getHeaderLine('webhook-timestamp'),
                 $request->getHeaderLine('webhook-signature'),
                 (string) $request->getBody(),
-                $this->clock->now()->getTimestamp(),
+                $now,
             )
             ->unwrapOrElse(
                 static fn(InvalidSignature $e): never => throw new HttpException(Status::BadRequest, $e->reason),
             );
 
-        $id = $request->getHeaderLine('webhook-id');
-        $timestamp = (int) $request->getHeaderLine('webhook-timestamp');
-        if ($this->seen->hit("webhook:{$id}", $timestamp) > 1) {
-            return $this->responses->createResponse(Status::NoContent->value); // delivered twice: the first one did the work
+        // The id alone: a sender's retry keeps it, but is signed again with a new timestamp.
+        if (!$this->seen->add($id, $now)) {
+            return $this->responses->createResponse(Status::NoContent->value); // handled already
         }
 
-        return $handler->handle($request);
+        try {
+            $response = $handler->handle($request);
+        } catch (Throwable $e) {
+            $this->seen->forget($id);
+
+            throw $e;
+        }
+
+        if ($response->getStatusCode() >= 500) {
+            $this->seen->forget($id);
+        }
+
+        return $response;
     }
 
     // #endregion verify
