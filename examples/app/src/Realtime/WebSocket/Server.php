@@ -8,6 +8,7 @@ use InvalidArgumentException;
 use JsonException;
 use OverflowException;
 use RuntimeException;
+use Throwable;
 use UnexpectedValueException;
 
 /**
@@ -236,6 +237,10 @@ final class Server
             }
         } catch (UnexpectedValueException) {
             $this->closeWith($connection, CloseCode::ProtocolError); // protocol error
+        } catch (Throwable $e) {
+            // A bug, not a client error: only this connection goes, the server and its other clients carry on.
+            error_log("WebSocket connection {$connection->id} dropped: {$e}");
+            $this->drop($connection);
         }
     }
 
@@ -344,22 +349,22 @@ final class Server
         try {
             // @mago-expect analysis:mixed-assignment
             $data = $endpoint->decode($payload);
+            // Encoded once for all, and before anything is sent: JSON's 1e999 decodes to INF, which it can't encode.
+            $frame = Frame::encode($endpoint->opcode(), $endpoint->encode([
+                'from' => $connection->id,
+                'data' => $data,
+            ]));
         } catch (InvalidArgumentException|JsonException) {
             $this->closeWith($connection, CloseCode::InvalidPayload); // invalid payload data
 
             return;
         }
 
-        $this->broadcast($endpoint, ['from' => $connection->id, 'data' => $data]);
+        $this->broadcast($endpoint, $frame);
     }
 
-    /**
-     * @param array<string, mixed> $message
-     */
-    private function broadcast(Endpoint $endpoint, array $message): void
+    private function broadcast(Endpoint $endpoint, string $frame): void
     {
-        $frame = Frame::encode($endpoint->opcode(), $endpoint->encode($message)); // encoded once for all
-
         foreach ($this->connections as $peer) {
             if ($peer->endpoint === $endpoint && !$peer->closing) {
                 $this->queue($peer, $frame);

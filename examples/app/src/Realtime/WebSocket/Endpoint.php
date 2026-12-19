@@ -22,6 +22,9 @@ enum Endpoint: string
         return $this === self::Json ? Opcode::Text : Opcode::Binary;
     }
 
+    /**
+     * @throws InvalidArgumentException|JsonException for a value this format can't carry (JSON: INF)
+     */
     public function encode(mixed $value): string
     {
         return $this === self::Json ? json_encode($value, JSON_THROW_ON_ERROR) : Cbor::encode($value);
