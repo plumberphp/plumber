@@ -206,6 +206,31 @@ describe('WebSocket Server', function (): void {
         ];
     });
 
+    it('closes a JSON message it cannot send on with 1007, and serves the other clients', function (string $json): void {
+        $server = wsServer();
+        $bad = new WsClient($server, '/json');
+        $good = new WsClient($server, '/json');
+        foreach ([$bad, $good] as $client) {
+            $client->head();
+            $client->frame();
+        }
+
+        // JSON has no Infinity: these decode to INF, which json_encode() refuses.
+        $bad->send(Frame::encode(Opcode::Text, $json, mask: true));
+        [$opcode, $payload] = $bad->frame();
+        $good->send(Frame::encode(Opcode::Text, '{"n":1}', mask: true));
+
+        expect($opcode)->toBe(Opcode::Close)
+            ->and(unpack('n', $payload)[1])->toBe(1_007)
+            ->and($bad->closed())->toBeTrue()
+            ->and($good->frame())->toBe([Opcode::Text, '{"from":2,"data":{"n":1}}']);
+        $server->close();
+    })->with([
+        'a number past the float range' => ['1e999'],
+        'a negative one' => ['-1e999'],
+        'one nested in the message' => ['{"a":[1,{"b":1E400}]}'],
+    ]);
+
     it('closes a message that grows past the limit over fragments, and a data frame inside one', function (): void {
         $server = wsServer(150);
         $c = new WsClient($server, '/json');
