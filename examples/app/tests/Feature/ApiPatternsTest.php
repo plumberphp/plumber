@@ -12,13 +12,14 @@ use App\Extension\RateLimit\Store\{InMemoryRateLimitStore, PdoRateLimitStore};
 use App\Extension\Webhooks\Contract\{SeenSetInterface as SeenSet, WebhookTransportInterface as WebhookTransport};
 use App\Extension\Webhooks\Error\{DeliveryFailed, InvalidSignature};
 use App\Extension\Webhooks\Middleware\VerifyWebhook;
-use App\Extension\Webhooks\Store\{InMemorySeenSet, PdoSeenSet};
+use App\Extension\Webhooks\Store\{InMemorySeenSet, PdoSeenSet, RedisSeenSet};
 use App\Extension\Webhooks\Transport\CurlTransport;
 use App\Extension\Webhooks\ValueObject\WebhookSecret;
 use App\Extension\Webhooks\WebhookSender;
 use App\Shared\Contract\ClockInterface as Clock;
 use Plumber\{App, Database\Database, Database\Driver\Sqlite, Result\Result, Tests\Support\Requests};
 use Plumber\{Database\ValueObject\Row, Http\Factory\HttpFactory, Tests\Support\CallbackHandler};
+use Predis\Client;
 use Psr\Http\Message\ResponseInterface as Response;
 
 use function Plumber\{Result\err, Result\ok};
@@ -284,7 +285,7 @@ describe('RateLimitStore', function (): void {
     });
 });
 
-dataset('seen sets', [
+$seenSets = [
     'in memory' => [static fn(): SeenSet => new InMemorySeenSet()],
     'pdo (sqlite)' => [static function (): SeenSet {
         $db = new Database(new Sqlite());
@@ -292,7 +293,18 @@ dataset('seen sets', [
 
         return new PdoSeenSet($db);
     }],
-]);
+];
+dataset('seen sets', $seenSets);
+// Redis keeps an id for KEEP_SECONDS by its own clock, not the $now it is given: only the tests that stay inside that
+// time take it. null when there is no Redis to connect to.
+dataset('seen sets, Redis too', [...$seenSets, 'redis' => [static function (): ?SeenSet {
+    $url = getenv('REDIS_URL') ?: 'redis://127.0.0.1:56379/15';
+    $parts = parse_url($url);
+
+    return @fsockopen($parts['host'] ?? '', $parts['port'] ?? 0, timeout: 0.5) === false
+        ? null
+        : new RedisSeenSet(new Client($url), 'test:' . bin2hex(random_bytes(4)) . ':');
+}]]);
 
 describe('SeenSet', function (): void {
     it('takes each id once, until it is KEEP_SECONDS old', function (Closure $make): void {
@@ -449,6 +461,34 @@ describe('webhooks', function (): void {
             ->and(substr_count($log, 'Webhook msg_1 received'))->toBe(1)
             ->and(substr_count($log, 'Webhook msg_2 received'))->toBe(1);
     });
+
+    it('takes a message once, whichever store keeps its id: a re-signed retry and a later replay get 204', function (Closure $make): void {
+        /** @var SeenSet $seen */
+        $seen = $make() ?? $this->markTestSkipped('No Redis: docker compose -f compose.services.yaml up -d --wait');
+        $secret = WebhookSecret::fromString(EXAMPLE_WEBHOOK_SECRET);
+        $clock = new ExampleSettableClock(1_000);
+        $verify = new VerifyWebhook($secret, $clock, $seen, new HttpFactory());
+        $handler = new CallbackHandler(static fn(): Response => new HttpFactory()->createResponse(200));
+        $deliver = static fn(string $id, int $timestamp): int => $verify->process(
+            Requests::make('POST', '/webhooks/inbound', [
+                'webhook-id' => $id,
+                'webhook-timestamp' => (string) $timestamp,
+                'webhook-signature' => $secret->sign($id, $timestamp, '{}'),
+            ], '{}'),
+            $handler,
+        )->getStatusCode();
+
+        $statuses = [$deliver('msg_1', 1_000)];
+        $clock->now = 1_030;
+        $statuses[] = $deliver('msg_1', 1_030); // the sender's retry: the same id, signed again
+        $statuses[] = $deliver('msg_2', 1_030);
+        $clock->now = 1_125;
+        $statuses[] = $deliver('msg_1', 1_000); // the original replayed, inside the five minutes its signature has
+        $seen->forget('msg_1');
+        $seen->forget('msg_2');
+
+        expect($statuses)->toBe([200, 204, 200, 204]);
+    })->with('seen sets, Redis too');
 
     it('forgets a message whose handling failed, so the sender\'s retry handles it', function (Closure $fail, int $status): void {
         $secret = WebhookSecret::fromString(EXAMPLE_WEBHOOK_SECRET);

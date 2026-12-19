@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Extension\Webhooks\Store;
 
 use App\Extension\Webhooks\Contract\SeenSetInterface as SeenSet;
-use Override;
 use Predis\ClientInterface as Redis;
 
 /**
@@ -25,7 +24,7 @@ final readonly class RedisSeenSet implements SeenSet
         private string $prefix = 'example:webhook:',
     ) {}
 
-    #[Override]
+    #[\Override]
     public function add(string $id, int $now): bool
     {
         return (
@@ -39,7 +38,7 @@ final readonly class RedisSeenSet implements SeenSet
         );
     }
 
-    #[Override]
+    #[\Override]
     public function forget(string $id): void
     {
         $this->redis->del(["{$this->prefix}{$id}"]);
