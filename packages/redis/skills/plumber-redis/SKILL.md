@@ -50,4 +50,5 @@ $queue->run('mail', maxJobs: 1_000);     // then restart the process now and the
   `MULTI`, unwatches and selects the DSN's database again, in one round trip, and drops a connection it can't vouch
   for (subscribed, replies out of step). The queue worker does the same after every job. Still: open transactions
   with `$client->transaction(fn)`, never a bare `multi()`; put the database in the DSN, never `select()`; give
-  pub/sub its own client; never send `AUTH`, `HELLO` or `CLIENT` on the shared one.
+  pub/sub its own client; never send `AUTH`, `HELLO` or `CLIENT` on the shared one. `persistent=1` in the DSN
+  throws: that socket outlives the request, and a request that dies (`exit()`, a fatal error) skips the reset.
