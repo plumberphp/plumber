@@ -151,6 +151,11 @@ describe('Keyring', function (): void {
         'a short key' => [['ENCRYPTION_KEYS' => '1:' . base64_encode('short')], 'must be 32 random bytes'],
         'an id twice' => [['ENCRYPTION_KEYS' => '1:' . base64_encode(str_repeat('k', 32)) . ',1:' . base64_encode(str_repeat('j', 32))], 'appears twice'],
         'no index key' => [['ENCRYPTION_KEYS' => '1:' . base64_encode(str_repeat('k', 32))], 'BLIND_INDEX_KEY'],
+        'the index key is the encryption key' => [['ENCRYPTION_KEYS' => '1:a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=', 'BLIND_INDEX_KEY' => 'a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s='], 'a key of its own'],
+        'the index key is an older encryption key' => [['ENCRYPTION_KEYS' => '2:' . base64_encode(str_repeat('j', 32)) . ',1:a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=', 'BLIND_INDEX_KEY' => 'a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s='], 'a key of its own'],
+        // Strict base64_decode() skips whitespace and ignores the unused bits of the last character.
+        'the index key is the encryption key, spaced out' => [['ENCRYPTION_KEYS' => '1:a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=', 'BLIND_INDEX_KEY' => 'a2tra2tra2t ra2tra2tra2 tra2tra2tra2 tra2tra2s='], 'a key of its own'],
+        'the index key is the encryption key, its spare bits set' => [['ENCRYPTION_KEYS' => '1:a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2s=', 'BLIND_INDEX_KEY' => 'a2tra2tra2tra2tra2tra2tra2tra2tra2tra2tra2t='], 'a key of its own'],
     ]);
 });
 

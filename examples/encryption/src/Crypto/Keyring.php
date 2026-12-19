@@ -43,8 +43,8 @@ final readonly class Keyring
      *
      * @param array<string, string>|null $env defaults to getenv()
      *
-     * @throws InvalidArgumentException when a key is missing, malformed, not 32 bytes, or an id repeats: the app must
-     * not start without its keys.
+     * @throws InvalidArgumentException when a key is missing, malformed, not 32 bytes, an id repeats or BLIND_INDEX_KEY
+     * is one of the encryption keys: the app must not start without its keys.
      */
     public static function fromEnvironment(#[\SensitiveParameter] ?array $env = null): self
     {
@@ -65,7 +65,17 @@ final readonly class Keyring
             $keys[(int) $id] = self::key("ENCRYPTION_KEYS (id {$id})", $key);
         }
 
-        return new self($keys, self::key('BLIND_INDEX_KEY', $env['BLIND_INDEX_KEY'] ?? ''));
+        // Compared as bytes: two base64 strings can decode to the same key.
+        $indexKey = self::key('BLIND_INDEX_KEY', $env['BLIND_INDEX_KEY'] ?? '');
+        foreach ($keys as $id => $key) {
+            if (hash_equals((string) $key->getValue(), (string) $indexKey->getValue())) {
+                throw new InvalidArgumentException(
+                    "BLIND_INDEX_KEY: must be a key of its own, not encryption key {$id}.",
+                );
+            }
+        }
+
+        return new self($keys, $indexKey);
     }
 
     // #region encrypt
