@@ -172,10 +172,14 @@ cp .env.example .env                  # optional; API_KEY, USER_STORAGE, DB_*, U
 docker compose up -d --wait           # development: bind mount, classic mode, debug, installs vendor on first start
 curl localhost:8080/users
 
-# the order flow on Redis and RabbitMQ: two queue workers (orders.intake, orders.accept) start with them
+# the order flow on Redis and RabbitMQ: two queue workers (orders.intake, orders.accept) start with them. An order
+# must be signed with its marketplace's secret (WooCommerce's here), and showing one takes the API key
+export WOOCOMMERCE_WEBHOOK_SECRET=$(openssl rand -hex 32)
 REDIS_URL=redis://redis:6379/0 RABBITMQ_URL=amqp://plumber:plumber@rabbitmq:5672 docker compose --profile services up -d --build
-curl -d '{"id":301,"total":"12.00"}' -H 'Content-Type: application/json' localhost:8080/webhooks/orders/woocommerce   # 202
-curl localhost:8080/orders/woocommerce/301                                                                             # accepted
+order='{"id":301,"total":"12.00"}'
+signature=$(printf %s "$order" | openssl dgst -sha256 -hmac "$WOOCOMMERCE_WEBHOOK_SECRET" -binary | base64)
+curl -d "$order" -H 'Content-Type: application/json' -H "X-Signature: $signature" localhost:8080/webhooks/orders/woocommerce   # 202
+curl -H 'Authorization: Bearer change-me' localhost:8080/orders/woocommerce/301                                          # accepted
 # RabbitMQ management UI: http://localhost:15672 (plumber / plumber); docker compose --profile services down -v removes it all
 
 # production image: opcache, worker mode, no dev dependencies, no bind mount; needs API_KEY and DB_PASSWORD

@@ -32,6 +32,10 @@ services:
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       # Where POST /images stores images: the container's /tmp in development (compose.production.yaml: a volume).
       UPLOAD_DIR: ${UPLOAD_DIR:-/tmp}
+      # The secrets the marketplaces sign their order webhooks with. Unset: that marketplace's orders get a 401.
+      WOOCOMMERCE_WEBHOOK_SECRET: ${WOOCOMMERCE_WEBHOOK_SECRET:-}
+      TEMU_WEBHOOK_SECRET: ${TEMU_WEBHOOK_SECRET:-}
+      KAUFLAND_WEBHOOK_SECRET: ${KAUFLAND_WEBHOOK_SECRET:-}
     volumes:
       - ../..:/var/www/html
     depends_on:

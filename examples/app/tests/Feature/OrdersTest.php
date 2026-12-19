@@ -13,9 +13,39 @@ use Predis\Client;
 
 require_once __DIR__ . '/ExampleAppTest.php';
 
-function ordersWebhook(Plumber\App $app, string $marketplace, array $body): Psr\Http\Message\ResponseInterface
+/** The secrets the marketplaces sign their order webhooks with in these tests: bootstrap.php reads them. */
+const ORDERS_SECRETS = [
+    'WOOCOMMERCE_WEBHOOK_SECRET' => 'test-woocommerce-secret',
+    'TEMU_WEBHOOK_SECRET' => 'test-temu-secret',
+    'KAUFLAND_WEBHOOK_SECRET' => 'test-kaufland-secret',
+];
+
+/** The signature a marketplace sends: base64 of an HMAC-SHA256 of the raw body. */
+function ordersSign(string $body, string $secret): string
 {
-    return exampleSend($app, Requests::json('POST', "/webhooks/orders/{$marketplace}", $body));
+    return base64_encode(hash_hmac('sha256', $body, $secret, binary: true));
+}
+
+/**
+ * POSTs the order signed with its marketplace's test secret, or with $signature when given ('' sends none).
+ */
+function ordersWebhook(
+    Plumber\App $app,
+    string $marketplace,
+    array $body,
+    ?string $signature = null,
+): Psr\Http\Message\ResponseInterface {
+    $json = json_encode($body, JSON_THROW_ON_ERROR);
+    $signature ??= ordersSign($json, ORDERS_SECRETS[strtoupper($marketplace) . '_WEBHOOK_SECRET'] ?? '');
+    $headers = ['Content-Type' => 'application/json'] + ($signature === '' ? [] : ['X-Signature' => $signature]);
+
+    return exampleSend($app, Requests::make('POST', "/webhooks/orders/{$marketplace}", $headers, $json));
+}
+
+/** GET /orders/… with the API key exampleApp() sets. */
+function ordersGet(Plumber\App $app, string $path): Psr\Http\Message\ResponseInterface
+{
+    return exampleSend($app, Requests::make('GET', $path, ['Authorization' => 'Bearer ci-key']));
 }
 
 function ordersServiceUp(string $url): bool
@@ -25,9 +55,18 @@ function ordersServiceUp(string $url): bool
     return @fsockopen($parts['host'] ?? '', $parts['port'] ?? 0, timeout: 0.5) !== false;
 }
 
+beforeEach(function (): void {
+    foreach (ORDERS_SECRETS as $name => $secret) {
+        putenv("{$name}={$secret}");
+    }
+});
+
 afterEach(function (): void {
     putenv('REDIS_URL');
     putenv('RABBITMQ_URL');
+    foreach (array_keys(ORDERS_SECRETS) as $name) {
+        putenv($name);
+    }
 });
 
 describe('order intake, inline (no RABBITMQ_URL)', function (): void {
@@ -37,7 +76,7 @@ describe('order intake, inline (no RABBITMQ_URL)', function (): void {
         $response = ordersWebhook($app, 'woocommerce', ['id' => 301, 'total' => '12.00']);
 
         expect($response->getStatusCode())->toBe(202);
-        expect(Requests::decode(exampleSend($app, Requests::make('GET', '/orders/woocommerce/301'))))
+        expect(Requests::decode(ordersGet($app, '/orders/woocommerce/301')))
             ->toBe(['marketplace' => 'woocommerce', 'id' => '301', 'total' => 12.0, 'status' => 'accepted']);
     });
 
@@ -45,7 +84,7 @@ describe('order intake, inline (no RABBITMQ_URL)', function (): void {
         $app = exampleApp();
         ordersWebhook($app, $marketplace, $body);
 
-        expect(Requests::decode(exampleSend($app, Requests::make('GET', "/orders/{$marketplace}/{$id}"))))
+        expect(Requests::decode(ordersGet($app, "/orders/{$marketplace}/{$id}")))
             ->toMatchArray(['id' => $id, 'total' => $total]);
     })->with([
         'temu' => ['temu', ['parent_order_sn' => 'PO-1', 'amount' => '19.90'], 'PO-1', 19.9],
@@ -60,12 +99,67 @@ describe('order intake, inline (no RABBITMQ_URL)', function (): void {
             ->and(ordersWebhook($app, 'woocommerce', $body)->getStatusCode())->toBe(202);
     });
 
-    it('answers 404 for an unknown marketplace or order, and 422 for a payload missing its fields', function (): void {
+    it('answers 401 for an unknown marketplace (no secret), 404 for an unknown order, and 422 for a payload missing its fields', function (): void {
         $app = exampleApp();
 
-        expect(ordersWebhook($app, 'amazon', ['id' => 1])->getStatusCode())->toBe(404)
-            ->and(exampleSend($app, Requests::make('GET', '/orders/temu/nope'))->getStatusCode())->toBe(404)
+        expect(ordersWebhook($app, 'amazon', ['id' => 1])->getStatusCode())->toBe(401)
+            ->and(ordersGet($app, '/orders/temu/nope')->getStatusCode())->toBe(404)
             ->and(ordersWebhook($app, 'temu', ['amount' => '1'])->getStatusCode())->toBe(422);
+    });
+});
+
+describe('order webhook signatures', function (): void {
+    it('refuses an order the marketplace did not sign, and stores nothing', function (Closure $signature): void {
+        $app = exampleApp();
+        $body = ['id' => 302, 'total' => '0.01'];
+
+        expect(ordersWebhook($app, 'woocommerce', $body, $signature(json_encode($body)))->getStatusCode())->toBe(401)
+            ->and(ordersGet($app, '/orders/woocommerce/302')->getStatusCode())->toBe(404);
+    })->with([
+        'unsigned' => [static fn(string $json): string => ''],
+        'signed with another secret' => [static fn(string $json): string => ordersSign($json, 'guessed')],
+        'signed with another marketplace\'s secret' => [
+            static fn(string $json): string => ordersSign($json, ORDERS_SECRETS['TEMU_WEBHOOK_SECRET']),
+        ],
+        'signed over other bytes of the same JSON' => [
+            static fn(string $json): string => ordersSign(" {$json}", ORDERS_SECRETS['WOOCOMMERCE_WEBHOOK_SECRET']),
+        ],
+        'the right HMAC, hex-encoded' => [
+            static fn(string $json): string => hash_hmac('sha256', $json, ORDERS_SECRETS['WOOCOMMERCE_WEBHOOK_SECRET']),
+        ],
+        'signed with an empty key' => [static fn(string $json): string => ordersSign($json, '')],
+    ]);
+
+    it('keeps the signed order when a forged one for the same id comes first', function (): void {
+        $app = exampleApp();
+
+        $forged = ordersWebhook($app, 'woocommerce', ['id' => 303, 'total' => '0.01'], signature: '');
+        $genuine = ordersWebhook($app, 'woocommerce', ['id' => 303, 'total' => '99.00']);
+
+        expect([$forged->getStatusCode(), $genuine->getStatusCode()])->toBe([401, 202])
+            ->and(Requests::decode(ordersGet($app, '/orders/woocommerce/303')))->toMatchArray(['total' => 99.0]);
+    });
+
+    it('refuses every order for a marketplace without a secret, even one signed with an empty key', function (): void {
+        putenv('TEMU_WEBHOOK_SECRET');
+        $app = exampleApp();
+        $body = ['parent_order_sn' => 'PO-2', 'amount' => '1.00'];
+
+        expect(ordersWebhook($app, 'temu', $body, ordersSign(json_encode($body), ''))->getStatusCode())->toBe(401)
+            ->and(ordersWebhook($app, 'temu', $body, signature: '')->getStatusCode())->toBe(401)
+            ->and(ordersGet($app, '/orders/temu/PO-2')->getStatusCode())->toBe(404);
+    });
+
+    it('shows an order only to an API key holder', function (): void {
+        $app = exampleApp();
+        ordersWebhook($app, 'woocommerce', ['id' => 304, 'total' => '5.00']);
+        $show = static fn(array $headers): int => exampleSend(
+            $app,
+            Requests::make('GET', '/orders/woocommerce/304', $headers),
+        )->getStatusCode();
+
+        expect([$show([]), $show(['Authorization' => 'Bearer wrong']), $show(['Authorization' => 'Bearer ci-key'])])
+            ->toBe([401, 401, 200]);
     });
 });
 
@@ -128,7 +222,7 @@ describe('with Redis', function (): void {
         $app = exampleApp();
 
         expect(ordersWebhook($app, 'woocommerce', ['id' => 777, 'total' => '1.00'])->getStatusCode())->toBe(202)
-            ->and(Requests::decode(exampleSend($app, Requests::make('GET', '/orders/woocommerce/777')))['status'])->toBe('accepted');
+            ->and(Requests::decode(ordersGet($app, '/orders/woocommerce/777'))['status'])->toBe('accepted');
         $this->redis->del(['example:order:woocommerce:777']);
     });
 });
@@ -159,11 +253,11 @@ describe('with RabbitMQ', function (): void {
 
         expect($response->getStatusCode())->toBe(202)
             // Nothing happened yet: the order is not even stored.
-            ->and(exampleSend($this->app, Requests::make('GET', "/orders/woocommerce/{$this->external}"))->getStatusCode())->toBe(404)
+            ->and(ordersGet($this->app, "/orders/woocommerce/{$this->external}")->getStatusCode())->toBe(404)
             ->and($worker->run('orders.intake', maxJobs: 1, idle: 3.0))->toBe(1)
-            ->and(Requests::decode(exampleSend($this->app, Requests::make('GET', "/orders/woocommerce/{$this->external}")))['status'])->toBe('received')
+            ->and(Requests::decode(ordersGet($this->app, "/orders/woocommerce/{$this->external}"))['status'])->toBe('received')
             ->and($worker->run('orders.accept', maxJobs: 1, idle: 3.0))->toBe(1)
-            ->and(Requests::decode(exampleSend($this->app, Requests::make('GET', "/orders/woocommerce/{$this->external}")))['status'])->toBe('accepted');
+            ->and(Requests::decode(ordersGet($this->app, "/orders/woocommerce/{$this->external}"))['status'])->toBe('accepted');
     });
 
     it('parks a payload it cannot read, and goes on with the next order', function (): void {
@@ -173,6 +267,6 @@ describe('with RabbitMQ', function (): void {
 
         // Five attempts for the bad one (the RetryPolicy in bootstrap.php), with a 2 s backoff: only the good one is taken here.
         expect($worker->run('orders.intake', maxJobs: 2, idle: 3.0))->toBeGreaterThanOrEqual(2)
-            ->and(exampleSend($this->app, Requests::make('GET', "/orders/woocommerce/{$this->external}"))->getStatusCode())->toBe(200);
+            ->and(ordersGet($this->app, "/orders/woocommerce/{$this->external}")->getStatusCode())->toBe(200);
     });
 });

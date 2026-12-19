@@ -25,6 +25,8 @@ both stages in the request, so the example needs no broker:
 
 <<< @/examples/app/bootstrap.php#queues{php}
 
+- Only orders their marketplace signed get in: `VerifyOrderSignature` checks an HMAC of the raw body with that
+  marketplace's secret, so nobody else can place an order or take an order id first. `GET /orders/…` needs an API key.
 - Delivery is at least once: a job can run twice, so every stage is idempotent.
 - One queue worker per queue (`php bin/queue-worker.php orders.intake`, then `orders.accept`): the stages scale and
   fail apart. A job that keeps failing is parked in `<queue>.failed`, and the jobs behind it go on.
