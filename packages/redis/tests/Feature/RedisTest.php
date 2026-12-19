@@ -49,3 +49,50 @@ it('caches through the app', function (): void {
     expect($cache->get('app-test'))->toBe(['ok' => true]);
     $cache->delete('app-test');
 });
+
+it('keeps a queue and a cache that the app bound before extend()', function (): void {
+    $app = TestApp::make();
+    $client = new Predis\Client('redis://127.0.0.1:1/0');
+    $queue = new Queue($client, $app->container, new Psr\Log\NullLogger(), prefix: 'mine:');
+    $cache = new Cache($client, 'mine:');
+    $app->container->instance(Queue::class, $queue);
+    $app->container->instance(CacheInterface::class, $cache);
+    $app->extend(new Redis());
+
+    expect($app->container->get(Queue::class))->toBe($queue)
+        ->and($app->container->get(CacheInterface::class))->toBe($cache);
+});
+
+it('writes the cache and the queue under the prefix it is given', function (): void {
+    $client = redisTestClient() ?? $this->markTestSkipped(
+        'No Redis: docker compose -f compose.services.yaml up -d --wait',
+    );
+    $prefix = 'test:' . bin2hex(random_bytes(4)) . ':';
+    $app = TestApp::make();
+    $app->container->instance(ClientInterface::class, $client);
+    $app->extend(new Redis(prefix: $prefix));
+
+    try {
+        $app->container->get(CacheInterface::class)->set('k', 1);
+        $app->container->get(Queue::class)->dispatch(RedisPrefixJob::class);
+
+        expect($client->exists("{$prefix}cache:k"))->toBe(1)
+            ->and($client->llen("{$prefix}queue:default"))->toBe(1);
+    } finally {
+        $keys = $client->keys("{$prefix}*");
+        $keys === [] || $client->del($keys);
+    }
+});
+
+it('never shows the DSN, which may hold the password, when dumped or serialized', function (): void {
+    $redis = new Redis('redis://:hunter2@redis:6379/0');
+
+    expect(print_r($redis, true))->not->toContain('hunter2')
+        ->and(var_export($redis, true))->not->toContain('hunter2')
+        ->and(fn() => serialize($redis))->toThrow(Exception::class);
+});
+
+final class RedisPrefixJob implements Plumber\Contract\JobInterface
+{
+    public function __invoke(array $payload): void {}
+}
