@@ -45,6 +45,8 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/split.yml
+    # Passed by name even once the keys are secrets of the release environment: a called workflow gets a secret only if
+    # its caller passes it, and split.yml's job, which names that environment, then receives the environment's value.
     secrets:
       SPLIT_KEY_CODEGEN: ${{ secrets.SPLIT_KEY_CODEGEN }}
       SPLIT_KEY_CORE: ${{ secrets.SPLIT_KEY_CORE }}

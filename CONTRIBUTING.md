@@ -34,7 +34,7 @@ pnpm bench                            # measure, never hand-type benchmark numbe
   the database TLS tests against Docker servers.
 - `docker.yml` builds the production image and starts it hardened (read-only, no capabilities) when anything in
   `examples/` or a package's source changes.
-- `split.yml` pushes each `packages/<name>` to its read-only repository `plumberphp/<name>` (the branch once `tests.yml` passed on a push to `main`, tags on `v*`); `examples/starter` goes to `plumberphp/starter` the same way.
+- `split.yml` pushes each `packages/<name>` to its read-only repository `plumberphp/<name>` (the branch once `tests.yml` passed on a push to `main`, tags on `v*`); `examples/starter` goes to `plumberphp/starter` the same way. Each split's deploy key (`SPLIT_KEY_<NAME>`) belongs to the `release` environment, which only `main` and `v*` tags may deploy to, not to the repository, whose secrets a workflow on any branch can read.
 - `release.yml` runs when a `v*` tag is pushed: the tagged commit must be on `main` and its minor must match the packages' branch alias (`bin/check-versions.php --tag`), every job of `tests.yml` runs again, then the tag goes to every split, then a GitHub release (notes from the conventional commits, `bin/release-notes.php`) and, for a stable tag, the docs site, built from that tag.
 - `docs.yml` builds the docs site on pushes to `main` and on pull requests, and deploys it only when `release.yml` asks: the site documents the latest stable release, so a docs fix ships in a patch release.
 - Packagist reads tags from GitHub, so there is no publish step.
