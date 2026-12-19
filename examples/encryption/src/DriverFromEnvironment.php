@@ -23,13 +23,14 @@ final class DriverFromEnvironment
     {
         $env ??= getenv();
 
-        return match ($env['DB_DRIVER'] ?? 'sqlite') {
-            'sqlite' => new Sqlite(
-                ($env['DB_PATH'] ?? '') !== '' ? $env['DB_PATH'] : throw new InvalidArgumentException('Set DB_PATH.'),
-                [PDO::ATTR_TIMEOUT => 5], // a write waits up to 5 s for another worker's
-            ),
-            'mysql' => MySql::fromEnvironment($env)->expect('DB_* settings for MySQL or MariaDB'),
-            'pgsql' => Postgres::fromEnvironment($env)->expect('DB_* settings for PostgreSQL'),
+        return match (
+            $env['DB_DRIVER']
+            ?? 'sqlite'
+        ) {
+            // a write waits up to 5 s for another worker's
+            'sqlite' => new Sqlite(Sqlite::fromEnvironment($env)->path, [PDO::ATTR_TIMEOUT => 5]),
+            'mysql' => MySql::fromEnvironment($env),
+            'pgsql' => Postgres::fromEnvironment($env),
             default => throw new InvalidArgumentException('DB_DRIVER must be sqlite, mysql or pgsql.'),
         };
     }

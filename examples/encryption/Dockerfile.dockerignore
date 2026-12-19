@@ -1,0 +1,16 @@
+# The build context is the repository root: only packages/ and this example reach the image.
+*
+!packages
+!examples/encryption
+**/.git
+**/.env
+**/.env.*
+**/vendor
+**/.DS_Store
+packages/*/tests
+packages/*/docs
+packages/*/skills
+examples/encryption/tests
+examples/encryption/compose.yaml
+examples/encryption/Dockerfile*
+examples/encryption/README.md

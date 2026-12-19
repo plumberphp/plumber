@@ -7,6 +7,10 @@ with `bin/rotate-keys.php`. The same code runs on SQLite, MySQL, MariaDB and Pos
 
 The walkthrough, the reasons behind each choice and the rotation steps: <https://plumberphp.dev/database/encryption>.
 
+It installs `plumberphp/*` from this repository's `packages/` (a Composer path repository), so it runs what the
+checkout holds; `docker compose` builds from the repository root for the same reason. In your own project, require
+the packages from Packagist instead.
+
 ```sh
 cp .env.example .env                                  # then fill it in
 docker compose --profile postgres up --build --wait   # or sqlite (:8081), mysql (:8082), mariadb (:8083); postgres is :8084

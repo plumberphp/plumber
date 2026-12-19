@@ -149,6 +149,7 @@ final class ChunkedBody implements StreamInterface
         return $key === null ? [] : null;
     }
 
+    // #region pull
     private function pull(): void
     {
         if ($this->started) {
@@ -176,4 +177,6 @@ final class ChunkedBody implements StreamInterface
 
         flush();
     }
+
+    // #endregion pull
 }

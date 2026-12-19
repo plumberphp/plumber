@@ -14,6 +14,7 @@ use Plumber\App;
 use Plumber\Container\Container;
 use Plumber\Database\Contract\DatabaseInterface;
 use Plumber\Database\Database;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Responder;
 use Plumber\Middleware\JsonBodyParser;
@@ -40,7 +41,7 @@ $app->middleware(JsonBodyParser::class);
 $app->middleware(static function (Request $request, Handler $next) use ($apiKey): Response {
     $allowed = $apiKey !== '' && hash_equals("Bearer {$apiKey}", $request->getHeaderLine('authorization'));
     if (!$allowed && $request->getUri()->getPath() !== '/up') {
-        throw new HttpException(401, headers: ['www-authenticate' => 'Bearer']);
+        throw new HttpException(Status::Unauthorized, headers: ['www-authenticate' => 'Bearer']);
     }
 
     return $next->handle($request);
@@ -63,10 +64,10 @@ $app->post('/temu/orders', static fn(
 ): Response => NewOrder::fromTemu($request->getParsedBody())
     ->andThen($orders->store(...))
     ->match(
-        ok: static fn(int $id): Response => $respond->json(['id' => $id], 201),
+        ok: static fn(int $id): Response => $respond->json(['id' => $id], Status::Created),
         err: static fn(InvalidOrder|AlreadyStored $e): Response => (
             $e instanceof InvalidOrder
-                ? $respond->json(['errors' => $e->errors], 422)
+                ? $respond->json(['errors' => $e->errors], Status::UnprocessableContent)
                 : $respond->json(['id' => $e->id])
         ),
     ));
@@ -75,7 +76,7 @@ $app->get('/orders/{id:\d+}', static fn(int $id, MarketplaceOrders $orders, Resp
     ->find($id)
     ->match(ok: $respond->json(...), err: static fn(OrderNotFound $e): Response => $respond->json([
         'error' => "Order {$e->id} not found.",
-    ], 404)));
+    ], Status::NotFound)));
 
 // Every order of one buyer, e.g. for a data subject access request: GET /orders?email=ada@example.com
 $app->get(
@@ -84,7 +85,7 @@ $app->get(
         // @mago-expect analysis:mixed-assignment
         $email = $request->getQueryParams()['email'] ?? null;
         if (!is_string($email) || trim($email) === '') {
-            throw new HttpException(422, 'The email query parameter is required.');
+            throw new HttpException(Status::UnprocessableContent, 'The email query parameter is required.');
         }
 
         return $orders->findByBuyerEmail($email);
