@@ -90,13 +90,13 @@ $container->set(OrderIntake::class, static fn(Container $c): OrderIntake => $rab
     ? $c->make(QueuedOrderIntake::class)
     : $c->make(InlineOrderIntake::class));
 // Configuration can't be autowired, so this middleware and this controller get explicit factories. UPLOAD_DIR is where
-// uploaded images go, outside the web root (default: the system's directory for temporary files).
+// uploaded images go: outside the web root, on a disk that keeps them. Unset, POST /images fails, naming it.
 $container->set(RequireApiKey::class, static fn(): RequireApiKey => new RequireApiKey((string) getenv('API_KEY')));
 $uploads = (string) getenv('UPLOAD_DIR');
 $container->set(
     ImageController::class,
     static fn(Container $c): ImageController => new ImageController(
-        $uploads === '' ? sys_get_temp_dir() : $uploads,
+        $uploads !== '' ? $uploads : throw new RuntimeException('Set UPLOAD_DIR to a directory for uploaded images.'),
         $c->make(Responder::class),
     ),
 );
