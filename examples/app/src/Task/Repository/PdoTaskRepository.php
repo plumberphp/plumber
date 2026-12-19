@@ -279,7 +279,7 @@ final readonly class PdoTaskRepository implements TaskRepository
                     WHERE 1=1
                       AND seq <= :cutoff
                     SQL,
-                ['cutoff' => (int) $db->lastInsertId() - $this->keep],
+                ['cutoff' => $db->lastInsertId() - $this->keep],
             )
             ->expect('Deleting rows has no constraints to violate.');
     }

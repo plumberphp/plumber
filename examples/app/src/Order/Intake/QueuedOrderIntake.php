@@ -15,6 +15,7 @@ final readonly class QueuedOrderIntake implements OrderIntake
         private Jobs $jobs,
     ) {}
 
+    // #region accept
     #[Override]
     public function accept(Marketplace $marketplace, array $raw): void
     {
@@ -24,4 +25,6 @@ final readonly class QueuedOrderIntake implements OrderIntake
             IntakeOrder::QUEUE,
         );
     }
+
+    // #endregion accept
 }

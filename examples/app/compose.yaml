@@ -26,6 +26,9 @@ services:
       # docker compose --profile services up   (see the README of the example: orders, rate limits)
       REDIS_URL: ${REDIS_URL:-}
       RABBITMQ_URL: ${RABBITMQ_URL:-}
+      # Optional: the browser origins allowed to read responses (comma separated), and where uploaded images go.
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+      UPLOAD_DIR: ${UPLOAD_DIR:-}
     volumes:
       - ../..:/var/www/html
     depends_on:
@@ -70,7 +73,7 @@ services:
         WITH_SPX: "false"
     profiles: [services]
     restart: unless-stopped
-    entrypoint: ["php", "examples/app/bin/worker.php"]
+    entrypoint: ["php", "examples/app/bin/queue-worker.php"]
     command: ["orders.intake"]
     environment:
       USER_STORAGE: ${USER_STORAGE:-pdo}

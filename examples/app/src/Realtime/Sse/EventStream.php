@@ -61,6 +61,7 @@ final class EventStream implements Stream
         return $out . "\n";
     }
 
+    // #region read
     private static function flushOutput(): void
     {
         if (ob_get_level() > 0) {
@@ -89,6 +90,8 @@ final class EventStream implements Stream
 
         return $this->events->valid() ? self::format($this->events->current()) : '';
     }
+
+    // #endregion read
 
     #[\Override]
     public function eof(): bool

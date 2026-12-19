@@ -15,6 +15,7 @@ final readonly class NewUser
         public string $email,
     ) {}
 
+    // #region validate
     /**
      * Trims, then validates with Respect\Validation (see Validation::check()): one message per wrong field. Fields
      * other than name and email are ignored.
@@ -44,4 +45,6 @@ final readonly class NewUser
                 v::regex('/^\P{C}*$/u'),
             )))->key('email', v::named('Email', v::stringType()->email()));
     }
+
+    // #endregion validate
 }

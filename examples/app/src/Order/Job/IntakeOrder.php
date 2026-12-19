@@ -10,6 +10,7 @@ use App\{
     Order\Enum\Marketplace,
     Order\Enum\OrderStatus
 };
+use Plumber\Contract\JobInterface;
 use Plumber\RabbitMq\Jobs;
 
 /**
@@ -17,7 +18,7 @@ use Plumber\RabbitMq\Jobs;
  * no-op unless the first run never reached acceptance), then hand it to acceptance. A payload that cannot be normalized throws: the worker retries it, then parks
  * it in `orders.intake.failed`, and the orders behind it flow on.
  */
-final readonly class IntakeOrder
+final readonly class IntakeOrder implements JobInterface
 {
     public const string QUEUE = 'orders.intake';
 
@@ -26,11 +27,11 @@ final readonly class IntakeOrder
         private Jobs $jobs,
     ) {}
 
-    /**
-     * @param array{marketplace: string, raw: array<string, mixed>} $payload
-     */
+    // #region intake
+    #[\Override]
     public function __invoke(array $payload): void
     {
+        /** @var array{marketplace: string, raw: array<string, mixed>} $payload as QueuedOrderIntake dispatches it */
         $marketplace = Marketplace::from($payload['marketplace']);
         $data = $marketplace->normalize($payload['raw']);
 
@@ -45,4 +46,6 @@ final readonly class IntakeOrder
 
         $this->jobs->dispatch(AcceptOrder::class, ['marketplace' => $marketplace->value] + $data, AcceptOrder::QUEUE);
     }
+
+    // #endregion intake
 }

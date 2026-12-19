@@ -37,6 +37,7 @@ final readonly class UserLifecycle
         $this->definition = self::definition();
     }
 
+    // #region definition
     public static function definition(): Definition
     {
         return Definition::builder()
@@ -54,6 +55,9 @@ final readonly class UserLifecycle
             ->build();
     }
 
+    // #endregion definition
+
+    // #region apply
     /**
      * @param array<string, mixed> $payload what the guards read (a suspension's reason)
      *
@@ -96,4 +100,6 @@ final readonly class UserLifecycle
             ),
         );
     }
+
+    // #endregion apply
 }

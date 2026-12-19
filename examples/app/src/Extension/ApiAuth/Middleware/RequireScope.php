@@ -6,7 +6,7 @@ namespace App\Extension\ApiAuth\Middleware;
 
 use App\Extension\ApiAuth\ValueObject\Principal;
 use LogicException;
-use Plumber\{Http\Enum\Method, Http\Exception\HttpException};
+use Plumber\{Http\Enum\Method, Http\Enum\Status, Http\Exception\HttpException};
 use Psr\Http\Message\{ResponseInterface as Response, ServerRequestInterface as Request};
 use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface as Handler};
 
@@ -28,22 +28,23 @@ final readonly class RequireScope implements Middleware
         private string $write,
     ) {}
 
+    // #region scope
     #[\Override]
     public function process(Request $request, Handler $handler): Response
     {
-        // @mago-expect analysis:mixed-assignment
-        $principal = $request->getAttribute(Principal::class);
-        if (!$principal instanceof Principal) {
-            throw new LogicException('RequireScope needs Authenticate to run first, on the route or its group.');
-        }
+        $principal = Principal::of($request) ?? throw new LogicException(
+            'RequireScope needs Authenticate to run first, on the route or its group.',
+        );
 
         $scope = in_array($request->getMethod(), self::SAFE, strict: true) ? $this->read : $this->write;
         if (!$principal->can($scope)) {
-            throw new HttpException(403, "This API key lacks the {$scope} scope.", [
+            throw new HttpException(Status::Forbidden, "This API key lacks the {$scope} scope.", [
                 'WWW-Authenticate' => "Bearer realm=\"api\", error=\"insufficient_scope\", scope=\"{$scope}\"",
             ]);
         }
 
         return $handler->handle($request);
     }
+
+    // #endregion scope
 }

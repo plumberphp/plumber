@@ -4,8 +4,8 @@
 /**
  * Queue worker: runs the jobs of one queue, in its own process (the compose `worker-*` services).
  *
- *   php bin/worker.php orders.intake
- *   php bin/worker.php orders.accept
+ *   php bin/queue-worker.php orders.intake
+ *   php bin/queue-worker.php orders.accept
  *
  * Needs RABBITMQ_URL. Exits after 1000 jobs, or when idle for a minute; the container restarts it, which bounds
  * its memory. Two queues, two processes: they scale and fail apart.
@@ -21,7 +21,7 @@ assert($app instanceof Plumber\App);
 
 $queue = $argv[1] ?? '';
 if ($queue === '' || getenv('RABBITMQ_URL') === false) {
-    fwrite(STDERR, "Usage: RABBITMQ_URL=amqp://... php bin/worker.php <queue>\n");
+    fwrite(STDERR, "Usage: RABBITMQ_URL=amqp://... php bin/queue-worker.php <queue>\n");
     exit(2);
 }
 

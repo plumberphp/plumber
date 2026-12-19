@@ -7,6 +7,7 @@ namespace App\Extension\RateLimit\Middleware;
 use App\Extension\ApiAuth\ValueObject\Principal;
 use App\Extension\RateLimit\Contract\RateLimitStoreInterface as RateLimitStore;
 use App\Shared\Contract\ClockInterface as Clock;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use Psr\Http\Message\{ResponseInterface as Response, ServerRequestInterface as Request};
 use Psr\Http\Server\{MiddlewareInterface as Middleware, RequestHandlerInterface as Handler};
@@ -30,6 +31,7 @@ final readonly class Throttle implements Middleware
         private string $scope = '',
     ) {}
 
+    // #region process
     #[\Override]
     public function process(Request $request, Handler $handler): Response
     {
@@ -44,7 +46,7 @@ final readonly class Throttle implements Middleware
         ];
 
         if ($hits > $this->limit) {
-            throw new HttpException(429, "Rate limit reached: retry in {$reset} seconds.", [
+            throw new HttpException(Status::TooManyRequests, "Rate limit reached: retry in {$reset} seconds.", [
                 ...$headers,
                 'Retry-After' => (string) $reset,
             ]);
@@ -58,11 +60,12 @@ final readonly class Throttle implements Middleware
         return $response;
     }
 
+    // #endregion process
+
     private function bucket(Request $request): string
     {
-        // @mago-expect analysis:mixed-assignment
-        $principal = $request->getAttribute(Principal::class);
-        if ($principal instanceof Principal) {
+        $principal = Principal::of($request);
+        if ($principal !== null) {
             return "{$this->scope}key:{$principal->name}";
         }
 

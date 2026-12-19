@@ -19,6 +19,7 @@ final readonly class DatabaseCheck implements HealthCheck
         private Database $db,
     ) {}
 
+    // #region check
     #[\Override]
     #[\NoDiscard]
     public function check(): Result
@@ -29,8 +30,10 @@ final readonly class DatabaseCheck implements HealthCheck
                 ->map(static fn(): null => null)
                 ->mapErr(static fn(): CheckFailed => new CheckFailed('SELECT 1 returned no row.'));
         } catch (PDOException) {
-            // The message names the host and the user: logged by the driver, not sent to whoever asked.
+            // The driver's message names the host and the user: it stays out of the answer.
             return err(new CheckFailed('The database is unreachable.'));
         }
     }
+
+    // #endregion check
 }

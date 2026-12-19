@@ -11,6 +11,7 @@ use App\User\Entity\User;
 use App\User\Error\{EmailTaken, UserNotFound};
 use App\User\UseCase\RegisterUser;
 use Plumber\Http\Enum\Method;
+use Plumber\Http\Enum\Status;
 use Plumber\Http\Exception\HttpException;
 use Plumber\Http\Responder;
 use Plumber\Routing\Attribute\Route;
@@ -43,7 +44,7 @@ final readonly class UserController
         $after = $request->getQueryParams()['after'] ?? '0';
         $after = is_string($after) ? filter_var($after, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) : false;
         if ($after === false) {
-            throw new HttpException(400, 'The after parameter must be a non-negative integer.');
+            throw new HttpException(Status::BadRequest, 'The after parameter must be a non-negative integer.');
         }
 
         $users = $this->users->page($after, self::PAGE_SIZE);
@@ -61,10 +62,14 @@ final readonly class UserController
         return $this->users
             ->find($id)
             ->unwrapOrElse(
-                static fn(UserNotFound $e): never => throw new HttpException(404, "User {$e->id} not found."),
+                static fn(UserNotFound $e): never => throw new HttpException(
+                    Status::NotFound,
+                    "User {$e->id} not found.",
+                ),
             );
     }
 
+    // #region store
     /**
      * The use case is injected per call (method injection) next to the request.
      */
@@ -76,15 +81,21 @@ final readonly class UserController
         return NewUser::fromInput(is_array($input) ? $input : [])
             ->andThen($register)
             ->match(
-                ok: fn(User $user): Response => $this->respond->json($user, 201, [
+                ok: fn(User $user): Response => $this->respond->json($user, Status::Created, [
                     'location' => $this->router->url('users.show', ['id' => $user->id]),
                 ]),
                 err: fn(InvalidInput|EmailTaken $error): Response => match (true) {
-                    $error instanceof InvalidInput => $this->respond->json(['errors' => $error->errors], 422),
-                    default => $this->respond->json(['error' => "{$error->email} is already registered."], 409),
+                    $error instanceof InvalidInput => $this->respond->json([
+                        'errors' => $error->errors,
+                    ], Status::UnprocessableContent),
+                    default => $this->respond->json([
+                        'error' => "{$error->email} is already registered.",
+                    ], Status::Conflict),
                 },
             );
     }
+
+    // #endregion store
 
     /**
      * Registered in bootstrap.php inside an API-key protected group, not by attribute.
@@ -95,7 +106,10 @@ final readonly class UserController
             ->remove($id)
             ->match(
                 ok: fn(): Response => $this->respond->noContent(),
-                err: static fn(UserNotFound $e): never => throw new HttpException(404, "User {$e->id} not found."),
+                err: static fn(UserNotFound $e): never => throw new HttpException(
+                    Status::NotFound,
+                    "User {$e->id} not found.",
+                ),
             );
     }
 }

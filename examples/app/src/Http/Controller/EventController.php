@@ -17,6 +17,7 @@ use Psr\{Http\Message\ResponseInterface, Http\Message\ServerRequestInterface as 
 
 final readonly class EventController
 {
+    // #region stream
     /**
      * Server-Sent Events: one `tick` per second, `?count=` of them (default 10, at most 60). A browser's
      * EventSource reconnects on its own and sends Last-Event-ID, so the count resumes where it stopped.
@@ -39,6 +40,8 @@ final readonly class EventController
             body: new EventStream($this->ticks($clock, $last + 1, $count)),
         );
     }
+
+    // #endregion stream
 
     /**
      * @return Generator<int, array{data: array{tick: int, time: string|int}, event: string, id: int}>

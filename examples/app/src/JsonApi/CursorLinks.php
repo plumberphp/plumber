@@ -16,6 +16,7 @@ final readonly class CursorLinks
         private Router $router,
     ) {}
 
+    // #region links
     /**
      * @param Page<mixed> $page
      *
@@ -36,4 +37,6 @@ final readonly class CursorLinks
                 : $this->router->url($route, [...$size, 'page[after]' => $page->nextCursor]),
         ];
     }
+
+    // #endregion links
 }

@@ -24,6 +24,7 @@ final readonly class WebhookSender
         private string $url,
     ) {}
 
+    // #region send
     /**
      * @param array<string, mixed> $data
      *
@@ -50,4 +51,6 @@ final readonly class WebhookSender
             $body,
         );
     }
+
+    // #endregion send
 }

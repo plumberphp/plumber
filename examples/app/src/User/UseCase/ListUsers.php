@@ -17,6 +17,7 @@ final readonly class ListUsers
         private UserRepository $users,
     ) {}
 
+    // #region page
     /**
      * @return Page<User>
      */
@@ -53,4 +54,6 @@ final readonly class ListUsers
             $hasNext && $users !== [] ? $users[array_key_last($users)]->id : null,
         );
     }
+
+    // #endregion page
 }

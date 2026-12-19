@@ -8,6 +8,7 @@ use App\{
     Extension\Webhooks\Contract\WebhookTransportInterface as WebhookTransport,
     Extension\Webhooks\Error\DeliveryFailed
 };
+use Plumber\Http\Enum\Method;
 use Plumber\Result\Result;
 
 use function Plumber\{Result\err, Result\ok};
@@ -32,7 +33,7 @@ final readonly class StreamTransport implements WebhookTransport
         }
 
         $context = stream_context_create(['http' => [
-            'method' => 'POST',
+            'method' => Method::Post->value,
             'header' => $lines,
             'content' => $body,
             'timeout' => $this->timeout,

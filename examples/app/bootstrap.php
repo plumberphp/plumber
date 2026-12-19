@@ -20,13 +20,14 @@ use App\Generated\User;
 use App\Http\Controller\{
     EventController,
     HomeController,
+    ImageController,
     OrderController,
     PageController,
     TaskController,
     UserController,
     UserResourceController
 };
-use App\Http\Middleware\{RequestId, RequireApiKey};
+use App\Http\Middleware\{Cors, RequestId, RequireApiKey, ResetDatabase};
 use App\JsonApi\JsonApiMiddleware;
 use App\Order\Contract\{OrderIntakeInterface as OrderIntake, OrderRepositoryInterface as OrderRepository};
 use App\Order\Event\OrderAccepted;
@@ -45,13 +46,15 @@ use Plumber\Container\Container;
 use Plumber\Database\Contract\DatabaseInterface;
 use Plumber\Database\Database;
 use Plumber\Database\Driver\MySql;
-use Plumber\Database\Error\{InvalidSetting, MissingSetting};
 use Plumber\Events\Events;
+use Plumber\Http\Responder;
 use Plumber\Middleware\JsonBodyParser;
 use Plumber\RabbitMq\{EventPublisher, RabbitMq};
 use Plumber\Redis\Redis;
 use Plumber\Routing\Router;
+use Plumber\ValueObject\RetryPolicy;
 use Predis\ClientInterface as Client;
+use Psr\Http\Message\ResponseFactoryInterface as ResponseFactory;
 use Psr\SimpleCache\CacheInterface as Cache;
 
 require __DIR__ . '/vendor/autoload.php';
@@ -63,16 +66,12 @@ $container = new Container();
 // USER_STORAGE=memory (tests, a quick try) keeps everything in the worker; anything else needs the database.
 $memory = getenv('USER_STORAGE') === 'memory';
 
-$container->set(
-    DatabaseInterface::class,
-    static fn(): DatabaseInterface => new Database(MySql::fromEnvironment()->unwrapOrElse(
-        static fn(MissingSetting|InvalidSetting $e): never => throw new LogicException($e->message),
-    )),
-);
+// A missing or unusable DB_* variable throws when the database is first asked for, naming it.
+$container->set(DatabaseInterface::class, static fn(): DatabaseInterface => new Database(MySql::fromEnvironment()));
 $container->set(Clock::class, static fn(): Clock => new SystemClock());
 // REDIS_URL (redis://redis:6379/0) moves the shared state, here the user cache, the rate limit counters and the
 // orders, from the worker's memory or the database to Redis. RABBITMQ_URL (amqp://user:pass@rabbitmq:5672) moves order
-// intake off the request path: the webhook queues it and bin/worker.php processes it. Both are optional.
+// intake off the request path: the webhook queues it and bin/queue-worker.php processes it. Both are optional.
 $redisUrl = (string) getenv('REDIS_URL');
 $rabbitUrl = (string) getenv('RABBITMQ_URL');
 $container->set(UserRepository::class, static function (Container $c) use ($memory, $redisUrl): UserRepository {
@@ -89,8 +88,17 @@ $container->set(OrderRepository::class, static fn(Container $c): OrderRepository
 $container->set(OrderIntake::class, static fn(Container $c): OrderIntake => $rabbitUrl !== ''
     ? $c->make(QueuedOrderIntake::class)
     : $c->make(InlineOrderIntake::class));
-// Configuration can't be autowired, so this middleware gets an explicit factory.
+// Configuration can't be autowired, so this middleware and this controller get explicit factories. UPLOAD_DIR is where
+// uploaded images go, outside the web root (default: the system's directory for temporary files).
 $container->set(RequireApiKey::class, static fn(): RequireApiKey => new RequireApiKey((string) getenv('API_KEY')));
+$uploads = (string) getenv('UPLOAD_DIR');
+$container->set(
+    ImageController::class,
+    static fn(Container $c): ImageController => new ImageController(
+        $uploads === '' ? sys_get_temp_dir() : $uploads,
+        $c->make(Responder::class),
+    ),
+);
 
 $app = new App($container, debug: filter_var(getenv('APP_DEBUG'), FILTER_VALIDATE_BOOL));
 
@@ -106,6 +114,7 @@ $keys =
 // RATE_LIMIT is requests per minute and API key (default 120).
 $rateLimit = (int) getenv('RATE_LIMIT');
 
+// #region extensions
 $app->extend(
     new Tracing(), // traceparent in, traceresponse and Server-Timing out, one log line per request
     new Health(['database' => DatabaseCheck::class]), // GET /health/live, GET /health/ready
@@ -117,27 +126,45 @@ $app->extend(
         default => PdoRateLimitStore::class,
     }),
 );
+// #endregion extensions
 
-// Global middleware, outermost first (the framework renders errors around all of them).
+// CORS_ORIGINS lists the browser origins allowed to read responses (comma separated); unset, no CORS headers are sent.
+// #region cors
+$origins = array_values(array_filter(array_map(trim(...), explode(',', (string) getenv('CORS_ORIGINS')))));
+if ($origins !== []) {
+    $container->set(Cors::class, static fn(Container $c): Cors => new Cors($origins, $c->make(ResponseFactory::class)));
+    $app->outerMiddleware(Cors::class); // outside the error handling: an error response carries the headers too
+}
+// #endregion cors
+
+// Global middleware, outermost first (the framework renders errors around all of them). With the database in use,
+// ResetDatabase comes first, so it also runs when a later one throws: a worker's next request gets a clean session.
+if (!$memory) {
+    $app->middleware(ResetDatabase::class);
+}
 $app->middleware(RequestId::class, JsonBodyParser::class);
 
 // Attribute routes.
 $app->controllers(
     EventController::class,
     HomeController::class,
+    ImageController::class,
     OrderController::class,
     PageController::class,
     TaskController::class,
     UserController::class,
 );
 
+// #region queues
 if ($redisUrl !== '') {
     $app->extend(new Redis($redisUrl)); // Client, a PSR-16 Cache and Queue; connects on first use
 }
 
 if ($rabbitUrl !== '') {
-    $app->extend(new RabbitMq($rabbitUrl, maxAttempts: 5, backoffMs: 2_000)); // Jobs and Worker; connects on first use
+    // Jobs and Worker; connects on first use. A job that throws runs 5 times in all, 2 s, 4 s, 8 s, 16 s apart.
+    $app->extend(new RabbitMq($rabbitUrl, new RetryPolicy(maxAttempts: 5, backoffMs: 2_000)));
 }
+// #endregion queues
 
 // Side effects of a use case listen to its events; a class listener is built only when its event happens.
 $app->extend($events = new Events());
@@ -173,6 +200,7 @@ $app->group(
 // The same users as a JSON:API resource: cursor pagination, ETags, optimistic concurrency. JsonApiMiddleware renders
 // the group's errors as JSON:API error objects, or RFC 9457 problem details when the client asks for those. Every
 // caller is rate limited (Throttle), and a POST or PATCH with an Idempotency-Key is safe to retry (Idempotent).
+// #region v1
 $app->group(
     '/v1',
     static function (Router $routes): void {
@@ -187,5 +215,6 @@ $app->group(
         Idempotent::class,
     ],
 );
+// #endregion v1
 
 return $app;

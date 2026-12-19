@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controller;
 
-use Plumber\{Http\Enum\Method, Http\Exception\HttpException, Http\Responder, Routing\Attribute\Route};
+use Plumber\{Http\Enum\Method, Http\Enum\Status, Http\Exception\HttpException, Http\Responder, Routing\Attribute\Route};
 use Psr\Http\Message\ResponseInterface as Response;
 
 /**
@@ -31,7 +31,7 @@ final readonly class PageController
         $html = file_get_contents("{$this->publicDirectory}/live/index.html");
 
         if ($html === false) {
-            throw new HttpException(500, 'The page is missing.');
+            throw new HttpException(Status::InternalServerError, 'The page is missing.');
         }
 
         return $this->respond
