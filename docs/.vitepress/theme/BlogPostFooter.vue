@@ -7,6 +7,7 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { feedPath, site } from '../blog'
 import { track } from './analytics'
 import BlogImage from './BlogImage.vue'
+import BlogReferences from './BlogReferences.vue'
 import { coverId, formatDate, type Post } from './posts'
 
 const props = defineProps<{ post: Post, older: Post | null, newer: Post | null }>()
@@ -67,6 +68,7 @@ onBeforeUnmount(() => observer?.disconnect())
 
 <template>
   <footer ref="end" class="post-footer">
+    <BlogReferences :references="post.references ?? []" />
     <div class="share">
       <p class="label">
         Share this post

@@ -153,7 +153,7 @@ export default defineConfig({
   },
   // Per page: the canonical URL and the link preview's title and description (`relativePath` is already rewritten).
   // A blog post adds its article tags, large image and JSON-LD (blog.ts); every other page is a website with the
-  // logo as its image.
+  // site's card as its image.
   async transformHead({ pageData, siteData }) {
     const path = pageData.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
     const url = `${site}/${path}`
@@ -173,8 +173,13 @@ export default defineConfig({
     return [
       ...common,
       ['meta', { property: 'og:type', content: 'website' }],
-      ['meta', { property: 'og:image', content: `${site}/logo.png` }],
-      ['meta', { name: 'twitter:card', content: 'summary' }],
+      // docs/public/og.jpg, rendered from docs/media-src/og.svg (node docs/media-src/blog/render.mjs).
+      ['meta', { property: 'og:image', content: `${site}/og.jpg` }],
+      ['meta', { property: 'og:image:type', content: 'image/jpeg' }],
+      ['meta', { property: 'og:image:width', content: '1200' }],
+      ['meta', { property: 'og:image:height', content: '630' }],
+      ['meta', { property: 'og:image:alt', content: 'Plumber PHP, a small, strictly typed PHP 8.5 framework for JSON APIs: the plumber mascot beside blue pipework' }],
+      ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
       ...(pageData.relativePath === 'blog/index.md' ? blogIndexHead(await blogPosts()) : []),
       ...(pageData.relativePath === 'index.md' ? homeHead(description, repo) : []),
     ]
@@ -229,9 +234,11 @@ export default defineConfig({
   // A stub for every moved page (see redirects). One left over at a URL that is a page again is a mistake: fail.
   async buildEnd({ outDir }) {
     writeFeed(outDir, await blogPosts())
-    // public/ is copied whole: a scheduled post's images (its preview names it) wait with it.
+    // public/ is copied whole: a scheduled post's images and diagrams (its preview names them) wait with it.
     for (const source of scheduled) {
-      rmSync(join(outDir, 'media/blog', source.replace(/^docs\/blog\/(.+)\.md$/, '$1')), { recursive: true, force: true })
+      const slug = source.replace(/^docs\/blog\/(.+)\.md$/, '$1')
+      rmSync(join(outDir, 'media/blog', slug), { recursive: true, force: true })
+      rmSync(join(outDir, 'diagrams/blog', slug), { recursive: true, force: true })
     }
     if (preview) {
       console.warn('BLOG_PREVIEW=1: this build has the scheduled blog posts in it. Never deploy it.')

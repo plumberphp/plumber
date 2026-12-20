@@ -9,10 +9,12 @@ declare(strict_types=1);
 
 // The checkout you run it from (a worktree too), else the one this script lives in.
 $root = trim((string) shell_exec('git rev-parse --show-toplevel 2>/dev/null')) ?: dirname(__DIR__, 4);
-$names = array_slice($argv, 1) ?: array_map(static fn(string $f): string => basename(
+// Names are paths under docs/diagrams without .json: a blog post's diagrams are blog/<slug>/<name>.
+$names = array_slice($argv, 1) ?: array_map(static fn(string $f): string => substr(
     $f,
-    '.json',
-), glob("$root/docs/diagrams/*.json"));
+    strlen("$root/docs/diagrams/"),
+    -5,
+), [...glob("$root/docs/diagrams/*.json"), ...glob("$root/docs/diagrams/blog/*/*.json")]);
 
 /** @return list<array{int, int, int, int}> hunks as [oldStart, oldCount, newStart, newCount] */
 $hunks = static function (string $revision, string $path) use ($root): array {

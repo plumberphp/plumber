@@ -31,8 +31,19 @@ updatedAt: 2026-12-28                            # optional, same format, only f
 author: Nandor Dudas                             # optional, this is the default
 tags: [database, concurrency]                    # 1-4, lowercase kebab, reuse existing tags (grep docs/blog)
 coverAlt: "Two pipes feeding one valve …"        # what the cover shows, for screen readers and previews
+references:                                      # required, 3-12: the post's knowledge base, most useful first
+  - title: "RFC 9110, HTTP Semantics: 13. Conditional Requests"   # quote a title with a colon in it
+    url: https://www.rfc-editor.org/rfc/rfc9110#section-13        # https only; deep-link the exact section
+    kind: rfc                                    # rfc | spec | docs | paper | book | article | code
+    note: The rules for If-Match and If-None-Match, and when a server must answer 412.   # optional, ≤ 160
 ---
 ```
+
+`references:` is what a reader opens next to go deeper: the standard itself (an RFC, a W3C/WHATWG/IETF spec, a
+PHP RFC), the official docs (php.net, a PSR at php-fig.org, PostgreSQL's or Redis's manual, the package's own page
+on plumberphp.dev), the paper or book a paradigm comes from, and a few strong write-ups. Primary sources first.
+Open every URL (WebFetch) before listing it: no guessed anchors, no dead links, no paywalls. The page shows them
+as "Further reading" under the post (linked from the byline's "N sources"), and the JSON-LD cites them.
 
 Nothing else: the layout, sidebar, canonical URL, Open Graph, `article:*`, X card, JSON-LD `BlogPosting`, the
 Atom feed and the analytics events are all derived from these fields (`docs/.vitepress/blog.ts`, which fails the
@@ -101,11 +112,30 @@ elbows, tees, valves, gauges, drops. One clear idea per image; no stock-art clic
 | Copper | `#b0743c` | fittings, the one warm accent (a fault, a lock, a moment) |
 | Signal | `#e05a4f` | failure only (the race lost, the bad signature) |
 
+Images load lazily at the size the layout needs (srcset), over a blurred 24 px preview the renderer stores in
+the manifest, and fade in once decoded; nothing to do in the post beyond `<BlogImage>`.
+
 Render, then look at every output before committing:
 
 ```sh
 node docs/media-src/blog/render.mjs <slug>    # needs ImageMagick (magick) with AVIF and WebP
 ```
+
+### Interactive diagrams (archify)
+
+Every post has at least one interactive archify diagram for the mechanism it explains (the flow, the race, the
+lifecycle, the request through the layers): the reader explores it (pan, zoom, focus a node, its guided story),
+where a figure shows one moment. Use the `archify` skill at its fullest: the `showcase` quality profile, a guided
+story that walks the post's argument step by step, motion, cards on the nodes that matter, and source links to
+the code (pinned to `meta.repository.revision`, like `docs/diagrams/*.json`).
+
+- Source `docs/diagrams/blog/<slug>/<name>.json`, output `docs/public/diagrams/blog/<slug>/<name>.html`
+  (`meta.output`), then archify's `finalize`; commit both and the `.finalize*`/`.delivery`/`.browser-check`
+  files it writes next to the output, like the existing diagrams.
+- Embed: `<ArchifyDiagram name="blog/<slug>/<name>" title="What it shows, in one line" />`. It loads lazily
+  behind a skeleton; a scheduled post's diagrams are left out of the build until it goes live.
+- `php .claude/skills/plumber-docs-sync/scripts/stale-diagrams.php blog/<slug>/<name>` must pass.
+- A diagram complements the SVG figures; it doesn't replace the cover.
 
 ## 5. Gates
 
@@ -113,6 +143,7 @@ node docs/media-src/blog/render.mjs <slug>    # needs ImageMagick (magick) with 
 php bin/docs-budget.php                                  # ≤ 1,500 words, php blocks ≤ 15 lines, imports resolve
 php .claude/skills/plumber-docs-sync/scripts/check-symbols.php   # no dead Plumber\… names
 pnpm docs:build                                          # dead links fail the build
+php .claude/skills/plumber-docs-sync/scripts/stale-diagrams.php  # diagram source links still point at the code
 ```
 
 Then open `pnpm docs:dev` at `/blog/` and `/blog/<slug>` (agent-browser screenshot, light and dark, 390px and
