@@ -1,0 +1,423 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "One webhook through VerifyWebhook",
+    "locale": "en",
+    "output": "docs/public/diagrams/blog/webhooks-you-can-trust/four-checks.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/plumberphp/plumber",
+      "provider": "github",
+      "revision": "cdb1c53e8d7af7ba8705d8d4c3cda2b44711fbd5"
+    },
+    "legend": {
+      "entries": {
+        "external": {
+          "label": "Outside the app"
+        },
+        "security": {
+          "label": "Check"
+        },
+        "database": {
+          "label": "Seen ids"
+        },
+        "backend": {
+          "label": "Your code"
+        },
+        "frontend": {
+          "label": "Answer"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "memory",
+      "label": "Memory: SeenSet, four days"
+    },
+    {
+      "id": "in",
+      "label": "POST /webhooks/inbound"
+    },
+    {
+      "id": "reject",
+      "label": "Answered, not handled",
+      "variant": "exception"
+    }
+  ],
+  "phases": [
+    {
+      "id": "signed",
+      "label": "Signed and recent, or 400",
+      "fromCol": 1,
+      "toCol": 3,
+      "variant": "security"
+    },
+    {
+      "id": "once",
+      "label": "Once, or 204",
+      "fromCol": 4,
+      "toCol": 4,
+      "variant": "emphasis"
+    },
+    {
+      "id": "work",
+      "label": "The work",
+      "fromCol": 5,
+      "toCol": 5
+    }
+  ],
+  "groups": [
+    {
+      "id": "verify",
+      "label": "WebhookSecret::verify()",
+      "lane": "in",
+      "fromCol": 1,
+      "toCol": 3,
+      "variant": "security"
+    }
+  ],
+  "mainPath": [
+    "sender",
+    "headers",
+    "window",
+    "signature",
+    "seen",
+    "handler"
+  ],
+  "nodes": [
+    {
+      "id": "sender",
+      "lane": "in",
+      "col": 0,
+      "type": "external",
+      "label": "Sender",
+      "sublabel": "3 headers + body",
+      "explanation": "A Standard Webhooks sender: webhook-id, webhook-timestamp and webhook-signature, an HMAC-SHA256 over id.timestamp.body. The example's WebhookSender builds the body once and signs exactly those bytes. A retry keeps the id but is signed again with a new timestamp.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/WebhookSender.php",
+          "line": 34,
+          "end_line": 53,
+          "label": "WebhookSender::send"
+        }
+      ]
+    },
+    {
+      "id": "headers",
+      "lane": "in",
+      "col": 1,
+      "type": "security",
+      "label": "Headers",
+      "sublabel": "id, numeric timestamp",
+      "explanation": "VerifyWebhook reads the three webhook-* headers and the raw body, (string) $request->getBody(), never a re-encoded parse. An empty webhook-id or a timestamp that is not 1 to 12 digits fails first.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/Middleware/VerifyWebhook.php",
+          "line": 41,
+          "end_line": 50,
+          "label": "headers and raw body"
+        },
+        {
+          "path": "examples/app/src/Extension/Webhooks/ValueObject/WebhookSecret.php",
+          "line": 59,
+          "end_line": 61,
+          "label": "required headers"
+        }
+      ]
+    },
+    {
+      "id": "window",
+      "lane": "in",
+      "col": 2,
+      "type": "security",
+      "label": "Timestamp window",
+      "sublabel": "within 300 s of now",
+      "explanation": "abs(now - timestamp) must be at most $tolerance, 300 seconds by default. A capture leaked next week is worthless; inside the five minutes a replay still passes, which is why the id check follows.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/ValueObject/WebhookSecret.php",
+          "line": 62,
+          "end_line": 64,
+          "label": "tolerance check"
+        }
+      ]
+    },
+    {
+      "id": "signature",
+      "lane": "in",
+      "col": 3,
+      "type": "security",
+      "label": "Signature",
+      "sublabel": "raw bytes, hash_equals",
+      "explanation": "The expected v1 signature is computed over the bytes that arrived and compared with hash_equals(), which takes the same time wherever a guess differs. The header may list several signatures, separated by spaces, so a secret can be rotated.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/ValueObject/WebhookSecret.php",
+          "line": 66,
+          "end_line": 74,
+          "label": "constant-time compare"
+        },
+        {
+          "path": "examples/app/src/Extension/Webhooks/ValueObject/WebhookSecret.php",
+          "line": 38,
+          "end_line": 41,
+          "label": "sign()"
+        }
+      ]
+    },
+    {
+      "id": "seen",
+      "lane": "in",
+      "col": 4,
+      "type": "security",
+      "label": "Seen id?",
+      "sublabel": "add(id) is the check",
+      "explanation": "By the id alone: a sender's retry and a replay inside the window both carry an id let through already. add() returns false for those, and the middleware answers 204 without calling the handler.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/Middleware/VerifyWebhook.php",
+          "line": 55,
+          "end_line": 58,
+          "label": "seen->add()"
+        }
+      ]
+    },
+    {
+      "id": "handler",
+      "lane": "in",
+      "col": 5,
+      "type": "backend",
+      "label": "Handler",
+      "sublabel": "runs once per id",
+      "explanation": "The route's handler sees only a new, signed, recent message. In the example it logs the webhook-id and answers 204.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/Middleware/VerifyWebhook.php",
+          "line": 60,
+          "end_line": 61,
+          "label": "handler->handle()"
+        },
+        {
+          "path": "examples/app/src/Extension/Webhooks/Webhooks.php",
+          "line": 68,
+          "end_line": 80,
+          "label": "POST /inbound"
+        }
+      ]
+    },
+    {
+      "id": "store",
+      "lane": "memory",
+      "col": 4,
+      "type": "database",
+      "label": "SeenSet",
+      "sublabel": "PDO key or Redis SET NX",
+      "explanation": "Kept for KEEP_SECONDS, four days: the spec's example retry schedule ends just over three days after the first attempt. PdoSeenSet inserts the id's SHA-256 under a primary key; RedisSeenSet uses SET NX with an expiry. Of two racing deliveries, one insert wins.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/Contract/SeenSetInterface.php",
+          "line": 13,
+          "end_line": 27,
+          "label": "KEEP_SECONDS, add, forget"
+        },
+        {
+          "path": "examples/app/src/Extension/Webhooks/Store/PdoSeenSet.php",
+          "line": 36,
+          "end_line": 46,
+          "label": "INSERT, primary key"
+        },
+        {
+          "path": "examples/app/src/Extension/Webhooks/Store/RedisSeenSet.php",
+          "line": 28,
+          "end_line": 39,
+          "label": "SET NX EX"
+        }
+      ]
+    },
+    {
+      "id": "forget",
+      "lane": "memory",
+      "col": 5,
+      "type": "security",
+      "label": "forget(id)",
+      "sublabel": "handler threw or 5xx",
+      "explanation": "A message the handler failed on must not stay marked as seen, or the sender's next retry would get 204 and the message would be lost. The middleware forgets the id, then rethrows or returns the 5xx.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/Middleware/VerifyWebhook.php",
+          "line": 62,
+          "end_line": 70,
+          "label": "forget on failure"
+        }
+      ]
+    },
+    {
+      "id": "bad",
+      "lane": "reject",
+      "col": 2,
+      "type": "frontend",
+      "label": "400",
+      "sublabel": "missing, stale or no match",
+      "explanation": "InvalidSignature becomes an HttpException with status 400 and the reason: webhook-id and webhook-timestamp are required, webhook-timestamp is too far from now, or no webhook-signature matches.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/Middleware/VerifyWebhook.php",
+          "line": 51,
+          "end_line": 53,
+          "label": "400 Bad Request"
+        }
+      ]
+    },
+    {
+      "id": "dup",
+      "lane": "reject",
+      "col": 4,
+      "type": "frontend",
+      "label": "204",
+      "sublabel": "handled already",
+      "explanation": "A success, so the sender stops retrying; the handler does not run again.",
+      "sources": [
+        {
+          "path": "examples/app/src/Extension/Webhooks/Middleware/VerifyWebhook.php",
+          "line": 56,
+          "end_line": 58,
+          "label": "204 No Content"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "id": "post",
+      "from": "sender",
+      "to": "headers",
+      "label": "POST",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "present",
+      "from": "headers",
+      "to": "window",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "recent",
+      "from": "window",
+      "to": "signature",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "matches",
+      "from": "signature",
+      "to": "seen",
+      "label": "valid",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "new",
+      "from": "seen",
+      "to": "handler",
+      "label": "new id",
+      "variant": "emphasis",
+      "role": "main"
+    },
+    {
+      "id": "missing",
+      "from": "headers",
+      "to": "bad",
+      "label": "missing",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "stale",
+      "from": "window",
+      "to": "bad",
+      "label": "> 300 s",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "nomatch",
+      "from": "signature",
+      "to": "bad",
+      "label": "no match",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "add",
+      "from": "seen",
+      "to": "store",
+      "label": "add(id)",
+      "variant": "default",
+      "role": "branch"
+    },
+    {
+      "id": "again",
+      "from": "seen",
+      "to": "dup",
+      "label": "seen",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "failed",
+      "from": "handler",
+      "to": "forget",
+      "label": "throws / 5xx",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "id": "free",
+      "from": "forget",
+      "to": "store",
+      "label": "delete id",
+      "variant": "dashed",
+      "role": "branch"
+    },
+    {
+      "id": "retry",
+      "from": "forget",
+      "to": "sender",
+      "label": "5xx: sender retries",
+      "variant": "dashed",
+      "role": "return",
+      "fromSide": "top",
+      "toSide": "top"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "400 means: not ours",
+      "items": [
+        "Missing header, stale timestamp, or a signature that doesn't match the raw bytes",
+        "hash_equals() leaks no timing about how much of a guess matched"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "204 means: done already",
+      "items": [
+        "A retry or a replay of an id let through in the last four days",
+        "A success code, so the sender stops retrying"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Failure frees the id",
+      "items": [
+        "Handler threw or answered 5xx: forget(id)",
+        "The sender's next retry is handled, not acknowledged"
+      ]
+    }
+  ]
+}
