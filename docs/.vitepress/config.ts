@@ -153,7 +153,7 @@ export default defineConfig({
   },
   // Per page: the canonical URL and the link preview's title and description (`relativePath` is already rewritten).
   // A blog post adds its article tags, large image and JSON-LD (blog.ts); every other page is a website with the
-  // logo as its image.
+  // site's card as its image.
   async transformHead({ pageData, siteData }) {
     const path = pageData.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
     const url = `${site}/${path}`
@@ -173,8 +173,13 @@ export default defineConfig({
     return [
       ...common,
       ['meta', { property: 'og:type', content: 'website' }],
-      ['meta', { property: 'og:image', content: `${site}/logo.png` }],
-      ['meta', { name: 'twitter:card', content: 'summary' }],
+      // docs/public/og.jpg, rendered from docs/media-src/og.svg (node docs/media-src/blog/render.mjs).
+      ['meta', { property: 'og:image', content: `${site}/og.jpg` }],
+      ['meta', { property: 'og:image:type', content: 'image/jpeg' }],
+      ['meta', { property: 'og:image:width', content: '1200' }],
+      ['meta', { property: 'og:image:height', content: '630' }],
+      ['meta', { property: 'og:image:alt', content: 'Plumber PHP, a small, strictly typed PHP 8.5 framework for JSON APIs: the plumber mascot beside blue pipework' }],
+      ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
       ...(pageData.relativePath === 'blog/index.md' ? blogIndexHead(await blogPosts()) : []),
       ...(pageData.relativePath === 'index.md' ? homeHead(description, repo) : []),
     ]

@@ -9,7 +9,8 @@
 // resvg draws the SVG with the fonts below (never the system's, so every machine renders the same pixels);
 // ImageMagick encodes. Run from the repository root after adding or changing art:
 //
-//   node docs/media-src/blog/render.mjs            every post
+//   node docs/media-src/blog/render.mjs            every post, and the site's own preview (docs/media-src/og.svg →
+//                                                  docs/public/og.jpg, the og:image of every page but a post)
 //   node docs/media-src/blog/render.mjs <slug>…    only these
 //
 // Outputs are committed, like docs/public/media's videos: CI never renders.
@@ -113,11 +114,17 @@ const ogSvg = (coverPng, title) => {
 
 const only = process.argv.slice(2)
 const slugs = readdirSync(sources, { withFileTypes: true })
-  .filter(entry => entry.isDirectory() && (only.length === 0 || only.includes(entry.name)))
+  .filter(entry => entry.isDirectory() && entry.name !== 'fonts' && (only.length === 0 || only.includes(entry.name)))
   .map(entry => entry.name)
 
 for (const missing of only.filter(slug => !slugs.includes(slug))) {
   throw new Error(`no art in docs/media-src/blog/${missing}/`)
+}
+
+if (only.length === 0) {
+  const logo = readFileSync(join(root, 'docs/public/logo.png')).toString('base64')
+  const svg = readFileSync(join(root, 'docs/media-src/og.svg'), 'utf8').replace('href="logo.png"', `href="data:image/png;base64,${logo}"`)
+  encode(render(svg, og.width).asPng(), 'jpg', join(root, 'docs/public/og.jpg'))
 }
 
 for (const slug of slugs) {
