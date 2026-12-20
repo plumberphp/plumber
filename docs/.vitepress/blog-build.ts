@@ -40,6 +40,7 @@ export interface ImageMeta {
   height: number
   widths: number[]
   color: string
+  placeholder?: string
 }
 
 /** The rendered images of a post (docs/media-src/blog/render.mjs), by name; empty before the first render. */

@@ -17,6 +17,8 @@ on:
       - docs/blog/**
       - docs/public/media/blog/**
       - docs/.vitepress/theme/blog-images/**
+      - docs/diagrams/blog/**
+      - docs/public/diagrams/blog/**
   workflow_dispatch:
 
 permissions: {}
