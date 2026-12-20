@@ -117,27 +117,29 @@ The example stops at the `Result`; a route decides what the client sees. One way
 example's tables):
 
 ```php
-$app->post('/orders/{id:\d+}/reserve', static fn(int $id, OrderStock $stock, Responder $respond) => $stock
-    ->reserve($id, new DateTimeImmutable('+15 minutes'))
-    ->match(
-        ok: static fn() => $respond->json(['status' => 'reserved']),
-        err: static fn(object $e) => match (true) {
-            $e instanceof OutOfStock => $respond->json(['available' => $e->available], Status::Conflict),
-            $e instanceof WrongStatus => $respond->json(['status' => $e->status], Status::Conflict),
-            $e instanceof OrderBusy => $respond->json(['error' => 'busy'], Status::Conflict, ['retry-after' => '1']),
-            $e instanceof OrderNotFound => $respond->json(['error' => 'no such order'], Status::NotFound),
-        },
-    ));
+$app->post('/orders/{id:\d+}/reserve', static fn(
+    int $id,
+    OrderStock $stock,
+    Responder $respond,
+) => $stock->reserve($id, new DateTimeImmutable('+15 minutes'))->match(
+    ok: static fn() => $respond->json(['status' => 'reserved']),
+    err: static fn(object $e) => $respond->json(...match (true) {
+        $e instanceof OutOfStock => [['available' => $e->available], 409],
+        $e instanceof WrongStatus => [['status' => $e->status], 409],
+        $e instanceof OrderBusy => [[], 409, ['retry-after' => '1']],
+        $e instanceof OrderNotFound => [['error' => 'not found'], 404],
+    }),
+));
 ```
 
-| Outcome | Kind | Response |
-| --- | --- | --- |
-| reserved | `Ok` | 200 |
-| `OutOfStock` | `Err` | 409, with what is left |
-| `WrongStatus` | `Err` | 409, with the order's status |
-| `OrderBusy` | `Err` | 409, with `Retry-After: 1` |
-| `OrderNotFound` | `Err` | 404 |
-| a lost connection, a failed `COMMIT`, a deadlock after the last attempt | `PDOException` | 500, logged |
+| Result | Response |
+| --- | --- |
+| `Ok` | 200 |
+| `Err(OutOfStock)` | 409, with what is left |
+| `Err(WrongStatus)` | 409, with the order's status |
+| `Err(OrderBusy)` | 409, empty, `Retry-After: 1` |
+| `Err(OrderNotFound)` | 404 |
+| a thrown `PDOException`: a lost connection, a failed `COMMIT`, a deadlock after the last attempt | 500, logged |
 
 The thrown ones reach `ErrorMiddleware`, which logs them and answers a generic 500. With no `default` arm, an error
 type added later fails loudly as a 500 instead of slipping out as a success.
