@@ -28,6 +28,19 @@ export interface Post {
   coverAlt: string
   /** Reading time, rounded up; 0 when the source wasn't read (the head doesn't need it). */
   minutes: number
+  /** The post's knowledge base, in the author's order: shown as "Further reading", cited in its JSON-LD. */
+  references: Reference[]
+}
+
+/** What a reference is, as the reader decides whether to open it: the standard itself, official docs, or a take on it. */
+export const referenceKinds = { rfc: 'RFC', spec: 'Spec', docs: 'Docs', paper: 'Paper', book: 'Book', article: 'Article', code: 'Code' } as const
+
+export interface Reference {
+  title: string
+  url: string
+  kind: keyof typeof referenceKinds
+  /** One line: what the reader gets there. */
+  note?: string
 }
 
 /** The post a page is, from its served path (`blog/<slug>.md`); null for the blog's index and every other page. */
@@ -93,6 +106,18 @@ export function toPost(slug: string, frontmatter: Record<string, any>, source?: 
     fail(`the body must start with <llm-only>, a blank line, # ${title}, a blank line, </llm-only>`)
   }
 
+  const references = frontmatter.references ?? []
+  if (!Array.isArray(references) || references.length > 12) {
+    fail('references: must be a list of at most 12 entries')
+  }
+  references.forEach((ref: any, i: number) => {
+    const at = `references[${i}]`
+    if (typeof ref?.title !== 'string' || ref.title.trim() === '') fail(`${at} needs a title:`)
+    if (typeof ref.url !== 'string' || !/^https:\/\/[^\s/]+\.[^\s]+$/.test(ref.url)) fail(`${at}.url must be an https:// URL`)
+    if (!(ref.kind in referenceKinds)) fail(`${at}.kind must be one of ${Object.keys(referenceKinds).join(', ')}`)
+    if (ref.note !== undefined && (typeof ref.note !== 'string' || ref.note.length > 160)) fail(`${at}.note must be one line, at most 160 characters`)
+  })
+
   return {
     slug,
     url: postUrl(slug),
@@ -105,6 +130,7 @@ export function toPost(slug: string, frontmatter: Record<string, any>, source?: 
     tags,
     coverAlt: text('coverAlt'),
     minutes: source === undefined ? 0 : Math.max(1, Math.ceil(words(source) / 230)),
+    references: references.map((ref: Reference) => ({ title: ref.title.trim(), url: ref.url, kind: ref.kind, ...(ref.note && { note: ref.note.trim() }) })),
   }
 }
 
@@ -171,6 +197,7 @@ export function postHead(post: Post, cover: { srcset: string, sizes: string } | 
       'url': url,
       'keywords': post.tags.join(', '),
       'inLanguage': 'en-US',
+      ...(post.references.length > 0 && { citation: post.references.map(ref => ({ '@type': 'CreativeWork', 'name': ref.title, 'url': ref.url })) }),
     }),
     jsonLd({
       '@context': 'https://schema.org',

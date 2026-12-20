@@ -3,8 +3,9 @@
 //   docs/public/media/blog/<slug>/<name>-<width>.avif|webp   responsive variants for <BlogImage> (<picture> srcset)
 //   docs/public/media/blog/<slug>/og.jpg                      1200×630 link preview (LinkedIn, X, Slack…): the cover
 //                                                             with the post's title over it
-//   docs/.vitepress/theme/blog-images/<slug>.json             the manifest: size, widths and placeholder colour (one
-//                                                             file per post, so branches never conflict)
+//   docs/.vitepress/theme/blog-images/<slug>.json             the manifest: size, widths, average colour and a blurred
+//                                                             24 px preview (one file per post, so branches never
+//                                                             conflict)
 //
 // resvg draws the SVG with the fonts below (never the system's, so every machine renders the same pixels);
 // ImageMagick encodes. Run from the repository root after adding or changing art:
@@ -55,6 +56,14 @@ const averageColor = (svg) => {
     count++
   }
   return `#${sum.map(v => Math.round(v / Math.max(count, 1)).toString(16).padStart(2, '0')).join('')}`
+}
+
+// The blurred preview shown while an image loads (BlogImage.vue): the art 24 px wide as an inline WebP, a few hundred
+// bytes in the page's data, drawn scaled up and blurred until the real image fades in over it.
+const placeholder = (svg) => {
+  const png = render(svg, 24).asPng()
+  const webp = execFileSync('magick', ['png:-', '-strip', '-quality', '40', 'webp:-'], { input: png })
+  return `data:image/webp;base64,${webp.toString('base64')}`
 }
 
 const viewBox = (svg, file) => {
@@ -160,7 +169,7 @@ for (const slug of slugs) {
       encode(preview, 'jpg', join(out, 'og.jpg'))
     }
 
-    manifest[name] = { ...size, widths: variants, color: averageColor(svg) }
+    manifest[name] = { ...size, widths: variants, color: averageColor(svg), placeholder: placeholder(svg) }
     console.log(`${slug}/${name}: ${size.width}×${size.height}, ${variants.join('/')}w${name === 'cover' ? ', og.jpg' : ''}`)
   }
 

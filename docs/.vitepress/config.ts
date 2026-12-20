@@ -234,9 +234,11 @@ export default defineConfig({
   // A stub for every moved page (see redirects). One left over at a URL that is a page again is a mistake: fail.
   async buildEnd({ outDir }) {
     writeFeed(outDir, await blogPosts())
-    // public/ is copied whole: a scheduled post's images (its preview names it) wait with it.
+    // public/ is copied whole: a scheduled post's images and diagrams (its preview names them) wait with it.
     for (const source of scheduled) {
-      rmSync(join(outDir, 'media/blog', source.replace(/^docs\/blog\/(.+)\.md$/, '$1')), { recursive: true, force: true })
+      const slug = source.replace(/^docs\/blog\/(.+)\.md$/, '$1')
+      rmSync(join(outDir, 'media/blog', slug), { recursive: true, force: true })
+      rmSync(join(outDir, 'diagrams/blog', slug), { recursive: true, force: true })
     }
     if (preview) {
       console.warn('BLOG_PREVIEW=1: this build has the scheduled blog posts in it. Never deploy it.')
