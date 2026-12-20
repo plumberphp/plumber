@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <!-- The site's link preview (every page but a blog post): rendered to docs/public/og.jpg by
+       node docs/media-src/blog/render.mjs, which inlines docs/public/logo.png as the image below. -->
+  <rect width="1200" height="630" fill="#0c1a2b"/>
+  <!-- pipework behind the mascot -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#1b2a3f" stroke-width="42">
+      <path d="M690 520 H1240"/><path d="M820 520 V150 H1240"/><path d="M1100 150 V-20"/>
+    </g>
+    <g stroke="#2994d2" stroke-width="30">
+      <path d="M690 520 H1240"/><path d="M820 520 V150 H1240"/><path d="M1100 150 V-20"/>
+    </g>
+    <g stroke="#8fc6ec" stroke-width="7" stroke-opacity="0.45">
+      <path d="M690 513 H1240"/><path d="M813 520 V143 H1240"/><path d="M1093 150 V-20"/>
+    </g>
+  </g>
+  <g fill="#b0743c">
+    <rect x="676" y="496" width="26" height="48" rx="8"/>
+    <rect x="796" y="300" width="48" height="20" rx="5"/>
+    <rect x="1076" y="60" width="48" height="20" rx="5"/>
+  </g>
+  <image href="logo.png" x="852" y="40" width="372" height="556" preserveAspectRatio="xMidYMid meet"/>
+  <!-- words -->
+  <text x="80" y="250" font-family="Figtree" font-weight="800" font-size="92" fill="#ffffff">Plumber PHP</text>
+  <text font-family="Figtree" font-weight="400" font-size="36" fill="#eaf3fa">
+    <tspan x="80" y="324">A small, strictly typed PHP 8.5</tspan>
+    <tspan x="80" y="372">framework for JSON APIs</tspan>
+  </text>
+  <text x="80" y="530" font-family="Figtree" font-weight="600" font-size="28" fill="#8fc6ec">plumberphp.dev</text>
+</svg>

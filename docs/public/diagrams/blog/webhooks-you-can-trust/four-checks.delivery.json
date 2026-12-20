@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "b3c8b9f3-2d81-460d-bb05-c371cfab977e",
+  "status": "current",
+  "command": "deliver",
+  "type": "workflow",
+  "input": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/.claude/worktrees/agent-a0e8ef1b5a48638ef/docs/diagrams/blog/webhooks-you-can-trust/four-checks.json",
+  "output": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/.claude/worktrees/agent-a0e8ef1b5a48638ef/docs/public/diagrams/blog/webhooks-you-can-trust/four-checks.html",
+  "specification": {
+    "sha256": "f0b7ac4e231e2cfd01003a5ca22e7fa6904748fa17034177672fa7914efb0367",
+    "bytes": 11493
+  },
+  "artifact": {
+    "sha256": "28c3b266f4ecec291187cc4f7f6fca3662fc27866e01a62bcfdb1b7e8a30e913",
+    "bytes": 962418
+  }
+}

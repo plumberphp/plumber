@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <!-- Night background with a faint grid of wall tiles -->
+  <rect width="1200" height="630" fill="#0c1a2b"/>
+  <g stroke="#1b2a3f" stroke-width="2">
+    <path d="M0 105H1200M0 210H1200M0 420H1200M0 525H1200"/>
+  </g>
+
+  <!-- Main pipe: shadow, body, highlight -->
+  <path d="M0 306H1200" stroke="#1b2a3f" stroke-width="64"/>
+  <path d="M0 300H1200" stroke="#2994d2" stroke-width="64"/>
+  <path d="M0 282H1200" stroke="#8fc6ec" stroke-width="8" opacity="0.55"/>
+
+  <!-- Left sight glass: the plaintext, water you can see -->
+  <rect x="150" y="270" width="220" height="60" rx="12" fill="#eaf3fa"/>
+  <g fill="#2994d2">
+    <path d="M200 284c0 0-10 13-10 20a10 10 0 0 0 20 0c0-7-10-20-10-20z"/>
+    <path d="M250 290c0 0-8 10-8 16a8 8 0 0 0 16 0c0-6-8-16-8-16z"/>
+    <path d="M300 282c0 0-11 14-11 22a11 11 0 0 0 22 0c0-8-11-22-11-22z"/>
+    <path d="M342 292c0 0-7 9-7 14a7 7 0 0 0 14 0c0-5-7-14-7-14z"/>
+  </g>
+  <rect x="140" y="252" width="18" height="96" rx="6" fill="#b0743c"/>
+  <rect x="362" y="252" width="18" height="96" rx="6" fill="#b0743c"/>
+
+  <!-- Right sight glass: the ciphertext, nothing to read -->
+  <rect x="830" y="270" width="220" height="60" rx="12" fill="#1b2a3f"/>
+  <g stroke="#3c5272" stroke-width="8" stroke-linecap="round">
+    <path d="M852 288H872M890 288H930M948 288H958M976 288H1026"/>
+    <path d="M852 312H902M920 312H932M950 312H990M1008 312H1026"/>
+  </g>
+  <rect x="820" y="252" width="18" height="96" rx="6" fill="#b0743c"/>
+  <rect x="1042" y="252" width="18" height="96" rx="6" fill="#b0743c"/>
+
+  <!-- Riser from the casing to the index gauge -->
+  <rect x="588" y="150" width="24" height="70" fill="#3c5272"/>
+  <rect x="574" y="196" width="52" height="14" rx="6" fill="#b0743c"/>
+
+  <!-- The sealed casing: banded, riveted, a keyway in its face -->
+  <rect x="470" y="212" width="260" height="184" rx="30" fill="#1b2a3f"/>
+  <rect x="478" y="206" width="244" height="184" rx="28" fill="#3c5272"/>
+  <rect x="452" y="232" width="22" height="136" rx="8" fill="#b0743c"/>
+  <rect x="726" y="232" width="22" height="136" rx="8" fill="#b0743c"/>
+  <g fill="#b0743c">
+    <rect x="530" y="206" width="14" height="184"/>
+    <rect x="656" y="206" width="14" height="184"/>
+  </g>
+  <g fill="#1b2a3f">
+    <circle cx="502" cy="230" r="7"/><circle cx="698" cy="230" r="7"/>
+    <circle cx="502" cy="366" r="7"/><circle cx="698" cy="366" r="7"/>
+  </g>
+  <circle cx="600" cy="286" r="26" fill="#0c1a2b"/>
+  <path d="M588 300L578 344H622L612 300Z" fill="#0c1a2b"/>
+
+  <!-- The index gauge: a pattern you can match, not the water behind it -->
+  <circle cx="600" cy="106" r="64" fill="#1b2a3f"/>
+  <circle cx="600" cy="100" r="62" fill="#3c5272"/>
+  <circle cx="600" cy="100" r="50" fill="#eaf3fa"/>
+  <g fill="#1b2a3f">
+    <rect x="566" y="78" width="6" height="44"/>
+    <rect x="577" y="78" width="12" height="44"/>
+    <rect x="594" y="78" width="4" height="44"/>
+    <rect x="603" y="78" width="9" height="44"/>
+    <rect x="617" y="78" width="4" height="44"/>
+    <rect x="626" y="78" width="8" height="44"/>
+  </g>
+  <rect x="577" y="78" width="12" height="44" fill="#b0743c"/>
+</svg>

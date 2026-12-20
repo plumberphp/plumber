@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <!-- Night background with a faint grid of wall tiles -->
+  <rect width="1200" height="630" fill="#0c1a2b"/>
+  <g stroke="#1b2a3f" stroke-width="2">
+    <path d="M0 105H1200M0 210H1200M0 420H1200M0 525H1200"/>
+  </g>
+
+  <!-- The first send (upper) and its retry (lower) come in from the left -->
+  <path d="M0 196H450" stroke="#1b2a3f" stroke-width="56"/>
+  <path d="M0 190H450" stroke="#2994d2" stroke-width="56"/>
+  <path d="M0 174H450" stroke="#8fc6ec" stroke-width="7" opacity="0.55"/>
+  <path d="M0 336H450" stroke="#1b2a3f" stroke-width="56"/>
+  <path d="M0 330H450" stroke="#3c5272" stroke-width="56"/>
+  <path d="M0 314H450" stroke="#8fc6ec" stroke-width="7" opacity="0.3"/>
+  <!-- flow marks: the retry's are fainter, it carries the same request again -->
+  <g stroke="#eaf3fa" stroke-width="8" stroke-linecap="round">
+    <path d="M70 202H120M180 202H230M290 202H340" opacity="0.8"/>
+    <path d="M70 342H120M180 342H230M290 342H340" opacity="0.35"/>
+  </g>
+  <!-- copper bands where both pipes enter the manifold -->
+  <rect x="418" y="154" width="18" height="72" rx="6" fill="#b0743c"/>
+  <rect x="418" y="294" width="18" height="72" rx="6" fill="#b0743c"/>
+
+  <!-- Manifold: two in, one out -->
+  <rect x="440" y="136" width="110" height="256" rx="26" fill="#1b2a3f"/>
+  <rect x="444" y="130" width="102" height="252" rx="24" fill="#3c5272"/>
+  <rect x="458" y="146" width="10" height="220" rx="5" fill="#8fc6ec" opacity="0.3"/>
+
+  <!-- The single pipe out, an elbow down to the spout -->
+  <path d="M546 266H930a64 64 0 0 1 64 64V350" fill="none" stroke="#1b2a3f" stroke-width="64"/>
+  <path d="M546 260H924a64 64 0 0 1 64 64V344" fill="none" stroke="#2994d2" stroke-width="64"/>
+  <path d="M546 242H924" stroke="#8fc6ec" stroke-width="8" opacity="0.55"/>
+  <!-- spout ring and the one drop: charged once -->
+  <rect x="946" y="340" width="84" height="20" rx="8" fill="#b0743c"/>
+  <path d="M988 378c0 0-18 25-18 37a18 18 0 0 0 36 0c0-12-18-37-18-37z" fill="#8fc6ec"/>
+
+  <!-- Valve on the outgoing pipe -->
+  <rect x="608" y="194" width="176" height="140" rx="30" fill="#1b2a3f"/>
+  <rect x="612" y="188" width="168" height="140" rx="28" fill="#3c5272"/>
+  <rect x="592" y="204" width="20" height="112" rx="8" fill="#b0743c"/>
+  <rect x="780" y="204" width="20" height="112" rx="8" fill="#b0743c"/>
+  <circle cx="696" cy="258" r="34" fill="#1b2a3f"/>
+  <circle cx="696" cy="258" r="20" fill="#2994d2"/>
+  <!-- stem and hand wheel -->
+  <rect x="686" y="140" width="20" height="50" fill="#3c5272"/>
+  <rect x="636" y="124" width="120" height="24" rx="12" fill="#1b2a3f"/>
+  <rect x="636" y="118" width="120" height="24" rx="12" fill="#3c5272"/>
+  <circle cx="696" cy="130" r="12" fill="#b0743c"/>
+
+  <!-- A copper tag on a string from the wheel: the request's key -->
+  <g transform="translate(872 160) rotate(8)">
+    <path d="M-8 6L-36 34V118a10 10 0 0 0 10 10H38a10 10 0 0 0 10-10V34L20 6z" fill="#1b2a3f" transform="translate(3 6)"/>
+    <path d="M-8 6L-36 34V118a10 10 0 0 0 10 10H38a10 10 0 0 0 10-10V34L20 6z" fill="#b0743c"/>
+    <circle cx="6" cy="26" r="8" fill="#0c1a2b"/>
+    <g stroke="#0c1a2b" stroke-width="6" stroke-linecap="round" opacity="0.55">
+      <path d="M-20 62H32M-20 82H20M-20 102H28"/>
+    </g>
+  </g>
+  <path d="M748 130C808 128 860 146 874 186" fill="none" stroke="#8fc6ec" stroke-width="4" stroke-linecap="round"/>
+</svg>

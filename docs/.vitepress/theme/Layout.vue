@@ -5,11 +5,15 @@ import DefaultTheme from 'vitepress/theme'
 import { nextTick, onMounted, provide, watch } from 'vue'
 
 import { track } from './analytics'
+import BlogPostFooter from './BlogPostFooter.vue'
+import BlogPostHeader from './BlogPostHeader.vue'
 import ConsentBanner from './ConsentBanner.vue'
 import HeroVideo from './HeroVideo.vue'
+import { useCurrentPost } from './posts'
 import { markMounted, transition } from './view-transitions'
 
 const { isDark, page } = useData()
+const current = useCurrentPost()
 
 onMounted(() => {
   markMounted()
@@ -57,6 +61,12 @@ provide('toggle-appearance', async ({ clientX, clientY }: MouseEvent) => {
   <DefaultTheme.Layout>
     <template #nav-bar-content-after>
       <NolebaseEnhancedReadabilitiesMenu />
+    </template>
+    <template #doc-before>
+      <BlogPostHeader v-if="current" :key="current.post.slug" :post="current.post" />
+    </template>
+    <template #doc-footer-before>
+      <BlogPostFooter v-if="current" :key="current.post.slug" v-bind="current" />
     </template>
     <template #home-hero-after>
       <HeroVideo />

@@ -1,0 +1,35 @@
+{
+  "arrivals": {
+    "width": 1200,
+    "height": 560,
+    "widths": [
+      640,
+      1280,
+      1920
+    ],
+    "color": "#18293d",
+    "placeholder": "data:image/webp;base64,UklGRrQAAABXRUJQVlA4WAoAAAAQAAAAFwAACgAAQUxQSBYAAAABF/D4/4iIgkAQIs9M89+BiP4nmFOgVlA4IHgAAACQAwCdASoYAAsAPu1iqU2ppaOiMAgBMB2JY0wATsyTjckeNScAAP7vg2nbkihxxMZ9U1qNexvIM4B2qYgIVpoU9gxc8yAcoSs42E92TtdeIlmedAG3ad9eBmrMQrsaIPed8FzBnugkGm3HvRCDjrQAMi59C7csoAA="
+  },
+  "cover": {
+    "width": 1200,
+    "height": 630,
+    "widths": [
+      640,
+      1280,
+      1920
+    ],
+    "color": "#1a2d40",
+    "placeholder": "data:image/webp;base64,UklGRmoAAABXRUJQVlA4IF4AAADQAwCdASoYAA0APu1iqU2ppaQiMAgBMB2JYwCdACHo7rfbrOCUtAAA/u6H8qxxn09PGgT/84AJu9/a3Pc4fjkTRZ65dDbf/+WiIUA+Zshn6wrUMYWQQRHRYoaPFcAA"
+  },
+  "valves": {
+    "width": 1200,
+    "height": 600,
+    "widths": [
+      640,
+      1280,
+      1920
+    ],
+    "color": "#202d40",
+    "placeholder": "data:image/webp;base64,UklGRqwAAABXRUJQVlA4WAoAAAAQAAAAFwAACwAAQUxQSBYAAAABF/D4/4iIgkAQIs9M89+BiP4nmGugVlA4IHAAAAAQBACdASoYAAwAPu1iqU2ppaQiMAgBMB2JYwCdMoGv/gNoxHL+7f+1pAD+7t6/yBeUqpUn5s/2loujTxFF/IaT7rFuXhi2Ym2HcqWn7+nypuGj09/WKOlVSBKwBn2UAn7Kigot+F+xu2O9T5FZoAAA"
+  }
+}

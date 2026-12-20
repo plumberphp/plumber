@@ -1,0 +1,129 @@
+{
+  "version": 2,
+  "title": "Two buyers, one unit left",
+  "intro": "One unit of product 10 is in stock, and two checkouts arrive a few milliseconds apart. Follow both, first as the usual code writes them, then with the fix.",
+  "outro": "The decision belongs to the statement that writes: the database checks stock >= :needed while it holds the row, 0 rows is an answer, and a rolled-back transaction is safe to run again.",
+  "scenes": [
+    {
+      "title": "Read, decide, write: each step is correct",
+      "points": [
+        {
+          "anchor": "a",
+          "via": [
+            "a-read",
+            "a-one"
+          ],
+          "title": "Checkout A reads the stock",
+          "text": "A plain SELECT returns 1. At the default isolation levels (MySQL REPEATABLE READ, PostgreSQL READ COMMITTED) it takes no lock, so nothing stops another request from reading the same row.",
+          "caption": "Checkout A reads stock 1 and decides in PHP that 1 is enough."
+        },
+        {
+          "anchor": "b",
+          "via": [
+            "b-read",
+            "b-one"
+          ],
+          "title": "Checkout B reads the same 1",
+          "text": "B's SELECT runs in the gap between A's read and A's write. It sees the same 1 and makes the same decision. Wrapping both steps in BEGIN and COMMIT doesn't change this.",
+          "caption": "Checkout B reads before A writes, and also sees 1."
+        },
+        {
+          "anchor": "row",
+          "via": [
+            "a-write",
+            "b-write"
+          ],
+          "title": "Both write 0: a lost update",
+          "text": "B's UPDATE waits for A's row lock, then writes its own 0. Two units are sold and one was in stock. No error, no constraint violation: Berenson et al. name it P4, Lost Update.",
+          "caption": "Both write stock = 0. Two sales, one unit: you hear about it from the customer."
+        }
+      ]
+    },
+    {
+      "title": "Let the UPDATE decide",
+      "points": [
+        {
+          "anchor": "a",
+          "via": [
+            "a-take",
+            "a-taken"
+          ],
+          "title": "The check moves into the write",
+          "text": "takeStock() runs UPDATE … SET stock = stock - :quantity WHERE id = :product AND stock >= :needed. The database makes the decision while it holds the row lock, and execute() returns the rows it matched.",
+          "caption": "Checkout A's conditional UPDATE matches 1 row and locks it.",
+          "code": {
+            "node": "a",
+            "source": 0,
+            "fromLine": 186,
+            "toLine": 196,
+            "emphasis": [
+              189,
+              194,
+              196
+            ]
+          }
+        },
+        {
+          "anchor": "b",
+          "via": "b-take",
+          "title": "Checkout B waits on the row",
+          "text": "B sends the same conditional UPDATE. A still holds the row lock, so B's statement waits instead of reading a stale 1.",
+          "caption": "Checkout B's UPDATE waits for A's row lock."
+        },
+        {
+          "anchor": "row",
+          "via": [
+            "a-commit",
+            "b-none"
+          ],
+          "title": "0 rows means out of stock",
+          "text": "Once A commits, B's UPDATE checks its WHERE against the committed row: 0 >= 1 is false, so it matches nothing. On MySQL the driver turns on FOUND_ROWS, so execute() counts matched rows on every driver and 0 has one meaning.",
+          "caption": "A commits stock 0; B's UPDATE matches 0 rows and returns Err(OutOfStock). One sale.",
+          "code": {
+            "node": "row",
+            "source": 0,
+            "fromLine": 146,
+            "toLine": 155,
+            "emphasis": [
+              148,
+              151
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "When the database says try again",
+      "points": [
+        {
+          "anchor": "b",
+          "via": "b-conflict",
+          "title": "A serialization failure is not a bug",
+          "text": "At PostgreSQL's REPEATABLE READ or SERIALIZABLE, B's UPDATE fails with SQLSTATE 40001 instead of re-checking; a deadlock is 40P01. Either way the server rolled the whole transaction back.",
+          "caption": "At a stricter isolation level, B gets SQLSTATE 40001 and everything it did is rolled back."
+        },
+        {
+          "anchor": "b",
+          "via": [
+            "b-again",
+            "b-short"
+          ],
+          "title": "Run the transaction again",
+          "text": "TransactionRetry::run() catches 40001, 40P01 and SQLite's busy codes, pauses 10 to 50 ms times the attempt, and runs the work again, three attempts in all. Safe only because the work touches nothing but the database.",
+          "caption": "On its second run B sees the committed 0 and gets Err(OutOfStock).",
+          "code": {
+            "node": "b",
+            "source": 0,
+            "fromLine": 29,
+            "toLine": 38,
+            "emphasis": [
+              33,
+              34,
+              38
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

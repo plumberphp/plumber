@@ -1,0 +1,70 @@
+{
+  "version": 2,
+  "title": "Encrypt what you still have to find",
+  "intro": "A marketplace order comes in with a buyer's email, and later someone asks for that buyer's orders. Follow both: the value is sealed before it reaches the database, and found again by a keyed index instead of by its text.",
+  "outro": "The database only ever holds ciphertext, a key id and an HMAC. Lookups work by exact email, a dump reveals neither emails nor which orders share a buyer without the index key, and a moved or edited value refuses to open.",
+  "scenes": [
+    {
+      "title": "Sealing the buyer on the way in",
+      "points": [
+        {
+          "anchor": "parse",
+          "via": "e-parse",
+          "title": "Parsed before anything is stored",
+          "text": "The order body becomes a typed NewOrder or a 422 with one message per field. Nothing reaches encryption or SQL unless it parsed.",
+          "caption": "An order arrives and is parsed into a NewOrder."
+        },
+        {
+          "anchor": "seal",
+          "via": "e-seal",
+          "title": "XChaCha20-Poly1305, with context",
+          "text": "The buyer is encrypted with the current key and a random 24-byte nonce. The associated data names the table, the marketplace, the order and the key id, so the ciphertext only opens in this row.",
+          "caption": "The buyer's details are sealed with the current key.",
+          "code": { "node": "seal", "source": 0, "fromLine": 86, "toLine": 97, "emphasis": [88, 89, 91] }
+        },
+        {
+          "anchor": "index",
+          "via": "e-index",
+          "title": "A blind index for the lookup",
+          "text": "Encryption with a random nonce never gives the same bytes twice, so it can't be searched. The email is trimmed, lower-cased and run through HMAC-SHA256 with a separate index key: equal emails give equal indexes, and nobody without that key can compute one.",
+          "caption": "The normalized email becomes an HMAC the database can match.",
+          "code": { "node": "index", "source": 0, "fromLine": 128, "toLine": 131 }
+        },
+        {
+          "anchor": "insert",
+          "via": ["e-insert", "e-created"],
+          "title": "One INSERT, no plaintext",
+          "text": "The row stores the ciphertext, the index and the key id. A UNIQUE key on the marketplace order makes a repeated delivery answer with the order already stored.",
+          "caption": "The order is stored: ciphertext, index, key id."
+        }
+      ]
+    },
+    {
+      "title": "Finding the buyer again",
+      "points": [
+        {
+          "anchor": "lookup",
+          "via": "e-lookup",
+          "title": "WHERE index = HMAC(email)",
+          "text": "The query computes the same HMAC of the normalized email and matches it with an ordinary indexed equality. Exact match only: no LIKE, no prefix, no range.",
+          "caption": "The lookup asks for the index, never for the email.",
+          "code": { "node": "lookup", "source": 0, "fromLine": 100, "toLine": 119, "emphasis": [115, 119] }
+        },
+        {
+          "anchor": "open",
+          "via": ["e-open", "e-orders"],
+          "title": "Each row opens with its own key",
+          "text": "Every row names the key that sealed it, so rows from before a rotation still open with the older key while new ones use the current one.",
+          "caption": "Each buyer is opened with the row's key id and the same context."
+        },
+        {
+          "anchor": "tampered",
+          "via": "e-tampered",
+          "title": "Moved or edited: it won't open",
+          "text": "A changed byte, an unknown key or a value copied into another row fails authentication and throws DecryptionFailed. Wrong data never reaches a response.",
+          "caption": "Anything tampered with refuses to open."
+        }
+      ]
+    }
+  ]
+}

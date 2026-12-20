@@ -1,0 +1,317 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "Two checkouts, one unit: the race and its fix",
+    "locale": "en",
+    "output": "docs/public/diagrams/blog/two-buyers-one-unit-left/last-unit-race.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/plumberphp/plumber",
+      "provider": "github",
+      "revision": "363f1e5ef53050614ff5dc731bde22d5d93a1acb"
+    },
+    "legend": {
+      "entries": {
+        "default": {
+          "label": "Statement"
+        },
+        "emphasis": {
+          "label": "Conditional UPDATE"
+        },
+        "security": {
+          "label": "Oversold, or rolled back"
+        },
+        "dashed": {
+          "label": "Retry"
+        },
+        "return": {
+          "label": "Answer from the row"
+        }
+      }
+    },
+    "views": [
+      {
+        "id": "race",
+        "label": "Read, decide, write",
+        "focus": [
+          "a-read",
+          "b-read",
+          "a-write",
+          "b-write"
+        ],
+        "note": "Both read 1 before either writes; both write 0. Two sold, one in stock."
+      },
+      {
+        "id": "conditional",
+        "label": "Let the UPDATE decide",
+        "focus": [
+          "a-take",
+          "b-take",
+          "a-commit",
+          "b-none"
+        ],
+        "note": "stock >= 1 is checked while the row is locked: the second UPDATE matches 0 rows."
+      },
+      {
+        "id": "retry",
+        "label": "When the database says try again",
+        "focus": [
+          "b-conflict",
+          "b-again",
+          "b-short"
+        ],
+        "note": "A deadlock or serialization failure rolled everything back, so the work runs again."
+      }
+    ]
+  },
+  "participants": [
+    {
+      "id": "a",
+      "type": "backend",
+      "label": "Checkout A",
+      "sublabel": "order 1, 1 unit",
+      "explanation": "One PHP request. In the fixed version it calls OrderStock::reserve(), which takes the stock of each line with one conditional UPDATE: SET stock = stock - :quantity WHERE id = :product AND stock >= :needed. execute() returns the rows it matched; 0 means the stock was short, and the method returns Err(OutOfStock) instead of writing anything.",
+      "sources": [
+        {
+          "path": "examples/app/src/Stock/OrderStock.php",
+          "line": 174,
+          "end_line": 201,
+          "label": "takeStock()"
+        },
+        {
+          "path": "examples/app/src/Stock/OrderStock.php",
+          "line": 37,
+          "end_line": 42,
+          "label": "reserve()"
+        }
+      ]
+    },
+    {
+      "id": "row",
+      "type": "database",
+      "label": "products row",
+      "sublabel": "id 10, stock 1",
+      "explanation": "The one row both checkouts want. A plain SELECT takes no lock at the default isolation levels (MySQL REPEATABLE READ, PostgreSQL READ COMMITTED), so both read 1. An UPDATE does lock it until COMMIT, and a second UPDATE that waited re-checks its WHERE against the committed row. On MySQL the driver turns on FOUND_ROWS, so execute() counts the rows an UPDATE matched, as PostgreSQL and SQLite do, not only the ones it changed.",
+      "sources": [
+        {
+          "path": "packages/database/src/Database.php",
+          "line": 142,
+          "end_line": 157,
+          "label": "execute(): rows matched"
+        },
+        {
+          "path": "packages/database/src/Driver/MySql.php",
+          "line": 44,
+          "end_line": 49,
+          "label": "MySQL FOUND_ROWS"
+        },
+        {
+          "path": "packages/database/src/Database.php",
+          "line": 222,
+          "end_line": 252,
+          "label": "transaction()"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "type": "backend",
+      "label": "Checkout B",
+      "sublabel": "order 2, 1 unit",
+      "explanation": "A second request, a few milliseconds later, for the same last unit. Its transaction runs inside TransactionRetry::run(), which catches SQLSTATE 40001 and 40P01 (and SQLite's busy codes 5 and 6), pauses 10 to 50 ms times the attempt number, and runs the whole transaction again, three attempts in all. Any other PDOException is thrown at once.",
+      "sources": [
+        {
+          "path": "examples/app/src/Stock/TransactionRetry.php",
+          "line": 27,
+          "end_line": 41,
+          "label": "TransactionRetry::run()"
+        },
+        {
+          "path": "examples/app/src/Stock/OrderStock.php",
+          "line": 108,
+          "end_line": 118,
+          "label": "exclusively()"
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 440,
+      "label": "Read, decide, write: oversold"
+    },
+    {
+      "from": 470,
+      "to": 760,
+      "label": "Let the UPDATE decide"
+    },
+    {
+      "from": 790,
+      "to": 1020,
+      "label": "Stricter isolation: try again"
+    }
+  ],
+  "messages": [
+    {
+      "id": "a-read",
+      "from": "a",
+      "to": "row",
+      "y": 170,
+      "label": "SELECT stock"
+    },
+    {
+      "id": "a-one",
+      "from": "row",
+      "to": "a",
+      "y": 205,
+      "label": "1",
+      "variant": "return"
+    },
+    {
+      "id": "b-read",
+      "from": "b",
+      "to": "row",
+      "y": 240,
+      "label": "SELECT stock"
+    },
+    {
+      "id": "b-one",
+      "from": "row",
+      "to": "b",
+      "y": 275,
+      "label": "1",
+      "variant": "return",
+      "note": "Both decide in PHP: 1 is enough."
+    },
+    {
+      "id": "a-write",
+      "from": "a",
+      "to": "row",
+      "y": 335,
+      "label": "UPDATE SET stock = 0"
+    },
+    {
+      "id": "b-write",
+      "from": "b",
+      "to": "row",
+      "y": 375,
+      "label": "UPDATE SET stock = 0",
+      "variant": "security",
+      "note": "Lost update: two units sold, one was in stock. No error."
+    },
+    {
+      "id": "a-take",
+      "from": "a",
+      "to": "row",
+      "y": 495,
+      "label": "UPDATE … WHERE stock >= 1",
+      "variant": "emphasis",
+      "note": "Checks and writes in one statement; locks the row."
+    },
+    {
+      "id": "a-taken",
+      "from": "row",
+      "to": "a",
+      "y": 555,
+      "label": "1 row",
+      "variant": "return"
+    },
+    {
+      "id": "b-take",
+      "from": "b",
+      "to": "row",
+      "y": 595,
+      "label": "UPDATE … WHERE stock >= 1",
+      "variant": "emphasis",
+      "note": "Waits for A's row lock."
+    },
+    {
+      "id": "a-commit",
+      "from": "a",
+      "to": "row",
+      "y": 650,
+      "label": "COMMIT: stock 0"
+    },
+    {
+      "id": "b-none",
+      "from": "row",
+      "to": "b",
+      "y": 690,
+      "label": "0 rows: Err(OutOfStock)",
+      "variant": "return",
+      "note": "Re-checked against the committed row: 0 >= 1 is false. One sale."
+    },
+    {
+      "id": "b-conflict",
+      "from": "row",
+      "to": "b",
+      "y": 815,
+      "label": "SQLSTATE 40001",
+      "variant": "security",
+      "note": "PostgreSQL REPEATABLE READ fails here instead of re-checking. All rolled back."
+    },
+    {
+      "id": "b-again",
+      "from": "b",
+      "to": "row",
+      "y": 900,
+      "label": "run again: BEGIN, UPDATE …",
+      "variant": "dashed",
+      "note": "After 10 to 50 ms × attempt; 3 attempts in all."
+    },
+    {
+      "id": "b-short",
+      "from": "row",
+      "to": "b",
+      "y": 960,
+      "label": "0 rows: Err(OutOfStock)",
+      "variant": "return",
+      "note": "A new snapshot sees the committed 0."
+    }
+  ],
+  "activations": [
+    {
+      "participant": "row",
+      "from": 490,
+      "to": 656,
+      "type": "database"
+    },
+    {
+      "participant": "b",
+      "from": 590,
+      "to": 696,
+      "type": "backend"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "rose",
+      "title": "Why it oversells",
+      "items": [
+        "The decision is made in PHP, on a value another request can change before the write",
+        "Berenson et al. call it P4, Lost Update: r1[x] r2[x] w2[x] w1[x]",
+        "BEGIN … COMMIT alone doesn't help: a plain SELECT takes no lock"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Why the fix holds",
+      "items": [
+        "stock >= :needed is checked by the database while it holds the row lock",
+        "execute() returns the rows matched on every driver (FOUND_ROWS on MySQL)",
+        "0 rows is an answer, Err(OutOfStock), not an exception"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "What is safe to retry",
+      "items": [
+        "40001, 40P01 and SQLite busy (5, 6): the server rolled the whole transaction back",
+        "Only work that touches nothing but the database: an email inside would go twice",
+        "Any other PDOException is thrown at once: a lost connection is never retried"
+      ]
+    }
+  ]
+}

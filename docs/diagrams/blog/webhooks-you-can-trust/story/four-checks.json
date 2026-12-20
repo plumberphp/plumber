@@ -1,0 +1,114 @@
+{
+  "version": 2,
+  "title": "One webhook through VerifyWebhook",
+  "intro": "Follow one POST to /webhooks/inbound: three checks that answer 400, one that answers 204, and the rule for a handler that fails.",
+  "outro": "The timestamp keeps out old captures, the signature keeps out forgeries, the id makes each message run once, and forget() keeps a failure from being lost.",
+  "scenes": [
+    {
+      "title": "A signed message arrives",
+      "points": [
+        {
+          "anchor": "sender",
+          "title": "Three headers and the body",
+          "text": "webhook-id, webhook-timestamp and webhook-signature: an HMAC-SHA256 over id.timestamp.body, keyed with the shared secret. The sender builds the body once and signs exactly those bytes.",
+          "caption": "The sender posts a signed message to /webhooks/inbound.",
+          "code": { "node": "sender", "source": 0, "fromLine": 36, "toLine": 52, "emphasis": [47, 48, 49] }
+        }
+      ]
+    },
+    {
+      "title": "Signed and recent, or 400",
+      "points": [
+        {
+          "anchor": "headers",
+          "via": "post",
+          "title": "Headers first, on the raw bytes",
+          "text": "An empty webhook-id or a timestamp that is not 1 to 12 digits fails here. The body passed on is (string) $request->getBody(), the bytes that arrived, never a re-encoded parse.",
+          "caption": "VerifyWebhook reads the three headers and the raw body.",
+          "code": { "node": "headers", "source": 0, "fromLine": 41, "toLine": 50, "emphasis": [48] }
+        },
+        {
+          "anchor": "window",
+          "via": "present",
+          "title": "Five minutes, no more",
+          "text": "The timestamp must lie within 300 seconds of now. A capture leaked next week is worthless; inside the window a replay still passes, which is why an id check comes later.",
+          "caption": "An old capture stops at the timestamp window.",
+          "code": { "node": "window", "source": 0, "fromLine": 62, "toLine": 64, "emphasis": [62] }
+        },
+        {
+          "anchor": "signature",
+          "via": "recent",
+          "title": "The signature, in constant time",
+          "text": "sign() runs over the bytes that arrived, and hash_equals() compares without stopping at the first wrong byte, so timing tells an attacker nothing. Several signatures, separated by spaces, let you rotate a secret.",
+          "caption": "A forgery, or a re-encoded body, fails the signature.",
+          "code": { "node": "signature", "source": 0, "fromLine": 66, "toLine": 74, "emphasis": [69] }
+        },
+        {
+          "anchor": "bad",
+          "via": ["missing", "stale", "nomatch"],
+          "action": "parallel",
+          "title": "Every failure is a 400",
+          "text": "InvalidSignature becomes an HttpException with status 400 and its reason. The handler never runs, and nothing is remembered.",
+          "caption": "Missing, stale or unmatched: 400 Bad Request.",
+          "code": { "node": "bad", "source": 0, "fromLine": 51, "toLine": 53, "emphasis": [52] }
+        }
+      ]
+    },
+    {
+      "title": "Once, or 204",
+      "points": [
+        {
+          "anchor": "seen",
+          "via": "matches",
+          "title": "The id catches the rest",
+          "text": "A sender's retry keeps the id but is signed again with a new timestamp, so it passes all three checks. A replay inside the five minutes does too. Only the id recognizes them.",
+          "caption": "A valid message asks whether its id was seen.",
+          "code": { "node": "seen", "source": 0, "fromLine": 55, "toLine": 58, "emphasis": [56] }
+        },
+        {
+          "anchor": "store",
+          "via": "add",
+          "title": "The store is the lock",
+          "text": "add() inserts the id and keeps it four days: under a primary key in PdoSeenSet, with SET NX in RedisSeenSet. Of two deliveries racing on different workers, exactly one insert wins.",
+          "caption": "add(id) is the check and the record in one step.",
+          "code": { "node": "store", "source": 1, "fromLine": 36, "toLine": 46, "emphasis": [44, 46] }
+        },
+        {
+          "anchor": "dup",
+          "via": "again",
+          "title": "204, handled already",
+          "text": "A seen id gets a success code, so the sender stops retrying, and the handler does not run again.",
+          "caption": "A retry or a replay is acknowledged, not handled."
+        }
+      ]
+    },
+    {
+      "title": "Handle it, or free the id",
+      "points": [
+        {
+          "anchor": "handler",
+          "via": "new",
+          "title": "Only now, the handler",
+          "text": "The route's handler sees a new, signed, recent message, once per id. In the example it logs the webhook-id and answers 204.",
+          "caption": "A new id reaches the handler.",
+          "code": { "node": "handler", "source": 0, "fromLine": 60, "toLine": 61 }
+        },
+        {
+          "anchor": "forget",
+          "via": ["failed", "free"],
+          "title": "Failure frees the id",
+          "text": "If the handler throws or answers 5xx, the middleware calls forget(id) before it rethrows or returns. Remembering a message you failed to process would lose it.",
+          "caption": "A failed handler takes its id back out of the SeenSet.",
+          "code": { "node": "forget", "source": 0, "fromLine": 62, "toLine": 70, "emphasis": [63, 69] }
+        },
+        {
+          "anchor": "sender",
+          "via": "retry",
+          "title": "The retry is handled",
+          "text": "The sender sees the 5xx and retries with the same id. This time add() succeeds and the handler runs.",
+          "caption": "The sender's next retry goes through all four checks again."
+        }
+      ]
+    }
+  ]
+}

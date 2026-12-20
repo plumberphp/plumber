@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 740" width="1200" height="740">
+  <rect width="1200" height="740" rx="28" fill="#0c1a2b"/>
+  <!-- headers -->
+  <g font-family="Figtree" font-weight="600" font-size="32" fill="#eaf3fa" text-anchor="middle">
+    <text x="250" y="78">Agent A</text>
+    <text x="950" y="78">Agent B</text>
+  </g>
+  <text x="600" y="78" font-family="JetBrains Mono" font-size="26" fill="#8fc6ec" text-anchor="middle">user 7 version</text>
+  <!-- time -->
+  <path d="M18 120 V640" stroke="#3c5272" stroke-width="4"/>
+  <path d="M8 630 L18 650 L28 630 Z" fill="#3c5272"/>
+  <!-- lanes and the row's pipe -->
+  <g stroke-linecap="round" fill="none">
+    <path d="M250 116 V630" stroke="#1b2a3f" stroke-width="18"/>
+    <path d="M950 116 V630" stroke="#1b2a3f" stroke-width="18"/>
+    <path d="M600 116 V630" stroke="#2994d2" stroke-width="20"/>
+    <path d="M594 120 V626" stroke="#8fc6ec" stroke-width="4" opacity="0.6"/>
+  </g>
+  <!-- connectors -->
+  <g stroke="#3c5272" stroke-width="12" stroke-linecap="round">
+    <path d="M460 180 H562"/>
+    <path d="M740 440 H638"/>
+    <path d="M740 570 H638"/>
+  </g>
+  <!-- the refused write stops at a closed valve -->
+  <path d="M740 310 H690" stroke="#b0743c" stroke-width="12" stroke-linecap="round"/>
+  <g transform="translate(668 310)">
+    <path d="M-20 -16 L0 0 L-20 16 Z M20 -16 L0 0 L20 16 Z" fill="#b0743c" stroke="#0c1a2b" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="-16" y="-30" width="32" height="10" rx="5" fill="#b0743c"/>
+    <rect x="-3" y="-22" width="6" height="22" fill="#b0743c"/>
+  </g>
+  <!-- step boxes -->
+  <g stroke-width="4">
+    <rect x="40" y="132" width="420" height="96" rx="16" fill="#1b2a3f" stroke="#3c5272"/>
+    <rect x="740" y="262" width="420" height="96" rx="16" fill="#1b2a3f" stroke="#b0743c"/>
+    <rect x="740" y="392" width="420" height="96" rx="16" fill="#1b2a3f" stroke="#3c5272"/>
+    <rect x="740" y="522" width="420" height="96" rx="16" fill="#1b2a3f" stroke="#2994d2"/>
+  </g>
+  <g font-family="JetBrains Mono" font-size="28" fill="#eaf3fa">
+    <text x="66" y="172">PATCH If-Match: "1"</text>
+    <text x="766" y="302">PATCH If-Match: "1"</text>
+    <text x="766" y="432">GET</text>
+    <text x="766" y="562">PATCH If-Match: "2"</text>
+  </g>
+  <g font-family="JetBrains Mono" font-size="24" fill="#8fc6ec">
+    <text x="66" y="210">200, ETag "2"</text>
+    <text x="766" y="340" fill="#b0743c" font-weight="700">412, ETag "2"</text>
+    <text x="766" y="470">ETag "2": ada@new.example</text>
+    <text x="766" y="600">200, ETag "3"</text>
+  </g>
+  <!-- gauges -->
+  <g stroke-width="6">
+    <circle cx="600" cy="180" r="38" fill="#1b2a3f" stroke="#8fc6ec"/>
+    <circle cx="600" cy="310" r="38" fill="#1b2a3f" stroke="#b0743c"/>
+    <circle cx="600" cy="440" r="38" fill="#1b2a3f" stroke="#8fc6ec"/>
+    <circle cx="600" cy="570" r="38" fill="#1b2a3f" stroke="#8fc6ec"/>
+  </g>
+  <g font-family="JetBrains Mono" font-weight="700" font-size="36" fill="#eaf3fa" text-anchor="middle">
+    <text x="600" y="192">2</text>
+    <text x="600" y="322">2</text>
+    <text x="600" y="452">2</text>
+    <text x="600" y="582">3</text>
+  </g>
+  <!-- outcome -->
+  <text x="600" y="700" font-family="Figtree" font-weight="800" font-size="36" fill="#8fc6ec" text-anchor="middle">B is told, and decides with A's change in view</text>
+</svg>
