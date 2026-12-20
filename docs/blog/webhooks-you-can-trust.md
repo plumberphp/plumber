@@ -4,6 +4,42 @@ description: "An unsigned webhook endpoint runs whatever anyone posts to it. Sig
 publishedAt: 2026-12-20T10:00:00+01:00
 tags: [security, webhooks]
 coverAlt: "A blue pipe runs through a valve with a copper seal and a clock gauge; a branch below it drains a red drop away."
+references:
+  - title: "Standard Webhooks: Signature scheme"
+    url: https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md#signature-scheme
+    kind: spec
+    note: HMAC-SHA256 over msg_id.timestamp.payload, the v1 tag, whsec_ secrets of 24 to 64 bytes, and why the bytes sent must be the bytes signed.
+  - title: "Standard Webhooks: Verifying signatures"
+    url: https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md#verifying-signatures
+    kind: spec
+    note: Constant-time comparison, a timestamp tolerance against replays, and webhook-id as the idempotency key.
+  - title: "Standard Webhooks: Deliverability and reliability"
+    url: https://github.com/standard-webhooks/standard-webhooks/blob/main/spec/standard-webhooks.md#deliverability-and-reliability
+    kind: spec
+    note: Retries spanning multiple days, and the example schedule whose last attempt comes 75 hours after the first.
+  - title: "RFC 2104, HMAC: 2. Definition of HMAC"
+    url: https://www.rfc-editor.org/rfc/rfc2104#section-2
+    kind: rfc
+    note: The keyed-hash construction behind every v1 signature.
+  - title: "OWASP Webhook Security Cheat Sheet: Replay, Duplicates, and Abuse"
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Webhook_Security_Cheat_Sheet.html#replay-duplicates-and-abuse
+    kind: docs
+    note: Why a valid signature doesn't stop a replay, and why processed event ids must outlive the sender's retries.
+  - title: "OWASP Webhook Security Cheat Sheet: Signature Verification"
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Webhook_Security_Cheat_Sheet.html#signature-verification
+    kind: docs
+    note: Verify the raw body before parsing, compare in constant time, accept any of several signatures while rotating.
+  - title: "PHP manual: hash_hmac()"
+    url: https://www.php.net/manual/en/function.hash-hmac.php
+    kind: docs
+  - title: "PHP manual: hash_equals()"
+    url: https://www.php.net/manual/en/function.hash-equals.php
+    kind: docs
+    note: Timing attack safe string comparison.
+  - title: "Plumber PHP cookbook: Webhooks"
+    url: https://plumberphp.dev/cookbook/webhooks
+    kind: docs
+    note: The recipe this post tells, sending and receiving, with the tested example app.
 ---
 
 <llm-only>
@@ -132,6 +168,11 @@ Two details make the memory safe:
 - **The store is the lock.** `PdoSeenSet` inserts the id (its SHA-256, so any id fits a `CHAR(64)` key) into a table
   whose primary key is the duplicate check; `RedisSeenSet` uses `SET NX` with an expiry. Of two deliveries racing
   each other on different workers, exactly one insert wins. `InMemorySeenSet` is there for tests.
+
+Here is the whole path, failure branch included. Open the interactive view for each node's source, and switch it to
+Story for a guided walk through the checks and their code:
+
+<ArchifyDiagram name="blog/webhooks-you-can-trust/four-checks.story" title="VerifyWebhook: three checks answer 400, a seen id 204, and a failed handler frees its id" />
 
 ## What you get
 
