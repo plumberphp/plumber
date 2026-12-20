@@ -1,7 +1,7 @@
 {
   // ─── PHP: Mago formats, lints and analyzes (mago.toml); Intelephense only navigates and completes ───
   "[php]": {
-    "editor.defaultFormatter": "michael4d45.mago-vscode",
+    "editor.defaultFormatter": "Michael4d45.mago-vscode",
     "editor.formatOnSave": true,
     "editor.tabSize": 4,
     "editor.rulers": [120] // print-width in mago.toml
