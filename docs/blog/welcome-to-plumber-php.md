@@ -56,7 +56,8 @@ objects with a typed getter per column, the handler maps them to the shape the c
 answers `200` with JSON:
 
 ```sh
-curl -s localhost:8080/notes   # [{"id":1,"text":"milk","created_at":"…"}]
+curl -s localhost:8080/notes
+# [{"id":1,"text":"milk","created_at":"…"}]
 ```
 
 A closure is enough to start. When you want controllers, attribute routes and use cases, the [example app](https://github.com/plumberphp/plumber/tree/main/examples/app) has them.
@@ -108,8 +109,6 @@ to be one of them.
 - **Release write-ups.** What changed, why, and what to change in your app, written from the commits.
 - **How things are measured.** Where the benchmark numbers come from, what the noise floor is and why a tie is a
   tie.
-
-There is an Atom feed if you'd like new posts without checking back.
 
 ## Where to start
 
