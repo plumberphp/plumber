@@ -7,7 +7,8 @@
       1280,
       1920
     ],
-    "color": "#182c41"
+    "color": "#182c41",
+    "placeholder": "data:image/webp;base64,UklGRnYAAABXRUJQVlA4IGoAAACwAwCdASoYAA0APu1iqU2ppaOiMAgBMB2JQBadBCVjLHqFzm7tAAD+7NlLlIhmqSN5FlvoOL7xdy/4gKJe7hf5XI3uRWKc5/8fa0+SO8QTdWkLtH3wvixaW/0HSVgUBVdTtGY0h5Cy0AAA"
   },
   "fixed": {
     "width": 1200,
@@ -17,7 +18,8 @@
       1280,
       1920
     ],
-    "color": "#192739"
+    "color": "#192739",
+    "placeholder": "data:image/webp;base64,UklGRpoAAABXRUJQVlA4WAoAAAAQAAAAFwAADgAAQUxQSBgAAAABF/D4/4iIgkDSxjd7tPfnASL6n2DOAgVWUDggXAAAADAEAJ0BKhgADwA+7WKpTamlo6IwCAEwHYllALsAIe9IHSUM2cMKzPSjoAD+7E1zF/1X/uKsVERq9deIyKszeuMBw570wjQc1fE9z6bAU897y/zsj7l9mPcwJAAA"
   },
   "race": {
     "width": 1200,
@@ -27,6 +29,7 @@
       1280,
       1920
     ],
-    "color": "#172537"
+    "color": "#172537",
+    "placeholder": "data:image/webp;base64,UklGRpoAAABXRUJQVlA4WAoAAAAQAAAAFwAADgAAQUxQSBgAAAABF/D4/4iIgkDSxjd7tPfnASL6n2DOAgVWUDggXAAAAPADAJ0BKhgADwA+7WKpTamlo6IwCAEwHYllJwAS4ASkd//A3x27vIAA/u9cmaei9NOIK3ugeMiFVuudR38hzmt3K7XY8fEzwqCv+kXyX7SZS2rJPdqhtzGd8AAA"
   }
 }

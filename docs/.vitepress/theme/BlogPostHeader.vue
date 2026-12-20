@@ -27,6 +27,7 @@ defineProps<{ post: Post }>()
           <time :datetime="post.updatedAt">{{ formatDate(post.updatedAt) }}</time></template>
       </span>
       <span>{{ post.minutes }} min read</span>
+      <a v-if="post.references?.length" class="sources" href="#further-reading">{{ post.references.length }} {{ post.references.length === 1 ? 'source' : 'sources' }}</a>
     </div>
     <ul class="tags" aria-label="Tags">
       <li v-for="tag in post.tags" :key="tag">
@@ -88,6 +89,17 @@ h1 {
   font-size: 19px;
   line-height: 1.55;
   text-wrap: pretty;
+}
+
+.sources {
+  color: var(--vp-c-text-2);
+  text-decoration: underline;
+  text-decoration-color: var(--vp-c-divider);
+  text-underline-offset: 3px;
+}
+
+.sources:hover {
+  color: var(--vp-c-brand-1);
 }
 
 .byline {

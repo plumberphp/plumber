@@ -7,7 +7,8 @@
       1280,
       1920
     ],
-    "color": "#1a2e41"
+    "color": "#1a2e41",
+    "placeholder": "data:image/webp;base64,UklGRoIAAABXRUJQVlA4IHYAAADwAwCdASoYAA0APu1kqU2ppaOiMAgBMB2JQBOgBDv/xv+Q1dDG6XYAAP7uh+VwnDAvF4iOXnW4AqNIBQe8vjvYfJrjo61yG91aEdkewBEjJffQJKvcu4gYmAxQNBf7Xv9Cr2+Ro06RknaLTt9QmzzA4z1KAAAA"
   },
   "packages": {
     "width": 1200,
@@ -17,6 +18,7 @@
       1280,
       1920
     ],
-    "color": "#16283b"
+    "color": "#16283b",
+    "placeholder": "data:image/webp;base64,UklGRsAAAABXRUJQVlA4WAoAAAAQAAAAFwAADQAAQUxQSBgAAAABF/D4/4iIgkDSxjd7tPfnASL6n2BuAgVWUDggggAAAPADAJ0BKhgADgA+7WKpTamlo6IwCAEwHYlAE6AELV/AoaO8xEoe4AAA/u6o7INLhbE24YE5ltf2LSYyW84RnWVhDxCr1Ky3gWNWxU2u8v7Da32CtkavoVf9YTEcEAHfhsKKV0SyJQLX7J1YDgUXPpwemXfjAjlY5hP//Bix1ReQAAA="
   }
 }
