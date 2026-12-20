@@ -1,0 +1,147 @@
+{
+  "version": 2,
+  "title": "One request through Plumber PHP, from boot to JSON",
+  "intro": "The starter's GET /notes route, followed from the worker that boots it to the JSON it answers, then the two ways a request can fail.",
+  "outro": "Built once, standards on the way through, and failures you can tell apart by their signature: that is the whole of core.",
+  "scenes": [
+    {
+      "title": "Boot once, serve many",
+      "points": [
+        {
+          "anchor": "app",
+          "via": "boot-bootstrap",
+          "title": "bootstrap.php runs once",
+          "text": "worker.php requires bootstrap.php a single time: the container binding, JsonBodyParser and the routes are registered before any request exists, so none of them may hold request state.",
+          "caption": "The worker builds the app once.",
+          "code": { "node": "worker", "source": 0, "fromLine": 8, "toLine": 11, "emphasis": [10, 11] }
+        },
+        {
+          "anchor": "app",
+          "via": "boot-run",
+          "title": "The pipeline is linked at boot",
+          "text": "App::run() builds the middleware pipeline and compiles the route table before the first request. A misconfigured container or a duplicate route fails here, not under traffic.",
+          "caption": "App::run() links the pipeline and compiles the routes.",
+          "code": { "node": "app", "source": 1, "fromLine": 114, "toLine": 120, "emphasis": [118] }
+        },
+        {
+          "anchor": "worker",
+          "via": "boot-loop",
+          "title": "Then the worker waits",
+          "text": "FrankenPhpWorkerRuntime loops on frankenphp_handle_request(): every request reuses the app, the pipeline and the shared services, until maxRequests restarts the worker.",
+          "caption": "The runtime loops, one request at a time.",
+          "code": { "node": "worker", "source": 1, "fromLine": 69, "toLine": 74, "emphasis": [72] }
+        }
+      ]
+    },
+    {
+      "title": "Its own PSR-7 messages, through PSR-15 middleware",
+      "action": "trace",
+      "points": [
+        {
+          "anchor": "worker",
+          "via": "req-in",
+          "title": "GET /notes arrives",
+          "text": "The client calls the starter's list route. Nothing about this request existed at boot.",
+          "caption": "A client asks for the notes."
+        },
+        {
+          "anchor": "app",
+          "via": "req-handle",
+          "title": "Core's own request object",
+          "text": "ServerRequestCreator::fromGlobals() builds a ServerRequest from core's own PSR-7 classes; there is no third-party message library underneath.",
+          "caption": "The runtime turns PHP's globals into a PSR-7 request.",
+          "code": { "node": "worker", "source": 2, "fromLine": 30, "toLine": 48, "emphasis": [40] }
+        },
+        {
+          "anchor": "errors",
+          "via": "req-pipeline",
+          "title": "ErrorMiddleware goes first",
+          "text": "The pipeline built at boot is a chain of PSR-15 middleware. ErrorMiddleware is always the outermost, so every failure inside it leaves as JSON.",
+          "caption": "The PSR-15 chain starts with the error boundary.",
+          "code": { "node": "errors", "source": 0, "fromLine": 37, "toLine": 50, "emphasis": [39, 40, 41] }
+        },
+        {
+          "anchor": "routing",
+          "via": ["req-next", "req-match"],
+          "title": "Parse, then route",
+          "text": "JsonBodyParser lets a request without a JSON body through. RoutingMiddleware matches GET /notes; a miss would be a 404, a wrong method a 405 with an Allow header.",
+          "caption": "The route is matched and passed on with the request.",
+          "code": { "node": "routing", "source": 1, "fromLine": 33, "toLine": 48, "emphasis": [38, 39, 47] }
+        }
+      ]
+    },
+    {
+      "title": "The container fills in the handler",
+      "action": "trace",
+      "points": [
+        {
+          "anchor": "handler",
+          "via": "req-invoke",
+          "title": "Arguments by type",
+          "text": "HandlerInvoker reads the closure's parameters: DatabaseInterface is bound in the PSR-11 container, so the shared Database comes in. It was built on first use and serves every later request.",
+          "caption": "The handler gets its database by type.",
+          "code": { "node": "invoker", "source": 1, "fromLine": 111, "toLine": 118, "emphasis": [114, 115] }
+        },
+        {
+          "anchor": "db",
+          "via": ["req-query", "req-rows"],
+          "title": "Rows with typed getters",
+          "text": "fetchAll() returns a list of Row objects. The handler maps each to the shape the client sees, with $row->int() and $row->string().",
+          "caption": "The query returns typed rows.",
+          "code": { "node": "handler", "source": 0, "fromLine": 45, "toLine": 63, "emphasis": [45, 47, 48, 49] }
+        }
+      ]
+    },
+    {
+      "title": "An array becomes JSON",
+      "action": "trace",
+      "points": [
+        {
+          "anchor": "invoker",
+          "via": "req-array",
+          "title": "Return data, not a response",
+          "text": "The closure returns a plain array. Responder::from() turns an array into a 200 JSON response, a string into text and null into a 204; a raw Result is refused.",
+          "caption": "The handler hands back an array.",
+          "code": { "node": "invoker", "source": 2, "fromLine": 86, "toLine": 102, "emphasis": [92, 95] }
+        },
+        {
+          "anchor": "client",
+          "via": ["req-json", "req-out", "req-emit"],
+          "title": "Back out the same way",
+          "text": "The response travels back through the middleware and the runtime emits it. The client gets 200 with the notes as JSON.",
+          "caption": "200 and a JSON list reach the client."
+        }
+      ]
+    },
+    {
+      "title": "Expected failures are values, defects throw",
+      "action": "trace",
+      "points": [
+        {
+          "anchor": "handler",
+          "via": "fail-err",
+          "title": "Err(RowNotFound) is a value",
+          "text": "In examples/app, GET /users/{id} uses fetchOne(), which returns a Result. No row is not an exception: it is Err(RowNotFound), which the repository maps to its own UserNotFound.",
+          "caption": "A missing row comes back as a value.",
+          "code": { "node": "db", "source": 0, "fromLine": 170, "toLine": 182, "emphasis": [181] }
+        },
+        {
+          "anchor": "errors",
+          "via": "fail-404",
+          "title": "The caller picks the status",
+          "text": "UserController::show() turns UserNotFound into a 404 HttpException. ErrorMiddleware keeps its status and does not log it: it is a deliberate answer.",
+          "caption": "The handler decides: this one is a 404.",
+          "code": { "node": "handler", "source": 1, "fromLine": 59, "toLine": 70, "emphasis": [64, 65, 66] }
+        },
+        {
+          "anchor": "errors",
+          "via": ["fail-defect", "fail-json"],
+          "title": "A defect is a logged 500",
+          "text": "Anything else that throws is a defect. ErrorMiddleware answers 500 with JSON {\"error\": ...} and logs it through the PSR-3 logger.",
+          "caption": "An unexpected throw becomes a logged 500.",
+          "code": { "node": "errors", "source": 1, "fromLine": 77, "toLine": 92, "emphasis": [79, 80, 83] }
+        }
+      ]
+    }
+  ]
+}

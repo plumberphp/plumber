@@ -1,0 +1,478 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "GET /notes in the starter: boot once, then one request",
+    "subtitle": "From worker.php to a JSON answer, and what happens when something fails",
+    "locale": "en",
+    "output": "docs/public/diagrams/blog/welcome-to-plumber-php/request-journey.html",
+    "quality_profile": "showcase",
+    "feedback_links": false,
+    "repository": {
+      "url": "https://github.com/plumberphp/plumber",
+      "provider": "github",
+      "revision": "9dfd063045e95791d2d4ce10528869d6b0fd3cfd"
+    },
+    "legend": {
+      "entries": {
+        "default": {
+          "label": "call"
+        },
+        "emphasis": {
+          "label": "the request's main path"
+        },
+        "dashed": {
+          "label": "thrown, caught by ErrorMiddleware"
+        },
+        "return": {
+          "label": "value or response coming back"
+        }
+      }
+    },
+    "views": [
+      {
+        "id": "boot",
+        "label": "Boot once",
+        "focus": [
+          "worker",
+          "app"
+        ],
+        "note": "worker.php builds the container, middleware and routes once; App::run() links the pipeline before the first request."
+      },
+      {
+        "id": "request",
+        "label": "One request",
+        "focus": [
+          "client",
+          "worker",
+          "app",
+          "errors",
+          "routing",
+          "invoker",
+          "handler",
+          "db"
+        ],
+        "note": "Plumber's own PSR-7 request goes through PSR-15 middleware to a handler the PSR-11 container fills in."
+      },
+      {
+        "id": "failure",
+        "label": "When it fails",
+        "focus": [
+          "db",
+          "handler",
+          "errors"
+        ],
+        "note": "An expected failure is a Result value; the handler picks the status. A defect throws and becomes a logged 500."
+      }
+    ]
+  },
+  "participants": [
+    {
+      "id": "client",
+      "type": "external",
+      "label": "Client",
+      "sublabel": "curl"
+    },
+    {
+      "id": "worker",
+      "type": "cloud",
+      "label": "FrankenPHP",
+      "sublabel": "worker.php",
+      "explanation": "worker.php requires bootstrap.php once, then hands the app to FrankenPhpWorkerRuntime (plumberphp/frankenphp). Its loop waits in frankenphp_handle_request(), builds each request with ServerRequestCreator::fromGlobals() and emits the response, inside core's LastResort, which answers a bare 500 if anything escapes. It restarts after maxRequests (10,000 in the starter).",
+      "sources": [
+        {
+          "path": "examples/starter/worker.php",
+          "line": 8,
+          "end_line": 11
+        },
+        {
+          "path": "packages/frankenphp/src/FrankenPhpWorkerRuntime.php",
+          "line": 52,
+          "end_line": 75
+        },
+        {
+          "path": "packages/core/src/Http/ServerRequestCreator.php",
+          "line": 30,
+          "end_line": 72
+        }
+      ]
+    },
+    {
+      "id": "app",
+      "type": "backend",
+      "label": "App",
+      "sublabel": "PSR-15 pipeline",
+      "explanation": "App::run() builds the pipeline and compiles the route table before the first request, so a misconfigured container or a duplicate route fails at boot. App::handle() then runs that same pipeline for every request: ErrorMiddleware, your middleware, RoutingMiddleware, then the route handler.",
+      "sources": [
+        {
+          "path": "examples/starter/bootstrap.php",
+          "line": 32,
+          "end_line": 35
+        },
+        {
+          "path": "packages/core/src/App.php",
+          "line": 114,
+          "end_line": 145
+        },
+        {
+          "path": "packages/core/src/App.php",
+          "line": 236,
+          "end_line": 254
+        }
+      ]
+    },
+    {
+      "id": "errors",
+      "type": "security",
+      "label": "Errors",
+      "sublabel": "ErrorMiddleware",
+      "explanation": "Wraps everything after it in try/catch. An HttpException keeps its status and headers; any other Throwable becomes a 500. Only 5xx failures are logged through the PSR-3 logger, and the answer is always JSON {\"error\": \"...\"}.",
+      "sources": [
+        {
+          "path": "packages/core/src/Middleware/Internal/ErrorMiddleware.php",
+          "line": 37,
+          "end_line": 50
+        },
+        {
+          "path": "packages/core/src/Middleware/Internal/ErrorMiddleware.php",
+          "line": 77,
+          "end_line": 104
+        }
+      ]
+    },
+    {
+      "id": "routing",
+      "type": "backend",
+      "label": "Routing",
+      "sublabel": "RoutingMiddleware",
+      "explanation": "The starter's one global middleware, JsonBodyParser, passes a request without a JSON body straight on. RoutingMiddleware matches method and path: an unknown method is a 501, no route a 404, a wrong method a 405 with an Allow header. The match travels on as a request attribute.",
+      "sources": [
+        {
+          "path": "packages/core/src/Middleware/JsonBodyParser.php",
+          "line": 45,
+          "end_line": 83
+        },
+        {
+          "path": "packages/core/src/Middleware/Internal/RoutingMiddleware.php",
+          "line": 33,
+          "end_line": 48
+        }
+      ]
+    },
+    {
+      "id": "invoker",
+      "type": "backend",
+      "label": "HandlerInvoker",
+      "sublabel": "PSR-11 container",
+      "explanation": "Fills each handler parameter in order: the request by type, a route parameter by name, a class bound in the container, the default, an autowired class, then null. The starter binds DatabaseInterface with set(): shared, built on the first get() and reused by every later request. Responder::from() turns the return value into a response, and refuses a raw Result.",
+      "sources": [
+        {
+          "path": "examples/starter/bootstrap.php",
+          "line": 22,
+          "end_line": 30
+        },
+        {
+          "path": "packages/core/src/Routing/Internal/HandlerInvoker.php",
+          "line": 105,
+          "end_line": 128
+        },
+        {
+          "path": "packages/core/src/Http/Responder.php",
+          "line": 86,
+          "end_line": 102
+        }
+      ]
+    },
+    {
+      "id": "handler",
+      "type": "frontend",
+      "label": "Your handler",
+      "sublabel": "your code",
+      "explanation": "The starter's GET /notes closure asks for DatabaseInterface and returns an array. In examples/app, UserController::show() turns a UserNotFound error into a 404 HttpException: the caller decides the status.",
+      "sources": [
+        {
+          "path": "examples/starter/bootstrap.php",
+          "line": 44,
+          "end_line": 64
+        },
+        {
+          "path": "examples/app/src/Http/Controller/UserController.php",
+          "line": 59,
+          "end_line": 70
+        }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "Database",
+      "sublabel": "plumberphp/database",
+      "explanation": "fetchAll() returns a list of Row objects with a typed getter per column. fetchOne() returns a Result: Ok(Row), or Err(RowNotFound) when no row matches. The example's repository maps that to its own UserNotFound error.",
+      "sources": [
+        {
+          "path": "packages/database/src/Database.php",
+          "line": 170,
+          "end_line": 189
+        },
+        {
+          "path": "examples/app/src/User/Repository/PdoUserRepository.php",
+          "line": 79,
+          "end_line": 100
+        }
+      ]
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 324,
+      "label": "Boot once"
+    },
+    {
+      "from": 334,
+      "to": 944,
+      "label": "One request: GET /notes"
+    },
+    {
+      "from": 954,
+      "to": 1172,
+      "label": "When it fails: GET /users/{id}"
+    }
+  ],
+  "messages": [
+    {
+      "id": "boot-bootstrap",
+      "from": "worker",
+      "to": "app",
+      "y": 170,
+      "label": "require bootstrap.php",
+      "note": "container, middleware, routes"
+    },
+    {
+      "id": "boot-run",
+      "from": "worker",
+      "to": "app",
+      "y": 232,
+      "label": "App::run(runtime)",
+      "note": "pipeline and routes built once"
+    },
+    {
+      "id": "boot-loop",
+      "from": "app",
+      "to": "worker",
+      "y": 294,
+      "label": "runtime->run(app)",
+      "note": "waits for the next request"
+    },
+    {
+      "id": "req-in",
+      "from": "client",
+      "to": "worker",
+      "y": 354,
+      "label": "GET /notes",
+      "variant": "emphasis"
+    },
+    {
+      "id": "req-handle",
+      "from": "worker",
+      "to": "app",
+      "y": 390,
+      "label": "App::handle(request)",
+      "variant": "emphasis",
+      "note": "fromGlobals(): core PSR-7"
+    },
+    {
+      "id": "req-pipeline",
+      "from": "app",
+      "to": "errors",
+      "y": 452,
+      "label": "Pipeline::handle()",
+      "variant": "emphasis",
+      "note": "the PSR-15 chain"
+    },
+    {
+      "id": "req-next",
+      "from": "errors",
+      "to": "routing",
+      "y": 514,
+      "label": "next, inside try",
+      "variant": "emphasis",
+      "note": "JsonBodyParser passes"
+    },
+    {
+      "id": "req-match",
+      "from": "routing",
+      "to": "invoker",
+      "y": 576,
+      "label": "request + RouteMatch",
+      "variant": "emphasis",
+      "note": "miss: 404 or 405"
+    },
+    {
+      "id": "req-invoke",
+      "from": "invoker",
+      "to": "handler",
+      "y": 638,
+      "label": "$db by type",
+      "variant": "emphasis",
+      "note": "shared DatabaseInterface"
+    },
+    {
+      "id": "req-query",
+      "from": "handler",
+      "to": "db",
+      "y": 700,
+      "label": "fetchAll(SELECT …)"
+    },
+    {
+      "id": "req-rows",
+      "from": "db",
+      "to": "handler",
+      "y": 736,
+      "label": "list<Row>",
+      "variant": "return"
+    },
+    {
+      "id": "req-array",
+      "from": "handler",
+      "to": "invoker",
+      "y": 772,
+      "label": "array",
+      "variant": "return",
+      "note": "$row->int(), ->string()"
+    },
+    {
+      "id": "req-json",
+      "from": "invoker",
+      "to": "errors",
+      "y": 834,
+      "label": "200 JSON response",
+      "variant": "return",
+      "note": "Responder::from()"
+    },
+    {
+      "id": "req-out",
+      "from": "errors",
+      "to": "worker",
+      "y": 896,
+      "label": "Response",
+      "variant": "return"
+    },
+    {
+      "id": "req-emit",
+      "from": "worker",
+      "to": "client",
+      "y": 932,
+      "label": "200 [{id, text, …}]",
+      "variant": "return"
+    },
+    {
+      "id": "fail-err",
+      "from": "db",
+      "to": "handler",
+      "y": 974,
+      "label": "Err(RowNotFound)",
+      "variant": "return",
+      "note": "fetchOne(): a value"
+    },
+    {
+      "id": "fail-404",
+      "from": "handler",
+      "to": "errors",
+      "y": 1036,
+      "label": "throw HttpException(404)",
+      "variant": "dashed",
+      "note": "handler picks the status"
+    },
+    {
+      "id": "fail-defect",
+      "from": "handler",
+      "to": "errors",
+      "y": 1098,
+      "label": "any other Throwable",
+      "variant": "dashed",
+      "note": "500, logged via PSR-3"
+    },
+    {
+      "id": "fail-json",
+      "from": "errors",
+      "to": "worker",
+      "y": 1160,
+      "label": "JSON {\"error\": …}",
+      "variant": "return"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "app",
+      "from": 165,
+      "to": 300,
+      "type": "backend"
+    },
+    {
+      "participant": "worker",
+      "from": 349,
+      "to": 938,
+      "type": "cloud"
+    },
+    {
+      "participant": "errors",
+      "from": 447,
+      "to": 902,
+      "type": "security"
+    },
+    {
+      "participant": "routing",
+      "from": 509,
+      "to": 582,
+      "type": "backend"
+    },
+    {
+      "participant": "invoker",
+      "from": 571,
+      "to": 840,
+      "type": "backend"
+    },
+    {
+      "participant": "handler",
+      "from": 633,
+      "to": 778,
+      "type": "frontend"
+    },
+    {
+      "participant": "db",
+      "from": 695,
+      "to": 742,
+      "type": "database"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Built once per worker",
+      "items": [
+        "bootstrap.php runs once; App::run() links the pipeline and compiles routes",
+        "set() services are shared across requests, so they hold no request state",
+        "Every request reuses the same pipeline and the same Database"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Standards on the way through",
+      "items": [
+        "PSR-7: the request and response are core's own messages",
+        "PSR-15: ErrorMiddleware, JsonBodyParser and routing are middleware",
+        "PSR-11: the handler's $db comes from the container by type"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Value or throw",
+      "items": [
+        "Err(RowNotFound) is an expected failure: the caller decides the status",
+        "Returning a raw Result is refused: map it to a response first",
+        "A thrown defect becomes a 500 JSON answer and a log line"
+      ]
+    }
+  ]
+}

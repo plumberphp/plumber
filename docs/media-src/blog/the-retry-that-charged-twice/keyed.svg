@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800">
+  <rect width="1200" height="800" rx="28" fill="#0c1a2b"/>
+  <!-- headers -->
+  <g font-family="Figtree" font-weight="600" font-size="32" fill="#eaf3fa" text-anchor="middle">
+    <text x="200" y="72">Client</text>
+    <text x="1000" y="72">Server</text>
+  </g>
+  <text x="600" y="72" font-family="JetBrains Mono" font-size="26" fill="#8fc6ec" text-anchor="middle">idempotency_keys</text>
+  <!-- lanes: the key's row is the main pipe -->
+  <g stroke-linecap="round" fill="none">
+    <path d="M200 104V680" stroke="#1b2a3f" stroke-width="18"/>
+    <path d="M1000 104V680" stroke="#1b2a3f" stroke-width="18"/>
+    <path d="M600 104V680" stroke="#2994d2" stroke-width="20"/>
+    <path d="M594 108V676" stroke="#8fc6ec" stroke-width="4" opacity="0.6"/>
+    <!-- the handler runs once, from the claim to the stored answer -->
+    <path d="M1000 210V420" stroke="#b0743c" stroke-width="18"/>
+  </g>
+  <!-- connectors -->
+  <g stroke="#3c5272" stroke-width="12" stroke-linecap="round">
+    <path d="M370 160H430M770 160H830"/>
+    <path d="M370 300H430"/>
+    <path d="M770 440H830"/>
+    <path d="M370 580H430"/>
+  </g>
+  <!-- step boxes -->
+  <g stroke-width="4" fill="#1b2a3f">
+    <rect x="30" y="116" width="340" height="88" rx="16" stroke="#3c5272"/>
+    <rect x="430" y="116" width="340" height="88" rx="16" stroke="#3c5272"/>
+    <rect x="830" y="116" width="340" height="88" rx="16" stroke="#b0743c"/>
+
+    <rect x="30" y="256" width="340" height="88" rx="16" stroke="#b0743c"/>
+    <rect x="430" y="256" width="340" height="88" rx="16" stroke="#3c5272"/>
+
+    <rect x="430" y="396" width="340" height="88" rx="16" stroke="#3c5272"/>
+    <rect x="830" y="396" width="340" height="88" rx="16" stroke="#3c5272"/>
+
+    <rect x="30" y="536" width="340" height="88" rx="16" stroke="#2994d2"/>
+    <rect x="430" y="536" width="340" height="88" rx="16" stroke="#3c5272"/>
+    <rect x="830" y="536" width="340" height="88" rx="16" stroke="#1b2a3f" fill="#0c1a2b" stroke-dasharray="10 10"/>
+  </g>
+  <g font-family="JetBrains Mono" font-size="26" fill="#eaf3fa">
+    <text x="52" y="152">POST, key k1</text>
+    <text x="452" y="152">INSERT k1</text>
+    <text x="852" y="152">handler runs</text>
+
+    <text x="52" y="292">retry, key k1</text>
+    <text x="452" y="292">INSERT k1 fails</text>
+
+    <text x="452" y="432">UPDATE k1</text>
+    <text x="852" y="432">201 Created</text>
+
+    <text x="52" y="572">retry, key k1</text>
+    <text x="452" y="572">SELECT k1</text>
+    <text x="852" y="572" fill="#3c5272">not run</text>
+  </g>
+  <g font-family="Figtree" font-size="26" fill="#8fc6ec">
+    <text x="52" y="186">first try</text>
+    <text x="452" y="186">wins: status NULL</text>
+    <text x="852" y="186" fill="#b0743c">charging the card</text>
+
+    <text x="52" y="326" fill="#b0743c">409, Retry-After: 1</text>
+    <text x="452" y="326">status still NULL</text>
+
+    <text x="452" y="466">status 201, body kept</text>
+    <text x="852" y="466">answer lost: timed out</text>
+
+    <text x="52" y="606" fill="#eaf3fa">201, Replayed: true</text>
+    <text x="452" y="606">status 201: replay it</text>
+  </g>
+  <!-- outcome -->
+  <text x="600" y="750" font-family="Figtree" font-weight="800" font-size="36" fill="#8fc6ec" text-anchor="middle">One payment, one charge, the same 201 to every retry</text>
+</svg>

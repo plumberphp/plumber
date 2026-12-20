@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 500">
+  <rect width="1200" height="500" rx="24" fill="#0c1a2b"/>
+
+  <text x="60" y="64" font-family="Figtree" font-size="28" font-weight="800" fill="#eaf3fa">marketplace_orders, as a dump has it</text>
+
+  <!-- Column names -->
+  <g font-family="JetBrains Mono" font-size="24" fill="#8fc6ec">
+    <text x="60" y="124">id</text>
+    <text x="120" y="124">external_id</text>
+    <text x="300" y="124">total_minor</text>
+    <text x="490" y="124">buyer</text>
+    <text x="790" y="124">buyer_email_index</text>
+    <text x="1103" y="124" text-anchor="middle">key_id</text>
+  </g>
+  <path d="M50 144H1150" stroke="#3c5272" stroke-width="3"/>
+
+  <!-- Sealed buyer cells: ciphertext of different lengths -->
+  <g fill="#3c5272">
+    <rect x="480" y="160" width="250" height="46" rx="10"/>
+    <rect x="480" y="230" width="210" height="46" rx="10"/>
+    <rect x="480" y="300" width="280" height="46" rx="10"/>
+  </g>
+
+  <!-- Rows -->
+  <g font-family="JetBrains Mono" font-size="24" fill="#eaf3fa">
+    <text x="60" y="192">1</text><text x="120" y="192">PO-1</text><text x="300" y="192">2599</text>
+    <text x="60" y="262">2</text><text x="120" y="262">PO-2</text><text x="300" y="262">1450</text>
+    <text x="60" y="332">3</text><text x="120" y="332">PO-3</text><text x="300" y="332">4999</text>
+    <text x="1103" y="192" text-anchor="middle">1</text>
+    <text x="1103" y="262" text-anchor="middle">1</text>
+    <text x="1103" y="332" text-anchor="middle">2</text>
+  </g>
+  <g font-family="JetBrains Mono" font-size="24" fill="#8fc6ec">
+    <text x="496" y="192">Rz3q9VtL0bX…</text>
+    <text x="496" y="262">mW8tK2pYc…</text>
+    <text x="496" y="332">x0nR5dLuQa7Hk…</text>
+  </g>
+  <g font-family="JetBrains Mono" font-size="24">
+    <text x="790" y="192" fill="#b0743c">3f1a9c…e07b</text>
+    <text x="790" y="262" fill="#eaf3fa">b72d04…19c3</text>
+    <text x="790" y="332" fill="#b0743c">3f1a9c…e07b</text>
+  </g>
+  <!-- The two equal indexes, bracketed -->
+  <path d="M968 184H990V324H968" fill="none" stroke="#b0743c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Legend -->
+  <g font-family="Figtree" font-size="24" font-weight="600">
+    <rect x="60" y="398" width="28" height="28" rx="6" fill="#eaf3fa"/>
+    <text x="102" y="421" fill="#eaf3fa">readable: order, total, key</text>
+    <rect x="430" y="398" width="28" height="28" rx="6" fill="#3c5272"/>
+    <text x="472" y="421" fill="#8fc6ec">sealed: name, email, phone, address</text>
+    <rect x="60" y="446" width="28" height="28" rx="6" fill="#b0743c"/>
+    <text x="102" y="469" fill="#b0743c">equal index: the same buyer, still unnamed</text>
+  </g>
+</svg>

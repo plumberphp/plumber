@@ -4,6 +4,43 @@ description: "One unit in stock, two checkouts at once, both sell it. Why SELECT
 publishedAt: 2026-12-20T09:30:00+01:00
 tags: [database, concurrency]
 coverAlt: "Two pipes join at one tee. On the single pipe out sit a copper valve and a gauge near empty, and one last drop falls from its end."
+references:
+  - title: "A Critique of ANSI SQL Isolation Levels (Berenson et al., SIGMOD 1995)"
+    url: https://arxiv.org/abs/cs/0701157
+    kind: paper
+    note: Defines P4, Lost Update (r1[x] w2[x] w1[x]), the read-decide-write race, and shows READ COMMITTED allows it.
+  - title: "PostgreSQL: 13.2.1. Read Committed Isolation Level"
+    url: https://www.postgresql.org/docs/current/transaction-iso.html#XACT-READ-COMMITTED
+    kind: docs
+    note: Why a plain SELECT sees a snapshot, and how a waiting UPDATE re-checks its WHERE against the row that was committed.
+  - title: "PostgreSQL: 13.3.2. Row-Level Locks"
+    url: https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-ROWS
+    kind: docs
+    note: What FOR UPDATE and an UPDATE lock, who waits for whom, and when the lock is released.
+  - title: "PostgreSQL: SELECT, The Locking Clause"
+    url: https://www.postgresql.org/docs/current/sql-select.html#SQL-FOR-UPDATE-SHARE
+    kind: docs
+    note: SELECT … FOR UPDATE, NOWAIT and SKIP LOCKED, the other way to close the gap.
+  - title: "PostgreSQL: 13.5. Serialization Failure Handling"
+    url: https://www.postgresql.org/docs/current/mvcc-serialization-failure-handling.html
+    kind: docs
+    note: Retry the whole transaction on SQLSTATE 40001, and usually on a 40P01 deadlock too.
+  - title: "PostgreSQL: 13.3.4. Deadlocks"
+    url: https://www.postgresql.org/docs/current/explicit-locking.html#LOCKING-DEADLOCKS
+    kind: docs
+    note: Why taking locks in a consistent order, like the example's product order, avoids deadlocks.
+  - title: "SQLite: Result and Error Codes, SQLITE_BUSY"
+    url: https://www.sqlite.org/rescode.html#busy
+    kind: docs
+    note: The busy code (5) the example's retry treats like a deadlock, next to SQLITE_LOCKED (6).
+  - title: "Plumber PHP cookbook: Reserve stock"
+    url: https://plumberphp.dev/cookbook/reserve-stock
+    kind: docs
+    note: The recipe this post stands on, with diagrams of the happy path and the order's statuses.
+  - title: "plumberphp/database: Deadlocks, serialization failures and a busy SQLite file"
+    url: https://plumberphp.dev/database/transactions#deadlocks-serialization-failures-and-a-busy-sqlite-file
+    kind: docs
+    note: transaction(), lock(), and which SQLSTATEs are safe to retry.
 ---
 
 <llm-only>
@@ -40,7 +77,8 @@ Each step is correct. The bug is the gap between the `SELECT` and the `UPDATE`: 
 
 <BlogImage id="two-buyers-one-unit-left/race" alt="A timeline with two lanes, checkout A and checkout B. Both read stock 1, both decide to sell, both write stock 0. The result: two units sold, one was in stock." caption="Both checkouts read 1 before either writes. Both write 0: two units sold, one in stock." />
 
-Nothing fails: no error, no constraint violation, and 0 is a valid number. You find out from the customer.
+Nothing fails: no error, no constraint violation, and 0 is a valid number. You find out from the customer. The
+database literature has a name for it: a lost update.
 
 ## A transaction doesn't close the gap
 
@@ -100,6 +138,11 @@ SQLite's busy codes 5 and 6, three attempts in all, after a random 10 to 50 ms p
 other `PDOException` is thrown at once. On its second run the losing checkout reads the committed stock and gets
 `OutOfStock`. This is safe only because the work touches nothing but the database: a transaction that sent an email
 would send it twice, which is why `transaction()` itself never retries.
+
+The whole story, step by step: the race, the conditional `UPDATE` that fixes it, and the retry. Press the
+motion control for the guided version; each checkout links to its code.
+
+<ArchifyDiagram name="blog/two-buyers-one-unit-left/last-unit-race" title="Two checkouts race for the last unit: read-then-write, the conditional UPDATE, the retry" />
 
 ## An exception is not an answer
 

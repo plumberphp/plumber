@@ -1,0 +1,32 @@
+{
+  "cover": {
+    "width": 1200,
+    "height": 630,
+    "widths": [
+      640,
+      1280,
+      1920
+    ],
+    "color": "#16293c"
+  },
+  "last-user": {
+    "width": 1200,
+    "height": 660,
+    "widths": [
+      640,
+      1280,
+      1920
+    ],
+    "color": "#1b2739"
+  },
+  "memory": {
+    "width": 1200,
+    "height": 600,
+    "widths": [
+      640,
+      1280,
+      1920
+    ],
+    "color": "#142031"
+  }
+}
