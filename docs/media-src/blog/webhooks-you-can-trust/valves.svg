@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600">
+  <defs>
+    <!-- One valve on the main pipe: a body, two copper flanges, a stem and a handwheel -->
+    <g id="valve">
+      <rect x="-44" y="-38" width="88" height="76" rx="18" fill="#3c5272"/>
+      <rect x="-54" y="-30" width="14" height="60" rx="5" fill="#b0743c"/>
+      <rect x="40" y="-30" width="14" height="60" rx="5" fill="#b0743c"/>
+      <rect x="-6" y="-62" width="12" height="26" fill="#3c5272"/>
+      <rect x="-34" y="-72" width="68" height="14" rx="7" fill="#b0743c"/>
+    </g>
+  </defs>
+
+  <rect width="1200" height="600" rx="24" fill="#0c1a2b"/>
+
+  <!-- Drains: the first three valves join one pipe to 400, the fourth drops to 204 -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M340 240V400M510 240V400M680 240V400M340 400H680" stroke="#3c5272" stroke-width="26"/>
+    <path d="M510 400V446" stroke="#3c5272" stroke-width="26"/>
+    <path d="M860 240V446" stroke="#3c5272" stroke-width="26"/>
+  </g>
+
+  <!-- Main pipe from the sender to the handler -->
+  <path d="M240 216H1000" stroke="#1b2a3f" stroke-width="44"/>
+  <path d="M240 210H1000" stroke="#2994d2" stroke-width="44"/>
+  <path d="M240 197H1000" stroke="#8fc6ec" stroke-width="6" opacity="0.55"/>
+
+  <use href="#valve" x="340" y="210"/>
+  <use href="#valve" x="510" y="210"/>
+  <use href="#valve" x="680" y="210"/>
+  <use href="#valve" x="860" y="210"/>
+
+  <!-- Valve labels -->
+  <g font-family="Figtree" font-size="26" font-weight="600" fill="#eaf3fa" text-anchor="middle">
+    <text x="340" y="66">headers</text>
+    <text x="510" y="66">timestamp</text>
+    <text x="680" y="66">signature</text>
+    <text x="860" y="66">webhook-id</text>
+  </g>
+  <g font-family="JetBrains Mono" font-size="24" fill="#8fc6ec" text-anchor="middle">
+    <text x="340" y="100">present</text>
+    <text x="510" y="100">± 300 s</text>
+    <text x="680" y="100">hash_equals</text>
+    <text x="860" y="100">not seen</text>
+  </g>
+
+  <!-- Sender -->
+  <rect x="30" y="160" width="214" height="100" rx="16" fill="#1b2a3f" stroke="#3c5272" stroke-width="3"/>
+  <text x="137" y="202" font-family="Figtree" font-size="26" font-weight="800" fill="#eaf3fa" text-anchor="middle">sender</text>
+  <text x="137" y="236" font-family="JetBrains Mono" font-size="24" fill="#8fc6ec" text-anchor="middle">v1,HMAC</text>
+
+  <!-- Handler -->
+  <rect x="996" y="160" width="174" height="100" rx="16" fill="#2994d2"/>
+  <text x="1083" y="202" font-family="Figtree" font-size="26" font-weight="800" fill="#0c1a2b" text-anchor="middle">handler</text>
+  <text x="1083" y="236" font-family="JetBrains Mono" font-size="24" fill="#0c1a2b" text-anchor="middle">runs once</text>
+
+  <!-- Outlets -->
+  <rect x="390" y="446" width="240" height="96" rx="16" fill="#e05a4f"/>
+  <text x="510" y="486" font-family="JetBrains Mono" font-size="28" font-weight="700" fill="#0c1a2b" text-anchor="middle">400</text>
+  <text x="510" y="520" font-family="Figtree" font-size="24" font-weight="600" fill="#0c1a2b" text-anchor="middle">Bad Request</text>
+
+  <rect x="760" y="446" width="200" height="96" rx="16" fill="#3c5272"/>
+  <text x="860" y="486" font-family="JetBrains Mono" font-size="28" font-weight="700" fill="#eaf3fa" text-anchor="middle">204</text>
+  <text x="860" y="520" font-family="Figtree" font-size="24" font-weight="600" fill="#eaf3fa" text-anchor="middle">No Content</text>
+
+  <!-- The handler failing frees the id, so the id valve opens for the retry -->
+  <path d="M1083 260V320H898" fill="none" stroke="#b0743c" stroke-width="4" stroke-dasharray="10 8"/>
+  <path d="M884 320l16-9v18z" fill="#b0743c"/>
+  <text x="1083" y="364" font-family="Figtree" font-size="24" font-weight="600" fill="#b0743c" text-anchor="middle">throws or 5xx:</text>
+  <text x="1083" y="396" font-family="JetBrains Mono" font-size="24" fill="#b0743c" text-anchor="middle">forget(id)</text>
+</svg>

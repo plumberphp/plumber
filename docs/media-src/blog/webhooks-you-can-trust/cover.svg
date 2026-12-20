@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <!-- Night background with a faint grid of wall tiles -->
+  <rect width="1200" height="630" fill="#0c1a2b"/>
+  <g stroke="#1b2a3f" stroke-width="2">
+    <path d="M0 105H1200M0 210H1200M0 420H1200M0 525H1200"/>
+  </g>
+
+  <!-- Drain branch: a tee under the inlet, down and away to the left; a rejected drop falls out -->
+  <path d="M330 330V356a34 34 0 0 1-34 34H200" fill="none" stroke="#1b2a3f" stroke-width="44" stroke-linecap="round" transform="translate(0 6)"/>
+  <path d="M330 330V356a34 34 0 0 1-34 34H200" fill="none" stroke="#3c5272" stroke-width="44" stroke-linecap="round"/>
+  
+  <rect x="208" y="366" width="18" height="48" rx="6" fill="#b0743c"/>
+  <path d="M176 420c0 0-16 22-16 33a16 16 0 0 0 32 0c0-11-16-33-16-33z" fill="#e05a4f"/>
+
+  <!-- Main pipe: shadow, body, highlight -->
+  <path d="M0 306H1200" stroke="#1b2a3f" stroke-width="64"/>
+  <path d="M0 300H1200" stroke="#2994d2" stroke-width="64"/>
+  <path d="M0 282H1200" stroke="#8fc6ec" stroke-width="8" opacity="0.55"/>
+  <!-- Flow marks after the valve: clean water -->
+  <g stroke="#eaf3fa" stroke-width="8" stroke-linecap="round" opacity="0.8">
+    <path d="M860 312H910M960 312H1010M1060 312H1110"/>
+  </g>
+
+  <!-- Tee fitting where the drain leaves -->
+  <rect x="290" y="252" width="80" height="96" rx="12" fill="#3c5272"/>
+  <rect x="282" y="252" width="16" height="96" rx="6" fill="#b0743c"/>
+  <rect x="362" y="252" width="16" height="96" rx="6" fill="#b0743c"/>
+
+  <!-- Valve body -->
+  <rect x="470" y="222" width="260" height="156" rx="34" fill="#1b2a3f"/>
+  <rect x="478" y="216" width="244" height="156" rx="30" fill="#3c5272"/>
+  <rect x="452" y="236" width="22" height="128" rx="8" fill="#b0743c"/>
+  <rect x="726" y="236" width="22" height="128" rx="8" fill="#b0743c"/>
+
+  <!-- Copper seal on the valve's face: a stamped disc with a check embossed -->
+  <g transform="translate(600 300)">
+    <circle r="62" fill="#1b2a3f" transform="translate(0 5)"/>
+    <circle r="62" fill="#b0743c"/>
+    <circle r="48" fill="none" stroke="#0c1a2b" stroke-width="5" opacity="0.45"/>
+    <path d="M-22 2L-6 18L24-14" fill="none" stroke="#0c1a2b" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- Stem and clock gauge on top: the timestamp window -->
+  <rect x="590" y="180" width="20" height="40" fill="#3c5272"/>
+  <rect x="576" y="200" width="48" height="14" rx="6" fill="#b0743c"/>
+  <circle cx="600" cy="136" r="62" fill="#1b2a3f"/>
+  <circle cx="600" cy="130" r="60" fill="#3c5272"/>
+  <circle cx="600" cy="130" r="48" fill="#eaf3fa"/>
+  <!-- the allowed window, an arc either side of now -->
+  <path d="M600 130L579.5 92.6A42 42 0 0 1 620.5 92.6Z" fill="#8fc6ec"/>
+  <g stroke="#1b2a3f" stroke-width="5" stroke-linecap="round">
+    <path d="M600 86V95M644 130H635M600 174V165M556 130H565"/>
+  </g>
+  <path d="M600 130L600 97" stroke="#0c1a2b" stroke-width="7" stroke-linecap="round"/>
+  <path d="M600 130L623 143" stroke="#2994d2" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="600" cy="130" r="7" fill="#b0743c"/>
+</svg>

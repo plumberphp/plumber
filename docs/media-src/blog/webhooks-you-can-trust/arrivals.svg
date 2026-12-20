@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560">
+  <defs>
+    <!-- One arrival: a short pipe dropping onto the timeline, with a copper collar -->
+    <g id="drop">
+      <path d="M0 0V150" stroke="#1b2a3f" stroke-width="30" stroke-linecap="round" transform="translate(4 0)"/>
+      <path d="M0 0V150" stroke="#2994d2" stroke-width="30" stroke-linecap="round"/>
+      <rect x="-22" y="20" width="44" height="14" rx="5" fill="#b0743c"/>
+    </g>
+  </defs>
+
+  <rect width="1200" height="560" rx="24" fill="#0c1a2b"/>
+
+  <!-- The signature window: five minutes after the original's timestamp -->
+  <rect x="150" y="300" width="710" height="40" rx="8" fill="#2994d2" opacity="0.35"/>
+  <path d="M860 286V354" stroke="#8fc6ec" stroke-width="4" stroke-dasharray="8 6"/>
+  <!-- The timeline -->
+  <path d="M60 320H1150" stroke="#3c5272" stroke-width="6" stroke-linecap="round"/>
+  <path d="M1150 320l-16-10v20z" fill="#3c5272"/>
+
+  <!-- Arrivals -->
+  <g font-family="Figtree" font-size="26" font-weight="600" fill="#eaf3fa" text-anchor="middle">
+    <text x="170" y="62">original</text>
+    <text x="430" y="62">sender's retry</text>
+    <text x="690" y="62">replay</text>
+    <text x="1000" y="62">replay, later</text>
+  </g>
+  <g font-family="JetBrains Mono" font-size="24" fill="#8fc6ec" text-anchor="middle">
+    <text x="170" y="98">ts 0</text>
+    <text x="430" y="98">ts 30, re-signed</text>
+    <text x="690" y="98">ts 0</text>
+    <text x="1000" y="98">ts 0</text>
+  </g>
+  <use href="#drop" x="170" y="128"/>
+  <use href="#drop" x="430" y="128"/>
+  <use href="#drop" x="690" y="128"/>
+  <use href="#drop" x="1000" y="128"/>
+  <g fill="#eaf3fa">
+    <circle cx="170" cy="320" r="10"/><circle cx="430" cy="320" r="10"/>
+    <circle cx="690" cy="320" r="10"/><circle cx="1000" cy="320" r="10"/>
+  </g>
+
+  <!-- Clock time of each arrival -->
+  <g font-family="JetBrains Mono" font-size="24" fill="#eaf3fa" text-anchor="middle">
+    <text x="170" y="378">0 s</text>
+    <text x="430" y="378">30 s</text>
+    <text x="690" y="378">125 s</text>
+    <text x="1000" y="378">301 s</text>
+  </g>
+  <text x="860" y="276" font-family="JetBrains Mono" font-size="24" fill="#8fc6ec" text-anchor="middle">300 s</text>
+
+  <!-- Outcomes -->
+  <rect x="85" y="400" width="170" height="56" rx="28" fill="#2994d2"/>
+  <text x="170" y="437" font-family="Figtree" font-size="26" font-weight="800" fill="#0c1a2b" text-anchor="middle">handled</text>
+  <rect x="345" y="400" width="170" height="56" rx="28" fill="#3c5272"/>
+  <text x="430" y="437" font-family="Figtree" font-size="26" font-weight="800" fill="#eaf3fa" text-anchor="middle">204 seen</text>
+  <rect x="605" y="400" width="170" height="56" rx="28" fill="#3c5272"/>
+  <text x="690" y="437" font-family="Figtree" font-size="26" font-weight="800" fill="#eaf3fa" text-anchor="middle">204 seen</text>
+  <rect x="905" y="400" width="190" height="56" rx="28" fill="#e05a4f"/>
+  <text x="1000" y="437" font-family="Figtree" font-size="26" font-weight="800" fill="#0c1a2b" text-anchor="middle">400 stale</text>
+
+  <!-- What catches what -->
+  <g font-family="Figtree" font-size="24" font-weight="600" text-anchor="middle">
+    <path d="M300 492H820" stroke="#3c5272" stroke-width="3"/>
+    <text x="560" y="528" fill="#8fc6ec">the id, remembered for 4 days</text>
+    <path d="M900 492H1100" stroke="#e05a4f" stroke-width="3"/>
+    <text x="1000" y="528" fill="#e05a4f">the timestamp</text>
+  </g>
+</svg>
