@@ -21,12 +21,15 @@ export interface ImageMeta {
   height: number
   widths: number[]
   color: string
+  /** A 24 px WebP data URI, shown blurred while the image loads (absent from a manifest rendered before it). */
+  placeholder?: string
 }
 
 export interface BlogImage {
   width: number
   height: number
   color: string
+  placeholder?: string
   /** The fallback `src`: the WebP closest to 1280 px. */
   src: string
   /** The widest WebP, for a link to the full-size image. */
@@ -54,7 +57,7 @@ export function useImage(id: () => string): ComputedRef<BlogImage> {
     const url = (width: number, format: 'avif' | 'webp'): string => withBase(`/media/blog/${slug}/${name}-${width}.${format}`)
     const srcset = (format: 'avif' | 'webp'): string => meta.widths.map(w => `${url(w, format)} ${w}w`).join(', ')
     const fallback = meta.widths.reduce((best, w) => Math.abs(w - 1280) < Math.abs(best - 1280) ? w : best)
-    return { width: meta.width, height: meta.height, color: meta.color, src: url(fallback, 'webp'), full: url(Math.max(...meta.widths), 'webp'), avif: srcset('avif'), webp: srcset('webp') }
+    return { width: meta.width, height: meta.height, color: meta.color, placeholder: meta.placeholder, src: url(fallback, 'webp'), full: url(Math.max(...meta.widths), 'webp'), avif: srcset('avif'), webp: srcset('webp') }
   })
 }
 
