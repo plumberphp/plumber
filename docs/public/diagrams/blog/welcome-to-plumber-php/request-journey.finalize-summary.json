@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "sequence",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/.claude/worktrees/agent-a7f0203d7bb46d06c/docs/diagrams/blog/welcome-to-plumber-php/request-journey.json",
+    "sha256": "6dd7e48ac8d2f08ee14af84cf7d0fc8a48b8400dc2df7e95234a46878065360d",
+    "bytes": 12976
+  },
+  "artifact": {
+    "path": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/.claude/worktrees/agent-a7f0203d7bb46d06c/docs/public/diagrams/blog/welcome-to-plumber-php/request-journey.html",
+    "sha256": "d1c839ef4dd3e6493867dc0ed2c74e6aeab746d3ff25ed5d63762c21513faeca",
+    "bytes": 960963
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/.claude/worktrees/agent-a7f0203d7bb46d06c/docs/public/diagrams/blog/welcome-to-plumber-php/request-journey.finalize.json",
+    "summaryReceipt": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/.claude/worktrees/agent-a7f0203d7bb46d06c/docs/public/diagrams/blog/welcome-to-plumber-php/request-journey.finalize-summary.json",
+    "browserCheckReceipt": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/.claude/worktrees/agent-a7f0203d7bb46d06c/docs/public/diagrams/blog/welcome-to-plumber-php/request-journey.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "9dfd063045e95791d2d4ce10528869d6b0fd3cfd",
+    "count": 17
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.4.0",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.4.0",
+    "severity": "normal",
+    "summary": "Ships offline Direct Edit, four hand-drawn presets, Direction 1 icons, .pptx/.excalidraw export, Big-3 layout upgrades, and Kotlin/TS fixes.",
+    "checkedAt": "2026-12-20T12:11:57.064Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.3.5 → 3.4.0. A previous check at 2026-12-20T12:11:57.064Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.4.0. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:559015d0ad1e863ad381d6fe42c0b7362a966a5d3ac41b161681603213dfa799"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1905,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}
