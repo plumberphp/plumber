@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720">
+  <rect width="1200" height="720" rx="28" fill="#0c1a2b"/>
+  <!-- headers -->
+  <g font-family="Figtree" font-weight="600" font-size="32" fill="#eaf3fa" text-anchor="middle">
+    <text x="250" y="72">Client</text>
+    <text x="950" y="72">Server</text>
+  </g>
+  <!-- time -->
+  <path d="M18 110V620" stroke="#3c5272" stroke-width="4"/>
+  <path d="M8 610L18 630L28 610Z" fill="#3c5272"/>
+  <!-- lanes -->
+  <g stroke="#1b2a3f" stroke-width="18" stroke-linecap="round">
+    <path d="M250 104V620"/>
+    <path d="M950 104V620"/>
+  </g>
+  <!-- the first request, across -->
+  <g stroke="#2994d2" stroke-width="10" stroke-linecap="round" fill="none">
+    <path d="M460 150C580 150 620 200 730 200"/>
+  </g>
+  <path d="M722 186L748 200L722 214Z" fill="#2994d2"/>
+  <!-- the answer, cut on its way back -->
+  <path d="M740 330H600" stroke="#2994d2" stroke-width="10" stroke-linecap="round"/>
+  <path d="M560 330H470" stroke="#2994d2" stroke-width="10" stroke-linecap="round" stroke-dasharray="4 22" opacity="0.6"/>
+  <g stroke="#e05a4f" stroke-width="9" stroke-linecap="round">
+    <path d="M562 312L598 348M598 312L562 348"/>
+  </g>
+  <text x="580" y="292" font-family="Figtree" font-size="26" fill="#e05a4f" text-anchor="middle">lost at 10 s</text>
+  <!-- the retry, across -->
+  <g stroke="#3c5272" stroke-width="10" stroke-linecap="round" fill="none">
+    <path d="M460 440C580 440 620 500 730 500"/>
+  </g>
+  <path d="M722 486L748 500L722 514Z" fill="#3c5272"/>
+
+  <!-- step boxes -->
+  <g stroke-width="4">
+    <rect x="40" y="110" width="420" height="88" rx="16" fill="#1b2a3f" stroke="#3c5272"/>
+    <rect x="740" y="160" width="420" height="88" rx="16" fill="#1b2a3f" stroke="#b0743c"/>
+    <rect x="740" y="290" width="420" height="88" rx="16" fill="#1b2a3f" stroke="#3c5272"/>
+    <rect x="40" y="400" width="420" height="88" rx="16" fill="#1b2a3f" stroke="#3c5272"/>
+    <rect x="740" y="460" width="420" height="88" rx="16" fill="#1b2a3f" stroke="#e05a4f"/>
+  </g>
+  <g font-family="JetBrains Mono" font-size="28" fill="#eaf3fa">
+    <text x="64" y="148">POST /payments</text>
+    <text x="764" y="198">charge the card</text>
+    <text x="764" y="328">201 Created</text>
+    <text x="64" y="438">POST /payments</text>
+    <text x="764" y="498">charge the card</text>
+  </g>
+  <g font-family="Figtree" font-size="26" fill="#8fc6ec">
+    <text x="64" y="182">tap "Pay"</text>
+    <text x="764" y="232" fill="#b0743c">charged</text>
+    <text x="764" y="362">answer sent</text>
+    <text x="64" y="472">timed out: tap "Pay" again</text>
+    <text x="764" y="532" fill="#e05a4f" font-weight="600">charged again</text>
+  </g>
+  <!-- outcome -->
+  <text x="600" y="680" font-family="Figtree" font-weight="800" font-size="36" fill="#e05a4f" text-anchor="middle">One payment, two charges</text>
+</svg>
