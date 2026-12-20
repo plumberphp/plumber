@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 540">
+  <defs>
+    <!-- An order sealed with key 1 (slate) or key 2 (shirt) -->
+    <g id="k1"><rect x="-70" y="-14" width="140" height="28" rx="14" fill="#3c5272"/></g>
+    <g id="k2"><rect x="-70" y="-14" width="140" height="28" rx="14" fill="#2994d2"/></g>
+  </defs>
+
+  <rect width="1200" height="540" rx="24" fill="#0c1a2b"/>
+
+  <!-- The timeline pipe through the five steps -->
+  <path d="M60 156H1140" stroke="#1b2a3f" stroke-width="18" stroke-linecap="round" transform="translate(0 4)"/>
+  <path d="M60 156H1140" stroke="#3c5272" stroke-width="18" stroke-linecap="round"/>
+  <g fill="#b0743c">
+    <circle cx="130" cy="156" r="16"/><circle cx="365" cy="156" r="16"/><circle cx="600" cy="156" r="16"/>
+    <circle cx="835" cy="156" r="16"/><circle cx="1070" cy="156" r="16"/>
+  </g>
+
+  <g font-family="Figtree" font-size="26" font-weight="800" fill="#eaf3fa" text-anchor="middle">
+    <text x="130" y="62">before</text>
+    <text x="365" y="62">deploy</text>
+    <text x="600" y="62">deploy</text>
+    <text x="835" y="62">rotate</text>
+    <text x="1070" y="62">deploy</text>
+  </g>
+  <g font-family="JetBrains Mono" font-size="24" fill="#8fc6ec" text-anchor="middle">
+    <text x="130" y="108">1:…</text>
+    <text x="365" y="108">1:…,2:…</text>
+    <text x="600" y="108">2:…,1:…</text>
+    <text x="835" y="108">rotate-keys.php</text>
+    <text x="1070" y="108">2:…</text>
+  </g>
+
+  <!-- Which key seals a new order -->
+  <g font-family="Figtree" font-size="24" font-weight="600" text-anchor="middle">
+    <text x="130" y="220" fill="#eaf3fa">seals with 1</text>
+    <text x="365" y="220" fill="#eaf3fa">seals with 1</text>
+    <text x="600" y="220" fill="#2994d2">seals with 2</text>
+    <text x="835" y="220" fill="#2994d2">seals with 2</text>
+    <text x="1070" y="220" fill="#2994d2">seals with 2</text>
+  </g>
+
+  <!-- The stored orders: three old ones, then a new one under key 2 -->
+  <use href="#k1" x="130" y="270"/><use href="#k1" x="130" y="310"/><use href="#k1" x="130" y="350"/>
+  <use href="#k1" x="365" y="270"/><use href="#k1" x="365" y="310"/><use href="#k1" x="365" y="350"/>
+  <use href="#k1" x="600" y="270"/><use href="#k1" x="600" y="310"/><use href="#k1" x="600" y="350"/><use href="#k2" x="600" y="390"/>
+  <use href="#k2" x="835" y="270"/><use href="#k2" x="835" y="310"/><use href="#k2" x="835" y="350"/><use href="#k2" x="835" y="390"/>
+  <use href="#k2" x="1070" y="270"/><use href="#k2" x="1070" y="310"/><use href="#k2" x="1070" y="350"/><use href="#k2" x="1070" y="390"/>
+
+  <!-- Legend -->
+  <g font-family="Figtree" font-size="24" font-weight="600">
+    <rect x="60" y="458" width="56" height="28" rx="14" fill="#3c5272"/>
+    <text x="130" y="481" fill="#eaf3fa">an order sealed with key 1</text>
+    <rect x="560" y="458" width="56" height="28" rx="14" fill="#2994d2"/>
+    <text x="630" y="481" fill="#eaf3fa">an order sealed with key 2</text>
+  </g>
+</svg>
