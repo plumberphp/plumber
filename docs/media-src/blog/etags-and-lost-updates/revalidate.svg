@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 700" width="1200" height="700">
+  <rect width="1200" height="700" rx="28" fill="#0c1a2b"/>
+  <!-- headers -->
+  <g font-family="Figtree" font-weight="600" font-size="32" fill="#eaf3fa" text-anchor="middle">
+    <text x="140" y="78">Client</text>
+    <text x="1060" y="78">Server</text>
+  </g>
+  <!-- lanes -->
+  <g stroke-linecap="round" fill="none" stroke="#1b2a3f" stroke-width="18">
+    <path d="M140 116 V600"/>
+    <path d="M1060 116 V600"/>
+  </g>
+  <!-- first exchange: request, then the full answer -->
+  <path d="M152 180 H1030" stroke="#3c5272" stroke-width="8" stroke-linecap="round"/>
+  <path d="M1026 166 L1048 180 L1026 194 Z" fill="#3c5272"/>
+  <path d="M1048 300 H172" stroke="#2994d2" stroke-width="18" stroke-linecap="round"/>
+  <path d="M1044 294 H176" stroke="#8fc6ec" stroke-width="4" opacity="0.6" stroke-linecap="round"/>
+  <path d="M176 280 L148 300 L176 320 Z" fill="#2994d2"/>
+  <!-- second exchange: the tag goes back, only headers return -->
+  <path d="M152 430 H1030" stroke="#3c5272" stroke-width="8" stroke-linecap="round"/>
+  <path d="M1026 416 L1048 430 L1026 444 Z" fill="#3c5272"/>
+  <path d="M1048 550 H172" stroke="#8fc6ec" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 16"/>
+  <path d="M172 538 L152 550 L172 562 Z" fill="#8fc6ec"/>
+  <!-- message boxes -->
+  <g stroke-width="4">
+    <rect x="290" y="132" width="620" height="96" rx="16" fill="#1b2a3f" stroke="#3c5272"/>
+    <rect x="290" y="252" width="620" height="96" rx="16" fill="#1b2a3f" stroke="#2994d2"/>
+    <rect x="290" y="382" width="620" height="96" rx="16" fill="#1b2a3f" stroke="#3c5272"/>
+    <rect x="290" y="502" width="620" height="96" rx="16" fill="#1b2a3f" stroke="#b0743c"/>
+  </g>
+  <g font-family="JetBrains Mono" font-size="30" fill="#eaf3fa">
+    <text x="316" y="172">GET /v1/users/7</text>
+    <text x="316" y="292">200  ETag: "3"</text>
+    <text x="316" y="422">GET  If-None-Match: "3"</text>
+    <text x="316" y="542">304  ETag: "3"</text>
+  </g>
+  <g font-family="Figtree" font-size="28" fill="#8fc6ec">
+    <text x="316" y="212">the first read</text>
+    <text x="316" y="332">and the user's JSON</text>
+    <text x="316" y="462">the tag it kept, sent back</text>
+    <text x="316" y="582" fill="#b0743c" font-weight="600">no body: the copy is current</text>
+  </g>
+  <!-- the copper tag riding the second request -->
+  <g transform="translate(220 430) rotate(-8)">
+    <path d="M-20 -26 L0 -36 L20 -26 V26 Q20 32 14 32 H-14 Q-20 32 -20 26 Z" fill="#b0743c" stroke="#0c1a2b" stroke-width="3" stroke-linejoin="round"/>
+    <circle cy="-22" r="5" fill="#0c1a2b"/>
+  </g>
+  <!-- outcome -->
+  <text x="600" y="660" font-family="Figtree" font-weight="800" font-size="34" fill="#8fc6ec" text-anchor="middle">Same version: the second answer is headers only</text>
+</svg>
