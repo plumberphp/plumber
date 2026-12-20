@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "7591ffca-23c8-4577-b8dd-64f7a33b31c9",
+  "status": "current",
+  "command": "deliver",
+  "type": "sequence",
+  "input": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/.claude/worktrees/agent-a7f0203d7bb46d06c/docs/diagrams/blog/welcome-to-plumber-php/request-journey.json",
+  "output": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/.claude/worktrees/agent-a7f0203d7bb46d06c/docs/public/diagrams/blog/welcome-to-plumber-php/request-journey.html",
+  "specification": {
+    "sha256": "6dd7e48ac8d2f08ee14af84cf7d0fc8a48b8400dc2df7e95234a46878065360d",
+    "bytes": 12976
+  },
+  "artifact": {
+    "sha256": "d1c839ef4dd3e6493867dc0ed2c74e6aeab746d3ff25ed5d63762c21513faeca",
+    "bytes": 960963
+  }
+}

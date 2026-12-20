@@ -4,6 +4,51 @@ description: "Plumber PHP 1.0 is out: a small, strictly typed PHP 8.5 framework 
 publishedAt: 2026-12-20T09:00:00+01:00
 tags: [announcement, release]
 coverAlt: "A blue pipe junction on a dark background, its pipes leading to a copper valve, a pressure gauge, end caps and a tap with a drop of water."
+references:
+  - title: "PSR-7: HTTP message interfaces, 1. Specification"
+    url: https://www.php-fig.org/psr/psr-7/#1-specification
+    kind: spec
+    note: The request, response, stream and URI contracts that core's own message classes implement.
+  - title: "PSR-17: HTTP Factories, 2. Interfaces"
+    url: https://www.php-fig.org/psr/psr-17/#2-interfaces
+    kind: spec
+    note: The six factory interfaces; a new App binds all of them to one shared HttpFactory.
+  - title: "PSR-15: HTTP Server Request Handlers, 1.2 Middleware"
+    url: https://www.php-fig.org/psr/psr-15/#12-middleware
+    kind: spec
+    note: The middleware and request handler contracts; App is itself a RequestHandlerInterface.
+  - title: "PSR-11: Container interface, 1.1.2 Reading from a container"
+    url: https://www.php-fig.org/psr/psr-11/#112-reading-from-a-container
+    kind: spec
+    note: get() and has(), the two calls behind filling a handler's parameters by type.
+  - title: "PHP 8.5 Release Announcement: Clone With"
+    url: https://www.php.net/releases/8.5/en.php#clone-with
+    kind: docs
+    note: clone() with new property values, the with*() pattern core's immutable messages are built on.
+  - title: "FrankenPHP: Using FrankenPHP workers, State persistence"
+    url: https://frankenphp.dev/docs/worker/#state-persistence
+    kind: docs
+    note: What a worker resets between requests and what it keeps, which is why boot-time objects hold no request state.
+  - title: "Worker mode: State on a shared object"
+    url: https://plumberphp.dev/guide/worker-mode#state-on-a-shared-object
+    kind: docs
+    note: How request state leaks through a shared service in a Plumber app, and how to test for it.
+  - title: "Error handling: Expected failures"
+    url: https://plumberphp.dev/guide/error-handling#expected-failures
+    kind: docs
+    note: Mapping each Err of a Result to a response where you have the request; defects are covered further down.
+  - title: "Why Plumber PHP: Where it comes from"
+    url: https://plumberphp.dev/guide/why#where-it-comes-from
+    kind: docs
+    note: The author's note this post grew from.
+  - title: plumberphp/result-php
+    url: https://github.com/plumberphp/result-php
+    kind: code
+    note: The typed Result<T, E> behind every expected failure in Plumber PHP.
+  - title: plumberphp/core on Packagist
+    url: https://packagist.org/packages/plumberphp/core
+    kind: code
+    note: The core package, its PSR requirements and its releases.
 ---
 
 <llm-only>
@@ -65,6 +110,12 @@ answers `200` with JSON:
 curl -s localhost:8080/notes
 # [{"id":1,"text":"milk","created_at":"…"}]
 ```
+
+Most of core runs under that one request. The diagram follows it from the worker that booted the app once, through
+the PSR-15 middleware, to the container filling in `$db` and the array becoming JSON; its last part shows the two
+ways a request fails. Press play for the guided story, or click a participant for its source:
+
+<ArchifyDiagram name="blog/welcome-to-plumber-php/request-journey" title="GET /notes in the starter: boot once, one request, two ways to fail" :height="900" />
 
 A closure is enough to start. When you want controllers, attribute routes and use cases, the [example app](https://github.com/plumberphp/plumber/tree/main/examples/app) has them.
 

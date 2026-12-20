@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440">
+  <rect width="1200" height="440" rx="24" fill="#0c1a2b"/>
+
+  <!-- The pipe the search email runs through -->
+  <path d="M60 206H1000" stroke="#1b2a3f" stroke-width="40" stroke-linecap="round"/>
+  <path d="M60 200H1000" stroke="#2994d2" stroke-width="40" stroke-linecap="round"/>
+  <path d="M60 188H1000" stroke="#8fc6ec" stroke-width="6" opacity="0.5"/>
+
+  <!-- Fittings -->
+  <g fill="#3c5272">
+    <rect x="135" y="164" width="70" height="72" rx="12"/>
+    <rect x="395" y="164" width="70" height="72" rx="12"/>
+  </g>
+  <rect x="655" y="156" width="90" height="88" rx="14" fill="#b0743c"/>
+  <circle cx="700" cy="200" r="20" fill="#0c1a2b"/>
+
+  <!-- The table: a tank fed by the pipe -->
+  <rect x="940" y="120" width="180" height="170" rx="26" fill="#1b2a3f"/>
+  <rect x="946" y="114" width="168" height="170" rx="24" fill="#3c5272"/>
+  <g stroke="#0c1a2b" stroke-width="6" stroke-linecap="round">
+    <path d="M972 164H1088M972 199H1088M972 234H1088"/>
+  </g>
+  <g stroke="#b0743c" stroke-width="6" stroke-linecap="round">
+    <path d="M972 164H1088M972 234H1088"/>
+  </g>
+
+  <!-- What each step does -->
+  <g font-family="Figtree" font-size="26" font-weight="800" fill="#eaf3fa" text-anchor="middle">
+    <text x="170" y="96">the search</text>
+    <text x="430" y="96">trim, lower-case</text>
+    <text x="700" y="96">HMAC-SHA256</text>
+    <text x="1030" y="96">WHERE index = ?</text>
+  </g>
+  <text x="700" y="130" font-family="JetBrains Mono" font-size="24" fill="#b0743c" text-anchor="middle">BLIND_INDEX_KEY</text>
+
+  <!-- The value after each step -->
+  <g font-family="JetBrains Mono" font-size="24" fill="#8fc6ec" text-anchor="middle">
+    <text x="170" y="290">" ADA@example.COM "</text>
+    <text x="430" y="290">ada@example.com</text>
+    <text x="700" y="290">3f1a9c…e07b</text>
+    <text x="1030" y="330">PO-1, PO-3</text>
+  </g>
+
+  <path d="M60 352H1140" stroke="#3c5272" stroke-width="3"/>
+  <text x="600" y="398" font-family="Figtree" font-size="26" font-weight="600" fill="#eaf3fa" text-anchor="middle">Nothing is decrypted to search: only the matching rows are opened.</text>
+</svg>
