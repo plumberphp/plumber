@@ -16,7 +16,30 @@ export function choose(choice: Consent | null): void {
   } else {
     localStorage.setItem(key, choice)
   }
+  // Already loaded (accepted earlier in this visit): tell Google the new answer; its cookies stop being written.
+  gtag?.('consent', 'update', { analytics_storage: choice === 'granted' ? 'granted' : 'denied' })
   loadAnalytics()
+}
+
+// Kept in step with `packages` in config.ts.
+const packageIds = ['codegen', 'database', 'events', 'frankenphp', 'mcp', 'rabbitmq', 'redis']
+
+// The section a page belongs to, sent as GA's content_group with every event, so reports split by it
+// (Engagement → Pages and screens → Content group).
+export function contentGroup(path: string): string {
+  const section = path.split('/')[1] ?? ''
+  if (section === '') {
+    return 'home'
+  }
+  if (['blog', 'cookbook', 'guide', 'reference'].includes(section)) {
+    return section
+  }
+  return packageIds.includes(section) ? 'packages' : 'other'
+}
+
+/** Called before every client-side navigation (index.ts) and on back/forward: the page view that follows carries it. */
+export function setContentGroup(path: string): void {
+  gtag?.('set', { content_group: contentGroup(path) })
 }
 
 // Every event the site sends, with its parameters: one place to keep the names stable across the reports.
@@ -24,8 +47,14 @@ export function choose(choice: Consent | null): void {
 export interface Events {
   // The local search box, once typing pauses: what readers look for and don't find in the nav.
   search: { search_term: string }
-  // A search result opened: which page answered the search.
-  select_content: { content_type: 'search_result', item_id: string }
+  // A search result opened (item_id: its path), a post opened from the blog's list (its slug), or a tag picked
+  // to filter the list (the tag; '' for all posts).
+  select_content: { content_type: 'search_result' | 'blog_post' | 'blog_tag', item_id: string }
+  // A post shared with a share button (GA recommended event): where to, and which post.
+  share: { method: 'linkedin' | 'x' | 'bluesky' | 'copy_link' | 'native', content_type: 'blog_post', item_id: string }
+  // A post read to its end (its last section scrolled into view), with how long the visitor had the page open
+  // and the reading time it promised: the difference between a visit and a read.
+  article_read: { item_id: string, reading_minutes: number, engaged_seconds: number }
   // The copy button of a code block.
   copy_code: { language: string }
   // A tab of a code group (::: code-group), e.g. which install method readers pick.
@@ -61,8 +90,22 @@ export function loadAnalytics(): void {
   gtag = function (..._: unknown[]): void {
     w.dataLayer.push(arguments)
   }
+  // Consent mode: analytics only. The site has no ads, so ad storage and the ad signals stay denied for good.
+  gtag('consent', 'default', {
+    analytics_storage: 'granted',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+  })
   gtag('js', new Date())
-  gtag('config', measurementId)
+  gtag('config', measurementId, {
+    content_group: contentGroup(location.pathname),
+    allow_google_signals: false,
+    allow_ad_personalization_signals: false,
+  })
+  // Back and forward don't go through the router's onBeforeRouteChange; this listener is added before gtag.js
+  // loads, so it runs before GA's own and the page view it sends carries the new group.
+  window.addEventListener('popstate', () => setContentGroup(location.pathname))
 
   const script = document.createElement('script')
   script.async = true
