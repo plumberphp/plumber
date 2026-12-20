@@ -3,7 +3,8 @@
 //   docs/public/media/blog/<slug>/<name>-<width>.avif|webp   responsive variants for <BlogImage> (<picture> srcset)
 //   docs/public/media/blog/<slug>/og.jpg                      1200×630 link preview (LinkedIn, X, Slack…): the cover
 //                                                             with the post's title over it
-//   docs/.vitepress/theme/blog-images.json                    the manifest: size, widths and placeholder colour
+//   docs/.vitepress/theme/blog-images/<slug>.json             the manifest: size, widths and placeholder colour (one
+//                                                             file per post, so branches never conflict)
 //
 // resvg draws the SVG with the fonts below (never the system's, so every machine renders the same pixels);
 // ImageMagick encodes. Run from the repository root after adding or changing art:
@@ -21,9 +22,11 @@ import { Resvg } from '@resvg/resvg-js'
 const root = new URL('../../..', import.meta.url).pathname
 const sources = join(root, 'docs/media-src/blog')
 const output = join(root, 'docs/public/media/blog')
-const manifestPath = join(root, 'docs/.vitepress/theme/blog-images.json')
-const fontDir = join(root, 'docs/media-src/tour/fonts')
-const fontFiles = ['Figtree.ttf', 'JetBrainsMono.ttf'].map(f => join(fontDir, f))
+const manifests = join(root, 'docs/.vitepress/theme/blog-images')
+// Static instances of the tour's variable fonts (resvg draws a variable font at its default weight only), cut with
+// fontTools: uvx --from fonttools fonttools varLib.instancer ../tour/fonts/Figtree.ttf wght=800 -o Figtree-800.ttf
+const fontDir = join(root, 'docs/media-src/blog/fonts')
+const fontFiles = readdirSync(fontDir).filter(f => f.endsWith('.ttf')).map(f => join(fontDir, f))
 
 // Widths the browser picks from (srcset); a variant wider than twice the art's own width adds bytes, no detail.
 const widths = [640, 1280, 1920]
@@ -106,7 +109,6 @@ const ogSvg = (coverPng, title) => {
 </svg>`
 }
 
-const manifest = existsSync(manifestPath) ? JSON.parse(readFileSync(manifestPath, 'utf8')) : {}
 const only = process.argv.slice(2)
 const slugs = readdirSync(sources, { withFileTypes: true })
   .filter(entry => entry.isDirectory() && (only.length === 0 || only.includes(entry.name)))
@@ -120,9 +122,7 @@ for (const slug of slugs) {
   const out = join(output, slug)
   rmSync(out, { recursive: true, force: true })
   mkdirSync(out, { recursive: true })
-  for (const key of Object.keys(manifest)) {
-    if (key.startsWith(`${slug}/`)) delete manifest[key]
-  }
+  const manifest = {}
 
   const files = readdirSync(join(sources, slug)).filter(file => file.endsWith('.svg')).sort()
   if (!files.includes('cover.svg')) throw new Error(`docs/media-src/blog/${slug}/ needs a cover.svg (viewBox 0 0 1200 630)`)
@@ -150,10 +150,10 @@ for (const slug of slugs) {
       encode(preview, 'jpg', join(out, 'og.jpg'))
     }
 
-    manifest[`${slug}/${name}`] = { ...size, widths: variants, color: averageColor(svg) }
+    manifest[name] = { ...size, widths: variants, color: averageColor(svg) }
     console.log(`${slug}/${name}: ${size.width}×${size.height}, ${variants.join('/')}w${name === 'cover' ? ', og.jpg' : ''}`)
   }
-}
 
-const sorted = Object.fromEntries(Object.entries(manifest).sort(([a], [b]) => a.localeCompare(b)))
-writeFileSync(manifestPath, `${JSON.stringify(sorted, null, 2)}\n`)
+  mkdirSync(manifests, { recursive: true })
+  writeFileSync(join(manifests, `${slug}.json`), `${JSON.stringify(manifest, null, 2)}\n`)
+}

@@ -15,7 +15,7 @@ Link the recipe; don't copy it.
 |---|---|
 | Post | `docs/blog/<slug>.md`, served at `/blog/<slug>` |
 | Art (source) | `docs/media-src/blog/<slug>/cover.svg` + one SVG per figure |
-| Art (served, generated) | `docs/public/media/blog/<slug>/*.{avif,webp}`, `og.jpg`; manifest `docs/.vitepress/theme/blog-images.json` |
+| Art (served, generated) | `docs/public/media/blog/<slug>/*.{avif,webp}`, `og.jpg`; manifest `docs/.vitepress/theme/blog-images/<slug>.json` |
 
 `<slug>`: lowercase kebab, 3-6 words, the post's subject (`two-buyers-one-unit`), never a date. It is the URL
 forever: changing it later needs a `redirects` entry in `docs/.vitepress/config.ts`.
@@ -62,7 +62,7 @@ elbows, tees, valves, gauges, drops. One clear idea per image; no stock-art clic
 
 - Cover: `viewBox="0 0 1200 630"` (the link-preview shape; the renderer refuses any other). No text in it: the
   renderer writes the title onto `og.jpg`, and the page shows the title above it. Keep the subject inside the
-  middle 1000×500: list cards crop to 16:9.
+  middle 1000×500, away from the bottom third: the link preview darkens it under the title.
 - Figure: `viewBox="0 0 1200 H"`, any height. Labels in `font-family="Figtree"` (text) or
   `"JetBrains Mono"` (code), at least 24 units tall. Paint the background yourself (a full rect or rounded
   panel): the image sits on both the light and the dark theme.
