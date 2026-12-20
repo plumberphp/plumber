@@ -97,6 +97,24 @@ html[data-transition='page']::view-transition-new(root) {
   animation: 180ms ease-out 30ms both vt-rise-in;
 }
 
+/* A blog post's cover moves from its card on /blog/ to the post's header and back (BlogImage.vue sets
+   --vt-name; the names exist only during a page transition, like the nav's). The rest of the page crossfades. */
+html[data-transition='page'] [data-vt] {
+  view-transition-name: var(--vt-name);
+  view-transition-class: post-cover;
+}
+
+html[data-transition='page']::view-transition-group(.post-cover) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html[data-transition='page']::view-transition-old(.post-cover),
+html[data-transition='page']::view-transition-new(.post-cover) {
+  height: 100%;
+  animation-duration: 420ms;
+}
+
 html[data-transition='page']::view-transition-old(vp-nav),
 html[data-transition='page']::view-transition-new(vp-nav),
 html[data-transition='page']::view-transition-old(vp-sidebar):not(:only-child),

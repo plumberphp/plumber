@@ -72,6 +72,10 @@ CI also enforces **98% line coverage** (`composer coverage`, needs pcov or Xdebu
   embedded with `<ArchifyDiagram name="…">`. Source links are pinned to `meta.repository.revision`; after
   moving the code they point at, update the lines and the revision, then run archify's `finalize` again.
 - Every page has a `description` in its frontmatter: `llms.txt` lists it next to the link.
+- The blog (`docs/blog/<slug>.md`, `/blog/`) publishes between releases: a deploy lays main's posts over the
+  release tag, a post is built only from its `publishedAt` on, and `.github/workflows/blog.yml` redeploys when one
+  falls due. Posts follow the repo-only `plumber-blog` skill (art in `docs/media-src/blog/`, rendered by
+  `node docs/media-src/blog/render.mjs`); they count against the page budget, not the total.
 
 ## Agent skills (`packages/*/skills/`)
 

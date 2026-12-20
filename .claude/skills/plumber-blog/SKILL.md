@@ -26,8 +26,8 @@ forever: changing it later needs a `redirects` entry in `docs/.vitepress/config.
 ---
 title: Two buyers, one unit left                 # ≤ 65 chars, sentence case: the H1, <title>, og:title
 description: "One unit in stock, two orders …"   # 120-160 chars, plain: meta description, preview, list, llms.txt
-publishedAt: 2026-12-20                          # required, YYYY-MM-DD: sorts the list, article:published_time
-updatedAt: 2026-12-28                            # optional, only for a change a reader would care about
+publishedAt: 2026-12-20                          # required: YYYY-MM-DD (midnight UTC) or 2026-12-24T09:00+01:00
+updatedAt: 2026-12-28                            # optional, same format, only for a change readers care about
 author: Nandor Dudas                             # optional, this is the default
 tags: [database, concurrency]                    # 1-4, lowercase kebab, reuse existing tags (grep docs/blog)
 coverAlt: "Two pipes feeding one valve …"        # what the cover shows, for screen readers and previews
@@ -35,8 +35,14 @@ coverAlt: "Two pipes feeding one valve …"        # what the cover shows, for s
 ```
 
 Nothing else: the layout, sidebar, canonical URL, Open Graph, `article:*`, X card, JSON-LD `BlogPosting`, the
-Atom feed and the analytics events are all derived from these fields (`docs/.vitepress/blog.ts`). Never add
-`head:` tags by hand.
+Atom feed and the analytics events are all derived from these fields (`docs/.vitepress/blog.ts`, which fails the
+build on a missing or malformed one). Never add `head:` tags by hand.
+
+`publishedAt` is also the schedule: until then a build leaves the post out entirely (no page, list entry, feed,
+sitemap or search hit; `docs/.vitepress/blog-build.ts`), and once it passes the Blog workflow
+(`.github/workflows/blog.yml`) redeploys within the hour. `pnpm docs:dev` shows scheduled posts with a badge
+(`BLOG_PREVIEW=1`; `BLOG_PREVIEW=1 pnpm docs:build` for a full preview build, never deployed). A time without an
+offset is refused.
 
 ## 3. Body
 
@@ -52,8 +58,12 @@ Atom feed and the analytics events are all derived from these fields (`docs/.vit
   behind every claim; never invent API. Show the failure too: the race, the replay, the memory curve.
 - Links by served path (`/cookbook/reserve-stock`, `/database/transactions`), never relative to the file. End with
   where to go next: the recipe, the package page, the example's source on GitHub.
+- Link only to pages the latest release has: the live site is that tag with main's posts laid over it, and a link
+  to a page only main has fails the deploy. Never link to a post scheduled after this one (it isn't built yet).
+- Imports (`<<< @/examples/…`) resolve against the release tag too: import only regions the tag has.
 - Figures: `<BlogImage id="<slug>/<name>" alt="…" caption="…" />`, one per idea a picture explains better
-  than prose (a timeline, a flow, a before/after). An existing diagram: `<ArchifyDiagram name="…" />`.
+  than prose (a timeline, a flow, a before/after). Only the post's own images (`<slug>` is this post's): the
+  build gives each page just the images it shows. An existing diagram: `<ArchifyDiagram name="…" />`.
 
 ## 4. Art
 
@@ -98,6 +108,13 @@ Then open `pnpm docs:dev` at `/blog/` and `/blog/<slug>` (agent-browser screensh
 
 ## 6. Publishing
 
-The site deploys only from a stable `v*` tag (AGENTS.md), so a post goes live with the next release. Set
-`publishedAt` to that day before tagging. Commit as `docs(blog): <title in lower case>`. Never push or tag
-without the user.
+Merging to main publishes: a post already due goes live on that push, a future one at its `publishedAt` (the Blog
+workflow deploys the latest release tag with main's `docs/blog`, `docs/public/media/blog` and
+`docs/.vitepress/theme/blog-images` over it). Review on a branch; merge when it is ready. Commit as
+`docs(blog): <title in lower case>`. Never push, merge to main or tag without the user.
+
+## 7. Agents
+
+- One post, in this session: the `blog-writer` agent (`.claude/agents/blog-writer.md`).
+- Several in parallel, each on its own branch: `.claude/facade/blog.sh write <slug> "<brief>" [date]` (Facade; one
+  worktree and branch `blog/<slug>` per post; `status`, `attach`, `tell`, `stop`). Review and merge each branch.
