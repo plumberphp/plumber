@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630">
+  <rect width="1200" height="630" fill="#0c1a2b"/>
+  <!-- background pipework -->
+  <g fill="none" stroke="#1b2a3f" stroke-width="20" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M-20 110 H160 V40"/><path d="M1220 560 H1060 V620"/><path d="M-20 570 H90"/><path d="M1220 70 H1110"/>
+  </g>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <g stroke="#1b2a3f" stroke-width="42">
+      <path d="M600 300 H230 V440"/><path d="M600 300 H1000 V420"/><path d="M600 300 V110 M470 110 H730"/>
+      <path d="M600 300 V448 H770"/><path d="M780 300 V230"/><path d="M420 300 V262"/>
+    </g>
+    <g stroke="#2994d2" stroke-width="30">
+      <path d="M600 300 H230 V440"/><path d="M600 300 H1000 V420"/><path d="M600 300 V110 M470 110 H730"/>
+      <path d="M600 300 V448 H770"/><path d="M780 300 V230"/>
+    </g>
+    <g stroke="#8fc6ec" stroke-width="7" stroke-opacity="0.45">
+      <path d="M600 293 H237 V440"/><path d="M600 293 H993 V420"/><path d="M593 300 V117 M470 103 H730"/>
+      <path d="M593 300 V441 H770"/>
+    </g>
+  </g>
+  <!-- end caps and flanges -->
+  <g fill="#b0743c">
+    <rect x="196" y="436" width="68" height="26" rx="8"/>
+    <rect x="450" y="92" width="26" height="36" rx="8"/><rect x="724" y="92" width="26" height="36" rx="8"/>
+    <rect x="764" y="420" width="26" height="56" rx="8"/>
+    <rect x="540" y="276" width="20" height="48" rx="5"/><rect x="640" y="276" width="20" height="48" rx="5"/>
+    <rect x="576" y="160" width="48" height="20" rx="5"/><rect x="576" y="410" width="48" height="16" rx="5"/>
+  </g>
+  <!-- valve with hand wheel -->
+  <rect x="388" y="262" width="64" height="76" rx="14" fill="#b0743c"/>
+  <rect x="412" y="216" width="16" height="50" fill="#3c5272"/>
+  <circle cx="420" cy="206" r="40" fill="none" stroke="#b0743c" stroke-width="12"/>
+  <g stroke="#b0743c" stroke-width="8" stroke-linecap="round">
+    <path d="M420 170 V242"/><path d="M384 206 H456"/>
+  </g>
+  <circle cx="420" cy="206" r="10" fill="#b0743c"/>
+  <!-- pressure gauge -->
+  <circle cx="780" cy="172" r="66" fill="#3c5272"/>
+  <circle cx="780" cy="172" r="54" fill="#eaf3fa"/>
+  <g stroke="#3c5272" stroke-width="5" stroke-linecap="round">
+    <path d="M742 200 L750 194"/><path d="M732 172 H742"/><path d="M742 144 L750 150"/><path d="M780 128 V138"/>
+    <path d="M818 144 L810 150"/><path d="M828 172 H818"/><path d="M818 200 L810 194"/>
+  </g>
+  <path d="M780 172 L812 146" stroke="#b0743c" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="780" cy="172" r="9" fill="#1b2a3f"/>
+  <!-- tap and drop -->
+  <path d="M1000 420 V450 Q1000 470 980 470" fill="none" stroke="#2994d2" stroke-width="30" stroke-linecap="round"/>
+  <rect x="972" y="398" width="56" height="22" rx="6" fill="#b0743c"/>
+  <path d="M980 500 C980 500 958 528 958 544 A22 22 0 0 0 1002 544 C1002 528 980 500 980 500 Z" fill="#8fc6ec" transform="translate(-14 0)"/>
+  <!-- the central junction -->
+  <circle cx="600" cy="300" r="104" fill="#2994d2" stroke="#1b2a3f" stroke-width="10"/>
+  <circle cx="600" cy="300" r="68" fill="#0c1a2b"/>
+  <g fill="#b0743c">
+    <circle cx="600" cy="214" r="8"/><circle cx="661" cy="239" r="8"/><circle cx="686" cy="300" r="8"/><circle cx="661" cy="361" r="8"/>
+    <circle cx="600" cy="386" r="8"/><circle cx="539" cy="361" r="8"/><circle cx="514" cy="300" r="8"/><circle cx="539" cy="239" r="8"/>
+  </g>
+  <path d="M600 252 C600 252 566 296 566 318 A34 34 0 0 0 634 318 C634 296 600 252 600 252 Z" fill="#8fc6ec"/>
+  <path d="M586 316 A16 16 0 0 0 598 334" fill="none" stroke="#eaf3fa" stroke-width="5" stroke-linecap="round"/>
+</svg>

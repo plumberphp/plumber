@@ -1,0 +1,22 @@
+{
+  "cover": {
+    "width": 1200,
+    "height": 630,
+    "widths": [
+      640,
+      1280,
+      1920
+    ],
+    "color": "#1a2e41"
+  },
+  "packages": {
+    "width": 1200,
+    "height": 720,
+    "widths": [
+      640,
+      1280,
+      1920
+    ],
+    "color": "#16293c"
+  }
+}

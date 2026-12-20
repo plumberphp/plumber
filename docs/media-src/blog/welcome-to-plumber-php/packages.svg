@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720">
+  <rect width="1200" height="720" rx="28" fill="#0c1a2b"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <!-- connected packages: shadow, pipe, shine -->
+    <g stroke="#1b2a3f" stroke-width="36">
+      <path d="M600 290 H380 V150 H250"/><path d="M600 370 H250"/>
+      <path d="M600 290 H820 V150 H950"/><path d="M600 370 H950"/>
+      <path d="M600 330 V112"/>
+    </g>
+    <g stroke="#2994d2" stroke-width="26">
+      <path d="M600 290 H380 V150 H250"/><path d="M600 370 H250"/>
+      <path d="M600 290 H820 V150 H950"/><path d="M600 370 H950"/>
+      <path d="M600 330 V112"/>
+    </g>
+    <g stroke="#8fc6ec" stroke-width="6" stroke-opacity="0.45">
+      <path d="M600 284 H386 V144 H250"/><path d="M600 364 H250"/>
+      <path d="M600 284 H814 V144 H950"/><path d="M600 364 H950"/>
+      <path d="M594 330 V112"/>
+    </g>
+    <!-- standalone packages: no pipe to core -->
+    <g stroke="#1b2a3f" stroke-width="36"><path d="M200 600 H470"/><path d="M730 600 H1000"/></g>
+    <g stroke="#3c5272" stroke-width="26"><path d="M200 600 H470"/><path d="M730 600 H1000"/></g>
+    <g stroke="#8fc6ec" stroke-width="6" stroke-opacity="0.3"><path d="M200 594 H470"/><path d="M730 594 H1000"/></g>
+  </g>
+  <!-- flanges at every pipe end -->
+  <g fill="#b0743c">
+    <rect x="236" y="118" width="22" height="64" rx="6"/>
+    <rect x="236" y="338" width="22" height="64" rx="6"/>
+    <rect x="942" y="118" width="22" height="64" rx="6"/>
+    <rect x="942" y="338" width="22" height="64" rx="6"/>
+    <rect x="568" y="98" width="64" height="22" rx="6"/>
+    <rect x="186" y="568" width="22" height="64" rx="6"/>
+    <rect x="462" y="568" width="22" height="64" rx="6"/>
+    <rect x="716" y="568" width="22" height="64" rx="6"/>
+    <rect x="992" y="568" width="22" height="64" rx="6"/>
+  </g>
+  <!-- core: a flanged junction -->
+  <circle cx="600" cy="330" r="96" fill="#2994d2" stroke="#1b2a3f" stroke-width="8"/>
+  <circle cx="600" cy="330" r="64" fill="#0c1a2b"/>
+  <g fill="#b0743c">
+    <circle cx="600" cy="250" r="7"/><circle cx="657" cy="273" r="7"/><circle cx="680" cy="330" r="7"/><circle cx="657" cy="387" r="7"/>
+    <circle cx="600" cy="410" r="7"/><circle cx="543" cy="387" r="7"/><circle cx="520" cy="330" r="7"/><circle cx="543" cy="273" r="7"/>
+  </g>
+  <text x="600" y="344" text-anchor="middle" font-family="JetBrains Mono" font-weight="700" font-size="38" fill="#eaf3fa">core</text>
+  <!-- labels -->
+  <g font-family="JetBrains Mono" font-size="30" fill="#eaf3fa">
+    <text x="214" y="160" text-anchor="end">events</text>
+    <text x="214" y="380" text-anchor="end">frankenphp</text>
+    <text x="986" y="160">redis</text>
+    <text x="986" y="380">rabbitmq</text>
+    <text x="654" y="120">mcp</text>
+    <text x="335" y="672" text-anchor="middle">database</text>
+    <text x="865" y="672" text-anchor="middle">codegen</text>
+  </g>
+  <text x="600" y="609" text-anchor="middle" font-family="Figtree" font-weight="600" font-size="26" fill="#8fc6ec">no core needed</text>
+</svg>
