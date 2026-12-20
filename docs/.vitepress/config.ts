@@ -3,11 +3,13 @@ import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { defineConfig } from 'vitepress'
+import { defineConfig, type HeadConfig } from 'vitepress'
 import { groupIconMdPlugin, groupIconVitePlugin } from 'vitepress-plugin-group-icons'
 import llmstxt from 'vitepress-plugin-llms'
 
 import { cpuName, readBench, workerUs } from './bench'
+import { blogIndexHead, blogName, feedPath, type Post, postHead, postSlug, toPost } from './blog'
+import { images, preview, scheduledSources, writeFeed } from './blog-build'
 
 const repo = 'https://github.com/plumberphp/plumber'
 const base = '/' // GitHub Pages with a custom domain (public/CNAME): https://plumberphp.dev/
@@ -86,6 +88,25 @@ const redirects: Record<string, string> = {
   '/database/feed': '/cookbook/stream-a-large-feed',
 }
 
+// The blog's posts (theme/blog.data.ts), read once per build; a dev server rereads them, so edits show up. Imported
+// on first use: a content loader can only be created once VitePress has resolved this config.
+let blogCache: Promise<Post[]> | undefined
+const loadPosts = async (): Promise<Post[]> => (await import('./theme/blog.data')).default.load()
+const blogPosts = (): Promise<Post[]> =>
+  process.env.NODE_ENV === 'production' ? (blogCache ??= loadPosts()) : loadPosts()
+
+// The images a blog page shows, by id (`<slug>/<name>`): BlogImage.vue reads them from the frontmatter.
+const blogImages = (slug: string, only?: string): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(images(slug)).filter(([name]) => only === undefined || name === only).map(([name, meta]) => [`${slug}/${name}`, meta]))
+
+// The cover a post's header shows first, preloaded from the head (the same srcset and sizes as BlogPostHeader.vue).
+const coverPreload = (slug: string): { srcset: string, sizes: string } | null => {
+  const cover = images(slug).cover
+  return cover === undefined
+    ? null
+    : { srcset: cover.widths.map(w => `${base}media/blog/${slug}/cover-${w}.avif ${w}w`).join(', '), sizes: '(min-width: 768px) 688px, calc(100vw - 48px)' }
+}
+
 const escapeHtml = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -93,7 +114,7 @@ export default defineConfig({
   title: 'Plumber PHP',
   // The whole repository is the source: the site's own pages in docs/, each package's in packages/<id>/docs/.
   srcDir: '..',
-  srcExclude: ['**/vendor/**', '**/node_modules/**', '*.md', 'bench/**', 'examples/**', 'packages/*/*.md', 'packages/*/skills/**', 'packages/*/src/**', 'packages/*/tests/**', '.claude/**', '.github/**', 'docs/media-src/**'],
+  srcExclude: ['**/vendor/**', '**/node_modules/**', '*.md', 'bench/**', 'examples/**', 'packages/*/*.md', 'packages/*/skills/**', 'packages/*/src/**', 'packages/*/tests/**', '.claude/**', '.github/**', 'docs/media-src/**', ...scheduledSources()],
   // A function, not a pattern map: vitepress-plugin-llms reads `:path*` patterns differently and drops the slashes.
   rewrites: (id: string) => id.replace(/^docs\//, '').replace(/^packages\/([^/]+)\/docs\//, '$1/'),
   description: 'A small, strictly typed PHP 8.5 micro-framework for JSON APIs: PSR-7/15/17/11/3, compiled routing, FrankenPHP worker mode.',
@@ -113,27 +134,69 @@ export default defineConfig({
       `{const a=localStorage.getItem('vitepress-theme-appearance')||'auto';if(a==='auto'?matchMedia('(prefers-color-scheme: dark)').matches:a==='dark')document.querySelector('meta[name="theme-color"]').content='#1b1b1f'}`,
     ],
     ['meta', { property: 'og:site_name', content: 'Plumber PHP' }],
-    ['meta', { property: 'og:type', content: 'website' }],
-    ['meta', { property: 'og:image', content: `${site}/logo.png` }],
-    ['meta', { name: 'twitter:card', content: 'summary' }],
+    ['meta', { property: 'og:locale', content: 'en_US' }],
+    ['link', { rel: 'alternate', type: 'application/atom+xml', title: blogName, href: `${base}${feedPath.slice(1)}` }],
   ],
   sitemap: { hostname: site },
   // Per page: the canonical URL and the link preview's title and description (`relativePath` is already rewritten).
-  transformHead({ pageData, siteData }) {
+  // A blog post adds its article tags, large image and JSON-LD (blog.ts); every other page is a website with the
+  // logo as its image.
+  async transformHead({ pageData, siteData }) {
     const path = pageData.relativePath.replace(/(^|\/)index\.md$/, '$1').replace(/\.md$/, '')
     const url = `${site}/${path}`
     const title = pageData.title && pageData.title !== siteData.title ? `${pageData.title} | ${siteData.title}` : siteData.title
     const description = pageData.description || siteData.description
-    return [
+    const post = pageData.frontmatter.blog?.post as Post | undefined
+    const common: HeadConfig[] = [
       ['link', { rel: 'canonical', href: url }],
       ['meta', { property: 'og:url', content: url }],
-      ['meta', { property: 'og:title', content: title }],
+      ...(post === undefined ? [['meta', { property: 'og:title', content: title }] as HeadConfig] : []),
       ['meta', { property: 'og:description', content: description }],
+    ]
+    if (post !== undefined) {
+      return [...common, ...postHead(post, coverPreload(post.slug))]
+    }
+
+    return [
+      ...common,
+      ['meta', { property: 'og:type', content: 'website' }],
+      ['meta', { property: 'og:image', content: `${site}/logo.png` }],
+      ['meta', { name: 'twitter:card', content: 'summary' }],
+      ...(pageData.relativePath === 'blog/index.md' ? blogIndexHead(await blogPosts()) : []),
     ]
   },
   // The hero quotes the measured cost and the CPU it was measured on (see bench.ts); without a measurement the
   // claim is left out.
-  transformPageData(page) {
+  async transformPageData(page) {
+    // A blog post: no sidebar or docs pager, its own header and footer (Layout.vue), fed from here so no page but
+    // /blog/ loads the list of posts.
+    const slug = postSlug(page.relativePath)
+    if (slug !== null) {
+      const list = await blogPosts()
+      const index = list.findIndex(post => post.slug === slug)
+      const post = index === -1 ? toPost(slug, page.frontmatter) : list[index]
+      const older = index === -1 ? null : list[index + 1] ?? null
+      const newer = index > 0 ? list[index - 1] : null
+      page.frontmatter = {
+        sidebar: false,
+        prev: false,
+        next: false,
+        lastUpdated: false,
+        ...page.frontmatter,
+        pageClass: 'blog-post',
+        blog: { post, older, newer },
+        blogImages: Object.assign(
+          blogImages(slug),
+          ...[older, newer].filter(p => p !== null).map(p => blogImages(p.slug, 'cover')),
+        ),
+      }
+      return
+    }
+    if (page.relativePath === 'blog/index.md') {
+      page.frontmatter.blogImages = Object.assign({}, ...(await blogPosts()).map(p => blogImages(p.slug, 'cover')))
+      return
+    }
+
     const tagline = page.frontmatter.hero?.tagline
     if (typeof tagline !== 'string' || !tagline.includes('{workerUs}')) {
       return
@@ -148,7 +211,12 @@ export default defineConfig({
       : tagline.replace(/, about \{workerUs\} µs of framework per request\{onCpu\}/, '')
   },
   // A stub for every moved page (see redirects). One left over at a URL that is a page again is a mistake: fail.
-  buildEnd({ outDir }) {
+  async buildEnd({ outDir }) {
+    writeFeed(outDir, await blogPosts())
+    if (preview) {
+      console.warn('BLOG_PREVIEW=1: this build has the scheduled blog posts in it. Never deploy it.')
+    }
+
     for (const [from, to] of Object.entries(redirects)) {
       const html = join(outDir, `${from}.html`)
       if (existsSync(html)) {
@@ -220,6 +288,7 @@ export default defineConfig({
     nav: [
       { text: 'Guide', link: '/guide/getting-started', activeMatch: '/guide/(?!packages|upgrading|architecture|why)' },
       { text: 'Cookbook', link: '/cookbook/', activeMatch: '/cookbook/' },
+      { text: 'Blog', link: '/blog/', activeMatch: '/blog/' },
       {
         text: 'Packages',
         activeMatch: '/(guide/packages|' + packages.map(p => p.id).join('|') + ')',

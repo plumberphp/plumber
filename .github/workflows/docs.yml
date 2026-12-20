@@ -75,6 +75,19 @@ jobs:
           ref: ${{ github.event_name == 'workflow_dispatch' && format('refs/tags/{0}', inputs.tag) || '' }}
           fetch-depth: 0 # lastUpdated timestamps come from git history
           persist-credentials: false
+      # The blog publishes between releases (blog.yml): a deploy takes main's posts, their images and manifests over
+      # the tag's. Only once the tag has the blog's layout (docs/.vitepress/blog.ts); posts dated in the future stay
+      # out of the build either way.
+      - name: Take the blog's posts from main
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          [ -f docs/.vitepress/blog.ts ] || exit 0
+          for path in docs/blog docs/public/media/blog docs/.vitepress/theme/blog-images; do
+            rm -rf "$path" # a post removed on main is removed here too
+            if git cat-file -e "origin/main:$path" 2>/dev/null; then
+              git checkout origin/main -- "$path"
+            fi
+          done
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

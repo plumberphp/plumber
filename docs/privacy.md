@@ -25,10 +25,15 @@ count visits: pages viewed, referrer, country, device and browser. Google sets f
 - copying a code block (its language), picking a code tab, stepping through a code walkthrough or opening a
   file in a project tree;
 - switching between dark and light;
-- landing on a page that doesn't exist.
+- landing on a page that doesn't exist;
+- on the blog: opening a post from the list, filtering it by a tag, sharing a post (which button, not what you
+  write) and reaching the end of a post (with how long the page was open).
 
-The data only tells us which pages and features people use; it isn't used for advertising or shared with
-Google's ad products. Don't type anything personal into the search box.
+Each page view also names the site's section (guide, cookbook, blog…). Google signals and ad personalization are
+off: the data never joins Google's advertising profiles.
+
+The data only tells us which pages and features people use; it isn't used for advertising. Don't type
+anything personal into the search box.
 
 Until you accept, no Google script loads and no cookie is set. Your answer is stored in your browser's local
 storage (`plumber-analytics`), not in a cookie.
