@@ -1,7 +1,7 @@
 ---
 title: Webhooks you can trust
 description: "An unsigned webhook endpoint runs whatever anyone posts to it. Sign the raw bytes, bound the timestamp and remember each id, as Standard Webhooks does."
-publishedAt: 2026-12-20
+publishedAt: 2026-12-20T10:00:00+01:00
 tags: [security, webhooks]
 coverAlt: "A blue pipe runs through a valve with a copper seal and a clock gauge; a branch below it drains a red drop away."
 ---

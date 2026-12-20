@@ -63,7 +63,7 @@ offset is refused.
   (`git show <tag>:<path>`); otherwise wait for the release. Never link to a post scheduled after this one (it
   isn't built yet); either fails the deploy.
 - Figures: `<BlogImage id="<slug>/<name>" alt="…" caption="…" />`, one per idea a picture explains better
-  than prose (a timeline, a flow, a before/after). Only the post's own images (`<slug>` is this post's): the
+  than prose (a timeline, a flow, a before/after); a captioned figure links to its full-size image. Only the post's own images (`<slug>` is this post's): the
   build gives each page just the images it shows. An existing diagram: `<ArchifyDiagram name="…" />`.
 
 ## 4. Art

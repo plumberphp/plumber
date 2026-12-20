@@ -180,6 +180,8 @@ export default defineConfig({
       const post = index === -1 ? toPost(slug, page.frontmatter) : list[index]
       const older = index === -1 ? null : list[index + 1] ?? null
       const newer = index > 0 ? list[index - 1] : null
+      // The header's dates replace the git one; VitePress has set it already, so the frontmatter flag is too late.
+      delete page.lastUpdated
       page.frontmatter = {
         sidebar: false,
         prev: false,

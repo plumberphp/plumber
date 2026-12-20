@@ -1,7 +1,7 @@
 ---
 title: Welcome to Plumber PHP
 description: "Plumber PHP 1.0 is out: a small, strictly typed PHP 8.5 framework for JSON APIs. What it is, why it exists and what this blog will publish."
-publishedAt: 2026-12-20
+publishedAt: 2026-12-20T09:00:00+01:00
 tags: [announcement, release]
 coverAlt: "A blue pipe junction on a dark background, its pipes leading to a copper valve, a pressure gauge, end caps and a tap with a drop of water."
 ---

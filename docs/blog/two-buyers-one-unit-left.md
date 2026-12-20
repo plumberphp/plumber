@@ -1,7 +1,7 @@
 ---
 title: Two buyers, one unit left
 description: "One unit in stock, two checkouts at once, both sell it. Why SELECT-then-UPDATE oversells, and the conditional update, lock and retry that fix it."
-publishedAt: 2026-12-20
+publishedAt: 2026-12-20T09:30:00+01:00
 tags: [database, concurrency]
 coverAlt: "Two pipes join at one tee. On the single pipe out sit a copper valve and a gauge near empty, and one last drop falls from its end."
 ---

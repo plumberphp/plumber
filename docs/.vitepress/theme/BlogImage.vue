@@ -21,6 +21,8 @@ const img = useImage(() => props.id)
 
 <template>
   <figure class="blog-image">
+    <!-- A figure in a post (it has a caption) opens at full size: its labels are small on a phone. -->
+    <component :is="caption ? 'a' : 'span'" class="open" :href="caption ? img.full : undefined" :aria-label="caption ? `${alt} (full size)` : undefined">
     <picture
       class="frame"
       :style="{ 'backgroundColor': img.color, 'aspectRatio': `${img.width} / ${img.height}`, '--vt-name': transition }"
@@ -39,6 +41,7 @@ const img = useImage(() => props.id)
         decoding="async"
       >
     </picture>
+    </component>
     <figcaption v-if="caption">
       {{ caption }}
     </figcaption>
@@ -48,6 +51,10 @@ const img = useImage(() => props.id)
 <style scoped>
 .blog-image {
   margin: 28px 0;
+}
+
+.open {
+  display: block;
 }
 
 .frame {

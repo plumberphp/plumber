@@ -29,6 +29,8 @@ export interface BlogImage {
   color: string
   /** The fallback `src`: the WebP closest to 1280 px. */
   src: string
+  /** The widest WebP, for a link to the full-size image. */
+  full: string
   avif: string
   webp: string
 }
@@ -52,7 +54,7 @@ export function useImage(id: () => string): ComputedRef<BlogImage> {
     const url = (width: number, format: 'avif' | 'webp'): string => withBase(`/media/blog/${slug}/${name}-${width}.${format}`)
     const srcset = (format: 'avif' | 'webp'): string => meta.widths.map(w => `${url(w, format)} ${w}w`).join(', ')
     const fallback = meta.widths.reduce((best, w) => Math.abs(w - 1280) < Math.abs(best - 1280) ? w : best)
-    return { width: meta.width, height: meta.height, color: meta.color, src: url(fallback, 'webp'), avif: srcset('avif'), webp: srcset('webp') }
+    return { width: meta.width, height: meta.height, color: meta.color, src: url(fallback, 'webp'), full: url(Math.max(...meta.widths), 'webp'), avif: srcset('avif'), webp: srcset('webp') }
   })
 }
 
