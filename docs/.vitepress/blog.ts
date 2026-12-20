@@ -87,10 +87,16 @@ export function toPost(slug: string, frontmatter: Record<string, any>, source?: 
     fail('tags: must be 1 to 4 lowercase kebab-case words')
   }
 
+  // The LLM copies (vitepress-plugin-llms) take the body only: the title goes in as an <llm-only> H1.
+  const title = text('title')
+  if (source !== undefined && source.match(/<llm-only>\s*#\s+(.+?)\s*<\/llm-only>/)?.[1] !== title) {
+    fail(`the body must start with <llm-only>, a blank line, # ${title}, a blank line, </llm-only>`)
+  }
+
   return {
     slug,
     url: postUrl(slug),
-    title: text('title'),
+    title,
     description: text('description'),
     publishedAt,
     ...(updatedAt !== undefined && { updatedAt }),

@@ -6,6 +6,12 @@ tags: [security, webhooks]
 coverAlt: "A blue pipe runs through a valve with a copper seal and a clock gauge; a branch below it drains a red drop away."
 ---
 
+<llm-only>
+
+# Webhooks you can trust
+
+</llm-only>
+
 A webhook endpoint is a URL that does work when something POSTs to it: mark an order paid, provision an account,
 send an email. If the endpoint checks nothing, "something" is anyone who learns the URL. And even when every call is
 genuine, the sender will deliver some of them twice.

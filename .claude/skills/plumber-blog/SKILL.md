@@ -46,7 +46,18 @@ offset is refused.
 
 ## 3. Body
 
-- No `# H1`: the layout renders the title over the cover. Open with a two- or three-sentence lede that states
+- The body starts with the title for the LLM copies (`/blog/<slug>.md`, `llms-full.txt`), the `title:` exactly;
+  the page itself shows none of it (the build fails if it is missing or differs):
+
+  ```md
+  <llm-only>
+
+  # Two buyers, one unit left
+
+  </llm-only>
+  ```
+
+- No other `# H1`: the layout renders the title over the cover. Open with a two- or three-sentence lede that states
   the problem in the reader's terms, then `##` sections (they build the outline), `###` sparingly.
 - 700-1,500 words (`bin/docs-budget.php` fails a page over 1,500). Short paragraphs; one idea each.
 - Voice: the author's, first person singular in announcements, "you" elsewhere. Plain verbs, concrete numbers,

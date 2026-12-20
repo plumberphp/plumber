@@ -6,6 +6,12 @@ tags: [database, concurrency]
 coverAlt: "Two pipes join at one tee. On the single pipe out sit a copper valve and a gauge near empty, and one last drop falls from its end."
 ---
 
+<llm-only>
+
+# Two buyers, one unit left
+
+</llm-only>
+
 One unit of a product is left. Two customers press "Buy" within the same few milliseconds, and both get a
 confirmation. Your warehouse now owes someone an item it doesn't have, and every test you wrote passed, because tests
 send one request at a time.

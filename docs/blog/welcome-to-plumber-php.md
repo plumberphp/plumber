@@ -6,6 +6,12 @@ tags: [announcement, release]
 coverAlt: "A blue pipe junction on a dark background, its pipes leading to a copper valve, a pressure gauge, end caps and a tap with a drop of water."
 ---
 
+<llm-only>
+
+# Welcome to Plumber PHP
+
+</llm-only>
+
 Plumber PHP 1.0.0 is out. It is a small, strictly typed PHP 8.5 micro-framework for JSON APIs, and this is its
 blog. I'm Nandor, I wrote it, and in this first post I want to say plainly what it is, why I built it when PHP
 already has good frameworks, and what you'll read here.
