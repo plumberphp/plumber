@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 740" width="1200" height="740">
+  <rect width="1200" height="740" rx="28" fill="#0c1a2b"/>
+  <!-- headers -->
+  <g font-family="Figtree" font-weight="600" font-size="32" fill="#eaf3fa" text-anchor="middle">
+    <text x="250" y="78">Checkout A</text>
+    <text x="950" y="78">Checkout B</text>
+  </g>
+  <text x="600" y="78" font-family="JetBrains Mono" font-size="26" fill="#8fc6ec" text-anchor="middle">products.stock</text>
+  <!-- time -->
+  <path d="M18 120 V640" stroke="#3c5272" stroke-width="4"/>
+  <path d="M8 630 L18 650 L28 630 Z" fill="#3c5272"/>
+  <!-- lanes and the stock pipe -->
+  <g stroke-linecap="round" fill="none">
+    <path d="M250 116 V630" stroke="#1b2a3f" stroke-width="18"/>
+    <path d="M950 116 V630" stroke="#1b2a3f" stroke-width="18"/>
+    <path d="M600 116 V630" stroke="#2994d2" stroke-width="20"/>
+    <path d="M594 120 V626" stroke="#8fc6ec" stroke-width="4" opacity="0.6"/>
+  </g>
+  <!-- A holds the row lock from its UPDATE to its COMMIT -->
+  <path d="M600 180 V440" stroke="#b0743c" stroke-width="20" stroke-linecap="round"/>
+  <!-- connectors -->
+  <g stroke-width="12" stroke-linecap="round">
+    <path d="M460 180 H562" stroke="#b0743c"/>
+    <path d="M740 310 H638" stroke="#3c5272"/>
+    <path d="M460 440 H562" stroke="#3c5272"/>
+    <path d="M740 570 H638" stroke="#3c5272"/>
+  </g>
+  <!-- B's pipe is shut by A's row lock -->
+  <g transform="translate(690 310)">
+    <path d="M-24 -20 L0 0 L-24 20 Z M24 -20 L0 0 L24 20 Z" fill="#b0743c" stroke="#0c1a2b" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="-4" y="-40" width="8" height="40" fill="#b0743c"/>
+    <rect x="-22" y="-48" width="44" height="12" rx="6" fill="#b0743c"/>
+  </g>
+  <!-- step boxes -->
+  <g stroke-width="4" fill="#1b2a3f">
+    <rect x="40" y="132" width="420" height="96" rx="16" stroke="#b0743c"/>
+    <rect x="740" y="262" width="420" height="96" rx="16" stroke="#b0743c"/>
+    <rect x="40" y="392" width="420" height="96" rx="16" stroke="#3c5272"/>
+    <rect x="740" y="522" width="420" height="96" rx="16" stroke="#8fc6ec"/>
+  </g>
+  <g font-family="JetBrains Mono" font-size="30" fill="#eaf3fa">
+    <text x="66" y="172">UPDATE … stock</text><text x="336" y="172">&gt;</text><text x="354" y="172">= 1</text><!-- apart, or JetBrains Mono draws a ≥ ligature -->
+    <text x="766" y="302">UPDATE … stock</text><text x="1036" y="302">&gt;</text><text x="1054" y="302">= 1</text><!-- apart, or JetBrains Mono draws a ≥ ligature -->
+    <text x="66" y="432">COMMIT</text>
+    <text x="766" y="562">0 rows matched</text>
+  </g>
+  <g font-family="Figtree" font-size="28" fill="#8fc6ec">
+    <text x="66" y="212">1 row matched, row locked</text>
+    <text x="766" y="342" fill="#b0743c" font-weight="600">waits for A's row lock</text>
+    <text x="66" y="472">reserved, lock released</text>
+    <text x="766" y="602">Err(OutOfStock), rolled back</text>
+  </g>
+  <!-- gauges -->
+  <g stroke-width="6" fill="#1b2a3f">
+    <circle cx="600" cy="180" r="38" stroke="#b0743c"/>
+    <circle cx="600" cy="310" r="38" stroke="#b0743c"/>
+    <circle cx="600" cy="440" r="38" stroke="#8fc6ec"/>
+    <circle cx="600" cy="570" r="38" stroke="#8fc6ec"/>
+  </g>
+  <g font-family="JetBrains Mono" font-weight="700" font-size="36" fill="#eaf3fa" text-anchor="middle">
+    <text x="600" y="192">0</text>
+    <text x="600" y="322">0</text>
+    <text x="600" y="452">0</text>
+    <text x="600" y="582">0</text>
+  </g>
+  <!-- outcome -->
+  <text x="600" y="700" font-family="Figtree" font-weight="800" font-size="36" fill="#8fc6ec" text-anchor="middle">1 unit sold, 1 clear answer: out of stock</text>
+</svg>
