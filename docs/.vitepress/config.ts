@@ -3,12 +3,12 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { defineConfig, type HeadConfig } from 'vitepress'
+import { type DefaultTheme, defineConfig, type HeadConfig } from 'vitepress'
 import { groupIconMdPlugin, groupIconVitePlugin } from 'vitepress-plugin-group-icons'
 import llmstxt from 'vitepress-plugin-llms'
 
 import { cpuName, readBench, workerUs } from './bench'
-import { blogIndexHead, blogName, feedPath, type Post, postHead, postSlug, toPost } from './blog'
+import { blogIndexHead, blogName, feedPath, homeHead, type Post, postHead, postSlug, toPost } from './blog'
 import { feedXml, images, preview, scheduledSources, writeFeed } from './blog-build'
 
 const repo = 'https://github.com/plumberphp/plumber'
@@ -140,7 +140,17 @@ export default defineConfig({
     ['meta', { property: 'og:locale', content: 'en_US' }],
     ['link', { rel: 'alternate', type: 'application/atom+xml', title: blogName, href: `${base}${feedPath.slice(1)}` }],
   ],
-  sitemap: { hostname: site },
+  // A post's lastmod is its updatedAt (else publishedAt), /blog/'s the newest post's: posts have no git date (see
+  // transformPageData), and a date the reader sees beats the last commit's.
+  sitemap: {
+    hostname: site,
+    async transformItems(items) {
+      const posts = await blogPosts()
+      const dates = new Map(posts.map(post => [post.url.slice(1), post.updatedAt ?? post.publishedAt]))
+      const newest = posts.map(post => post.updatedAt ?? post.publishedAt).sort().at(-1)
+      return items.map(item => ({ ...item, lastmod: dates.get(item.url) ?? (item.url === 'blog/' ? newest : undefined) ?? item.lastmod }))
+    },
+  },
   // Per page: the canonical URL and the link preview's title and description (`relativePath` is already rewritten).
   // A blog post adds its article tags, large image and JSON-LD (blog.ts); every other page is a website with the
   // logo as its image.
@@ -166,6 +176,7 @@ export default defineConfig({
       ['meta', { property: 'og:image', content: `${site}/logo.png` }],
       ['meta', { name: 'twitter:card', content: 'summary' }],
       ...(pageData.relativePath === 'blog/index.md' ? blogIndexHead(await blogPosts()) : []),
+      ...(pageData.relativePath === 'index.md' ? homeHead(description, repo) : []),
     ]
   },
   // The hero quotes the measured cost and the CPU it was measured on (see bench.ts); without a measurement the
@@ -284,6 +295,14 @@ export default defineConfig({
         // The home page's tagline has build-time placeholders (see transformPageData); this is the plain version.
         description: 'A small, strictly typed PHP 8.5 micro-framework for JSON APIs: PSR-7/15/17/11/3/14, compiled routing, FrankenPHP worker mode.',
         details: 'Coding agents: install the skills (`npx skills add plumberphp/plumber`) and the plumberphp/mcp server, see the AI agents guide.',
+        // The plugin leaves blogs out by default; the posts get their own section, newest first, and /blog/ (only a
+        // component) none.
+        excludeBlog: false,
+        ignoreFiles: ['docs/blog/index.md'],
+        sidebar: async sidebar => [
+          ...(sidebar as DefaultTheme.SidebarItem[]),
+          { text: 'Blog', items: (await blogPosts()).map(post => ({ text: post.title, link: post.url })) },
+        ],
       }),
     ],
   },

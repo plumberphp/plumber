@@ -199,3 +199,29 @@ export function blogIndexHead(posts: Post[]): HeadConfig[] {
     }),
   ]
 }
+
+/**
+ * The home page's JSON-LD: the site (`WebSite`, its name in results) and the project (`SoftwareSourceCode`), so
+ * search and answer engines read what Plumber PHP is, its language, licence and repository without parsing the hero.
+ */
+export function homeHead(description: string, repository: string): HeadConfig[] {
+  return [
+    jsonLd({
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'WebSite', 'name': 'Plumber PHP', 'url': `${site}/`, description, publisher },
+        {
+          '@type': 'SoftwareSourceCode',
+          'name': 'Plumber PHP',
+          description,
+          'url': `${site}/`,
+          'codeRepository': repository,
+          'programmingLanguage': { '@type': 'ComputerLanguage', 'name': 'PHP', 'version': '8.5' },
+          'runtimePlatform': 'PHP 8.5',
+          'license': 'https://opensource.org/license/mit',
+          publisher,
+        },
+      ],
+    }),
+  ]
+}
