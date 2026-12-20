@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "471ec29c-ec42-4e08-9316-d590c19119ea",
+  "status": "current",
+  "command": "deliver",
+  "type": "sequence",
+  "input": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/.claude/worktrees/agent-a5dcf50ae88c2ce71/docs/diagrams/blog/two-buyers-one-unit-left/last-unit-race.json",
+  "output": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/.claude/worktrees/agent-a5dcf50ae88c2ce71/docs/public/diagrams/blog/two-buyers-one-unit-left/last-unit-race.html",
+  "specification": {
+    "sha256": "5869dc9f54ee67a60ae5b619d112af4f148807cc0185a53a01aca463353624da",
+    "bytes": 8697
+  },
+  "artifact": {
+    "sha256": "ca6bfbe05c2745f597d22dd99d7363abb562d283c1917eecd99bb88a0601b37e",
+    "bytes": 947054
+  }
+}
