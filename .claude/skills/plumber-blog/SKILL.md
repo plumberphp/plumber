@@ -58,9 +58,10 @@ offset is refused.
   behind every claim; never invent API. Show the failure too: the race, the replay, the memory curve.
 - Links by served path (`/cookbook/reserve-stock`, `/database/transactions`), never relative to the file. End with
   where to go next: the recipe, the package page, the example's source on GitHub.
-- Link only to pages the latest release has: the live site is that tag with main's posts laid over it, and a link
-  to a page only main has fails the deploy. Never link to a post scheduled after this one (it isn't built yet).
-- Imports (`<<< @/examples/…`) resolve against the release tag too: import only regions the tag has.
+- The live site is the latest release tag with main's posts laid over it, so a post merged between releases
+  sees the tag's pages and examples: link only to pages the tag has and import only regions it has
+  (`git show <tag>:<path>`); otherwise wait for the release. Never link to a post scheduled after this one (it
+  isn't built yet); either fails the deploy.
 - Figures: `<BlogImage id="<slug>/<name>" alt="…" caption="…" />`, one per idea a picture explains better
   than prose (a timeline, a flow, a before/after). Only the post's own images (`<slug>` is this post's): the
   build gives each page just the images it shows. An existing diagram: `<ArchifyDiagram name="…" />`.
