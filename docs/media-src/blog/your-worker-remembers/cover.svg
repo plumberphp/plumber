@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <rect width="1200" height="630" fill="#0c1a2b"/>
+  <!-- background pipes, for depth -->
+  <g fill="none" stroke="#1b2a3f" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M40 70 H560"/>
+    <path d="M60 560 H480 V610"/>
+    <path d="M1140 60 V600"/>
+    <path d="M820 520 H1100"/>
+  </g>
+  <defs>
+    <clipPath id="below-level">
+      <rect x="400" y="322" width="400" height="200"/>
+    </clipPath>
+  </defs>
+  <!-- inlet and outlet pipes: shadow, body, highlight -->
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M130 190 H450 Q510 190 510 250 V262" stroke="#1b2a3f" stroke-width="56" transform="translate(6 8)"/>
+    <path d="M690 262 V250 Q690 190 750 190 H1010 Q1070 190 1070 250 V300" stroke="#1b2a3f" stroke-width="56" transform="translate(6 8)"/>
+    <path d="M130 190 H450 Q510 190 510 250 V262" stroke="#2994d2" stroke-width="52"/>
+    <path d="M690 262 V250 Q690 190 750 190 H1010 Q1070 190 1070 250 V300" stroke="#2994d2" stroke-width="52"/>
+    <path d="M140 178 H448 Q498 178 498 230" stroke="#8fc6ec" stroke-width="8" opacity="0.7"/>
+    <path d="M702 230 Q702 178 752 178 H1008 Q1058 178 1058 230" stroke="#8fc6ec" stroke-width="8" opacity="0.7"/>
+  </g>
+  <!-- the trap: a clear U that keeps what passed through -->
+  <g fill="none" stroke-linecap="butt">
+    <path d="M510 262 V290 A90 90 0 0 0 690 290 V262" stroke="#1b2a3f" stroke-width="64" transform="translate(6 8)"/>
+    <path d="M510 262 V290 A90 90 0 0 0 690 290 V262" stroke="#3c5272" stroke-width="60"/>
+    <path d="M510 262 V290 A90 90 0 0 0 690 290 V262" stroke="#0c1a2b" stroke-width="44"/>
+    <path d="M510 262 V290 A90 90 0 0 0 690 290 V262" stroke="#b0743c" stroke-width="44" clip-path="url(#below-level)"/>
+  </g>
+  <!-- the surface of what stayed behind -->
+  <g stroke="#eaf3fa" stroke-width="5" stroke-linecap="round" opacity="0.55">
+    <path d="M496 324 H520"/>
+    <path d="M680 324 H704"/>
+  </g>
+  <path d="M556 372 Q600 392 644 372" fill="none" stroke="#eaf3fa" stroke-width="5" stroke-linecap="round" opacity="0.35"/>
+  <!-- couplings where the trap meets the pipe -->
+  <rect x="474" y="250" width="72" height="22" rx="6" fill="#3c5272"/>
+  <rect x="654" y="250" width="72" height="22" rx="6" fill="#3c5272"/>
+  <!-- the cleanout plug at the bottom of the bend -->
+  <rect x="578" y="404" width="44" height="18" rx="6" fill="#3c5272"/>
+  <!-- inlet cap -->
+  <rect x="102" y="154" width="36" height="72" rx="10" fill="#3c5272"/>
+  <!-- the gauge on the inlet -->
+  <g transform="translate(300 116)">
+    <rect x="-9" y="20" width="18" height="54" fill="#3c5272"/>
+    <circle r="48" fill="#3c5272"/>
+    <circle r="39" fill="#eaf3fa"/>
+    <g stroke="#1b2a3f" stroke-width="4" stroke-linecap="round">
+      <path d="M-27 15 L-21 12"/><path d="M-30 -6 L-23 -4"/><path d="M-18 -24 L-14 -19"/>
+      <path d="M0 -31 L0 -24"/><path d="M18 -24 L14 -19"/><path d="M30 -6 L23 -4"/><path d="M27 15 L21 12"/>
+    </g>
+    <path d="M0 0 L20 -18" stroke="#0c1a2b" stroke-width="6" stroke-linecap="round"/>
+    <circle r="7" fill="#0c1a2b"/>
+  </g>
+  <!-- the outlet: requests keep leaving -->
+  <rect x="1036" y="300" width="68" height="24" rx="8" fill="#3c5272"/>
+  <path d="M1070 340 C1070 340 1052 362 1052 376 A18 18 0 0 0 1088 376 C1088 362 1070 340 1070 340 Z" fill="#8fc6ec"/>
+  <path d="M1061 375 A9 9 0 0 0 1068 385" fill="none" stroke="#eaf3fa" stroke-width="4" stroke-linecap="round"/>
+</svg>

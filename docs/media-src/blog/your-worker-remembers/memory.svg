@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 600" width="1200" height="600">
+  <rect width="1200" height="600" rx="28" fill="#0c1a2b"/>
+  <!-- the memory limit -->
+  <path d="M130 110 H1140" stroke="#3c5272" stroke-width="4" stroke-dasharray="14 12"/>
+  <text x="1140" y="96" font-family="Figtree" font-size="26" fill="#8fc6ec" text-anchor="end">memory limit</text>
+  <!-- restarts -->
+  <g stroke="#b0743c" stroke-width="4" stroke-dasharray="6 10">
+    <path d="M450 150 V490"/>
+    <path d="M770 150 V490"/>
+    <path d="M1090 150 V490"/>
+  </g>
+  <text x="770" y="146" font-family="Figtree" font-weight="600" font-size="26" fill="#b0743c" text-anchor="middle">restart (maxRequests)</text>
+  <!-- without the net: the same climb, until the limit -->
+  <path d="M450 210 L540 110" stroke="#3c5272" stroke-width="6" stroke-linecap="round" stroke-dasharray="4 14"/>
+  <text x="556" y="192" font-family="Figtree" font-size="26" fill="#8fc6ec">without it</text>
+  <!-- the bounded cache: flat -->
+  <path d="M130 430 H1140" stroke="#2994d2" stroke-width="8" stroke-linecap="round"/>
+  <text x="610" y="474" font-family="Figtree" font-weight="600" font-size="26" fill="#2994d2" text-anchor="middle">cache keyed by an enum</text>
+  <!-- the unbounded cache: a sawtooth -->
+  <path d="M130 430 L450 210 L450 430 L770 210 L770 430 L1090 210 L1090 430 L1140 396" fill="none" stroke="#e05a4f" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="176" y="338" font-family="Figtree" font-weight="600" font-size="26" fill="#e05a4f" transform="rotate(-34 176 338)">cache keyed by slug</text>
+  <!-- axes -->
+  <g stroke="#3c5272" stroke-width="4" fill="none" stroke-linecap="round">
+    <path d="M120 70 V490 H1150"/>
+  </g>
+  <g font-family="Figtree" font-size="26" fill="#eaf3fa">
+    <text x="1150" y="540" text-anchor="end">requests</text>
+    <text x="84" y="280" text-anchor="middle" transform="rotate(-90 84 280)">worker memory</text>
+  </g>
+</svg>
