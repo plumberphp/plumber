@@ -69,7 +69,7 @@ rotate a secret, the sender signs with both, and the receiver accepts either.
 
 <<< @/examples/app/src/Extension/Webhooks/WebhookSender.php#send{php}
 
-The id is `msg_` and 12 random bytes in hex. The receiver uses it to recognise a retry, so a retry must keep it.
+The id is `msg_` and 12 random bytes in hex. The receiver uses it to recognize a retry, so a retry must keep it.
 
 In the example app, a listener sends `user.registered` inside the request that registers the user. `CurlTransport`
 allows the receiver two seconds for the whole exchange and stops reading at the status line, so a slow receiver
@@ -83,14 +83,15 @@ The receiving side is a PSR-15 middleware, `VerifyWebhook`, on `POST /webhooks/i
 test vector's body, which has a space after the colon:
 
 ```php
-$raw = '{"test": 2432232314}';                  // the bytes that were signed
+$raw = '{"test": 2432232314}';       // the bytes that were signed
 $signature = $secret->sign('msg_1', 1_000, $raw);
-$parsed = json_decode($raw, associative: true);  // what a framework hands you
+$parsed = json_decode($raw, associative: true);
 
 $secret->verify('msg_1', '1000', $signature, $raw, now: 1_000)
-    ->isOk();                                    // true
-$secret->verify('msg_1', '1000', $signature, json_encode($parsed), now: 1_000)
-    ->isOk();                                    // false: {"test":2432232314}
+    ->isOk(); // true
+$secret->verify(
+    'msg_1', '1000', $signature, json_encode($parsed), now: 1_000,
+)->isOk(); // false: json_encode() wrote {"test":2432232314}
 ```
 
 One byte is gone, and the HMAC is a different number.
