@@ -24,10 +24,13 @@ export function scheduledSources(now: Date = new Date()): string[] {
   return readdirSync(posts)
     .filter(file => file.endsWith('.md') && file !== 'index.md')
     .filter((file) => {
-      // The frontmatter is validated later (blog.ts toPost); a value this can't read is left in, to fail there.
       const value = readFileSync(join(posts, file), 'utf8').match(/^publishedAt:\s*['"]?([^'"\n#]+?)['"]?\s*(?:#.*)?$/m)?.[1]
       const at = instant(value)
-      return at !== undefined && Date.parse(at) > now.getTime()
+      // Fail closed: a post whose date this can't read must not slip into a build early.
+      if (at === undefined) {
+        throw new Error(`docs/blog/${file}: publishedAt: must be YYYY-MM-DD or YYYY-MM-DDTHH:MM+HH:MM (see .claude/skills/plumber-blog/SKILL.md)`)
+      }
+      return Date.parse(at) > now.getTime()
     })
     .map(file => `docs/blog/${file}`)
 }

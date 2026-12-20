@@ -69,7 +69,9 @@ const titleOf = (slug) => {
   const post = join(root, 'docs/blog', `${slug}.md`)
   const line = existsSync(post) ? readFileSync(post, 'utf8').match(/^title:\s*(.+)$/m) : null
   if (!line) throw new Error(`docs/blog/${slug}.md needs a title: in its frontmatter for the link preview`)
-  return line[1].trim().replace(/^(['"])(.*)\1$/, '$2')
+  const title = line[1].trim()
+  if (/^[>|]/.test(title)) throw new Error(`docs/blog/${slug}.md: write the title on one line, not as a block scalar`)
+  return title.replace(/^(['"])(.*)\1$/, '$2')
 }
 
 // Greedy wrap at roughly the width Figtree Bold 60px fills in 1040px; at most three lines.
@@ -131,7 +133,8 @@ for (const slug of slugs) {
     const name = file.replace(/\.svg$/, '')
     const svg = readFileSync(join(sources, slug, file), 'utf8')
     const size = viewBox(svg, `${slug}/${file}`)
-    const variants = widths.filter(w => w <= size.width * 2)
+    const fitting = widths.filter(w => w <= size.width * 2)
+    const variants = fitting.length > 0 ? fitting : [widths[0]]
 
     for (const width of variants) {
       const png = render(svg, width).asPng()

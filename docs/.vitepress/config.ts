@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -107,6 +107,9 @@ const coverPreload = (slug: string): { srcset: string, sizes: string } | null =>
     : { srcset: cover.widths.map(w => `${base}media/blog/${slug}/cover-${w}.avif ${w}w`).join(', '), sizes: '(min-width: 768px) 688px, calc(100vw - 48px)' }
 }
 
+// The posts this build leaves out until their publishedAt (none in a preview build).
+const scheduled = scheduledSources()
+
 const escapeHtml = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
@@ -114,7 +117,7 @@ export default defineConfig({
   title: 'Plumber PHP',
   // The whole repository is the source: the site's own pages in docs/, each package's in packages/<id>/docs/.
   srcDir: '..',
-  srcExclude: ['**/vendor/**', '**/node_modules/**', '*.md', 'bench/**', 'examples/**', 'packages/*/*.md', 'packages/*/skills/**', 'packages/*/src/**', 'packages/*/tests/**', '.claude/**', '.github/**', 'docs/media-src/**', ...scheduledSources()],
+  srcExclude: ['**/vendor/**', '**/node_modules/**', '*.md', 'bench/**', 'examples/**', 'packages/*/*.md', 'packages/*/skills/**', 'packages/*/src/**', 'packages/*/tests/**', '.claude/**', '.github/**', 'docs/media-src/**', ...scheduled],
   // A function, not a pattern map: vitepress-plugin-llms reads `:path*` patterns differently and drops the slashes.
   rewrites: (id: string) => id.replace(/^docs\//, '').replace(/^packages\/([^/]+)\/docs\//, '$1/'),
   description: 'A small, strictly typed PHP 8.5 micro-framework for JSON APIs: PSR-7/15/17/11/3, compiled routing, FrankenPHP worker mode.',
@@ -213,6 +216,10 @@ export default defineConfig({
   // A stub for every moved page (see redirects). One left over at a URL that is a page again is a mistake: fail.
   async buildEnd({ outDir }) {
     writeFeed(outDir, await blogPosts())
+    // public/ is copied whole: a scheduled post's images (its preview names it) wait with it.
+    for (const source of scheduled) {
+      rmSync(join(outDir, 'media/blog', source.replace(/^docs\/blog\/(.+)\.md$/, '$1')), { recursive: true, force: true })
+    }
     if (preview) {
       console.warn('BLOG_PREVIEW=1: this build has the scheduled blog posts in it. Never deploy it.')
     }

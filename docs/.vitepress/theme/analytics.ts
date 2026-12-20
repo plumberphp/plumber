@@ -16,7 +16,9 @@ export function choose(choice: Consent | null): void {
   } else {
     localStorage.setItem(key, choice)
   }
-  // Already loaded (accepted earlier in this visit): tell Google the new answer; its cookies stop being written.
+  // Already loaded (accepted earlier in this visit): tell Google the new answer, and on a decline switch gtag.js off
+  // for the rest of the visit, so it sends nothing more, not even cookieless pings.
+  ;(window as unknown as Record<string, boolean>)[`ga-disable-${measurementId}`] = choice !== 'granted'
   gtag?.('consent', 'update', { analytics_storage: choice === 'granted' ? 'granted' : 'denied' })
   loadAnalytics()
 }

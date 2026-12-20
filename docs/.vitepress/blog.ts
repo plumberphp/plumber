@@ -39,18 +39,26 @@ export function postSlug(relativePath: string): string | null {
 export const postUrl = (slug: string): string => `/blog/${slug}`
 export const ogImage = (slug: string): string => `${site}/media/blog/${slug}/og.jpg`
 
-// A date (2026-12-20, midnight UTC) or a moment with its offset (2026-12-24T09:00:00+01:00). YAML reads either,
-// unquoted, as a Date; quoted, it stays a string. A time without an offset is refused: it would mean the build
-// machine's zone.
+// YAML's timestamp, the same values js-yaml reads into a Date: a date (2026-12-20, midnight UTC) or a moment
+// (2026-12-24T09:00+01:00, 2026-12-24 09:00:00 +01:00; without an offset it is UTC). Quoted or not, a value means
+// the same moment here, in the build's scan for scheduled posts (blog-build.ts) and in bin/blog-due.mjs.
+const timestampPattern = /^(\d{4})-(\d{2})-(\d{2})(?:(?:[Tt]|[ \t]+)(\d{1,2}):(\d{2})(?::(\d{2})(\.\d+)?)?[ \t]*(Z|[+-]\d{1,2}(?::?\d{2})?)?)?$/
+
 export function instant(value: unknown): string | undefined {
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? undefined : value.toISOString()
   }
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.test(value.trim())) {
-    const time = Date.parse(value.trim().replace(' ', 'T'))
-    return Number.isNaN(time) ? undefined : new Date(time).toISOString()
+  const match = typeof value === 'string' ? value.trim().match(timestampPattern) : null
+  if (match === null) {
+    return undefined
   }
-  return undefined
+
+  const [, year, month, day, hour = '0', minute = '00', second = '00', fraction = '', zone = 'Z'] = match
+  const offset = zone === 'Z'
+    ? 'Z'
+    : zone.replace(/^([+-])(\d{1,2}):?(\d{2})?$/, (_, sign: string, h: string, m = '00') => `${sign}${h.padStart(2, '0')}:${m}`)
+  const time = Date.parse(`${year}-${month}-${day}T${hour.padStart(2, '0')}:${minute}:${second}${fraction}${offset}`)
+  return Number.isNaN(time) ? undefined : new Date(time).toISOString()
 }
 
 const words = (markdown: string): number =>
