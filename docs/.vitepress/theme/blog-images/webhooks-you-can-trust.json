@@ -1,0 +1,32 @@
+{
+  "arrivals": {
+    "width": 1200,
+    "height": 560,
+    "widths": [
+      640,
+      1280,
+      1920
+    ],
+    "color": "#18293d"
+  },
+  "cover": {
+    "width": 1200,
+    "height": 630,
+    "widths": [
+      640,
+      1280,
+      1920
+    ],
+    "color": "#1a2d40"
+  },
+  "valves": {
+    "width": 1200,
+    "height": 600,
+    "widths": [
+      640,
+      1280,
+      1920
+    ],
+    "color": "#202d40"
+  }
+}
