@@ -9,7 +9,7 @@ import llmstxt from 'vitepress-plugin-llms'
 
 import { cpuName, readBench, workerUs } from './bench'
 import { blogIndexHead, blogName, feedPath, type Post, postHead, postSlug, toPost } from './blog'
-import { images, preview, scheduledSources, writeFeed } from './blog-build'
+import { feedXml, images, preview, scheduledSources, writeFeed } from './blog-build'
 
 const repo = 'https://github.com/plumberphp/plumber'
 const base = '/' // GitHub Pages with a custom domain (public/CNAME): https://plumberphp.dev/
@@ -266,6 +266,18 @@ export default defineConfig({
       ],
     },
     plugins: [
+      // The dev server's feed (a build writes it in buildEnd), from the posts as they are now.
+      {
+        name: 'plumber-blog-feed',
+        configureServer(server) {
+          server.middlewares.use(feedPath, (_request, response, next) => {
+            blogPosts().then((list) => {
+              response.setHeader('Content-Type', 'application/atom+xml; charset=utf-8')
+              response.end(feedXml(list))
+            }, next)
+          })
+        },
+      },
       groupIconVitePlugin(),
       llmstxt({
         domain: site,

@@ -52,7 +52,7 @@ const escapeXml = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** The Atom feed of every live post, newest first: title, summary and cover, linking to the page. */
-export function writeFeed(outDir: string, list: Post[]): void {
+export function feedXml(list: Post[]): string {
   const live = list.filter(post => !post.scheduled)
   const updated = live.map(post => post.updatedAt ?? post.publishedAt).sort().at(-1) ?? new Date(0).toISOString()
   const entries = live.map((post) => {
@@ -72,7 +72,7 @@ ${post.tags.map(tag => `    <category term="${escapeXml(tag)}"/>`).join('\n')}
   </entry>`
   })
 
-  const xml = `<?xml version="1.0" encoding="utf-8"?>
+  return `<?xml version="1.0" encoding="utf-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom">
   <title>${escapeXml(blogName)}</title>
   <subtitle>${escapeXml(blogDescription)}</subtitle>
@@ -84,6 +84,10 @@ ${post.tags.map(tag => `    <category term="${escapeXml(tag)}"/>`).join('\n')}
 ${entries.join('\n')}
 </feed>
 `
+}
+
+/** Writes the feed into the build; the dev server serves it from feedPlugin() instead. */
+export function writeFeed(outDir: string, list: Post[]): void {
   mkdirSync(join(outDir, 'blog'), { recursive: true })
-  writeFileSync(join(outDir, feedPath), xml)
+  writeFileSync(join(outDir, feedPath), feedXml(list))
 }
