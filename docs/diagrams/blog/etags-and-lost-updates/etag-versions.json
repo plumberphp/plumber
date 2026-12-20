@@ -1,0 +1,311 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "One header, two problems: 304 for a repeat read, 412 for a stale write",
+    "locale": "en",
+    "output": "docs/public/diagrams/blog/etags-and-lost-updates/etag-versions.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/plumberphp/plumber",
+      "provider": "github",
+      "revision": "eebe786c6c921391e5af147c062aa4d26ed2230a"
+    },
+    "legend": {
+      "entries": {
+        "default": {
+          "label": "Request"
+        },
+        "return": {
+          "label": "Answer"
+        },
+        "emphasis": {
+          "label": "Conditional UPDATE"
+        },
+        "security": {
+          "label": "Refused: 412 or 428"
+        }
+      }
+    },
+    "views": [
+      {
+        "id": "revalidate",
+        "label": "Unchanged: 304",
+        "focus": [
+          "a-get",
+          "a-200",
+          "a-reget",
+          "a-304"
+        ],
+        "note": "The ETag is the user's version; a matching If-None-Match gets 304 and no body."
+      },
+      {
+        "id": "lost-update",
+        "label": "Two editors, one version",
+        "focus": [
+          "a-patch",
+          "a-update",
+          "a-ok",
+          "b-patch",
+          "b-read",
+          "b-412"
+        ],
+        "note": "Both read version 1. The first write makes it 2; the second, still naming 1, is refused."
+      },
+      {
+        "id": "required",
+        "label": "No If-Match: 428",
+        "focus": [
+          "c-patch",
+          "c-428"
+        ],
+        "note": "A write that names no version is refused before anything is written."
+      }
+    ]
+  },
+  "participants": [
+    {
+      "id": "a",
+      "type": "frontend",
+      "label": "Editor A",
+      "sublabel": "client",
+      "explanation": "One API client. It reads user 7, keeps the ETag it got, and sends it back: in If-None-Match to ask whether anything changed, in If-Match to say which version its change is based on."
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "UserResourceController",
+      "sublabel": "GET and PATCH /v1/users/{id}",
+      "explanation": "show() answers 304 when If-None-Match names the current ETag. update() first checks If-Match against the version it reads: 428 when the header is missing, 412 when it is stale. The ETag is the version in quotes.",
+      "sources": [
+        {
+          "path": "examples/app/src/Http/Controller/UserResourceController.php",
+          "line": 61,
+          "end_line": 76,
+          "label": "show(): ETag and 304"
+        },
+        {
+          "path": "examples/app/src/Http/Controller/UserResourceController.php",
+          "line": 94,
+          "end_line": 109,
+          "label": "update()"
+        },
+        {
+          "path": "examples/app/src/Http/Controller/UserResourceController.php",
+          "line": 136,
+          "end_line": 163,
+          "label": "unchanged(): 428 and 412"
+        }
+      ]
+    },
+    {
+      "id": "row",
+      "type": "database",
+      "label": "users row",
+      "sublabel": "id 7, version 1",
+      "explanation": "The version column starts at 1 and every update raises it by one, in the same statement that checks it: UPDATE \u2026 SET version = version + 1 WHERE id = :id AND version = :version.",
+      "sources": [
+        {
+          "path": "examples/app/src/User/Repository/PdoUserRepository.php",
+          "line": 144,
+          "end_line": 175,
+          "label": "update(): the conditional UPDATE"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "type": "frontend",
+      "label": "Editor B",
+      "sublabel": "client",
+      "explanation": "A second client that read the same version 1 a moment before A saved. Without If-Match its PATCH would silently overwrite A's change: the lost update."
+    }
+  ],
+  "segments": [
+    {
+      "from": 150,
+      "to": 330,
+      "label": "Re-sending an unchanged resource"
+    },
+    {
+      "from": 360,
+      "to": 815,
+      "label": "Two editors, one version"
+    },
+    {
+      "from": 845,
+      "to": 955,
+      "label": "A write that names no version"
+    }
+  ],
+  "messages": [
+    {
+      "id": "a-get",
+      "from": "a",
+      "to": "api",
+      "y": 180,
+      "label": "GET /v1/users/7"
+    },
+    {
+      "id": "a-200",
+      "from": "api",
+      "to": "a",
+      "y": 215,
+      "label": "200, ETag: \"1\"",
+      "variant": "return"
+    },
+    {
+      "id": "a-reget",
+      "from": "a",
+      "to": "api",
+      "y": 260,
+      "label": "GET, If-None-Match: \"1\""
+    },
+    {
+      "id": "a-304",
+      "from": "api",
+      "to": "a",
+      "y": 295,
+      "label": "304 Not Modified",
+      "variant": "return",
+      "note": "No body: the client keeps the copy it has."
+    },
+    {
+      "id": "b-get",
+      "from": "b",
+      "to": "api",
+      "y": 390,
+      "label": "GET /v1/users/7"
+    },
+    {
+      "id": "b-200",
+      "from": "api",
+      "to": "b",
+      "y": 425,
+      "label": "200, ETag: \"1\"",
+      "variant": "return",
+      "note": "Both editors now hold version 1."
+    },
+    {
+      "id": "a-patch",
+      "from": "a",
+      "to": "api",
+      "y": 490,
+      "label": "PATCH, If-Match: \"1\""
+    },
+    {
+      "id": "a-update",
+      "from": "api",
+      "to": "row",
+      "y": 530,
+      "label": "UPDATE \u2026 WHERE version = 1",
+      "variant": "emphasis",
+      "note": "Checks the version and writes in one statement."
+    },
+    {
+      "id": "a-1row",
+      "from": "row",
+      "to": "api",
+      "y": 595,
+      "label": "1 row: version 2",
+      "variant": "return"
+    },
+    {
+      "id": "a-ok",
+      "from": "api",
+      "to": "a",
+      "y": 635,
+      "label": "200, ETag: \"2\"",
+      "variant": "return"
+    },
+    {
+      "id": "b-patch",
+      "from": "b",
+      "to": "api",
+      "y": 685,
+      "label": "PATCH, If-Match: \"1\""
+    },
+    {
+      "id": "b-read",
+      "from": "api",
+      "to": "row",
+      "y": 725,
+      "label": "read user 7"
+    },
+    {
+      "id": "b-v2",
+      "from": "row",
+      "to": "api",
+      "y": 755,
+      "label": "version 2",
+      "variant": "return"
+    },
+    {
+      "id": "b-412",
+      "from": "api",
+      "to": "b",
+      "y": 790,
+      "label": "412, ETag: \"2\"",
+      "variant": "security",
+      "note": "Changed since you read it: fetch it again, then retry."
+    },
+    {
+      "id": "c-patch",
+      "from": "b",
+      "to": "api",
+      "y": 885,
+      "label": "PATCH, no If-Match"
+    },
+    {
+      "id": "c-428",
+      "from": "api",
+      "to": "b",
+      "y": 925,
+      "label": "428 Precondition Required",
+      "variant": "security"
+    }
+  ],
+  "activations": [
+    {
+      "participant": "api",
+      "from": 480,
+      "to": 645,
+      "type": "backend"
+    },
+    {
+      "participant": "api",
+      "from": 675,
+      "to": 800,
+      "type": "backend"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Why a 304 is cheap",
+      "items": [
+        "The ETag is the version, so no body is hashed to compare",
+        "If-None-Match \"1\" against version 1: 304, headers only",
+        "Any write raises the version, so a stale copy never gets a 304"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Why the second write is refused",
+      "items": [
+        "Both editors based their change on version 1",
+        "A's write made it 2, so B's If-Match \"1\" is stale: 412",
+        "The 412 carries ETag \"2\": B fetches it again and decides"
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Between the read and the write",
+      "items": [
+        "A write that lands after update() read the user still fails",
+        "UPDATE \u2026 WHERE version = :version matches 0 rows: VersionMismatch",
+        "The answer is the same 412, with the version that won"
+      ]
+    }
+  ]
+}

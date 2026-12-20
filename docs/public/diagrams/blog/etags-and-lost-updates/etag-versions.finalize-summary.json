@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "ok": true,
+  "command": "finalize",
+  "status": "pass",
+  "type": "sequence",
+  "quality": "showcase",
+  "specification": {
+    "path": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/docs/diagrams/blog/etags-and-lost-updates/etag-versions.json",
+    "sha256": "e4bf8ef16f62436558ca60f3f0d4bb1470529a8c679c9fb540e94ce2aaef2e83",
+    "bytes": 7837
+  },
+  "artifact": {
+    "path": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/docs/public/diagrams/blog/etags-and-lost-updates/etag-versions.html",
+    "sha256": "a1c0552cbe38e3a0ac71316588fdaeadf5acc49ed9d65a1d0ebd0c737b5dc16b",
+    "bytes": 949436
+  },
+  "gates": {
+    "validate": "pass",
+    "deliver": "pass",
+    "check": "pass",
+    "browser-check": "pass"
+  },
+  "diagnostics": [],
+  "diagnosticSummary": {
+    "total": 0,
+    "shown": 0,
+    "truncated": false
+  },
+  "evidence": {
+    "receipt": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/docs/public/diagrams/blog/etags-and-lost-updates/etag-versions.finalize.json",
+    "summaryReceipt": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/docs/public/diagrams/blog/etags-and-lost-updates/etag-versions.finalize-summary.json",
+    "browserCheckReceipt": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/docs/public/diagrams/blog/etags-and-lost-updates/etag-versions.browser-check.json"
+  },
+  "repositoryReferences": {
+    "status": "verified",
+    "revision": "eebe786c6c921391e5af147c062aa4d26ed2230a",
+    "count": 4
+  },
+  "update": {
+    "status": "update_available",
+    "installedVersion": "3.3.5",
+    "availableVersion": "3.4.0",
+    "releaseNotes": "https://github.com/tt-a1i/archify/releases/tag/v3.4.0",
+    "severity": "normal",
+    "summary": "Ships offline Direct Edit, four hand-drawn presets, Direction 1 icons, .pptx/.excalidraw export, Big-3 layout upgrades, and Kotlin/TS fixes.",
+    "checkedAt": "2026-12-20T12:11:57.064Z",
+    "source": "cache",
+    "noticeRequired": true,
+    "noticeText": "Archify update: 3.3.5 → 3.4.0. A previous check at 2026-12-20T12:11:57.064Z found a newer release. Release notes: https://github.com/tt-a1i/archify/releases/tag/v3.4.0. Would you like me to update Archify?",
+    "eventKey": "archify@sha256:559015d0ad1e863ad381d6fe42c0b7362a966a5d3ac41b161681603213dfa799"
+  },
+  "visualReview": "not-requested",
+  "durationMs": 1850,
+  "browserCheck": {
+    "requested": true,
+    "ran": true
+  }
+}

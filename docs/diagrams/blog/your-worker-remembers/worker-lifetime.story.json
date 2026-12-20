@@ -1,0 +1,87 @@
+{
+  "version": 2,
+  "title": "Your worker remembers",
+  "intro": "In worker mode, PHP boots your app once and then serves request after request from the same memory. Follow what is built once and what is built per request: every leak in the post lives on the wrong side of that line.",
+  "outro": "Anything built at boot is shared by every request the worker serves. Keep request data in the request, key caches by something bounded, and let maxRequests catch only what you missed.",
+  "scenes": [
+    {
+      "title": "Built once, kept for thousands of requests",
+      "points": [
+        {
+          "anchor": "b1",
+          "title": "bootstrap.php runs once",
+          "text": "worker.php requires the app's bootstrap a single time, before the loop. Everything it creates, and every static it sets, stays in memory until the worker exits.",
+          "caption": "The worker boots the app once.",
+          "code": { "node": "b1", "source": 0, "fromLine": 8, "toLine": 11 }
+        },
+        {
+          "anchor": "b2",
+          "via": "w1",
+          "title": "set() services are shared",
+          "text": "A service registered with set(), or an object passed as an instance, is the same object for every request. A property written by one request is what the next one reads: the post's CurrentUser that kept ann.",
+          "caption": "Shared services: one object for every request."
+        },
+        {
+          "anchor": "b3",
+          "via": "w2",
+          "title": "Built on first use, then kept",
+          "text": "The middleware pipeline, the compiled route tables and the database connection are built the first time they are needed and reused after that. This is the speed worker mode buys, and the reason request data must never land here.",
+          "caption": "The expensive parts are built once and reused."
+        }
+      ]
+    },
+    {
+      "title": "Built for one request, then gone",
+      "points": [
+        {
+          "anchor": "r1",
+          "via": "w3",
+          "title": "One loop turn per request",
+          "text": "frankenphp_handle_request() hands the worker the next request and resets the superglobals. It does not reset your objects or your statics: that is your code's job.",
+          "caption": "The loop starts: the next request arrives.",
+          "code": { "node": "r1", "source": 0, "fromLine": 70, "toLine": 74 }
+        },
+        {
+          "anchor": "r2",
+          "via": "w4",
+          "title": "A fresh PSR-7 request",
+          "text": "The request object is built from the reset globals each time. Data that belongs to one request, like the authenticated user, travels on it as an attribute and dies with it.",
+          "caption": "A new request object, built from this request only."
+        },
+        {
+          "anchor": "r3",
+          "via": "w5",
+          "title": "Per-request services",
+          "text": "factory() bindings and autowired classes are built anew on each get(). A middleware registered by class name is one of them: a fresh object per request, so its properties can't leak.",
+          "caption": "Per-request services start empty every time."
+        },
+        {
+          "anchor": "r4",
+          "via": "w6",
+          "title": "Emitted, then collected",
+          "text": "After the response is sent the runtime runs gc_collect_cycles(). It frees what nothing points to any more; a static array or a shared service still points to its data, so a leak survives it.",
+          "caption": "The response goes out; unreferenced memory is collected."
+        }
+      ]
+    },
+    {
+      "title": "The loop, and its safety net",
+      "points": [
+        {
+          "anchor": "r1",
+          "via": "w8",
+          "title": "Next request, same memory",
+          "text": "The loop goes round. Whatever the last request left in a static or a shared service is still there, which is why the post's leak test sends two requests through one app.",
+          "caption": "The next request runs in the memory the last one left."
+        },
+        {
+          "anchor": "b1",
+          "via": "w9",
+          "title": "maxRequests: a fresh boot",
+          "text": "After maxRequests requests (10,000 in the examples) the script ends and FrankenPHP starts a new worker with clean memory. It caps a slow leak as a sawtooth; it doesn't fix one, and a wrong user served in between is still served.",
+          "caption": "After maxRequests the worker restarts: a net, not a fix."
+        }
+      ]
+    }
+  ]
+}

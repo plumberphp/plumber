@@ -4,6 +4,37 @@ description: "An ETag names a resource's version. Sent back in If-None-Match it 
 publishedAt: 2027-01-13
 tags: [http, concurrency]
 coverAlt: "A pipe runs through a copper gate valve. A copper tag hangs from the valve's wheel on a short chain, and a gauge stands on a riser beside it."
+references:
+  - title: "RFC 9110, HTTP Semantics: 13. Conditional Requests"
+    url: https://www.rfc-editor.org/rfc/rfc9110#section-13
+    kind: rfc
+    note: "If-Match and If-None-Match, how they are evaluated, and in which order."
+  - title: "RFC 9110, HTTP Semantics: 8.8.3. ETag"
+    url: https://www.rfc-editor.org/rfc/rfc9110#section-8.8.3
+    kind: rfc
+    note: "What an entity tag is, strong against weak, and why the comparison is byte for byte."
+  - title: "RFC 9110, HTTP Semantics: 15.4.5. 304 Not Modified"
+    url: https://www.rfc-editor.org/rfc/rfc9110#section-15.4.5
+    kind: rfc
+  - title: "RFC 9110, HTTP Semantics: 15.5.13. 412 Precondition Failed"
+    url: https://www.rfc-editor.org/rfc/rfc9110#section-15.5.13
+    kind: rfc
+  - title: "RFC 6585: 3. 428 Precondition Required"
+    url: https://www.rfc-editor.org/rfc/rfc6585#section-3
+    kind: rfc
+    note: "The status for a server that refuses an unconditional write, written for exactly the lost-update problem."
+  - title: "W3C: Detecting the Lost Update Problem Using Unreserved Checkout"
+    url: https://www.w3.org/1999/04/Editing/
+    kind: paper
+    note: "The 1999 note that describes the lost update and the ETag plus If-Match fix this post builds on."
+  - title: "MDN: HTTP conditional requests"
+    url: https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Conditional_requests
+    kind: docs
+    note: "Revalidation and optimistic locking side by side, with the request and response headers of each."
+  - title: "Plumber PHP cookbook: HTTP caching"
+    url: https://plumberphp.dev/cookbook/http-caching
+    kind: docs
+    note: "The recipe this post tells, with the tested controller, presenter and repository."
 ---
 
 <llm-only>
@@ -81,6 +112,10 @@ Two refusals come out of it:
 A sends `If-Match: "1"` and gets a 200 with `ETag: "2"`. B sends `If-Match: "1"` too and gets the 412.
 
 <BlogImage id="etags-and-lost-updates/if-match" alt="The same two lanes. A's PATCH with If-Match 1 answers 200, ETag 2. B's PATCH with If-Match 1 answers 412, ETag 2, and the version stays 2. B reads the user again, sees A's address, and sends its PATCH with If-Match 2: 200, ETag 3." caption="B's stale save is refused with a 412. B reads version 2, sees A's change, and saves knowingly." />
+
+The whole exchange, the 304, the 412 and the 428, step by step (press play):
+
+<ArchifyDiagram name="blog/etags-and-lost-updates/etag-versions.story" title="One ETag: a 304 for a repeat read, a 412 for a stale write, a 428 for none" :height="640" />
 
 ## The check and the write, in one statement
 

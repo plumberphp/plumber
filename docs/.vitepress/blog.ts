@@ -107,8 +107,8 @@ export function toPost(slug: string, frontmatter: Record<string, any>, source?: 
   }
 
   const references = frontmatter.references ?? []
-  if (!Array.isArray(references) || references.length > 12) {
-    fail('references: must be a list of at most 12 entries')
+  if (!Array.isArray(references) || references.length < 3 || references.length > 12) {
+    fail('references: must list 3 to 12 sources, primary ones first')
   }
   references.forEach((ref: any, i: number) => {
     const at = `references[${i}]`

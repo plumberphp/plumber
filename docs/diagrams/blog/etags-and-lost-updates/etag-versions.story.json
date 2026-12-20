@@ -1,0 +1,68 @@
+{
+  "version": 2,
+  "title": "One header, two problems",
+  "intro": "User 7 is at version 1. Follow two editors through the API: first a repeat read that needs no body, then two writes based on the same version, then a write that names none.",
+  "outro": "One number does both jobs: as an ETag it tells a client its copy is current, as an If-Match it tells the server which version a change was made against. Neither problem needs a lock.",
+  "scenes": [
+    {
+      "title": "Re-sending an unchanged resource",
+      "points": [
+        {
+          "anchor": "api",
+          "via": ["a-get", "a-200"],
+          "title": "The version is the ETag",
+          "text": "show() answers with the user and an ETag that is simply its version in quotes. No body is hashed: the version already changes on every write.",
+          "caption": "Editor A reads user 7 and keeps ETag \"1\".",
+          "code": { "node": "api", "source": 0, "fromLine": 61, "toLine": 76, "emphasis": [69, 70] }
+        },
+        {
+          "anchor": "a",
+          "via": ["a-reget", "a-304"],
+          "title": "If-None-Match: 304, no body",
+          "text": "When A asks again with If-None-Match: \"1\" and the version is still 1, the answer is 304 Not Modified with the ETag and no body. The client keeps the copy it has.",
+          "caption": "Nothing changed: 304, and the client reuses its copy."
+        }
+      ]
+    },
+    {
+      "title": "Two editors, one version",
+      "points": [
+        {
+          "anchor": "b",
+          "via": ["b-get", "b-200"],
+          "title": "Both read version 1",
+          "text": "Editor B reads the same user a moment before A saves. Both now plan a change against version 1.",
+          "caption": "Two editors hold the same version."
+        },
+        {
+          "anchor": "row",
+          "via": ["a-patch", "a-update", "a-1row", "a-ok"],
+          "title": "The first write checks and bumps",
+          "text": "A's PATCH carries If-Match: \"1\". The UPDATE writes only WHERE version = 1 and sets version = version + 1 in the same statement, so the check and the write can't be split by another request.",
+          "caption": "A's write matches version 1 and makes it 2.",
+          "code": { "node": "row", "source": 0, "fromLine": 147, "toLine": 165, "emphasis": [157, 160, 161] }
+        },
+        {
+          "anchor": "api",
+          "via": ["b-patch", "b-read", "b-v2", "b-412"],
+          "title": "The second write is refused",
+          "text": "B's PATCH still says If-Match: \"1\", but the user is at version 2. Instead of overwriting A's change, the API answers 412 Precondition Failed with ETag: \"2\", so B can fetch it again and decide.",
+          "caption": "B's change was based on an old version: 412, not a lost update.",
+          "code": { "node": "api", "source": 2, "fromLine": 140, "toLine": 152, "emphasis": [143, 144, 147, 148] }
+        }
+      ]
+    },
+    {
+      "title": "A write that names no version",
+      "points": [
+        {
+          "anchor": "api",
+          "via": ["c-patch", "c-428"],
+          "title": "No If-Match: 428",
+          "text": "A PATCH without If-Match can't say what it was based on, so it is refused with 428 Precondition Required before anything is written. Making the header required is what turns the check from a courtesy into a guarantee.",
+          "caption": "No version named: 428, nothing written."
+        }
+      ]
+    }
+  ]
+}

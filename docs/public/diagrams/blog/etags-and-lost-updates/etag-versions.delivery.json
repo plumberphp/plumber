@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "97cbfd79-6900-4043-b4de-d92725413713",
+  "status": "current",
+  "command": "deliver",
+  "type": "sequence",
+  "input": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/docs/diagrams/blog/etags-and-lost-updates/etag-versions.json",
+  "output": "/Users/nandordudas/Developer/code/github/nandordudas/plumber/docs/public/diagrams/blog/etags-and-lost-updates/etag-versions.html",
+  "specification": {
+    "sha256": "ae344f44dcff89fe7f313ca2ee0b06486ec0556d4684d87cf4f2308560f17e8f",
+    "bytes": 7840
+  },
+  "artifact": {
+    "sha256": "a1c0552cbe38e3a0ac71316588fdaeadf5acc49ed9d65a1d0ebd0c737b5dc16b",
+    "bytes": 949436
+  }
+}

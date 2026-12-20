@@ -4,6 +4,39 @@ description: "A FrankenPHP worker boots once and serves many requests, so a stat
 publishedAt: 2027-01-06
 tags: [frankenphp, worker-mode]
 coverAlt: "Water flows along a pipe into a U-shaped trap and out the other side. The bend of the trap holds a pool of copper-coloured water that stays behind, under a gauge."
+references:
+  - title: "FrankenPHP: Worker mode, State persistence"
+    url: https://frankenphp.dev/docs/worker/#state-persistence
+    kind: docs
+    note: "What a FrankenPHP worker keeps between requests, in the runtime's own words."
+  - title: "FrankenPHP: Worker mode, Superglobals behavior"
+    url: https://frankenphp.dev/docs/worker/#superglobals-behavior
+    kind: docs
+    note: "Which globals are reset for each request, and why your objects and statics are not."
+  - title: "PHP manual: Using static variables"
+    url: https://www.php.net/manual/en/language.variables.scope.php#language.variables.scope.static
+    kind: docs
+    note: "A static keeps its value between calls, for the whole life of the process."
+  - title: "PHP manual: Garbage Collection"
+    url: https://www.php.net/manual/en/features.gc.php
+    kind: docs
+    note: "Reference counting and cycle collection, and why memory that is still referenced is never freed."
+  - title: "PHP manual: memory_get_usage()"
+    url: https://www.php.net/manual/en/function.memory-get-usage.php
+    kind: docs
+    note: "The number the post's memory test watches across requests."
+  - title: "Laravel Octane: Dependency injection and Octane"
+    url: https://laravel.com/docs/octane#dependency-injection-and-octane
+    kind: docs
+    note: "The same trap in another framework's long-running workers: a container singleton holding a request."
+  - title: "Plumber PHP guide: Worker mode"
+    url: https://plumberphp.dev/guide/worker-mode
+    kind: docs
+    note: "What lives how long in a Plumber app, the two-request leak test, and choosing a runtime."
+  - title: "plumberphp/frankenphp: maxRequests"
+    url: https://plumberphp.dev/frankenphp/#maxrequests
+    kind: docs
+    note: "The worker script's restart limit, and what it can and can't protect you from."
 ---
 
 <llm-only>
@@ -23,6 +56,10 @@ middleware instance and every `static` property live as long as the worker. Only
 dies at the end of each round. A shared object that holds configuration is fine. One that holds a request leaks it.
 
 There are three ways it happens: a static, a shared service and an array that only grows.
+
+Press play for a guided walk through what is built once and what is built for every request:
+
+<ArchifyDiagram name="blog/your-worker-remembers/worker-lifetime.story" title="Built once at boot, built again for every request" :height="520" />
 
 ## A static that cached the first request
 

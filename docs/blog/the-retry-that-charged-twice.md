@@ -4,6 +4,38 @@ description: "A payment POST times out, the client retries, the card is charged 
 publishedAt: 2026-12-20T12:00:00+01:00
 tags: [idempotency, rate-limits, concurrency]
 coverAlt: "Two pipes, the first send and its retry, join at a tee. The single pipe out runs through a copper-tagged valve, and one drop falls from its end."
+references:
+  - title: "The Idempotency-Key HTTP Header Field (IETF HTTPAPI draft)"
+    url: https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/
+    kind: spec
+    note: "The header this post uses, the fingerprint of the request, and the 409 and 422 answers for a key in use or reused."
+  - title: "RFC 9110, HTTP Semantics: 9.2.2. Idempotent Methods"
+    url: https://www.rfc-editor.org/rfc/rfc9110#section-9.2.2
+    kind: rfc
+    note: "Why a client may retry PUT and DELETE on its own, and why POST needs a key to be safe to send twice."
+  - title: "RFC 9110, HTTP Semantics: 10.2.3. Retry-After"
+    url: https://www.rfc-editor.org/rfc/rfc9110#section-10.2.3
+    kind: rfc
+    note: "The delay a 409 or a 429 asks the client to wait before trying again."
+  - title: "RFC 6585: 4. 429 Too Many Requests"
+    url: https://www.rfc-editor.org/rfc/rfc6585#section-4
+    kind: rfc
+  - title: "RateLimit header fields for HTTP (IETF HTTPAPI draft)"
+    url: https://datatracker.ietf.org/doc/draft-ietf-httpapi-ratelimit-headers/
+    kind: spec
+    note: "The RateLimit-Policy and RateLimit headers every answer carries."
+  - title: "Stripe API: Idempotent requests"
+    url: https://docs.stripe.com/api/idempotent_requests
+    kind: docs
+    note: "The payment API that made the pattern common: what is saved, for how long, and what a reused key returns."
+  - title: "Implementing Stripe-like Idempotency Keys in Postgres"
+    url: https://brandur.org/idempotency-keys
+    kind: article
+    note: "A long walk through keys, recovery points and atomic phases for work that spans several systems."
+  - title: "Plumber PHP cookbook: Idempotency and rate limits"
+    url: https://plumberphp.dev/cookbook/idempotency-and-rate-limits
+    kind: docs
+    note: "The recipe this post tells, with the tested middleware and store."
 ---
 
 <llm-only>
@@ -84,6 +116,10 @@ and gets a `409 Conflict` with `Retry-After: 1`. No check-then-insert gap, the o
 [Two buyers, one unit left](/blog/two-buyers-one-unit-left).
 
 <BlogImage id="the-retry-that-charged-twice/keyed" alt="A timeline with three lanes: client, the idempotency_keys row and the server. The first POST inserts the row with no status and the server starts charging. The retry, with the same key, finds the row unfinished and gets 409 with Retry-After 1. The first request finishes and stores 201. The next retry gets the stored 201 back with Idempotent-Replayed: true. The card is charged once." caption="One INSERT wins the key. A retry during the run waits; a retry after it gets the stored answer." />
+
+Press play for the guided walk, both sends step by step:
+
+<ArchifyDiagram name="blog/the-retry-that-charged-twice/idempotency.story" title="Idempotency-Key: the first send runs, every retry gets its answer" :height="560" />
 
 When the first request finishes, `complete()` writes its status, headers and body into the row. From then on every
 retry with that key gets those exact bytes back, `Location` header included, plus `Idempotent-Replayed: true` so the

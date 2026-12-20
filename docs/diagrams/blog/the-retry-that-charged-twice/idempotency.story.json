@@ -1,0 +1,92 @@
+{
+  "version": 2,
+  "title": "The retry that charged twice",
+  "intro": "A client sends POST /v1/users with an Idempotency-Key, times out, and sends it again. Follow both sends through the middleware: the first does the work, every later one gets the first answer back.",
+  "outro": "The key turns 'did my request arrive?' into a question the server can answer: one claim per caller and key, the first response kept, and a key freed again when the work failed.",
+  "scenes": [
+    {
+      "title": "The first send claims the key",
+      "points": [
+        {
+          "anchor": "gate",
+          "title": "Only a POST or PATCH with the header",
+          "text": "Without an Idempotency-Key, or on any other method, the request passes through unchanged. A key longer than the limit is a 400.",
+          "caption": "The first send arrives with Idempotency-Key and goes in.",
+          "code": { "node": "gate", "source": 0, "fromLine": 55, "toLine": 66, "emphasis": [56, 57] }
+        },
+        {
+          "anchor": "fp",
+          "via": "i1",
+          "title": "Method, path and body, hashed",
+          "text": "The fingerprint is SHA-256 over the method, the path and the raw body. Keys are per authenticated caller, so two clients never read each other's responses.",
+          "caption": "The request is reduced to a fingerprint, scoped to its caller.",
+          "code": { "node": "fp", "source": 0, "fromLine": 69, "toLine": 74, "emphasis": [73] }
+        },
+        {
+          "anchor": "claim",
+          "via": "i2",
+          "title": "One INSERT decides",
+          "text": "Claiming the key is an INSERT whose primary key is (caller, key). Of two sends racing on different workers, exactly one insert wins; the store answers the others from the row it found.",
+          "caption": "The key is new: this send owns it."
+        },
+        {
+          "anchor": "run",
+          "via": "i3",
+          "title": "The work runs once",
+          "text": "Only the send that claimed the key reaches the handler: the user is created, the card in the story is charged.",
+          "caption": "The handler runs, for the first and only time."
+        },
+        {
+          "anchor": "complete",
+          "via": ["i4", "i5"],
+          "title": "The answer is kept",
+          "text": "A response below 500 is stored with the key: status, headers and body. That is what the retry will get, even though the client never saw it the first time.",
+          "caption": "The 201 is stored, then sent. The client's timeout has already fired.",
+          "code": { "node": "complete", "source": 0, "fromLine": 110, "toLine": 112 }
+        }
+      ]
+    },
+    {
+      "title": "The retry gets the same answer",
+      "points": [
+        {
+          "anchor": "replay",
+          "via": "i7",
+          "title": "Finished earlier: replayed",
+          "text": "Same caller, same key, same fingerprint, and the first run is complete: the stored response comes back with Idempotent-Replayed: true. The handler doesn't run, the card isn't charged again.",
+          "caption": "The retry finds the finished claim and gets the stored 201.",
+          "code": { "node": "replay", "source": 0, "fromLine": 92, "toLine": 94 }
+        },
+        {
+          "anchor": "busy",
+          "via": "i8",
+          "title": "Still running: 409, try again",
+          "text": "A retry that arrives while the first send is still in the handler can't be answered yet. It gets 409 Conflict with Retry-After: 1, and its next try finds the stored response.",
+          "caption": "Too early: the retry is told to come back in a second.",
+          "code": { "node": "busy", "source": 0, "fromLine": 80, "toLine": 84 }
+        },
+        {
+          "anchor": "reused",
+          "via": "i9",
+          "title": "Same key, another body: 422",
+          "text": "A key sent with a different request is a client bug, not a retry. It is refused rather than answered with a response that belongs to something else.",
+          "caption": "A reused key with a new body is refused.",
+          "code": { "node": "reused", "source": 0, "fromLine": 85, "toLine": 88 }
+        }
+      ]
+    },
+    {
+      "title": "A failure frees the key",
+      "points": [
+        {
+          "anchor": "freed",
+          "via": "i10",
+          "title": "Threw or 5xx: released",
+          "text": "Keeping a failed attempt would make the failure permanent: every retry would replay it. So an exception or a 5xx releases the claim, and the next retry runs the work again.",
+          "caption": "The work failed, the key is freed, the next retry gets a real second chance.",
+          "code": { "node": "freed", "source": 0, "fromLine": 98, "toLine": 108, "emphasis": [98, 104] }
+        }
+      ]
+    }
+  ]
+}

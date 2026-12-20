@@ -4,6 +4,34 @@ description: "Seal buyer data in the app so dumps and backups hold ciphertext, f
 publishedAt: 2027-01-20
 tags: [security, database]
 coverAlt: "A blue pipe runs through a banded copper casing: a sight glass before it shows drops of water, one after it shows only dark dashes, and a gauge above shows a striped pattern."
+references:
+  - title: "RFC 8439: ChaCha20 and Poly1305 for IETF Protocols"
+    url: https://www.rfc-editor.org/rfc/rfc8439
+    kind: rfc
+    note: "The cipher and the authenticator behind the sealed values, and what associated data protects."
+  - title: "XChaCha: eXtended-nonce ChaCha and AEAD_XChaCha20_Poly1305 (IRTF CFRG draft)"
+    url: https://datatracker.ietf.org/doc/draft-irtf-cfrg-xchacha/
+    kind: spec
+    note: "Why a 24-byte nonce can be picked at random for every value without a counter."
+  - title: "PHP manual: sodium_crypto_aead_xchacha20poly1305_ietf_encrypt()"
+    url: https://www.php.net/manual/en/function.sodium-crypto-aead-xchacha20poly1305-ietf-encrypt.php
+    kind: docs
+  - title: "RFC 2104: HMAC"
+    url: https://www.rfc-editor.org/rfc/rfc2104
+    kind: rfc
+    note: "The keyed hash that makes the blind index useless to anyone without its key."
+  - title: "CipherSweet: Security properties and threat model"
+    url: https://ciphersweet.paragonie.com/security
+    kind: docs
+    note: "Paragon's design notes on blind indexes, and how much an index leaks about the values behind it."
+  - title: "OWASP Cryptographic Storage Cheat Sheet"
+    url: https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html#key-management
+    kind: docs
+    note: "Where keys live, separating keys by purpose, and rotating them."
+  - title: "Plumber PHP cookbook: Encrypt personal data"
+    url: https://plumberphp.dev/cookbook/encrypt-personal-data
+    kind: docs
+    note: "The recipe this post tells, with the tested encryption example app."
 ---
 
 <llm-only>
@@ -84,6 +112,10 @@ to stay out of. The tests check that the `GET` answers 404.
 And the index only answers "equal". No `LIKE '%@example.com'`, no prefix search, no `ORDER BY email`. Each of
 those would need an index of its own, and each would give away something of its own.
 
+Press play for both directions:
+
+<ArchifyDiagram name="blog/encrypt-what-you-must-find/database-encryption.story" title="Sealed on the way in, found by index on the way out" :height="560" />
+
 ## What the dump still tells an attacker
 
 Say the worst happens and a full dump of `marketplace_orders` leaks.
@@ -103,8 +135,7 @@ What the attacker still learns:
 - **Everything left in the clear.** Marketplace, order number, total, currency, and the order of insertion from the
   ids. Decide column by column what counts as personal; the example seals only the buyer.
 - **Which orders share a buyer.** Equal indexes mean the same email. Nobody is named, but the attacker can count:
-  one buyer with forty orders stands out. This is the one equality the lookup buys, and the only one: without the
-  index, two orders of the same buyer look unrelated.
+  one buyer with forty orders stands out. That equality is the price of the lookup.
 - **Roughly how long each buyer record is.** The cipher adds a fixed tag and nonce but doesn't pad, so a long
   address makes a long ciphertext.
 - **Which key sealed each row.** `key_id` is stored in the clear; it has to be, to pick the key that opens it.
