@@ -1,0 +1,193 @@
+// The blog (docs/blog/<slug>.md, served at /blog/<slug>): what a post is, read from its frontmatter, and the tags it
+// puts in <head>. Shared by the build (config.ts, the data loader, the feed) and the theme, so it imports nothing
+// from Node. The contract writers follow is .claude/skills/plumber-blog/SKILL.md; keep the two in step.
+import type { HeadConfig } from 'vitepress'
+
+export const site = 'https://plumberphp.dev'
+export const blogName = 'Plumber PHP blog'
+export const blogDescription = 'Stories behind Plumber PHP: the problems its code solves, what goes wrong without it, and what each release changes.'
+export const feedPath = '/blog/feed.xml'
+const defaultAuthor = 'Nandor Dudas'
+
+// The link preview the renderer writes for every post (docs/media-src/blog/render.mjs).
+export const og = { width: 1200, height: 630 }
+
+export interface Post {
+  slug: string
+  url: string
+  title: string
+  description: string
+  /** ISO instant (UTC): the post is live from then on, and absent from every build before it. */
+  publishedAt: string
+  /** ISO instant (UTC), only when the post changed in a way a reader cares about. */
+  updatedAt?: string
+  /** Not live yet: only a preview (`pnpm docs:dev`, BLOG_PREVIEW=1) shows it. */
+  scheduled: boolean
+  author: string
+  tags: string[]
+  coverAlt: string
+  /** Reading time, rounded up; 0 when the source wasn't read (the head doesn't need it). */
+  minutes: number
+}
+
+/** The post a page is, from its served path (`blog/<slug>.md`); null for the blog's index and every other page. */
+export function postSlug(relativePath: string): string | null {
+  const match = relativePath.match(/^blog\/([a-z0-9]+(?:-[a-z0-9]+)*)\.md$/)
+  return match && match[1] !== 'index' ? match[1] : null
+}
+
+export const postUrl = (slug: string): string => `/blog/${slug}`
+export const ogImage = (slug: string): string => `${site}/media/blog/${slug}/og.jpg`
+
+// A date (2026-12-20, midnight UTC) or a moment with its offset (2026-12-24T09:00:00+01:00). YAML reads either,
+// unquoted, as a Date; quoted, it stays a string. A time without an offset is refused: it would mean the build
+// machine's zone.
+export function instant(value: unknown): string | undefined {
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? undefined : value.toISOString()
+  }
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/.test(value.trim())) {
+    const time = Date.parse(value.trim().replace(' ', 'T'))
+    return Number.isNaN(time) ? undefined : new Date(time).toISOString()
+  }
+  return undefined
+}
+
+const words = (markdown: string): number =>
+  markdown.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '').split(/\s+/).filter(Boolean).length
+
+/** A post from its frontmatter; a missing or malformed field fails the build with the file and the fix. */
+export function toPost(slug: string, frontmatter: Record<string, any>, source?: string, now: Date = new Date()): Post {
+  const fail = (problem: string): never => {
+    throw new Error(`docs/blog/${slug}.md: ${problem} (see .claude/skills/plumber-blog/SKILL.md)`)
+  }
+  const text = (field: string): string => {
+    const value = frontmatter[field]
+    return typeof value === 'string' && value.trim() !== '' ? value.trim() : fail(`frontmatter needs ${field}:`)
+  }
+
+  const publishedAt = instant(frontmatter.publishedAt) ?? fail('publishedAt: must be YYYY-MM-DD or YYYY-MM-DDTHH:MM+HH:MM')
+  const updatedAt = frontmatter.updatedAt === undefined
+    ? undefined
+    : instant(frontmatter.updatedAt) ?? fail('updatedAt: must be YYYY-MM-DD or YYYY-MM-DDTHH:MM+HH:MM')
+  if (updatedAt !== undefined && updatedAt < publishedAt) {
+    fail('updatedAt: is before publishedAt:')
+  }
+
+  const tags = frontmatter.tags ?? []
+  if (!Array.isArray(tags) || tags.length === 0 || tags.length > 4 || !tags.every(t => typeof t === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(t))) {
+    fail('tags: must be 1 to 4 lowercase kebab-case words')
+  }
+
+  return {
+    slug,
+    url: postUrl(slug),
+    title: text('title'),
+    description: text('description'),
+    publishedAt,
+    ...(updatedAt !== undefined && { updatedAt }),
+    scheduled: Date.parse(publishedAt) > now.getTime(),
+    author: typeof frontmatter.author === 'string' ? frontmatter.author : defaultAuthor,
+    tags,
+    coverAlt: text('coverAlt'),
+    minutes: source === undefined ? 0 : Math.max(1, Math.ceil(words(source) / 230)),
+  }
+}
+
+/** Newest first; a tie (same day) by title, so the order never depends on the file system. */
+export const byNewest = (a: Post, b: Post): number =>
+  b.publishedAt.localeCompare(a.publishedAt) || a.title.localeCompare(b.title)
+
+const publisher = {
+  '@type': 'Organization',
+  'name': 'Plumber PHP',
+  'url': `${site}/`,
+  'logo': { '@type': 'ImageObject', 'url': `${site}/logo.png` },
+}
+
+const jsonLd = (data: object): HeadConfig =>
+  // `</` can't end the script early: JSON allows `<\/`.
+  ['script', { type: 'application/ld+json' }, JSON.stringify(data).replace(/<\//g, '<\\/')]
+
+/**
+ * A post's head: Open Graph `article`, the X card, the author and dates (LinkedIn and Google read
+ * `article:published_time`), and JSON-LD `BlogPosting` + `BreadcrumbList` for Google's rich results.
+ * `cover` is the responsive cover the header shows first, preloaded so it isn't discovered late.
+ */
+export function postHead(post: Post, cover: { srcset: string, sizes: string } | null): HeadConfig[] {
+  const url = `${site}${post.url}`
+  const image = ogImage(post.slug)
+  const modified = post.updatedAt ?? post.publishedAt
+  return [
+    // The post's own title: a preview card already names the site (og:site_name).
+    ['meta', { property: 'og:title', content: post.title }],
+    ['meta', { property: 'og:type', content: 'article' }],
+    ['meta', { property: 'og:image', content: image }],
+    ['meta', { property: 'og:image:type', content: 'image/jpeg' }],
+    ['meta', { property: 'og:image:width', content: String(og.width) }],
+    ['meta', { property: 'og:image:height', content: String(og.height) }],
+    ['meta', { property: 'og:image:alt', content: post.coverAlt }],
+    ['meta', { property: 'article:published_time', content: post.publishedAt }],
+    ['meta', { property: 'article:modified_time', content: modified }],
+    ['meta', { property: 'article:author', content: post.author }],
+    ['meta', { property: 'article:section', content: 'Blog' }],
+    // VitePress keeps one meta per property, so the tags go in one (Open Graph readers split on commas).
+    ['meta', { property: 'article:tag', content: post.tags.join(', ') }],
+    ['meta', { name: 'keywords', content: post.tags.join(', ') }],
+    ['meta', { name: 'author', content: post.author }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+    ['meta', { name: 'twitter:image', content: image }],
+    ['meta', { name: 'twitter:image:alt', content: post.coverAlt }],
+    // Google may show the large cover in Search and Discover.
+    ['meta', { name: 'robots', content: 'max-image-preview:large' }],
+    ...(cover === null
+      ? []
+      : [['link', { rel: 'preload', as: 'image', type: 'image/avif', imagesrcset: cover.srcset, imagesizes: cover.sizes, fetchpriority: 'high' }] as HeadConfig]),
+    jsonLd({
+      '@context': 'https://schema.org',
+      '@type': 'BlogPosting',
+      'headline': post.title,
+      'description': post.description,
+      'image': [image],
+      'datePublished': post.publishedAt,
+      'dateModified': modified,
+      'author': { '@type': 'Person', 'name': post.author },
+      publisher,
+      'mainEntityOfPage': { '@type': 'WebPage', '@id': url },
+      'url': url,
+      'keywords': post.tags.join(', '),
+      'inLanguage': 'en-US',
+    }),
+    jsonLd({
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      'itemListElement': [
+        { '@type': 'ListItem', 'position': 1, 'name': 'Plumber PHP', 'item': `${site}/` },
+        { '@type': 'ListItem', 'position': 2, 'name': 'Blog', 'item': `${site}/blog/` },
+        { '@type': 'ListItem', 'position': 3, 'name': post.title, 'item': url },
+      ],
+    }),
+  ]
+}
+
+/** The index's head: JSON-LD `Blog` listing every post. */
+export function blogIndexHead(posts: Post[]): HeadConfig[] {
+  return [
+    jsonLd({
+      '@context': 'https://schema.org',
+      '@type': 'Blog',
+      'name': blogName,
+      'description': blogDescription,
+      'url': `${site}/blog/`,
+      publisher,
+      'blogPost': posts.map(post => ({
+        '@type': 'BlogPosting',
+        'headline': post.title,
+        'url': `${site}${post.url}`,
+        'datePublished': post.publishedAt,
+        'image': ogImage(post.slug),
+        'author': { '@type': 'Person', 'name': post.author },
+      })),
+    }),
+  ]
+}

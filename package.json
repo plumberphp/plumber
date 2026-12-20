@@ -5,7 +5,7 @@
   "packageManager": "pnpm@12.26.0",
   "description": "VitePress site for plumberphp (docs/ + packages/*/docs). Not part of any Composer package.",
   "scripts": {
-    "docs:dev": "vitepress dev docs",
+    "docs:dev": "BLOG_PREVIEW=1 vitepress dev docs",
     "docs:build": "vitepress build docs",
     "docs:preview": "vitepress preview docs",
     "bench:local": "bench/reference.sh",

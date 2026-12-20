@@ -6,7 +6,8 @@ declare(strict_types=1);
 //
 // - The pages' markdown source, frontmatter left out, is at most TOTAL words, and no page is over PAGE words. The API
 //   reference bin/api-surface.php generates (docs/reference/api/) doesn't count, and neither does code a page
-//   imports with `<<<`: only what is typed into the page.
+//   imports with `<<<`: only what is typed into the page. Blog posts (docs/blog/) keep the page limit but not the
+//   total: the blog grows by a post at a time, the docs must not.
 // - No ```php block typed into a page is over LINES lines: longer code is imported from an example, which runs.
 // - Every `<<< @/examples/…` import names a file that exists in an example with tests, and its `#region`, if any, is
 //   in that file.
@@ -136,7 +137,11 @@ foreach ($pages($root) as $path) {
     }
 }
 
-$total = array_sum($counts);
+$total = array_sum(array_filter(
+    $counts,
+    static fn(string $path): bool => !str_starts_with($path, 'docs/blog/'),
+    ARRAY_FILTER_USE_KEY,
+));
 
 if ($total > TOTAL) {
     $errors[] = sprintf('The docs have %s words, over the %s budget', number_format($total), number_format(TOTAL));
