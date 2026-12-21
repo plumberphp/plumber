@@ -17,3 +17,6 @@ docs/public/diagrams/*.json
 /bench/compare/tools/phpbench/vendor/
 /bench/compare/results/
 /bench/compare/results-*/
+/.claude/state/
+/.claude/sessions/
+/.claude/memory/session-log.md
