@@ -1,5 +1,11 @@
 # plumberphp/rabbitmq
 
+[![Tests](https://github.com/plumberphp/plumber/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/plumberphp/plumber/actions/workflows/tests.yml)
+[![Latest version](https://img.shields.io/packagist/v/plumberphp/rabbitmq)](https://packagist.org/packages/plumberphp/rabbitmq)
+[![Total downloads](https://img.shields.io/packagist/dt/plumberphp/rabbitmq)](https://packagist.org/packages/plumberphp/rabbitmq/stats)
+[![PHP version](https://img.shields.io/packagist/dependency-v/plumberphp/rabbitmq/php)](https://packagist.org/packages/plumberphp/rabbitmq)
+[![License](https://img.shields.io/packagist/l/plumberphp/rabbitmq)](LICENSE)
+
 RabbitMQ for [Plumber PHP](https://plumberphp.dev): background **jobs** (retries with backoff, a failed queue,
 delays) and **events** over a topic exchange, on one lazily opened connection.
 

@@ -1,5 +1,11 @@
 # plumberphp/core
 
+[![Tests](https://github.com/plumberphp/plumber/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/plumberphp/plumber/actions/workflows/tests.yml)
+[![Latest version](https://img.shields.io/packagist/v/plumberphp/core)](https://packagist.org/packages/plumberphp/core)
+[![Total downloads](https://img.shields.io/packagist/dt/plumberphp/core)](https://packagist.org/packages/plumberphp/core/stats)
+[![PHP version](https://img.shields.io/packagist/dependency-v/plumberphp/core/php)](https://packagist.org/packages/plumberphp/core)
+[![License](https://img.shields.io/packagist/l/plumberphp/core)](LICENSE)
+
 A small, strictly typed PHP 8.5 micro-framework for JSON APIs. A request comes in, your handler returns an
 array, the client gets JSON. It has its own PSR-7/PSR-17 messages, PSR-15 middleware, a PSR-11 container and
 a PSR-3 logger, and no views, sessions or ORM. Anything that needs a PHP extension, a server or a dependency

@@ -1,5 +1,11 @@
 # plumber-frankenphp
 
+[![Tests](https://github.com/plumberphp/plumber/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/plumberphp/plumber/actions/workflows/tests.yml)
+[![Latest version](https://img.shields.io/packagist/v/plumberphp/frankenphp)](https://packagist.org/packages/plumberphp/frankenphp)
+[![Total downloads](https://img.shields.io/packagist/dt/plumberphp/frankenphp)](https://packagist.org/packages/plumberphp/frankenphp/stats)
+[![PHP version](https://img.shields.io/packagist/dependency-v/plumberphp/frankenphp/php)](https://packagist.org/packages/plumberphp/frankenphp)
+[![License](https://img.shields.io/packagist/l/plumberphp/frankenphp)](LICENSE)
+
 [FrankenPHP](https://frankenphp.dev) worker runtime for [Plumber PHP](https://github.com/plumberphp/plumber):
 the app boots once per worker and serves requests in a loop.
 

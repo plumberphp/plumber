@@ -1,5 +1,11 @@
 # plumberphp/events
 
+[![Tests](https://github.com/plumberphp/plumber/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/plumberphp/plumber/actions/workflows/tests.yml)
+[![Latest version](https://img.shields.io/packagist/v/plumberphp/events)](https://packagist.org/packages/plumberphp/events)
+[![Total downloads](https://img.shields.io/packagist/dt/plumberphp/events)](https://packagist.org/packages/plumberphp/events/stats)
+[![PHP version](https://img.shields.io/packagist/dependency-v/plumberphp/events/php)](https://packagist.org/packages/plumberphp/events)
+[![License](https://img.shields.io/packagist/l/plumberphp/events)](LICENSE)
+
 PSR-14 events for [Plumber PHP](https://plumberphp.dev). An event is an object that says something happened,
 a listener is a callable that reacts to it, and the dispatcher runs every listener registered for the event,
 in registration order, synchronously. Class listeners (an invokable class or `[class, method]`) are resolved

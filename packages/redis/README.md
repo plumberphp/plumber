@@ -1,5 +1,11 @@
 # plumberphp/redis
 
+[![Tests](https://github.com/plumberphp/plumber/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/plumberphp/plumber/actions/workflows/tests.yml)
+[![Latest version](https://img.shields.io/packagist/v/plumberphp/redis)](https://packagist.org/packages/plumberphp/redis)
+[![Total downloads](https://img.shields.io/packagist/dt/plumberphp/redis)](https://packagist.org/packages/plumberphp/redis/stats)
+[![PHP version](https://img.shields.io/packagist/dependency-v/plumberphp/redis/php)](https://packagist.org/packages/plumberphp/redis)
+[![License](https://img.shields.io/packagist/l/plumberphp/redis)](LICENSE)
+
 Redis for [Plumber PHP](https://plumberphp.dev), on [Predis](https://github.com/predis/predis) (no PHP extension):
 a **PSR-16 cache**, a **reliable job queue** and the client itself for counters, locks and key-value data.
 

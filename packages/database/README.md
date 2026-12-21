@@ -1,5 +1,11 @@
 # plumber-database
 
+[![Tests](https://github.com/plumberphp/plumber/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/plumberphp/plumber/actions/workflows/tests.yml)
+[![Latest version](https://img.shields.io/packagist/v/plumberphp/database)](https://packagist.org/packages/plumberphp/database)
+[![Total downloads](https://img.shields.io/packagist/dt/plumberphp/database)](https://packagist.org/packages/plumberphp/database/stats)
+[![PHP version](https://img.shields.io/packagist/dependency-v/plumberphp/database/php)](https://packagist.org/packages/plumberphp/database)
+[![License](https://img.shields.io/packagist/l/plumberphp/database)](LICENSE)
+
 A thin PDO layer for PHP 8.5 where **expected outcomes are `Result` values** (a missing row, a constraint
 violation) and **everything else throws** (bad SQL, a dead server). Built for
 [Plumber PHP](https://github.com/plumberphp/plumber), usable anywhere: it depends on PDO and

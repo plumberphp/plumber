@@ -1,5 +1,11 @@
 # plumberphp/codegen
 
+[![Tests](https://github.com/plumberphp/plumber/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/plumberphp/plumber/actions/workflows/tests.yml)
+[![Latest version](https://img.shields.io/packagist/v/plumberphp/codegen)](https://packagist.org/packages/plumberphp/codegen)
+[![Total downloads](https://img.shields.io/packagist/dt/plumberphp/codegen)](https://packagist.org/packages/plumberphp/codegen/stats)
+[![PHP version](https://img.shields.io/packagist/dependency-v/plumberphp/codegen/php)](https://packagist.org/packages/plumberphp/codegen)
+[![License](https://img.shields.io/packagist/l/plumberphp/codegen)](LICENSE)
+
 Code generation for [Plumber PHP](https://plumberphp.dev). It turns every public method of a controller into a
 constant holding its route handler, so an IDE completes and navigates it:
 

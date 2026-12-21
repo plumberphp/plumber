@@ -1,5 +1,11 @@
 # plumber-mcp
 
+[![Tests](https://github.com/plumberphp/plumber/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/plumberphp/plumber/actions/workflows/tests.yml)
+[![Latest version](https://img.shields.io/packagist/v/plumberphp/mcp)](https://packagist.org/packages/plumberphp/mcp)
+[![Total downloads](https://img.shields.io/packagist/dt/plumberphp/mcp)](https://packagist.org/packages/plumberphp/mcp/stats)
+[![PHP version](https://img.shields.io/packagist/dependency-v/plumberphp/mcp/php)](https://packagist.org/packages/plumberphp/mcp)
+[![License](https://img.shields.io/packagist/l/plumberphp/mcp)](LICENSE)
+
 An [MCP](https://modelcontextprotocol.io) server for [Plumber PHP](https://github.com/plumberphp/plumber)
 apps. MCP is the protocol a coding agent (Claude Code, Cursor, Codex, VS Code) uses to call tools outside the
 chat.

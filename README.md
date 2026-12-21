@@ -4,6 +4,13 @@
 
 # Plumber PHP
 
+[![Tests](https://github.com/plumberphp/plumber/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/plumberphp/plumber/actions/workflows/tests.yml)
+[![Docs](https://github.com/plumberphp/plumber/actions/workflows/docs.yml/badge.svg?branch=main)](https://plumberphp.dev/)
+[![Latest version](https://img.shields.io/packagist/v/plumberphp/core)](https://packagist.org/packages/plumberphp/core)
+[![Total downloads](https://img.shields.io/packagist/dt/plumberphp/core)](https://packagist.org/packages/plumberphp/core/stats)
+[![PHP version](https://img.shields.io/packagist/dependency-v/plumberphp/core/php)](https://packagist.org/packages/plumberphp/core)
+[![License](https://img.shields.io/packagist/l/plumberphp/core)](LICENSE)
+
 **Docs:** [plumberphp.dev](https://plumberphp.dev/) ·
 [Benchmarks](https://plumberphp.dev/reference/benchmarks) ·
 [Security](https://plumberphp.dev/reference/security) ·

@@ -1,5 +1,11 @@
 # Plumber PHP starter
 
+[![Tests](https://github.com/plumberphp/plumber/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/plumberphp/plumber/actions/workflows/tests.yml)
+[![Latest version](https://img.shields.io/packagist/v/plumberphp/starter)](https://packagist.org/packages/plumberphp/starter)
+[![Total downloads](https://img.shields.io/packagist/dt/plumberphp/starter)](https://packagist.org/packages/plumberphp/starter/stats)
+[![PHP version](https://img.shields.io/packagist/dependency-v/plumberphp/starter/php)](https://packagist.org/packages/plumberphp/starter)
+[![License](https://img.shields.io/packagist/l/plumberphp/starter)](LICENSE)
+
 A small JSON API to start from, on [Plumber PHP](https://plumberphp.dev): notes in SQLite, served by a FrankenPHP
 worker in Docker, ready to deploy to [Fly.io](https://fly.io).
 
