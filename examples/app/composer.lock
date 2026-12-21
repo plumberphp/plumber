@@ -408,16 +408,16 @@
         },
         {
             "name": "phpseclib/phpseclib",
-            "version": "4.0.4",
+            "version": "4.0.5",
             "source": {
                 "type": "git",
                 "url": "https://github.com/phpseclib/phpseclib.git",
-                "reference": "44303c95a83b6071229cdea56cdcd52712730476"
+                "reference": "1b897b63639864ddc5506a806cb81162b16f7bef"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/phpseclib/phpseclib/zipball/44303c95a83b6071229cdea56cdcd52712730476",
-                "reference": "44303c95a83b6071229cdea56cdcd52712730476",
+                "url": "https://api.github.com/repos/phpseclib/phpseclib/zipball/1b897b63639864ddc5506a806cb81162b16f7bef",
+                "reference": "1b897b63639864ddc5506a806cb81162b16f7bef",
                 "shasum": ""
             },
             "require": {
@@ -426,18 +426,19 @@
                 "symfony/polyfill-php82": "^1.26"
             },
             "require-dev": {
-                "brianium/paratest": "7.27.5",
+                "brianium/paratest": "7.31.0",
                 "ext-xml": "*",
                 "php-parallel-lint/php-parallel-lint": "1.4.0",
-                "phpunit/phpunit": "13.4.6",
-                "squizlabs/php_codesniffer": "4.0.4",
-                "vimeo/psalm": "7.6.0"
+                "phpstan/phpstan": "2.4.0",
+                "phpstan/phpstan-phpunit": "2.1.11",
+                "phpunit/phpunit": "13.5.2",
+                "squizlabs/php_codesniffer": "4.0.4"
             },
             "suggest": {
                 "ext-dom": "Install the DOM extension to load XML formatted public keys.",
                 "ext-gmp": "Install the GMP (GNU Multiple Precision) extension in order to speed up arbitrary precision integer arithmetic operations.",
-                "ext-libsodium": "SSH2/SFTP can make use of some algorithms provided by the libsodium-php extension.",
-                "ext-openssl": "Install the OpenSSL extension in order to speed up a wide variety of cryptographic operations."
+                "ext-openssl": "Install the OpenSSL extension in order to speed up a wide variety of cryptographic operations.",
+                "ext-sodium": "SSH2/SFTP can make use of some algorithms provided by the libsodium-php extension."
             },
             "type": "library",
             "autoload": {
@@ -504,7 +505,7 @@
             ],
             "support": {
                 "issues": "https://github.com/phpseclib/phpseclib/issues",
-                "source": "https://github.com/phpseclib/phpseclib/tree/4.0.4"
+                "source": "https://github.com/phpseclib/phpseclib/tree/4.0.5"
             },
             "funding": [
                 {
@@ -520,8 +521,8 @@
                     "type": "tidelift"
                 }
             ],
-            "time": "2026-11-20T07:41:04+00:00",
-            "published-time": "2026-11-20T07:46:17+00:00"
+            "time": "2026-12-21T05:14:19+00:00",
+            "published-time": "2026-12-21T05:21:03+00:00"
         },
         {
             "name": "plumberphp/core",
@@ -529,7 +530,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/core",
-                "reference": "e9da09ff0bc30e89ebbbf8f458be4424855a7836"
+                "reference": "ea8f290c2798ba59d4f81b5c3a678701083ced1b"
             },
             "require": {
                 "ext-uri": "*",
@@ -549,9 +550,13 @@
                 "psr/log-implementation": "3.0"
             },
             "suggest": {
+                "plumberphp/codegen": "Generates route-handler constants for controllers, and the route table of attribute routes",
                 "plumberphp/database": "PDO database layer with Result values: MySQL, PostgreSQL and SQLite drivers",
                 "plumberphp/events": "PSR-14 events: listeners resolved from the container",
-                "plumberphp/frankenphp": "FrankenPHP worker runtime: boot once, serve many requests"
+                "plumberphp/frankenphp": "FrankenPHP worker runtime: boot once, serve many requests",
+                "plumberphp/mcp": "An MCP server that lets a coding agent inspect and call the running app",
+                "plumberphp/rabbitmq": "RabbitMQ: background jobs with retries, and events over a topic exchange",
+                "plumberphp/redis": "Redis: a PSR-16 cache, a job queue and the client"
             },
             "type": "library",
             "extra": {
@@ -821,13 +826,16 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/redis",
-                "reference": "46f741044e8822239259e4e744008d47f3f559d8"
+                "reference": "b5a9e34a27a6ad463d3bc6fc9fa67704e4bd82f9"
             },
             "require": {
                 "php": "^8.5",
                 "plumberphp/core": "^1.0",
                 "predis/predis": "^3.8.1",
                 "psr/container": "^2.0",
+                "psr/http-message": "^2.0",
+                "psr/http-server-handler": "^1.0",
+                "psr/http-server-middleware": "^1.0",
                 "psr/log": "^3.0",
                 "psr/simple-cache": "^3.0",
                 "symfony/uid": "^7.3 || ^8.0"
@@ -2161,11 +2169,14 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/codegen",
-                "reference": "bb26f8ffc45d5014ab33c8279c000e5f88f7a3eb"
+                "reference": "4ec629642552c922d6c29c805007d17ee7e52a4c"
             },
             "require": {
                 "php": "^8.5",
                 "plumberphp/result-php": "^2.0"
+            },
+            "suggest": {
+                "plumberphp/core": "for the routes command, which reads core's #[Route] attributes"
             },
             "bin": [
                 "bin/plumber-codegen"
@@ -2224,6 +2235,7 @@
     "prefer-lowest": false,
     "platform": {
         "php": "^8.5",
+        "ext-curl": "*",
         "ext-mbstring": "*"
     },
     "platform-dev": {},
