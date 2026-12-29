@@ -884,16 +884,16 @@
         },
         {
             "name": "plumberphp/result-php",
-            "version": "v2.0.0",
+            "version": "v2.1.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/plumberphp/result-php.git",
-                "reference": "8052d8c794bcf6d8dd0029c5f06f31ba73b036d7"
+                "reference": "4527e29a484411b9b2c6894f9259f28d6779c920"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/plumberphp/result-php/zipball/8052d8c794bcf6d8dd0029c5f06f31ba73b036d7",
-                "reference": "8052d8c794bcf6d8dd0029c5f06f31ba73b036d7",
+                "url": "https://api.github.com/repos/plumberphp/result-php/zipball/4527e29a484411b9b2c6894f9259f28d6779c920",
+                "reference": "4527e29a484411b9b2c6894f9259f28d6779c920",
                 "shasum": ""
             },
             "require": {
@@ -946,8 +946,8 @@
                 "issues": "https://github.com/plumberphp/result-php/issues",
                 "source": "https://github.com/plumberphp/result-php"
             },
-            "time": "2026-12-10T10:49:29+00:00",
-            "published-time": "2026-12-10T10:51:40+00:00"
+            "time": "2026-12-10T22:53:56+00:00",
+            "published-time": "2026-12-10T22:55:13+00:00"
         },
         {
             "name": "predis/predis",
