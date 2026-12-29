@@ -12,7 +12,7 @@
             "dist": {
                 "type": "path",
                 "url": "../../packages/core",
-                "reference": "e9da09ff0bc30e89ebbbf8f458be4424855a7836"
+                "reference": "ea8f290c2798ba59d4f81b5c3a678701083ced1b"
             },
             "require": {
                 "ext-uri": "*",
@@ -32,9 +32,13 @@
                 "psr/log-implementation": "3.0"
             },
             "suggest": {
+                "plumberphp/codegen": "Generates route-handler constants for controllers, and the route table of attribute routes",
                 "plumberphp/database": "PDO database layer with Result values: MySQL, PostgreSQL and SQLite drivers",
                 "plumberphp/events": "PSR-14 events: listeners resolved from the container",
-                "plumberphp/frankenphp": "FrankenPHP worker runtime: boot once, serve many requests"
+                "plumberphp/frankenphp": "FrankenPHP worker runtime: boot once, serve many requests",
+                "plumberphp/mcp": "An MCP server that lets a coding agent inspect and call the running app",
+                "plumberphp/rabbitmq": "RabbitMQ: background jobs with retries, and events over a topic exchange",
+                "plumberphp/redis": "Redis: a PSR-16 cache, a job queue and the client"
             },
             "type": "library",
             "extra": {
@@ -190,23 +194,23 @@
         },
         {
             "name": "plumberphp/result-php",
-            "version": "v2.1.0",
+            "version": "v2.2.0",
             "source": {
                 "type": "git",
                 "url": "https://github.com/plumberphp/result-php.git",
-                "reference": "4527e29a484411b9b2c6894f9259f28d6779c920"
+                "reference": "b55357f1819a28b9a1488c46a6cca171f4d96651"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/plumberphp/result-php/zipball/4527e29a484411b9b2c6894f9259f28d6779c920",
-                "reference": "4527e29a484411b9b2c6894f9259f28d6779c920",
+                "url": "https://api.github.com/repos/plumberphp/result-php/zipball/b55357f1819a28b9a1488c46a6cca171f4d96651",
+                "reference": "b55357f1819a28b9a1488c46a6cca171f4d96651",
                 "shasum": ""
             },
             "require": {
                 "php": "^8.5"
             },
             "require-dev": {
-                "carthage-software/mago": "^1.65",
+                "carthage-software/mago": "~1.65.0",
                 "infection/infection": "^0.35",
                 "nandordudas/state-machine": "^3.1",
                 "phpbench/phpbench": "^1.7",
@@ -248,12 +252,12 @@
                 "tagged-errors"
             ],
             "support": {
-                "docs": "https://plumberphp.github.io/result-php/",
+                "docs": "https://result-php.plumberphp.dev/",
                 "issues": "https://github.com/plumberphp/result-php/issues",
                 "source": "https://github.com/plumberphp/result-php"
             },
-            "time": "2026-12-10T22:53:56+00:00",
-            "published-time": "2026-12-10T22:55:13+00:00"
+            "time": "2026-12-29T12:51:24+00:00",
+            "published-time": "2026-12-29T13:10:13+00:00"
         },
         {
             "name": "psr/container",
