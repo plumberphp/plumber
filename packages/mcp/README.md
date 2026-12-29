@@ -93,7 +93,7 @@ Every tool with a worked example: [Plumber PHP → MCP server](https://plumberph
 
 ## Requirements
 
-PHP 8.5, `plumberphp/core` ^1.0. Built on the official [MCP PHP SDK](https://github.com/modelcontextprotocol/php-sdk).
+PHP 8.5, `plumberphp/core` ^1.1. Built on the official [MCP PHP SDK](https://github.com/modelcontextprotocol/php-sdk).
 
 ## License
 
