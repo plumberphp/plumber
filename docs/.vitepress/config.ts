@@ -357,7 +357,7 @@ export default defineConfig({
           { text: 'Glossary', link: '/reference/glossary' },
         ],
       },
-      { text: 'result-php', link: 'https://plumberphp.github.io/result-php/' },
+      { text: 'result-php', link: 'https://result-php.plumberphp.dev/' },
       {
         text: release,
         items: [

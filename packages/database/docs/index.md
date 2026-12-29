@@ -7,7 +7,7 @@ description: "plumberphp/database: a thin PDO layer with MySQL, PostgreSQL and S
 [`plumberphp/database`](https://github.com/plumberphp/plumber/tree/main/packages/database) is a thin layer over PDO
 with two rules. An **expected failure** comes back as an `Err`: a row that isn't there, a unique key already taken.
 Everything else, a **defect**, throws: bad SQL, a wrong parameter, an unreachable server. A `Result` is `Ok(value)` or
-`Err(error)`, from [result-php](https://plumberphp.github.io/result-php/). The package needs PDO and result-php only,
+`Err(error)`, from [result-php](https://result-php.plumberphp.dev/). The package needs PDO and result-php only,
 not core.
 
 ```sh

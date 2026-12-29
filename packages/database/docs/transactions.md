@@ -27,7 +27,7 @@ $result = $db->transaction(static fn(DatabaseInterface $db): Result => $db
 ```
 
 An overdraft returns `Err(InsufficientFunds)` and changes neither balance. For steps that need earlier values, use
-result-php's [`gen()`](https://plumberphp.github.io/result-php/guide/generators).
+result-php's [`gen()`](https://result-php.plumberphp.dev/guide/generators).
 
 - A work that forgets its `return` throws a `TypeError`, after the rollback.
 - Transactions don't nest: `transaction()`, `disconnect()` or `reset()` inside the work throws `LogicException`.
