@@ -16,7 +16,7 @@ mkdir -p "$dest"
     tar -xf - -C "$dest"
 mv "$dest/packages" "$dest/.packages"
 
-# A path repository that gives every package the branch alias (1.0.x-dev), so ^1.0 resolves to it; and the image's
+# A path repository that gives every package the branch alias (1.1.x-dev), so ^1.0 resolves to it; and the image's
 # dependency layer copies the packages first.
 php -r '
     [, $dir, $alias] = $argv;

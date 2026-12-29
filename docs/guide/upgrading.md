@@ -4,6 +4,12 @@ description: "Every change to make when you upgrade a Plumber PHP app from 0.8 t
 
 # Upgrading
 
+## Upgrading to 1.1
+
+Nothing in your code changes. `plumberphp/redis` needs Predis 3.9 or later: earlier versions have
+[security advisories](https://github.com/predis/predis/security/advisories). `composer update -W "plumberphp/*"`
+brings it in.
+
 ## Upgrading to 1.0
 
 1.0 is the first release with a compatibility promise: [Versioning](/reference/versioning) says what 1.x keeps
