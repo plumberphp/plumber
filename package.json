@@ -15,24 +15,24 @@
     "bench:instructions": "php bench/compare/instructions/run.php && php bench/compare/report.php"
   },
   "devDependencies": {
-    "@fontsource/maple-mono": "^5.3.1",
+    "@fontsource/maple-mono": "^6.0.0",
     "@iconify-json/material-icon-theme": "^1.2.78",
     "@iconify/utils": "^3.1.8",
     "@nolebase/vitepress-plugin-enhanced-readabilities": "^2.21.1",
     "@resvg/resvg-js": "^2.6.2",
-    "@shikijs/magic-move": "^4.6.1",
+    "@shikijs/magic-move": "^4.8.2",
     "@types/node": "^26.6.12",
-    "chart.js": "^4.6.3",
-    "reka-ui": "^2.12.0",
+    "chart.js": "^4.6.4",
+    "reka-ui": "^2.13.1",
     "satori": "^0.67.1",
-    "shiki": "^4.6.1",
+    "shiki": "^4.8.2",
     "typescript": "~6.0.3",
     "vitepress": "2.0.0-alpha.21",
     "vitepress-plugin-group-icons": "^1.8.2",
-    "vitepress-plugin-llms": "^1.15.0",
-    "vitepress-sidebar": "^1.41.0",
+    "vitepress-plugin-llms": "^1.16.0",
+    "vitepress-sidebar": "^1.41.1",
     "vue": "^3.5.48",
     "vue-chartjs": "^5.3.7",
-    "vue-tsc": "^3.4.3"
+    "vue-tsc": "^3.4.5"
   }
 }
