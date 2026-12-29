@@ -284,7 +284,6 @@ function apiPages(string $root): array
                     continue;
                 }
 
-                /** @var class-string $name */
                 $class = new ReflectionClass($name);
                 if (!apiIsInternal($class)) {
                     $types[$class->getName()] = $class;
